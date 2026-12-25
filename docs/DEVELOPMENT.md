@@ -1,0 +1,38 @@
+# 開發指南
+## 開始
+需要 Linux x86_64、bash、curl、unzip。工具只裝進專案內的 `.toolchain/`，不改全機設定。
+```bash
+tools/install_godot.sh   # 安裝固定版本並核對 SHA512
+tools/verify.sh          # 匯入、啟動、資料驗證、全部測試
+.toolchain/godot-4.7.2-stable/godot --path .   # 有桌面環境時直接執行遊戲
+```
+在 Windows 開發時，從 Godot 官網下載 4.7.2 標準版（不是 .NET 版），匯入 `project.godot` 後按 F5。
+## 固定版本
+版本與雜湊集中在 `tools/versions.env`。引擎為 Godot 4.7.2 標準版，Compatibility Renderer，基準畫布 1280×720 橫向。4.8 於 2026-12-10 才發布，首輪先用已有兩次維護更新的 4.7 系列。
+## 目錄
+|路徑|內容|
+|---|---|
+|`src/domain`|純 `RefCounted` 規則，不碰畫面與檔案。P0 只有可存檔的亂數來源|
+|`src/services`|內容讀取與驗證、裝置設定|
+|`src/ui`、`scenes`|畫面與導覽，不計算規則|
+|`data`|JSON 靜態內容|
+|`assets`|字型、圖示、主題|
+|`tests`|無畫面測試。`fixtures` 是刻意錯誤的資料與測試|
+|`tools`|安裝、驗證、建置與截圖腳本|
+## 約定
+* 未標型別的宣告會直接編譯失敗，由 `project.godot` 的 `untyped_declaration=2` 強制執行。
+* 規則需要隨機值時一律使用 `SeededRng`。種子與狀態以十進位字串存檔。
+* `ContentValidator` 拒絕未知欄位。新增資料欄位時，同時更新驗證器、測試與 `docs/03-Architecture.md`。
+* `.uid` 與 `.import` 檔需要提交。`.godot/` 不提交。
+## 可逆假設
+|假設|原因|
+|---|---|
+|套件名稱 `com.starproducer.game`|規格未指定，正式上架前可改，上架後不可改|
+|能力值範圍 0～1000|現有上限為 900，規格未寫總上限|
+|設定只有大字模式與全螢幕|P0 沒有聲音，不放無作用的音量選項|
+|只輸出 arm64-v8a|縮小測試包。需要 32 位元裝置時在 `export_presets.cfg` 開啟|
+## 素材來源
+|素材|來源與授權|
+|---|---|
+|`NotoSansTC-Regular.otf`|[Noto CJK Sans2.004](https://github.com/notofonts/noto-cjk/tree/Sans2.004)，SIL OFL 1.1，全文在 `assets/fonts/OFL.txt`，隨遊戲一併匯出|
+|圖示、標題背景|本專案原創，SVG 與程式繪製|
