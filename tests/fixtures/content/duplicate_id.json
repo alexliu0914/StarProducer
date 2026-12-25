@@ -1,0 +1,8 @@
+{
+ "version":1,"cash":60000,"rent":8000,"share_percent":40,
+ "artists":[
+ {"id":"mu","name":"甲","age":23,"sing":320,"act":180,"cap_sing":900,"cap_act":500},
+ {"id":"mu","name":"乙","age":26,"sing":180,"act":320,"cap_sing":500,"cap_act":900}],
+ "actions":[{"id":"rest","cost":0,"fatigue":-20}],
+ "auditions":[{"id":"demo","week":2,"rival":380,"gross":30000}]
+}
