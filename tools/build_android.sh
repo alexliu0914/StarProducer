@@ -28,13 +28,20 @@ export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$KEYSTORE"
 export GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey
 export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android
 
+# Godot 會自行挑選 build-tools 版本。只給它看固定版本，才能確定由哪一版簽章。
+PINNED_SDK="$TOOLCHAIN/android-sdk"
+rm -rf "$PINNED_SDK"
+mkdir -p "$PINNED_SDK/build-tools"
+ln -s "$BUILD_TOOLS" "$PINNED_SDK/build-tools/$ANDROID_BUILD_TOOLS"
+ln -s "$ANDROID_HOME/platform-tools" "$PINNED_SDK/platform-tools"
+
 # Godot 只從編輯器設定讀取 SDK 路徑。此檔位於 .toolchain/，不影響使用者的編輯器。
 cat >"$GODOT_DIR/editor_data/editor_settings-${GODOT_VERSION%.*}.tres" <<EOF
 [gd_resource type="EditorSettings" format=3]
 
 [resource]
 export/android/java_sdk_path = "$JAVA_HOME"
-export/android/android_sdk_path = "$ANDROID_HOME"
+export/android/android_sdk_path = "$PINNED_SDK"
 EOF
 
 import_project
