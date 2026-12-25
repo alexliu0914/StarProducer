@@ -2,6 +2,8 @@ name: Build Android
 
 on:
   workflow_dispatch:
+  push:
+    branches: [claude/project-thread-5etnha]
 
 permissions:
   contents: read
