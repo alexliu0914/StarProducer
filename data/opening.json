@@ -1,0 +1,16 @@
+{
+ "version":1,"cash":60000,"rent":8000,"share_percent":40,
+ "artists":[
+ {"id":"mu","name":"江沐禾","age":23,"sing":320,"act":180,"cap_sing":900,"cap_act":500},
+ {"id":"yuan","name":"許知遠","age":26,"sing":180,"act":320,"cap_sing":500,"cap_act":900}],
+ "actions":[
+ {"id":"rest","cost":0,"fatigue":-20},
+ {"id":"shift","cost":0,"gross":5000,"fatigue":12},
+ {"id":"vocal","cost":1500,"stat":"sing","gain":12,"fatigue":15},
+ {"id":"drama","cost":1500,"stat":"act","gain":12,"fatigue":15},
+ {"id":"rehearse","cost":0,"fatigue":10},
+ {"id":"joint","cost":0,"fatigue":10}],
+ "auditions":[
+ {"id":"demo","week":2,"rival":380,"gross":30000},
+ {"id":"festival","week":4,"rival":440,"gross":60000}]
+}
