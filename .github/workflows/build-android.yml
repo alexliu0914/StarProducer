@@ -1,0 +1,44 @@
+name: Build Android
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      # 快取路徑不含 .toolchain/debug.keystore，每次建置都會產生新的測試金鑰。
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .toolchain/godot-*
+          key: godot-android-${{ hashFiles('tools/versions.env', 'tools/common.sh', 'tools/install_godot.sh') }}
+      - name: 安裝 Godot 與 Android 匯出範本
+        run: tools/install_godot.sh android
+      - name: 安裝固定版本的 Android build-tools
+        run: |
+          source tools/versions.env
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          (yes || true) | "$sdkmanager" --install "build-tools;$ANDROID_BUILD_TOOLS" "platform-tools" >/dev/null
+      - name: 驗證專案
+        run: tools/verify.sh
+      - name: 建置 Debug APK
+        run: tools/build_android.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: StarProducer-android-debug-${{ github.sha }}
+          path: |
+            build/android/*.apk
+            build/android/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
