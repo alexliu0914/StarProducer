@@ -10,7 +10,6 @@ build/
 
 # 簽章與金鑰
 *.keystore
-*.keystore.new
 *.jks
 *.p12
 *.pem

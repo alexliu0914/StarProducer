@@ -1,6 +1,6 @@
 class_name LedgerEntry
 extends RefCounted
-## 一筆結算紀錄。建立後不再修改，週報只從這些紀錄彙總。
+## 一筆結算紀錄。正式帳本的紀錄寫入後不再修改，對外只提供 copy。
 
 enum Reason {
 	PLANNED,
@@ -31,3 +31,22 @@ var ability_before: int
 var ability_after: int
 var fatigue_before: int
 var fatigue_after: int
+
+
+func copy() -> LedgerEntry:
+	var other: LedgerEntry = LedgerEntry.new()
+	other.week = week
+	other.slot = slot
+	other.reason = reason
+	other.planned_id = planned_id
+	other.action_id = action_id
+	other.income = income
+	other.artist_income = artist_income
+	other.expense = expense
+	other.cash_after = cash_after
+	other.stat = stat
+	other.ability_before = ability_before
+	other.ability_after = ability_after
+	other.fatigue_before = fatigue_before
+	other.fatigue_after = fatigue_after
+	return other

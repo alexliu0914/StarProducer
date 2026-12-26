@@ -1,6 +1,7 @@
 class_name WeekReport
 extends RefCounted
 ## 從結算紀錄彙總的一週結果。預覽與正式週報使用同一格式。
+## 內容全是副本，修改週報不會影響帳本或其他週報。
 
 var week: int
 var entries: Array[LedgerEntry] = []
@@ -15,14 +16,13 @@ var interrupted: Array[LedgerEntry] = []
 
 
 ## 該週沒有紀錄時回傳 null。
-static func from_ledger(ledger: Array[LedgerEntry], report_week: int) -> WeekReport:
+static func from_ledger(ledger: Dictionary[int, Array], report_week: int) -> WeekReport:
+	if not ledger.has(report_week):
+		return null
 	var report: WeekReport = WeekReport.new()
 	report.week = report_week
-	for entry: LedgerEntry in ledger:
-		if entry.week == report_week:
-			report._add(entry)
-	if report.entries.is_empty():
-		return null
+	for entry: LedgerEntry in ledger[report_week]:
+		report._add(entry.copy())
 	var first: LedgerEntry = report.entries[0]
 	report.cash_start = first.cash_after - first.income + first.expense
 	report.cash_end = report.entries[-1].cash_after

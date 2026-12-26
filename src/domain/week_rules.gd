@@ -7,15 +7,18 @@ extends RefCounted
 static func settle(catalog: Catalog, before: GameState, plan: WeekPlan) -> GameState:
 	var state: GameState = before.copy()
 	state.plan = plan.copy()
+	var entries: Array[LedgerEntry] = []
 	for slot: int in WeekPlan.SLOT_COUNT:
-		_run_slot(catalog, state, slot, plan.action_at(slot))
-	_pay_rent(catalog, state)
+		entries.append(_run_slot(catalog, state, slot, plan.action_at(slot)))
+	entries.append(_pay_rent(catalog, state))
+	entries.make_read_only()
+	state.ledger[state.week] = entries
 	state.debt_weeks = state.debt_weeks + 1 if state.cash < 0 else 0
 	state.phase = GameState.Phase.REPORT
 	return state
 
 
-static func _run_slot(catalog: Catalog, state: GameState, slot: int, planned_id: String) -> void:
+static func _run_slot(catalog: Catalog, state: GameState, slot: int, planned_id: String) -> LedgerEntry:
 	var artist: ArtistState = state.artist
 	var planned: Catalog.Action = catalog.actions[planned_id]
 	var reason: LedgerEntry.Reason = _check_slot(catalog, state, planned)
@@ -47,7 +50,7 @@ static func _run_slot(catalog: Catalog, state: GameState, slot: int, planned_id:
 	entry.fatigue_before = artist.fatigue
 	entry.fatigue_after = clampi(artist.fatigue + action.fatigue, 0, 100)
 	artist.fatigue = entry.fatigue_after
-	state.ledger.append(entry)
+	return entry
 
 
 static func _check_slot(catalog: Catalog, state: GameState, planned: Catalog.Action) -> LedgerEntry.Reason:
@@ -61,7 +64,7 @@ static func _check_slot(catalog: Catalog, state: GameState, planned: Catalog.Act
 	return LedgerEntry.Reason.PLANNED
 
 
-static func _pay_rent(catalog: Catalog, state: GameState) -> void:
+static func _pay_rent(catalog: Catalog, state: GameState) -> LedgerEntry:
 	var entry: LedgerEntry = LedgerEntry.new()
 	entry.week = state.week
 	entry.reason = LedgerEntry.Reason.RENT
@@ -69,4 +72,4 @@ static func _pay_rent(catalog: Catalog, state: GameState) -> void:
 	entry.expense = catalog.rent
 	state.cash -= catalog.rent
 	entry.cash_after = state.cash
-	state.ledger.append(entry)
+	return entry

@@ -18,18 +18,9 @@ mkdir -p "$OUT"
 touch "$ROOT/build/.gdignore"
 
 # 測試金鑰只存在 .toolchain/，重複使用才能覆蓋安裝。不用於正式發布。
-# CI 以 ANDROID_DEBUG_KEYSTORE_BASE64 傳入固定金鑰，未設定時才自行產生。
 KEYSTORE="$TOOLCHAIN/debug.keystore"
-if [[ -n "${ANDROID_DEBUG_KEYSTORE_BASE64:-}" ]]; then
-	base64 --decode <<<"$ANDROID_DEBUG_KEYSTORE_BASE64" >"$KEYSTORE.new"
-	mv "$KEYSTORE.new" "$KEYSTORE"
-	echo "使用固定的測試金鑰"
-elif [[ ! -f "$KEYSTORE" ]]; then
-	"$JAVA_HOME/bin/keytool" -genkeypair -keystore "$KEYSTORE" -storetype PKCS12 \
-		-alias androiddebugkey -storepass android -keypass android \
-		-keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-	echo "已產生新的測試金鑰，這個 APK 無法覆蓋安裝其他金鑰簽出的版本"
-fi
+"$ROOT/tools/debug_keystore.sh" "$KEYSTORE"
+unset ANDROID_DEBUG_KEYSTORE_BASE64
 export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$KEYSTORE"
 export GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey
 export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android

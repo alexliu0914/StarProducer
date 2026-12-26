@@ -187,3 +187,79 @@ func test_zero_cash_is_not_debt() -> void:
 	_settle(session)
 	check_eq(session.state.cash, 0, "剛好付完租金")
 	check_eq(session.state.debt_weeks, 0, "0 元不算負債")
+
+
+func test_first_debt_in_final_week_is_a_normal_ending() -> void:
+	var session: GameSession = _session()
+	_advance_to(session, 4)
+	session.state.cash = 5000
+	_settle(session)
+	session.close_report()
+	check_eq(session.state.phase, GameState.Phase.FINISHED, "第 4 週後結束")
+	check_eq(session.state.cash, -3000, "期末現金")
+	check_eq(session.state.debt_weeks, 1, "保留負債狀態供警告顯示")
+	check(not session.is_bankrupt(), "首次負債不是破產")
+
+
+func test_debt_in_weeks_3_and_4_is_bankruptcy() -> void:
+	var session: GameSession = _session()
+	_advance_to(session, 3)
+	session.state.cash = 5000
+	_settle(session)
+	session.close_report()
+	check_eq(session.state.phase, GameState.Phase.PLANNING, "第 3 週負債後仍可經營")
+	_settle(session)
+	session.close_report()
+	check_eq(session.state.phase, GameState.Phase.FINISHED, "第 4 週後結束")
+	check(session.is_bankrupt(), "連續兩週負債為破產")
+
+
+func test_longer_games_keep_the_grace_week_after_week_4() -> void:
+	var catalog: Catalog = _catalog()
+	catalog.final_week = 8
+	var session: GameSession = _session("mu", catalog)
+	_advance_to(session, 4)
+	session.state.cash = 5000
+	_settle(session)
+	session.close_report()
+	check_eq(session.state.phase, GameState.Phase.PLANNING, "第 4 週首次負債仍進入救援期")
+	check_eq(session.state.week, 5, "前進到第 5 週")
+	_settle(session)
+	session.close_report()
+	check_eq(session.state.phase, GameState.Phase.FINISHED, "救援失敗即結束")
+	check(session.is_bankrupt(), "結束原因為破產")
+
+
+func test_every_kind_of_rest_uses_the_same_data_and_costs_nothing() -> void:
+	# [說明, 排定動作（空字串代表留白）, 疲勞, 現金, 預期原因]
+	var samples: Array[Array] = [
+		["主動休息", "rest", 50, 60000, LedgerEntry.Reason.PLANNED],
+		["空白行程", "", 50, 60000, LedgerEntry.Reason.PLANNED],
+		["疲勞過高", "vocal", 85, 60000, LedgerEntry.Reason.EXHAUSTED],
+		["資金不足", "vocal", 50, 1000, LedgerEntry.Reason.NO_CASH],
+		["疲勞下限", "vocal", 5, 1000, LedgerEntry.Reason.NO_CASH],
+	]
+	for recovery: int in [20, 7]:
+		for sample: Array in samples:
+			var label: String = "%s，恢復 %d" % [sample[0], recovery]
+			var catalog: Catalog = _catalog()
+			if recovery == 20:
+				check_eq(catalog.actions["rest"].fatigue, -20, "正式資料的休息效果")
+			catalog.actions["rest"].fatigue = -recovery
+			var session: GameSession = _session("mu", catalog)
+			session.state.artist.fatigue = sample[2]
+			session.state.cash = sample[3]
+			if sample[1]:
+				_plan(session, {0: sample[1]})
+			var entry: LedgerEntry = _settle(session).entries[0]
+			check_eq(entry.action_id, "rest", label)
+			check_eq(entry.reason, sample[4], label + "的原因")
+			check_eq(entry.fatigue_after, maxi(sample[2] - recovery, 0), label + "後疲勞")
+			check_eq([entry.expense, entry.cash_after], [0, sample[3]], label + "不扣款")
+
+
+## 以全休息推進到指定週次的排程階段。
+func _advance_to(session: GameSession, week: int) -> void:
+	while session.state.week < week:
+		_settle(session)
+		session.close_report()

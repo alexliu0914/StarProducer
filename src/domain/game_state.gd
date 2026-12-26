@@ -12,7 +12,8 @@ var debt_weeks: int = 0
 ## 簽約前為 null。
 var artist: ArtistState
 var plan: WeekPlan = WeekPlan.new(1)
-var ledger: Array[LedgerEntry] = []
+## 週次對應該週的 Array[LedgerEntry]。依週分頁，預覽與週報才不必走過整段歷史。
+var ledger: Dictionary[int, Array] = {}
 
 
 func copy() -> GameState:
@@ -23,6 +24,6 @@ func copy() -> GameState:
 	other.debt_weeks = debt_weeks
 	other.artist = artist.copy() if artist else null
 	other.plan = plan.copy()
-	# 紀錄建立後不再修改，因此共用內容、只複製清單。
+	# 每一頁寫入後即唯讀，因此共用內容、只複製索引。
 	other.ledger = ledger.duplicate()
 	return other
