@@ -1,36 +1,37 @@
 class_name ContractScreen
 extends GameScreen
-## 簽約確認。目前只展示畫面，不呼叫 GameSession.sign_artist，也不會觸發存檔。
+## 正式簽約。條件讀取正式資料，簽約由 GameSession 執行，成功後自動存檔並進入專屬劇情。
 
-var _artist: Catalog.Artist
+var artist_id: String
 
 
 func _setup() -> void:
-	var location: PrototypeStory.Location = context.story.locations[params["location"]]
-	var catalog: Catalog = context.content.catalog
-	_artist = catalog.artists[location.artist_id]
-	(%Background as ArtView).asset_id = location.background
-	(%Character as CharacterView).show_character(_artist.id, "determined")
+	artist_id = params["artist"]
+	var session: GameSession = context.service.session
+	var catalog: Catalog = session.catalog
+	(%Background as ArtView).asset_id = context.world.location_of(artist_id).background
+	(%Character as CharacterView).show_character(artist_id, "determined")
 	setup_top_bar(%TopBar)
-	%PartyLabel.text = "立約人　%s" % _artist.name
+	%PartyLabel.text = "立約人　%s" % catalog.artists[artist_id].name
 	%CompanyShare.text = "%d%%" % catalog.share_percent
 	%ArtistShare.text = "%d%%" % (100 - catalog.share_percent)
-	%TermsLabel.text = "課程費與每週租金由公司負擔。"
+	%TermsLabel.text = "課程費用與每週 %s 元租金由公司付。\n首月只能簽下一位新人。" % UiTokens.money(catalog.rent)
 	%ThinkButton.pressed.connect(go_back)
 	%SignButton.icon = context.art.texture("icon_sign")
 	%SignButton.pressed.connect(_ask)
+	%SignButton.disabled = not session.can_sign(artist_id)
 	%ThinkButton.grab_focus(true)
 
 
 func _ask() -> void:
-	var others: Array[String] = []
-	for artist: Catalog.Artist in context.content.catalog.artists.values():
-		if artist != _artist:
-			others.append(artist.name)
-	modal.confirm("和%s簽約？" % _artist.name,
-		"簽約後不能更換人選。\n%s會加入對手「%s」。" % ["、".join(others), context.story.rival], "確認簽約", _finish, "再想一下")
+	var session: GameSession = context.service.session
+	modal.confirm("和%s簽約？" % session.catalog.artists[artist_id].name,
+		"簽約後不能更換人選。\n%s會加入對手「%s」。" % [session.catalog.artists[session.other_artist(artist_id)].name, context.world.rival],
+		"確認簽約", _sign, "再想一下")
 
 
-func _finish() -> void:
-	modal.confirm("畫面原型到這裡", "正式簽約會在之後的版本接上。這次沒有改變遊戲進度，也沒有寫入存檔。",
-		"回到工作室", restart_at.bind(Routes.OFFICE), "留在這裡")
+## 規則層只接受一次簽約，因此連按也不會重複執行。
+func _sign() -> void:
+	if context.service.session.sign_artist(artist_id) == GameSession.Outcome.OK:
+		%SignButton.disabled = true
+		restart_at(Routes.DIALOGUE, {"artist": artist_id, "action": Story.SIGNED})

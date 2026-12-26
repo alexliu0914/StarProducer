@@ -31,7 +31,7 @@ func catalog(starting_cash: int = 60000, final_week: int = 4) -> Catalog:
 
 func new_session(content: Catalog = catalog(), artist_id: String = "mu") -> GameSession:
 	var session: GameSession = GameSession.new_game(content, 42)
-	session.sign_artist(artist_id)
+	Scout.sign(session, artist_id)
 	return session
 
 
@@ -60,6 +60,17 @@ func session_at(week: int, content: Catalog = catalog(), artist_id: String = "mu
 func sample_sessions() -> Dictionary[String, GameSession]:
 	var samples: Dictionary[String, GameSession] = {}
 	samples["未簽約"] = GameSession.new_game(catalog(), 42)
+	var story: Story = ContentLoader.load_all().story
+	samples["只遇見一位"] = GameSession.new_game(catalog(), 42)
+	Scout.play(story, samples["只遇見一位"], "yuan", Story.MEET)
+	samples["兩位都試演過"] = GameSession.new_game(catalog(), 42)
+	Scout.audition(story, samples["兩位都試演過"], "mu")
+	Scout.audition(story, samples["兩位都試演過"], "yuan")
+	Scout.play(story, samples["兩位都試演過"], "mu", Story.INVITE, ["later"])
+	samples["完整劇情後簽約"] = GameSession.new_game(catalog(), 42)
+	Scout.audition(story, samples["完整劇情後簽約"], "yuan")
+	samples["完整劇情後簽約"].sign_artist("yuan")
+	Scout.play(story, samples["完整劇情後簽約"], "yuan", Story.SIGNED)
 	samples["歌手排程中"] = session_at(3)
 	fill_week(samples["歌手排程中"])
 	samples["演員排程中"] = session_at(2, catalog(), "yuan")

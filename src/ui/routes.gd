@@ -10,6 +10,7 @@ const LOCATION: StringName = &"location"
 const DIALOGUE: StringName = &"dialogue"
 const PROFILE: StringName = &"profile"
 const CONTRACT: StringName = &"contract"
+const CANDIDATES: StringName = &"candidates"
 const SAVES: StringName = &"saves"
 
 const SCENES: Dictionary[StringName, String] = {
@@ -21,5 +22,6 @@ const SCENES: Dictionary[StringName, String] = {
 	DIALOGUE: "res://scenes/screens/dialogue.tscn",
 	PROFILE: "res://scenes/screens/profile.tscn",
 	CONTRACT: "res://scenes/screens/contract.tscn",
+	CANDIDATES: "res://scenes/screens/candidates.tscn",
 	SAVES: "res://scenes/screens/saves.tscn",
 }

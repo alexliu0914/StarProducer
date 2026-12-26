@@ -254,33 +254,27 @@ func test_backgrounds_cover_every_screen_without_stretching() -> void:
 			check(rect.grow(0.01).encloses(Rect2(Vector2.ZERO, view)), "%s 填滿畫面" % view)
 
 
-func test_story_only_refers_to_existing_content() -> void:
+func test_world_and_story_only_refer_to_existing_content() -> void:
 	var library: ArtLibrary = ArtLibrary.new()
-	var catalog: Catalog = ContentLoader.load_catalog().catalog
-	var story: PrototypeStory = PrototypeStory.load_story()
-	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PrototypeStory.PATH))
-	check_eq(data["prototype"], true, "資料標明為原型")
-	check(library.assets.has(story.prologue_background), "開場背景")
-	check_eq(story.locations.size(), catalog.artists.size(), "每位新人各有一個地點")
-	for location: PrototypeStory.Location in story.locations.values():
+	var content: ContentLoader = ContentLoader.load_all()
+	var world: World = World.load_world()
+	check(library.assets.has(world.prologue_background), "開場背景")
+	check_eq(world.locations.size(), content.catalog.artists.size(), "每位新人各有一個地點")
+	for location: World.Location in world.locations.values():
 		check(library.assets.has(location.background) and library.assets.has(location.icon), "%s 的素材" % location.id)
-		check(catalog.artists.has(location.artist_id), "%s 的藝人" % location.id)
-		check(story.profiles.has(location.artist_id), "%s 的人物資料" % location.id)
+		check(content.catalog.artists.has(location.artist_id), "%s 的藝人" % location.id)
+		check(world.profiles.has(location.artist_id), "%s 的人物資料" % location.id)
+		check(world.location_of(location.artist_id) == location, "%s 可由藝人找回地點" % location.id)
 		check(library.assets.has(ArtLibrary.portrait_id(location.artist_id)), "%s 的頭像" % location.id)
-		for step: Dictionary in location.dialogue:
-			var lines: Array = [step]
-			if step.has("choices"):
-				lines = []
-				for choice: Dictionary in step["choices"]:
-					lines.append_array(choice["lines"])
-			for line: Dictionary in lines:
-				check(library.assets.has(ArtLibrary.face_id(location.artist_id, "default", line["expression"])), "%s 的表情 %s" % [location.id, line["expression"]])
+	for scene: Story.Scene in content.story.scenes.values():
+		for step: Story.Step in scene.steps:
+			check(library.assets.has(ArtLibrary.face_id(scene.artist, "default", step.expression)), "%s 的表情 %s" % [step.id, step.expression])
 
 
 ## 內文以外的字重也必須涵蓋遊戲用字，否則標題會出現方框。
 func test_every_font_covers_the_game_text() -> void:
 	var text: String = ""
-	for path: String in ["res://data/opening.json", "res://data/prototype_story.json"] + _scripts("res://src/ui") + _scenes("res://scenes"):
+	for path: String in ["res://data/opening.json", "res://data/story.json", "res://data/world.json"] + _scripts("res://src/ui") + _scenes("res://scenes"):
 		text += FileAccess.get_file_as_string(path)
 	for font_path: String in [ThemeBuilder.BOLD, ThemeBuilder.DISPLAY]:
 		var font: Font = load(font_path)

@@ -1,6 +1,6 @@
 class_name PortraitView
 extends Control
-## 圓形頭像。頭像交付前，由全身立繪裁出臉部。兩者都沒有時畫成單色圓形。
+## 圓形頭像。頭像交付前，由全身立繪裁出臉部。兩者都沒有，或還不知道是誰時，畫成問號。
 
 const STEPS: int = 48
 ## 由全身立繪裁切時，臉部高度占頭像高度的比例，以及臉部中心在頭像中的高度。
@@ -47,4 +47,9 @@ func _draw() -> void:
 			points.append(center + direction * radius)
 			uvs.append(_region.get_center() + direction * 0.5 * _region.size)
 		draw_colored_polygon(points, Color.WHITE, uvs, _texture)
+	else:
+		var font: Font = get_theme_font("font", "SignLabel")
+		var font_size: int = int(radius)
+		var width: float = font.get_string_size("？", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		draw_string(font, center + Vector2(-width * 0.5, font_size * 0.36), "？", HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, UiTokens.INK)
 	draw_arc(center, radius - 1.5, 0, TAU, STEPS, UiTokens.INK, 3.0, true)

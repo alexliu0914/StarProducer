@@ -1,9 +1,11 @@
 class_name StatMeter
 extends VBoxContainer
-## 能力值。以音量表的斜格呈現，格數代表大小，右側是實際數值。
+## 能力值。以音量表的斜格呈現，格數代表大小，右側是實際數值。還沒揭露時為問號與空格。
 
 const MAXIMUM: int = 1000
 const CELLS: int = 14
+const HIDDEN_TEXT: String = "？"
+const ABILITY_NAMES: Dictionary[String, String] = {"sing": "歌藝", "act": "演技"}
 
 var value: int = 0
 var accent: Color = UiTokens.AMBER
@@ -30,8 +32,8 @@ func _init() -> void:
 
 func setup(label: String, amount: int, color: Color) -> void:
 	_name.text = label
-	_number.text = str(amount)
-	value = amount
+	_number.text = HIDDEN_TEXT if amount == GameSession.UNKNOWN else str(amount)
+	value = maxi(amount, 0)
 	accent = color
 	_cells.queue_redraw()
 

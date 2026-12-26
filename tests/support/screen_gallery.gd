@@ -9,31 +9,56 @@ const NAMES: Dictionary[String, String] = {
 	"01-title": "標題畫面",
 	"01b-new-game-warning": "新遊戲提醒",
 	"02-prologue": "開場劇情",
-	"03-office": "經紀公司主畫面",
+	"03-office": "工作室：尚未簽約",
 	"03b-settings": "設定",
 	"04-city-map": "城市探索地圖",
-	"05-riverside": "河岸廣場",
-	"06-theatre": "小劇場",
+	"05-riverside": "河岸廣場：剛遇見",
+	"05b-riverside-observed": "河岸廣場：觀察並交談後",
+	"05c-riverside-ready": "河岸廣場：試演後",
+	"06-theatre": "小劇場：剛遇見",
+	"06b-theatre-talked": "小劇場：交談後",
 	"07-dialogue-mu": "人物對話：江沐禾",
 	"07b-dialogue-yuan": "人物對話：許知遠",
-	"07c-dialogue-choices": "人物對話（選項）",
-	"08-profile-mu": "人物資料：江沐禾",
-	"08b-profile-yuan": "人物資料：許知遠",
-	"09-contract-mu": "簽約確認：江沐禾",
-	"09b-contract-yuan": "簽約確認：許知遠",
-	"09c-contract-confirm": "簽約確認視窗",
-	"10-saves": "存檔與讀檔",
-	"10b-load-problems": "讀檔（各種狀態）",
-	"10c-recover-backup": "從備份恢復",
-	"10d-recover-interrupted": "中斷存檔恢復",
+	"07c-dialogue-choices": "對話選項",
+	"07d-meet-mu": "初次相遇：江沐禾",
+	"07e-meet-yuan": "初次相遇：許知遠",
+	"08-profile-mu-unknown": "人物資料：剛遇見",
+	"08b-profile-mu-talked": "人物資料：交談後",
+	"08c-profile-mu-auditioned": "人物資料：試演後",
+	"08d-profile-yuan-auditioned": "人物資料：許知遠試演後",
+	"08e-candidates-partial": "新人筆記：比較中",
+	"08f-candidates-ready": "新人筆記：兩位都試演過",
+	"09-audition-mu": "試演：江沐禾",
+	"09b-audition-mu-reveal": "試演揭露：歌藝",
+	"09c-audition-yuan-reveal": "試演揭露：演技",
+	"09d-review-yuan": "試演後評價",
+	"10-invite-mu": "簽約邀請",
+	"11-contract-mu": "正式簽約：江沐禾",
+	"11b-contract-yuan": "正式簽約：許知遠",
+	"11c-contract-confirm": "簽約確認視窗",
+	"12-signed-mu": "簽約成功：江沐禾",
+	"12b-signed-yuan": "簽約成功：許知遠",
+	"12c-autosave-failed": "自動存檔失敗",
+	"13-office-mu": "簽約後的工作室：江沐禾",
+	"13b-office-yuan": "簽約後的工作室：許知遠",
+	"13c-profile-signed": "已簽約的人物資料",
+	"13d-empty-riverside": "簽約後的河岸廣場",
+	"13e-rival-place": "對手所在的小劇場",
+	"13f-rival-dialogue": "與對手對話",
+	"13g-rival-first-meeting": "初次見面就是對手",
+	"14-saves": "存檔與讀檔",
+	"14b-load-problems": "讀檔（各種狀態）",
+	"14c-recover-backup": "從備份恢復",
+	"14d-recover-interrupted": "中斷存檔恢復",
 }
 
 var shell: AppShell
-var store: SaveStore = SaveStore.new(DIRECTORY)
+var store: SaveStore
 
 
-static func create(parent: Node, library: ArtLibrary = ArtLibrary.new()) -> ScreenGallery:
+static func create(parent: Node, library: ArtLibrary = ArtLibrary.new(), files: SaveFiles = null) -> ScreenGallery:
 	var gallery: ScreenGallery = ScreenGallery.new()
+	gallery.store = SaveStore.new(DIRECTORY, files if files else SaveFiles.new())
 	gallery.clean()
 	gallery._write_sample_saves()
 	gallery.shell = (load("res://scenes/app.tscn") as PackedScene).instantiate()
@@ -43,11 +68,10 @@ static func create(parent: Node, library: ArtLibrary = ArtLibrary.new()) -> Scre
 	return gallery
 
 
-## 開啟指定畫面並停在可檢查的狀態。
+## 開啟指定畫面並停在可檢查的狀態。每次都是新的遊戲，探索進度由正式劇情推進。
 func show(screen_name: String) -> void:
-	var riverside: Dictionary = {"location": "riverside"}
-	var theatre: Dictionary = {"location": "theatre"}
-	shell.context.service.start_new_game(42)
+	var service: GameService = shell.context.service
+	service.start_new_game(42)
 	match screen_name:
 		"01-title":
 			shell.open(Routes.TITLE, {}, true)
@@ -66,41 +90,155 @@ func show(screen_name: String) -> void:
 			shell.screen.modal.show_settings()
 		"04-city-map":
 			shell.open(Routes.CITY_MAP)
-			shell.screen.select(shell.context.story.locations["riverside"])
+			shell.screen.select(shell.context.world.locations["riverside"])
 		"05-riverside":
-			shell.open(Routes.LOCATION, riverside)
-			shell.screen.get_node("%ObserveButton").pressed.emit()
+			play("mu", [Story.MEET])
+			shell.open(Routes.LOCATION, {"location": "riverside"})
+		"05b-riverside-observed":
+			play("mu", [Story.MEET, Story.OBSERVE, Story.TALK])
+			shell.open(Routes.LOCATION, {"location": "riverside"})
+		"05c-riverside-ready":
+			play("mu")
+			shell.open(Routes.LOCATION, {"location": "riverside"})
 		"06-theatre":
-			shell.context.prototype.talked["theatre"] = true
-			shell.open(Routes.LOCATION, theatre)
+			play("yuan", [Story.MEET])
+			shell.open(Routes.LOCATION, {"location": "theatre"})
+		"06b-theatre-talked":
+			play("yuan", [Story.MEET, Story.TALK])
+			shell.open(Routes.LOCATION, {"location": "theatre"})
 		"07-dialogue-mu":
-			_open_dialogue(riverside, 3)
+			play("mu", [Story.MEET])
+			_read_until("mu", Story.TALK, "mu_talk_notice")
 		"07b-dialogue-yuan":
-			_open_dialogue(theatre, 1)
+			play("yuan", [Story.MEET])
+			_read_until("yuan", Story.TALK, "yuan_dream_mother")
 		"07c-dialogue-choices":
-			_open_dialogue(theatre, 2)
-		"08-profile-mu":
-			shell.open(Routes.PROFILE, riverside)
-		"08b-profile-yuan":
-			shell.open(Routes.PROFILE, theatre)
-		"09-contract-mu":
-			shell.open(Routes.CONTRACT, riverside)
-		"09b-contract-yuan":
-			shell.open(Routes.CONTRACT, theatre)
-		"09c-contract-confirm":
-			shell.open(Routes.CONTRACT, theatre)
+			play("yuan", [Story.MEET])
+			_read_until("yuan", Story.TALK, "yuan_dream_ask")
+		"07d-meet-mu":
+			_read_until("mu", Story.MEET, "mu_meet_crowd")
+		"07e-meet-yuan":
+			_read_until("yuan", Story.MEET, "yuan_meet_audience")
+		"08-profile-mu-unknown":
+			play("mu", [Story.MEET])
+			shell.open(Routes.PROFILE, {"artist": "mu"})
+		"08b-profile-mu-talked":
+			play("mu", [Story.MEET, Story.OBSERVE, Story.TALK])
+			shell.open(Routes.PROFILE, {"artist": "mu"})
+		"08c-profile-mu-auditioned":
+			play("mu")
+			shell.open(Routes.PROFILE, {"artist": "mu"})
+		"08d-profile-yuan-auditioned":
+			play("yuan")
+			shell.open(Routes.PROFILE, {"artist": "yuan"})
+		"08e-candidates-partial":
+			play("mu", [Story.MEET, Story.OBSERVE])
+			shell.open(Routes.CANDIDATES)
+		"08f-candidates-ready":
+			play("mu")
+			play("yuan")
+			shell.open(Routes.CANDIDATES)
+		"09-audition-mu":
+			play("mu", [Story.MEET, Story.TALK])
+			_read_until("mu", Story.AUDITION, "mu_audition_original", ["original"])
+		"09b-audition-mu-reveal":
+			play("mu", [Story.MEET, Story.TALK])
+			_read_until("mu", Story.AUDITION, "mu_audition_result", ["original"])
+		"09c-audition-yuan-reveal":
+			play("yuan", [Story.MEET, Story.TALK])
+			_read_until("yuan", Story.AUDITION, "yuan_audition_result", ["improv"])
+		"09d-review-yuan":
+			play("yuan", [Story.MEET, Story.TALK])
+			_read_until("yuan", Story.AUDITION, "yuan_review_improv", ["improv"])
+		"10-invite-mu":
+			play("mu")
+			_read_until("mu", Story.INVITE, "mu_invite_ask")
+		"11-contract-mu":
+			play("mu")
+			shell.open(Routes.CONTRACT, {"artist": "mu"})
+		"11b-contract-yuan":
+			play("yuan")
+			shell.open(Routes.CONTRACT, {"artist": "yuan"})
+		"11c-contract-confirm":
+			play("yuan")
+			shell.open(Routes.CONTRACT, {"artist": "yuan"})
 			shell.screen.get_node("%SignButton").pressed.emit()
-		"10-saves":
+		"12-signed-mu":
+			sign_with("mu")
+			_read_until("mu", Story.SIGNED, "mu_signed_hello")
+		"12b-signed-yuan":
+			sign_with("yuan")
+			_read_until("yuan", Story.SIGNED, "yuan_signed_rival")
+		"12c-autosave-failed":
+			sign_with("mu")
+			_read_until("mu", Story.SIGNED, "mu_signed_name")
+			shell._save_problem = SaveResult.new(SaveResult.Status.IO_ERROR)
+			shell._report_save_problem()
+		"13-office-mu":
+			sign_with("mu")
+			shell.open(Routes.OFFICE, {}, true)
+		"13b-office-yuan":
+			sign_with("yuan")
+			shell.open(Routes.OFFICE, {}, true)
+		"13c-profile-signed":
+			sign_with("mu")
+			shell.open(Routes.PROFILE, {"artist": "mu"})
+		"13d-empty-riverside":
+			sign_with("mu")
+			shell.open(Routes.LOCATION, {"location": "riverside"})
+		"13e-rival-place":
+			sign_with("mu")
+			shell.open(Routes.LOCATION, {"location": "theatre"})
+		"13f-rival-dialogue":
+			play("yuan", [Story.MEET])
+			sign_with("mu")
+			_read_until("yuan", Story.TALK, "yuan_rival_company")
+		"13g-rival-first-meeting":
+			sign_with("yuan")
+			_read_until("mu", Story.TALK, "mu_rival_first_name")
+		"14-saves":
 			shell.open(Routes.SAVES, {"saving": true})
-		"10b-load-problems":
+		"14b-load-problems":
 			shell.open(Routes.SAVES)
 			_show_problem_tickets()
-		"10c-recover-backup":
+		"14c-recover-backup":
 			arrange_backup_recovery(SaveStore.Slot.MANUAL_3)
 			_ask_to_load(SaveStore.Slot.MANUAL_3)
-		"10d-recover-interrupted":
+		"14d-recover-interrupted":
 			arrange_interrupted_save(SaveStore.Slot.MANUAL_3)
 			_ask_to_load(SaveStore.Slot.MANUAL_3)
+
+
+## 以正式劇情推進目前遊戲，預設走到試演結束。
+func play(artist_id: String, actions: Array = [Story.MEET, Story.OBSERVE, Story.TALK, Story.AUDITION]) -> void:
+	for action: String in actions:
+		Scout.play(shell.context.content.story, shell.context.service.session, artist_id, action)
+
+
+## 簽約但不寫入自動存檔，避免改動準備好的存檔槽。
+func sign_with(artist_id: String) -> void:
+	play(artist_id)
+	sign_quietly(artist_id)
+
+
+func sign_quietly(artist_id: String) -> void:
+	var service: GameService = shell.context.service
+	service.session.progressed.disconnect(service.autosave)
+	service.session.sign_artist(artist_id)
+	service.session.progressed.connect(service.autosave)
+
+
+## 開啟對話並前進到指定節點，每句都完整顯示。
+func _read_until(artist_id: String, action: String, step_id: String, picks: Array = []) -> void:
+	shell.open(Routes.DIALOGUE, {"artist": artist_id, "action": action})
+	var screen: DialogueScreen = shell.screen
+	while screen._player.step.id != step_id:
+		if screen._player.is_waiting_for_choice():
+			screen._choose(picks.pop_front() if not picks.is_empty() else screen._player.step.options[0].id)
+		else:
+			screen.advance()
+	if screen._typing.is_running():
+		screen.advance()
 
 
 func close() -> void:
@@ -114,13 +252,6 @@ func clean() -> void:
 	DirAccess.remove_absolute(DIRECTORY)
 	if FileAccess.file_exists(SETTINGS_PATH):
 		DirAccess.remove_absolute(SETTINGS_PATH)
-
-
-## 每次點擊後立刻顯示完整句子。
-func _open_dialogue(params: Dictionary, clicks: int) -> void:
-	shell.open(Routes.DIALOGUE, params)
-	for click: int in clicks:
-		shell.screen.advance()
 
 
 ## 正式檔損壞，備份停在第 2 週。
@@ -179,7 +310,7 @@ func _write_sample_saves() -> void:
 	var catalog: Catalog = ContentLoader.load_catalog().catalog
 	for sample: Array in [[SaveStore.Slot.AUTO, "mu", 2], [SaveStore.Slot.MANUAL_1, "yuan", 3]]:
 		var session: GameSession = GameSession.new_game(catalog, 42)
-		session.sign_artist(sample[1])
+		Scout.sign(session, sample[1])
 		while session.state.week < sample[2]:
 			for slot: int in [0, 3, 6, 9, 12, 15]:
 				session.set_slot(slot, "shift")

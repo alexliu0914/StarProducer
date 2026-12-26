@@ -16,7 +16,7 @@
 var service: GameService = GameService.new(ContentLoader.load_catalog().catalog)
 service.autosaved.connect(_on_autosaved)          # 失敗時提醒玩家
 service.start_new_game(seed)
-service.session.sign_artist("mu")                 # 會自動存檔
+service.session.sign_artist("mu")                 # 完成試演後才會成功，並自動存檔
 service.save_game(SaveStore.Slot.MANUAL_1)
 var result: LoadResult = service.load_game(SaveStore.Slot.AUTO)
 ```
@@ -70,7 +70,11 @@ var result: LoadResult = service.load_game(SaveStore.Slot.AUTO)
 ## 自動存檔
 簽約、每週結算、關閉週報（進入下一週或結束）成功後各存一次。排程、預覽、看週報與讀檔都不會觸發。
 
-自動槽只有一個。開始新遊戲並簽約後，前一局的自動存檔會變成備份，再推進一次就會消失。日後的新遊戲畫面應提醒玩家。
+探索中不會自動存檔，因為唯一的自動槽可能還放著上一局。玩家可在工作室手動存檔，離開前也會提醒。
+
+自動槽只有一個。開始新遊戲並簽約後，前一局的自動存檔會變成備份，再推進一次就會消失。標題畫面在開始新遊戲前會提醒玩家。
+
+自動存檔失敗時，`AppShell` 說明原因並提供重試。遊戲照常進行，也能到工作室手動存檔。
 ## 驗證
 |項目|方式|
 |---|---|
@@ -78,6 +82,7 @@ var result: LoadResult = service.load_game(SaveStore.Slot.AUTO)
 |程序被強制終止|`tools/test_save_kill.sh`，僅 Linux|
 |Windows 檔案行為|CI 的 `windows` 工作執行同一組測試|
 |長期存檔|`tools/bench_saves.gd`|
+|舊版升級|`tests/test_save_migration.gd`，五種階段的第 1 版樣本|
 ## 已知限制
 * **斷電不保證**：Godot 沒有提供強制寫入儲存裝置的函式。突然斷電時，最近一次存檔可能遺失或損壞，此時會改用備份。
 * **存檔會佔用主執行緒**：時間隨帳本長度增加，數據見 [PROGRESS](../PROGRESS.md)。一年內約數十毫秒，多年存檔在手機上可能明顯停頓。

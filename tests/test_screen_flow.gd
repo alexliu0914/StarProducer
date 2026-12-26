@@ -1,5 +1,5 @@
 extends TestCase
-## 由標題操作到簽約確認、返回鍵、換場，以及原型不影響正式狀態與存檔。
+## 畫面導覽：返回鍵、換場、焦點與資源釋放。探索與簽約的流程在 test_scouting_flow.gd。
 
 var _gallery: ScreenGallery
 var _viewport: SubViewport
@@ -34,78 +34,12 @@ func _saved_files() -> Dictionary:
 	return files
 
 
-func test_plays_from_title_to_contract_for_both_artists() -> void:
-	for sample: Array in [["riverside", "江沐禾"], ["theatre", "許知遠"]]:
-		var shell: AppShell = await _open()
-		var files: Dictionary = _saved_files()
-		_press(shell, "StartButton")
-		_press(shell, "NoticeConfirmButton")
-		check_eq(shell.current_route(), Routes.PROLOGUE, "開場")
-		for page: int in shell.context.story.prologue_pages.size():
-			_press(shell, "AdvanceButton")
-		check_eq(shell.current_route(), Routes.OFFICE, "主畫面")
-		var session: GameSession = shell.context.service.session
-		check_eq([session.state.week, session.state.cash], [1, 60000], "初始資金來自正式資料")
-
-		_press(shell, "ExploreButton")
-		check(shell.screen.get_node("%TravelButton").disabled, "還沒選地點不可前往")
-		shell.screen.get_node("%%Pins/Pin_%s" % sample[0]).pressed.emit()
-		_press(shell, "TravelButton")
-		check_eq(shell.current_route(), Routes.LOCATION, "地點")
-		check(shell.screen.get_node("%ProfileButton").disabled, "交談前看不到人物資料")
-		_press(shell, "ObserveButton")
-		check_eq(shell.screen.get_node("%NarrationLabel").text, shell.context.story.locations[sample[0]].observation, "觀察內容")
-		_press(shell, "TalkButton")
-		check_eq(shell.screen.get_node("%NameLabel").text, sample[1], "對話人物")
-		_finish_dialogue(shell)
-		check_eq(shell.current_route(), Routes.PROFILE, "人物資料")
-		check_eq(shell.screen.get_node("%NameLabel").text, sample[1], "人物資料姓名")
-		_press(shell, "SignButton")
-		check_eq(shell.current_route(), Routes.CONTRACT, "簽約確認")
-		check_eq([shell.screen.get_node("%CompanyShare").text, shell.screen.get_node("%ArtistShare").text], ["40%", "60%"], "分帳來自正式資料")
-		_press(shell, "SignButton")
-		_press(shell, "NoticeConfirmButton")
-		check(shell.screen.get_node("%NoticeBody").text.contains("沒有寫入存檔"), "說明原型到此為止")
-
-		check(shell.context.service.session == session, "沒有更換遊戲")
-		check_eq(session.state.phase, GameState.Phase.SCOUTING, "沒有真的簽約")
-		check(session.state.artist == null, "沒有藝人")
-		check_eq(_saved_files(), files, "沒有新增或改動任何存檔")
-		_press(shell, "NoticeConfirmButton")
-		check_eq(shell.current_route(), Routes.OFFICE, "回到工作室")
-		tear_down()
-		await tree.process_frame
-
-
-## 每次選第一個選項，直到離開對話。
-func _finish_dialogue(shell: AppShell) -> void:
-	for step: int in 40:
-		if shell.current_route() != Routes.DIALOGUE:
-			return
-		var choices: Control = shell.screen.get_node("%Choices")
-		if choices.visible:
-			(choices.get_child(0) as Button).pressed.emit()
-		else:
-			_press(shell, "AdvanceButton")
-	check(false, "對話沒有結束")
-
-
-func test_skipping_dialogue_keeps_the_final_choice() -> void:
-	var shell: AppShell = await _open()
-	_gallery.show("05-riverside")
-	_press(shell, "TalkButton")
-	_press(shell, "SkipButton")
-	check(shell.screen.get_node("%Choices").visible, "仍可選擇下一步")
-	shell.screen.get_node("%Choices").get_child(1).pressed.emit()
-	check_eq(shell.current_route(), Routes.LOCATION, "回到地點")
-	check(not shell.screen.get_node("%ProfileButton").disabled, "聊過後可看人物資料")
-
-
 func test_android_back_closes_windows_first_then_steps_back() -> void:
 	var shell: AppShell = await _open()
 	_gallery.show("03-office")
 	_press(shell, "ExploreButton")
-	shell.screen.select(shell.context.story.locations["theatre"])
+	shell.screen.select(shell.context.world.locations["theatre"])
+	_gallery.play("yuan", [Story.MEET])
 	_press(shell, "TravelButton")
 	shell.screen.modal.show_settings()
 	var expected: Array[StringName] = [Routes.LOCATION, Routes.CITY_MAP, Routes.OFFICE, Routes.OFFICE]
@@ -123,7 +57,17 @@ func test_back_is_ignored_while_changing_screens() -> void:
 	var shell: AppShell = await _open()
 	_gallery.show("03-office")
 	_press(shell, "ExploreButton")
+	shell.curtain.instant = true
+	shell.screen.go_back()
 	shell.curtain.instant = false
+	# 正要離開工作室時按返回，不可開啟「回到標題」的確認視窗。
+	_press(shell, "ExploreButton")
+	var leaving: GameScreen = shell.screen
+	shell.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await tree.process_frame
+	check(is_instance_valid(leaving) and not leaving.modal.is_open(), "離開中的畫面不處理返回鍵")
+	await tree.create_timer(Curtain.DURATION * 2 + 0.3).timeout
+	check_eq(shell.current_route(), Routes.CITY_MAP, "照常前往地圖")
 	shell.screen.go_back()
 	shell.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	shell.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
@@ -226,7 +170,7 @@ func test_only_the_current_screen_keeps_its_large_art() -> void:
 		"04-city-map": ["bg_city_map"],
 		"05-riverside": ["bg_riverside", library.figure("mu", "default", "neutral")],
 		"06-theatre": ["bg_theatre", library.figure("yuan", "default", "neutral")],
-		"08-profile-mu": ["bg_riverside", library.figure("mu", "default", "smile")],
+		"08c-profile-mu-auditioned": ["bg_riverside", library.figure("mu", "default", "smile")],
 	}
 	for screen_name: String in expected:
 		_gallery.show(screen_name)
@@ -239,19 +183,3 @@ func test_only_the_current_screen_keeps_its_large_art() -> void:
 		check_eq(loaded, expected[screen_name], "%s 載入的大型圖片" % screen_name)
 
 
-func test_signed_game_cannot_sign_again() -> void:
-	var shell: AppShell = await _open()
-	check(shell.context.service.load_game(SaveStore.Slot.AUTO).session != null, "讀取已簽約的遊戲")
-	shell.open(Routes.PROFILE, {"location": "riverside"}, true)
-	check(shell.screen.get_node("%SignButton").disabled, "已簽約的藝人")
-	check_eq(shell.screen.get_node("%SignButton").text, "已經簽約", "已簽約的藝人")
-	shell.open(Routes.PROFILE, {"location": "theatre"}, true)
-	check_eq(shell.screen.get_node("%SignButton").text, "名額已滿", "另一位新人")
-
-
-func test_restarting_clears_prototype_progress() -> void:
-	var shell: AppShell = await _open()
-	shell.context.prototype.talked["riverside"] = true
-	_press(shell, "StartButton")
-	_press(shell, "NoticeConfirmButton")
-	check(shell.context.prototype.talked.is_empty(), "新遊戲重新開始探索")

@@ -1,0 +1,41 @@
+class_name CandidateState
+extends RefCounted
+## 玩家對一位新人的了解。可簽約、已簽約與已入敵方由 GameSession 推導，不在此重複記錄。
+
+enum Mark { MET, OBSERVED, TALKED, AUDITIONED }
+
+## 存檔與劇情資料使用的固定代號。
+const MARK_IDS: Dictionary[Mark, String] = {
+	Mark.MET: "met",
+	Mark.OBSERVED: "observed",
+	Mark.TALKED: "talked",
+	Mark.AUDITIONED: "auditioned",
+}
+## 必須先達成的標記。觀察與交談沒有先後。
+const REQUIRES: Dictionary[Mark, Mark] = {
+	Mark.OBSERVED: Mark.MET,
+	Mark.TALKED: Mark.MET,
+	Mark.AUDITIONED: Mark.TALKED,
+}
+
+var marks: Dictionary[Mark, bool] = {}
+## 已揭露的能力。數值一律由 Catalog 或已簽約的藝人取得。
+var revealed: Dictionary[String, bool] = {}
+
+
+func has(mark: Mark) -> bool:
+	return marks.has(mark)
+
+
+## 重複加入沒有效果。連同先決條件一起補上，因此不會出現「試演過卻沒見過」。
+func add(mark: Mark) -> void:
+	if REQUIRES.has(mark):
+		add(REQUIRES[mark])
+	marks[mark] = true
+
+
+func copy() -> CandidateState:
+	var other: CandidateState = CandidateState.new()
+	other.marks = marks.duplicate()
+	other.revealed = revealed.duplicate()
+	return other

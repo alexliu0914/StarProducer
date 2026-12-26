@@ -43,6 +43,9 @@ func test_saved_layout_uses_stable_text_ids() -> void:
 		"week": 1, "phase": "planning", "cash": 60000, "debt_weeks": 0,
 		"roster": [{"id": "mu", "sing": 320, "act": 180, "fatigue": 0}],
 		"plan": {"0": "shift", "20": "vocal"}, "ledger": [],
+		"rival_id": "yuan",
+		"scouting": {"mu": {"marks": ["met", "talked", "auditioned"], "revealed": []}, "yuan": {"marks": [], "revealed": []}},
+		"story": {"read": [], "choices": {}},
 	}, "存檔欄位")
 	session.commit_week(session.state.plan)
 	body = SaveCodec.encode(session, 0, "")
@@ -186,6 +189,25 @@ func test_rejects_illegal_content() -> void:
 			b["ledger"][2]["stat"] = "sing"
 			b["ledger"][2]["ability_before"] = 332.0
 			b["ledger"][2]["ability_after"] = 332.0, "訓練"],
+		["對手不是另一位新人", func(b: Dictionary) -> void: b["rival_id"] = "mu", "rival_id"],
+		["簽約後沒有對手", func(b: Dictionary) -> void: b["rival_id"] = "", "rival_id"],
+		["對手型別", func(b: Dictionary) -> void: b["rival_id"] = 1.0, "rival_id"],
+		["探索紀錄型別", func(b: Dictionary) -> void: b["scouting"] = [], "scouting"],
+		["少了一位新人", func(b: Dictionary) -> void: b["scouting"].erase("yuan"), "缺少欄位 yuan"],
+		["多了一位新人", func(b: Dictionary) -> void: b["scouting"]["nobody"] = {}, "未知欄位 nobody"],
+		["新人紀錄型別", func(b: Dictionary) -> void: b["scouting"]["yuan"] = 1.0, "yuan"],
+		["新人紀錄缺欄位", func(b: Dictionary) -> void: b["scouting"]["yuan"].erase("revealed"), "缺少欄位 revealed"],
+		["未知標記", func(b: Dictionary) -> void: b["scouting"]["yuan"]["marks"] = ["married"], "married"],
+		["標記重複", func(b: Dictionary) -> void: b["scouting"]["yuan"]["marks"] = ["met", "met"], "重複"],
+		["標記型別", func(b: Dictionary) -> void: b["scouting"]["yuan"]["marks"] = [1.0], "marks"],
+		["沒見過就交談", func(b: Dictionary) -> void: b["scouting"]["yuan"]["marks"] = ["talked"], "先前的步驟"],
+		["已簽約卻沒試演", func(b: Dictionary) -> void: b["scouting"]["mu"]["marks"] = ["met", "talked"], "試演"],
+		["未知的揭露能力", func(b: Dictionary) -> void: b["scouting"]["yuan"]["revealed"] = ["dance"], "dance"],
+		["劇情紀錄型別", func(b: Dictionary) -> void: b["story"] = [], "story"],
+		["已讀型別", func(b: Dictionary) -> void: b["story"]["read"] = {}, "read"],
+		["已讀重複", func(b: Dictionary) -> void: b["story"]["read"] = ["a", "a"], "重複"],
+		["選擇型別", func(b: Dictionary) -> void: b["story"]["choices"] = [], "choices"],
+		["選擇內容型別", func(b: Dictionary) -> void: b["story"]["choices"] = {"a": 1.0}, "choices"],
 		["紀錄疲勞跳號", func(b: Dictionary) -> void: b["ledger"][5]["fatigue_before"] = 77.0, "帳本"],
 	]
 	for sample: Array in cases:

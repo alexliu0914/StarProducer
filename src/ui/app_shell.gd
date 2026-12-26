@@ -5,6 +5,9 @@ extends Control
 var context: UiContext
 var screen: GameScreen
 
+## 還沒告知玩家的自動存檔失敗。
+var _save_problem: SaveResult = null
+
 ## 由舊到新的畫面，最後一筆為目前畫面。每筆含 route 與 params。
 var _history: Array[Dictionary] = []
 ## 換場途中不接受新的換頁，也不接受任何操作。
@@ -20,6 +23,8 @@ func _ready() -> void:
 	_history = [{"route": Routes.TITLE, "params": {}}]
 	_show_current()
 	screen.modal.apply_settings()
+	if context.service:
+		context.service.autosaved.connect(_on_autosaved)
 
 
 ## 幕只能擋住觸控。鍵盤與手把在這裡攔下，否則連按確認鍵會操作到幕後的新畫面，例如覆蓋存檔。
@@ -41,6 +46,17 @@ func open(route: StringName, params: Dictionary = {}, reset: bool = false) -> vo
 	_change_screen()
 
 
+## 取代目前畫面，返回時會略過它。前一個畫面就是目標時直接回去，不重複堆疊。
+func replace(route: StringName, params: Dictionary = {}) -> void:
+	if _changing:
+		return
+	_history.pop_back()
+	if not _history.is_empty() and _history[-1]["route"] == route and _history[-1]["params"] == params:
+		_change_screen()
+	else:
+		open(route, params)
+
+
 ## 沒有上一個畫面時回到標題。
 func back() -> void:
 	if _changing:
@@ -57,6 +73,7 @@ func _change_screen() -> void:
 	await curtain.play(_show_current)
 	_changing = false
 	screen.accepts_back = true
+	_report_save_problem()
 
 
 func _show_current() -> void:
@@ -68,7 +85,25 @@ func _show_current() -> void:
 	screen.accepts_back = not _changing
 	screen.params = _history[-1]["params"]
 	screen.navigate.connect(open)
+	screen.replaced.connect(replace)
 	screen.back_requested.connect(back)
 	_host.add_child(screen)
-	# 標題畫面的版本文字已經註明是原型。
-	%PrototypeTag.visible = current_route() != Routes.TITLE
+
+
+## 自動存檔失敗不會中斷遊戲，但必須讓玩家知道並能重試。換場途中先記下，到新畫面再提醒。
+func _on_autosaved(result: SaveResult) -> void:
+	_save_problem = null if result.status == SaveResult.Status.SAVED else result
+	_report_save_problem.call_deferred()
+
+
+func _report_save_problem() -> void:
+	if _save_problem == null or _changing or screen.modal.is_open():
+		return
+	var reason: String = SavesScreen.SAVE_PROBLEMS[_save_problem.status]
+	_save_problem = null
+	screen.modal.confirm("自動存檔失敗", reason + "\n遊戲可以繼續，也能回工作室手動存檔。\n現在關閉會遺失剛才的進度。", "重試", _retry_autosave, "先繼續")
+
+
+func _retry_autosave() -> void:
+	if context.service.autosave().status == SaveResult.Status.SAVED:
+		screen.modal.notice("存好了", "進度已自動保存。")

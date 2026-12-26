@@ -1,8 +1,8 @@
-class_name PrototypeStory
+class_name World
 extends RefCounted
-## 畫面原型的文字與地點資料。只供展示流程，不影響遊戲規則與存檔。
+## 地點、人物介紹與開場文字。只供顯示，不影響規則與存檔。對話在 data/story.json。
 
-const PATH: String = "res://data/prototype_story.json"
+const PATH: String = "res://data/world.json"
 
 
 class Location extends RefCounted:
@@ -18,15 +18,21 @@ class Location extends RefCounted:
 	## 立繪高度占畫面高度的比例，配合場景的遠近。
 	var figure_height: float
 	var description: String
-	var observation: String
-	## 每一步為一句台詞（expression、text），或一組選項（choices）。
-	var dialogue: Array
+	## 新人已簽到玩家旗下，或已加入競爭公司時的描述。
+	var absent: String
+	var rival: String
 
 
 class Profile extends RefCounted:
 	var role: String
-	var quote: String
+	## 遇見就看得到的外在特徵。
+	var look: String
+	## 觀察後得到的能力線索，不含數值。
+	var hint: String
+	var personality: String
 	var dream: String
+	## 試演後的潛力線索，不含上限數值。
+	var potential: String
 
 
 var rival: String
@@ -37,23 +43,23 @@ var locations: Dictionary[String, Location] = {}
 var profiles: Dictionary[String, Profile] = {}
 
 
-static func load_story(path: String = PATH) -> PrototypeStory:
+static func load_world(path: String = PATH) -> World:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
-	var story: PrototypeStory = PrototypeStory.new()
-	story.rival = data["rival"]
-	story.prologue_background = data["prologue"]["background"]
-	story.prologue_pages.assign(data["prologue"]["pages"])
-	story.studio = _read_location(data["studio"])
+	var world: World = World.new()
+	world.rival = data["rival"]
+	world.prologue_background = data["prologue"]["background"]
+	world.prologue_pages.assign(data["prologue"]["pages"])
+	world.studio = _read_location(data["studio"])
 	for record: Dictionary in data["locations"]:
 		var location: Location = _read_location(record)
-		story.locations[location.id] = location
+		world.locations[location.id] = location
 	for record: Dictionary in data["profiles"]:
 		var profile: Profile = Profile.new()
 		profile.role = record["role"]
-		profile.quote = record["quote"]
-		profile.dream = record["dream"]
-		story.profiles[record["artist_id"]] = profile
-	return story
+		for field: String in ["look", "hint", "personality", "dream", "potential"]:
+			profile.set(field, record[field])
+		world.profiles[record["artist_id"]] = profile
+	return world
 
 
 ## 工作室只有名稱、圖示與地圖位置，其餘欄位留空。
@@ -69,9 +75,16 @@ static func _read_location(record: Dictionary) -> Location:
 	location.stand = _point(record.get("stand", [0.5, 0.9]))
 	location.figure_height = record.get("figure_height", 0.7)
 	location.description = record["description"]
-	location.observation = record.get("observation", "")
-	location.dialogue = record.get("dialogue", [])
+	location.absent = record.get("absent", "")
+	location.rival = record.get("rival", "")
 	return location
+
+
+func location_of(artist_id: String) -> Location:
+	for location: Location in locations.values():
+		if location.artist_id == artist_id:
+			return location
+	return null
 
 
 static func _point(pair: Array) -> Vector2:

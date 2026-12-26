@@ -6,6 +6,8 @@ extends Control
 
 ## reset 為真時清空返回紀錄。
 signal navigate(route: StringName, params: Dictionary, reset: bool)
+## 以新畫面取代目前畫面，返回鍵不會再回到這裡。
+signal replaced(route: StringName, params: Dictionary)
 signal back_requested
 
 var context: UiContext
@@ -68,6 +70,21 @@ func go_back() -> void:
 
 func go_to(route: StringName, next_params: Dictionary = {}) -> void:
 	navigate.emit(route, next_params, false)
+
+
+## 換到新畫面，並從返回紀錄移除目前畫面。
+func replace_with(route: StringName, next_params: Dictionary = {}) -> void:
+	replaced.emit(route, next_params)
+
+
+## 前往地點。還沒見過那裡的新人時，先播放相遇。
+func visit(location: World.Location) -> void:
+	var there: Dictionary = {"location": location.id}
+	var session: GameSession = context.service.session
+	if session.state.phase == GameState.Phase.SCOUTING and not session.knows(location.artist_id, CandidateState.Mark.MET):
+		go_to(Routes.DIALOGUE, {"artist": location.artist_id, "action": Story.MEET, "then": there})
+	else:
+		go_to(Routes.LOCATION, there)
 
 
 ## 換到新畫面並清空返回紀錄。

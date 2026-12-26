@@ -127,7 +127,6 @@ func _load(slot: SaveStore.Slot) -> void:
 		refresh()
 		modal.notice("無法讀取", SaveTicket.STATUS_TEXTS[result.status][0])
 		return
-	context.prototype = PrototypeState.new()
 	restart_at(Routes.OFFICE)
 
 

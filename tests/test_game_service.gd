@@ -18,9 +18,9 @@ func test_autosaves_after_each_milestone_only() -> void:
 	var service: GameService = _service()
 	service.start_new_game(42)
 	check_eq(_autosaves.size(), 0, "開局尚未簽約不存檔")
-	service.session.sign_artist("nobody")
+	Scout.sign(service.session, "nobody")
 	check_eq(_autosaves.size(), 0, "簽約失敗不存檔")
-	service.session.sign_artist("mu")
+	Scout.sign(service.session, "mu")
 	check_eq(_autosaves.size(), 1, "簽約後")
 	check_same(_autosaved_session(), service.session, "簽約後")
 
@@ -49,7 +49,7 @@ func test_loading_replaces_the_game_only_on_success() -> void:
 	var service: GameService = _service()
 	check_eq(service.save_game(ONE).status, SaveResult.Status.NO_GAME, "沒有遊戲可存")
 	service.start_new_game(42)
-	service.session.sign_artist("mu")
+	Scout.sign(service.session, "mu")
 	service.save_game(ONE)
 	fill_week(service.session)
 	var playing: GameSession = service.session
@@ -59,7 +59,7 @@ func test_loading_replaces_the_game_only_on_success() -> void:
 	write_text(store.path(TWO), "broken")
 	write_text(store.path(TWO, SaveStore.BACKUP), "broken")
 	check_eq(service.load_game(TWO).status, LoadResult.Status.DAMAGED, "兩份都損壞")
-	write_text(store.path(TWO), "{\"schema\":2,")
+	write_text(store.path(TWO), "{\"schema\":%d," % (SaveMigrations.CURRENT_SCHEMA + 1))
 	check_eq(service.load_game(TWO).status, LoadResult.Status.NEWER_SCHEMA, "新版存檔")
 	service.inspect(ONE)
 	check(service.session == playing, "失敗或查看時保留目前遊戲")
@@ -73,7 +73,7 @@ func test_loading_replaces_the_game_only_on_success() -> void:
 func test_loading_never_settles_or_autosaves() -> void:
 	var service: GameService = _service()
 	service.start_new_game(42)
-	service.session.sign_artist("mu")
+	Scout.sign(service.session, "mu")
 	fill_week(service.session)
 	service.session.commit_week(service.session.state.plan)
 	service.save_game(ONE)
@@ -92,9 +92,9 @@ func test_replaced_game_no_longer_autosaves() -> void:
 	service.start_new_game(1)
 	var old: GameSession = service.session
 	service.start_new_game(2)
-	old.sign_artist("yuan")
+	Scout.sign(old, "yuan")
 	check_eq(_autosaves.size(), 0, "舊遊戲不再觸發")
-	service.session.sign_artist("mu")
+	Scout.sign(service.session, "mu")
 	service.save_game(ONE)
 	service.load_game(ONE)
 	var count: int = _autosaves.size()
@@ -106,7 +106,7 @@ func test_failed_autosave_is_reported_and_does_not_stop_the_game() -> void:
 	store = SaveStore.new(directory, FaultyFiles.new(FaultyFiles.Mode.CRASH, 1))
 	var service: GameService = _service()
 	service.start_new_game(42)
-	check_eq(service.session.sign_artist("mu"), GameSession.Outcome.OK, "遊戲照常進行")
+	check_eq(Scout.sign(service.session, "mu"), GameSession.Outcome.OK, "遊戲照常進行")
 	check_eq(_autosaves.size(), 1, "通知畫面")
 	check_eq(_autosaves[0].status, SaveResult.Status.IO_ERROR, "回報失敗")
 
@@ -117,7 +117,7 @@ func test_four_weeks_with_restarts_match_an_unbroken_game() -> void:
 		var unbroken: GameSession = new_session(catalog(), artist_id)
 		var service: GameService = _service()
 		service.start_new_game(42)
-		service.session.sign_artist(artist_id)
+		Scout.sign(service.session, artist_id)
 		while unbroken.state.phase != GameState.Phase.FINISHED:
 			for session: GameSession in [unbroken, service.session]:
 				fill_week(session)

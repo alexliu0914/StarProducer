@@ -1,0 +1,84 @@
+{
+ "version": 1,
+ "rival": "岸線娛樂",
+ "prologue": {
+  "background": "bg_office",
+  "pages": [
+   "潮川市。\n末班車開走以後，街上只剩便利商店的燈還亮著。",
+   "你接下一間工作室，就在老唱片行樓上。\n鑰匙有點生鏽，窗外看得到捷運。",
+   "帳戶裡有 {cash} 元，每週租金 {rent} 元。\n抽屜裡放著一份空白的合約。",
+   "今晚有兩個人要演出。\n先去看看，再決定把誰的名字寫上去。"
+  ]
+ },
+ "studio": {
+  "name": "工作室",
+  "icon": "icon_home",
+  "map_position": [
+   0.505,
+   0.53
+  ],
+  "description": "老唱片行的二樓，你的經紀公司。"
+ },
+ "locations": [
+  {
+   "id": "riverside",
+   "name": "河岸廣場",
+   "icon": "icon_stage",
+   "accent": "teal",
+   "background": "bg_riverside",
+   "artist_id": "mu",
+   "map_position": [
+    0.317,
+    0.68
+   ],
+   "stand": [
+    0.615,
+    0.825
+   ],
+   "figure_height": 0.7,
+   "description": "週末晚上有街頭演出。今晚的歌聲傳到了對岸。",
+   "absent": "河堤還亮著燈，唱歌的位置空著。江沐禾今晚在你的工作室練歌。",
+   "rival": "江沐禾還在河堤上唱。吉他背帶上，多了岸線娛樂的徽章。"
+  },
+  {
+   "id": "theatre",
+   "name": "小劇場",
+   "icon": "icon_mask",
+   "accent": "coral",
+   "background": "bg_theatre",
+   "artist_id": "yuan",
+   "map_position": [
+    0.722,
+    0.455
+   ],
+   "stand": [
+    0.612,
+    0.748
+   ],
+   "figure_height": 0.62,
+   "description": "巷子裡的黑盒子劇場。散場了，舞台燈還沒關。",
+   "absent": "聚光燈關了，椅子排得很整齊。許知遠今晚在你的工作室背劇本。",
+   "rival": "許知遠還在台上。大衣口袋裡，露出岸線娛樂的識別證。"
+  }
+ ],
+ "profiles": [
+  {
+   "artist_id": "mu",
+   "role": "街頭創作歌手",
+   "look": "琥珀色外套，背著木吉他。",
+   "hint": "唱自己的歌時，聲音更亮。",
+   "personality": "慢熟溫柔，對歌很固執。",
+   "dream": "讓自己的歌，用原名被唱出去。",
+   "potential": "歌藝還有往上走的空間。"
+  },
+  {
+   "artist_id": "yuan",
+   "role": "小劇場替補演員",
+   "look": "長大衣，手裡總捲著劇本。",
+   "hint": "臨場反應快，私下練得勤。",
+   "personality": "愛開玩笑，演戲時很認真。",
+   "dream": "讓家人在片尾看到自己的名字。",
+   "potential": "演技還有往上走的空間。"
+  }
+ ]
+}

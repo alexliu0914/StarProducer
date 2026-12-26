@@ -39,7 +39,7 @@ func _write(catalog: Catalog) -> void:
 	var service: GameService = GameService.new(catalog, SaveStore.new(SaveStore.DEFAULT_DIRECTORY, SlowFiles.new()))
 	if service.load_game(SLOT).session == null:
 		service.start_new_game(42)
-		service.session.sign_artist("mu")
+		Scout.sign(service.session, "mu")
 	while true:
 		for slot: int in [0, 3, 6, 9, 12, 15]:
 			service.session.set_slot(slot, "shift")

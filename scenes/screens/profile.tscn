@@ -103,13 +103,7 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"EmphasisLabel"
 
-[node name="QuoteLabel" type="Label" parent="SafeArea/Rows/Body/Facts"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_type_variation = &"Label"
-autowrap_mode = 3
-
-[node name="DreamLabel" type="Label" parent="SafeArea/Rows/Body/Facts"]
+[node name="FactsLabel" type="Label" parent="SafeArea/Rows/Body/Facts"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"Label"
@@ -131,12 +125,22 @@ layout_mode = 2
 size_flags_vertical = 3
 mouse_filter = 2
 
-[node name="SignButton" type="Button" parent="SafeArea/Rows/Body/Facts"]
+[node name="Buttons" type="HBoxContainer" parent="SafeArea/Rows/Body/Facts"]
+layout_mode = 2
+size_flags_horizontal = 8
+theme_override_constants/separation = 16
+
+[node name="AgainButton" type="Button" parent="SafeArea/Rows/Body/Facts/Buttons"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(340, 104)
+custom_minimum_size = Vector2(180, 100)
+text = "重看試演"
+
+[node name="SignButton" type="Button" parent="SafeArea/Rows/Body/Facts/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(290, 100)
 theme_type_variation = &"PrimaryButton"
 text = "談談簽約"
-size_flags_horizontal = 8
-theme_override_font_sizes/font_size = 34
+theme_override_font_sizes/font_size = 32
 theme_override_constants/icon_max_width = 48

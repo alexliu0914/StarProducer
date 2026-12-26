@@ -8,9 +8,9 @@ var _fade: Tween
 
 
 func _setup() -> void:
-	(%Background as ArtView).asset_id = context.story.prologue_background
+	(%Background as ArtView).asset_id = context.world.prologue_background
 	var catalog: Catalog = context.content.catalog
-	for page: String in context.story.prologue_pages:
+	for page: String in context.world.prologue_pages:
 		_pages.append(page.format({"cash": UiTokens.money(catalog.starting_cash), "rent": UiTokens.money(catalog.rent)}))
 	%AdvanceButton.pressed.connect(advance)
 	%SkipButton.pressed.connect(_finish)
