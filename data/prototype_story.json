@@ -1,0 +1,147 @@
+{
+ "version": 1,
+ "prototype": true,
+ "rival": "岸線娛樂",
+ "prologue": {
+  "background": "bg_office",
+  "pages": [
+   "潮川市，末班車開走以後，街上只剩便利商店的燈還亮著。",
+   "你接下一間工作室，就在老唱片行樓上。鑰匙有點生鏽，窗外看得到電車。",
+   "帳戶裡有 {cash} 元，每週租金 {rent} 元，抽屜裡放著一份空白的合約。",
+   "今晚有兩個人要演出。先去看看，再決定把誰的名字寫上去。"
+  ]
+ },
+ "studio": {
+  "name": "工作室",
+  "icon": "icon_home",
+  "map_position": [
+   0.5,
+   0.43
+  ],
+  "description": "老唱片行的二樓，你的經紀公司。"
+ },
+ "locations": [
+  {
+   "id": "riverside",
+   "name": "河岸廣場",
+   "icon": "icon_stage",
+   "accent": "teal",
+   "background": "bg_riverside",
+   "artist_id": "mu",
+   "map_position": [
+    0.316,
+    0.61
+   ],
+   "stand": [
+    0.625,
+    0.88
+   ],
+   "description": "週末晚上有街頭演出。今晚的歌聲傳到了對岸。",
+   "observation": "唱到副歌時，她收起麥克風，整個河堤卻繼續唱。",
+   "dialogue": [
+    {
+     "expression": "neutral",
+     "text": "不好意思，今天的點歌時間結束了。"
+    },
+    {
+     "expression": "smile",
+     "text": "你從第一首就站在那裡。唱片行樓上新來的經紀人，對吧？"
+    },
+    {
+     "choices": [
+      {
+       "label": "剛剛那首，是你寫的？",
+       "lines": [
+        {
+         "expression": "troubled",
+         "text": "嗯。大家點的都是翻唱，自己的歌我只敢放在最後一首。"
+        }
+       ]
+      },
+      {
+       "label": "我想請你來我的工作室。",
+       "lines": [
+        {
+         "expression": "surprised",
+         "text": "現在？我連名片都還沒準備好。"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "expression": "determined",
+     "text": "先說好，我的歌要保留原來的名字。其他的，都可以談。"
+    }
+   ]
+  },
+  {
+   "id": "theatre",
+   "name": "小劇場",
+   "icon": "icon_mask",
+   "accent": "coral",
+   "background": "bg_theatre",
+   "artist_id": "yuan",
+   "map_position": [
+    0.6625,
+    0.39
+   ],
+   "stand": [
+    0.625,
+    0.83
+   ],
+   "description": "巷子裡的黑盒子劇場。散場了，舞台燈還沒關。",
+   "observation": "他忘了台詞，卻用一段即興獨白救了整場戲。",
+   "dialogue": [
+    {
+     "expression": "neutral",
+     "text": "已經散場了。如果你要找主角，他剛從後門離開。"
+    },
+    {
+     "choices": [
+      {
+       "label": "我是來找你的。",
+       "lines": [
+        {
+         "expression": "surprised",
+         "text": "找我？節目單上沒有我的名字。"
+        }
+       ]
+      },
+      {
+       "label": "剛剛那段獨白，劇本裡沒有吧？",
+       "lines": [
+        {
+         "expression": "troubled",
+         "text": "被你看出來了。我忘了詞，只好讓角色替我說話。"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "expression": "smile",
+     "text": "不過台下笑了，也有人哭了。那一刻我覺得，站在這裡是對的。"
+    },
+    {
+     "expression": "determined",
+     "text": "我想讓家人在片尾看到我的名字。一次就好，先從那裡開始。"
+    }
+   ]
+  }
+ ],
+ "profiles": [
+  {
+   "artist_id": "mu",
+   "role": "街頭歌手・吉他手",
+   "quote": "歌可以不紅，名字不能改。",
+   "dream": "讓自己寫的歌，用原來的名字被唱出去。"
+  },
+  {
+   "artist_id": "yuan",
+   "role": "小劇場替補演員",
+   "quote": "替補也要背完整本劇本。",
+   "dream": "讓家人第一次在片尾看到自己的名字。"
+  }
+ ]
+}
