@@ -8,7 +8,8 @@
    * 探索進度目前在 `PrototypeState`，正式化時移入 `GameState`。
    * 補上試演，讓玩家由試演得知主能力。能力在試演前是否隱藏待企劃確認。
    * 自動存檔失敗時提醒玩家，訊號為 `GameService.autosaved`。
-   * 放入正式美術，清單見 [ASSET_MANIFEST](docs/ASSET_MANIFEST.md)。
+   * ~~P1.3B 第一輪：五張場景與兩位新人的全身立繪~~
+   * 十張表情與兩張頭像，由 ChatGPT 製作，規格見 [ART_DIRECTION](docs/ART_DIRECTION.md)。
 4. P1.4 每週行程介面、預覽與週報。
    * Android 進入背景時呼叫 `GameService.autosave()`，保存排程草稿。
 5. P1.5 徵選、固定對手與合演事件，補上 398 分、446 分、100000 元的樣例測試。
@@ -20,7 +21,7 @@
 ## 待專案擁有者操作
 * 已完成：GitHub Secret `ANDROID_DEBUG_KEYSTORE_BASE64`，P1.3A 的 Actions 建置已使用固定金鑰。
 ## 驗證缺口
-* Android 實機：冷啟動時間與幀率的量測數據。操作、瀏海、翻轉與飛航模式已在 P1.3A 由使用者確認。
+* Android 實機：冷啟動時間、幀率與正式美術的記憶體用量。操作、瀏海、翻轉與飛航模式已在 P1.3A 由使用者確認。
 * 存檔：Android 實機的強制關閉與空間不足，以及斷電後的恢復。一般存讀檔已在 P1.3A 由使用者確認。
 * Windows 實機：視窗、全螢幕與字體顯示。
 ## 後續

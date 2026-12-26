@@ -10,15 +10,15 @@ const CATEGORIES: Dictionary[String, Dictionary] = {
 	"background": {
 		"title": "場景背景",
 		"alpha": "否",
-		"display": "滿版。16:9 顯示中央 2560×1440，20:9 顯示全部。S23 Ultra 為 3088×1440",
+		"display": "滿版。16:9 顯示全部，較寬的螢幕保留全寬，依裁切焦點裁掉上下：20:9 顯示 80% 高，S23 Ultra 約 83%",
 		"anchor": "填滿畫面，等比例放大後依焦點裁切，不拉伸",
-		"format": "WebP，品質 90 以上，不透明",
-		"import": "Compress Mode：Lossless。Mipmaps：開啟",
+		"format": "WebP 無損，不透明",
+		"import": "Compress Mode：Lossy，品質 0.95。Mipmaps：開啟",
 	},
 	"character_body": {
 		"title": "人物全身立繪",
 		"alpha": "是",
-		"display": "地點畫面全身約 500 高，對話與資料卡臉部約 180～195 高（以 720 高的畫布計）。S23 Ultra 上全身圖放大到約 2700 像素高",
+		"display": "地點畫面含留白約 450～500 高，對話與資料卡臉部約 135 高（以 720 高的畫布計）。S23 Ultra 的半身畫面約為原生像素的 1.9 倍",
 		"anchor": "Pivot 為雙腳底部中點。對話與資料卡改以臉部中心定位",
 		"format": "WebP 無損，含透明背景。也接受同名的 .png",
 		"import": "Compress Mode：Lossless。Mipmaps：開啟。Fix Alpha Border：開啟",
@@ -52,15 +52,19 @@ const INTRO: String = """# 美術素材需求清單
 此文件由 `tools/build_asset_doc.gd` 依 `data/art_manifest.json` 產生，請勿直接修改。風格與構圖說明見 [ART_DIRECTION](ART_DIRECTION.md)。
 ## 交付方式
 1. 依下表的檔名放到 `assets/art/` 底下。例如標題背景為 `assets/art/backgrounds/title.webp`。
-2. 不需要修改任何程式或場景。遊戲優先使用正式素材，沒有的項目繼續顯示占位圖。
+2. 不需要修改任何程式或場景。遊戲優先使用正式素材。還沒交付的表情顯示全身圖原本的神情，頭像由全身圖裁切，圖示沿用目前版本。
 3. 執行 `tools/verify.sh`，會檢查寬高比是否符合規格。
 
 * 解析度可以高於或低於建議值，但**寬高比必須相同**，且不低於最低解析度。
 * 所有比例座標以圖片左上角為 (0, 0)、右下角為 (1, 1)。
 * 副檔名可用 `.webp` 或 `.png`，檔名其餘部分必須與下表完全相同。檔名不在清單內時，`tools/verify.sh` 會失敗。
 * 圖片中不可有文字、商標、簽名或浮水印。文字全部由程式顯示。
-* 匯入設定已寫入專案預設，放入檔案後會自動套用，表中列出供核對。
+* 匯入設定已寫入專案預設，放入檔案後會自動套用。只有背景的 Lossy 需手動設定，並隨 `.import` 檔提交。
+* 核准的原圖保存在 `art_sources/`，不會打包。`assets/art/` 的檔案由 `tools/art/build_official_art.py` 產生。
 """
+
+
+var _library: ArtLibrary = ArtLibrary.new()
 
 
 func _initialize() -> void:
@@ -80,11 +84,12 @@ func _initialize() -> void:
 
 
 func _summary(assets: Array) -> String:
-	var text: String = "## 總覽\n|類別|數量|建議解析度|寬高比|透明背景|\n|---|---|---|---|---|\n"
+	var text: String = "## 總覽\n|類別|數量|已交付|規格解析度|寬高比|透明背景|\n|---|---|---|---|---|---|\n"
 	for category: String in CATEGORIES:
 		var members: Array = assets.filter(func(asset: Dictionary) -> bool: return asset["category"] == category)
-		text += "|%s|%d|%s|%s|%s|\n" % [CATEGORIES[category]["title"], members.size(), _size(members[0]["size"]), _ratio(members[0]["size"]), CATEGORIES[category]["alpha"]]
-	return text + "|合計|%d||||\n" % assets.size()
+		var delivered: int = members.filter(func(asset: Dictionary) -> bool: return _library.has_official(asset["id"])).size()
+		text += "|%s|%d|%d|%s|%s|%s|\n" % [CATEGORIES[category]["title"], members.size(), delivered, _size(members[0]["size"]), _ratio(members[0]["size"]), CATEGORIES[category]["alpha"]]
+	return text + "|合計|%d|||||\n" % assets.size()
 
 
 func _section(category: String, assets: Array) -> String:
@@ -92,12 +97,10 @@ func _section(category: String, assets: Array) -> String:
 	var first: Dictionary = assets[0]
 	var text: String = "## %s\n" % shared["title"]
 	text += "|共同規格|內容|\n|---|---|\n"
-	text += "|建議原始解析度|%s，最低 %s|\n" % [_size(first["size"]), _size(first["min_size"])]
+	text += "|規格解析度|%s，最低 %s|\n" % [_size(first["size"]), _size(first["min_size"])]
 	text += "|寬高比|%s|\n|透明背景|%s|\n|實際顯示尺寸|%s|\n|Anchor 與 Pivot|%s|\n" % [_ratio(first["size"]), shared["alpha"], shared["display"], shared["anchor"]]
 	if first.has("pivot"):
 		text += "|Pivot 座標|%s|\n" % _point(first["pivot"])
-	if first.has("face"):
-		text += "|臉部範圍|%s，由額頭到下巴|\n" % _rect(first["face"])
 	text += "|裁切安全區|%s，重要內容放在這個範圍內|\n" % _rect(first["safe_area"])
 	text += "|建議圖片格式|%s|\n|Godot 匯入設定|%s|\n\n" % [shared["format"], shared["import"]]
 	if category == "icon":
@@ -108,8 +111,11 @@ func _section(category: String, assets: Array) -> String:
 	for asset: Dictionary in assets:
 		text += "### `%s`\n" % asset["id"]
 		text += "|項目|內容|\n|---|---|\n"
+		text += "|狀態|%s|\n" % _status(asset)
 		text += "|檔案名稱|`%s`|\n|目錄位置|`assets/art/%s/`|\n" % [(asset["file"] as String).get_file(), (asset["file"] as String).get_base_dir()]
 		text += "|用途|%s|\n|需求|%s|\n" % [asset["usage"], asset["priority"]]
+		if asset.has("face"):
+			text += "|臉部範圍|%s，由額頭到下巴|\n" % _rect(asset["face"])
 		if asset.has("focus"):
 			text += "|裁切焦點|%s|\n" % _point(asset["focus"])
 		text += "|人物視線方向|%s|\n|人物站立位置|%s|\n" % [asset["gaze"], asset["stance"]]
@@ -118,10 +124,17 @@ func _section(category: String, assets: Array) -> String:
 	return text
 
 
+func _status(asset: Dictionary) -> String:
+	if _library.has_official(asset["id"]):
+		var size: Vector2 = _library.texture(asset["id"]).get_size()
+		return "**已交付**，%d×%d" % [size.x, size.y]
+	return "未交付，目前%s" % ("顯示全身圖原本的神情" if asset["category"] == "character_face" else "由全身圖裁切臉部")
+
+
 func _expressions(asset: Dictionary) -> String:
 	match asset["category"]:
 		"character_body":
-			return "平靜或留空，由表情圖層提供"
+			return "原圖的神情。交付表情後由整張表情圖蓋過"
 		"character_face":
 			return (asset["usage"] as String).get_slice("：", 1)
 		"portrait":
@@ -143,7 +156,8 @@ func _ratio(size: Array) -> String:
 		divisor = rest
 		rest = next
 	@warning_ignore("integer_division")
-	return "%d:%d" % [width / divisor, height / divisor]
+	var exact: String = "%d:%d" % [width / divisor, height / divisor]
+	return "%s（約 16:9）" % exact if absf(width / float(height) - 16.0 / 9.0) < 0.001 and divisor == 1 else exact
 
 
 func _point(point: Array) -> String:

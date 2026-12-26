@@ -7,6 +7,8 @@ enum Framing {
 	BUST, ## anchor 為臉部中心，zoom 為臉部高度占畫面高度的比例
 }
 
+const SHADOW_STEPS: int = 14
+
 @export var framing: Framing = Framing.FULL
 ## 畫面比例座標。
 @export var anchor: Vector2 = Vector2(0.65, 0.9)
@@ -80,10 +82,12 @@ func _draw() -> void:
 		_draw_silhouette(rect)
 
 
-## 腳下的影子，讓人物站在場景的地面上。
+## 腳下由內往外淡出的影子，讓人物站在場景的地面上。
 func _draw_shadow(rect: Rect2) -> void:
-	draw_set_transform(anchor * size, 0.0, Vector2(1.0, 0.16))
-	draw_circle(Vector2.ZERO, rect.size.x * 0.24, Color(UiTokens.INK, 0.5), true, -1, true)
+	draw_set_transform(anchor * size, 0.0, Vector2(1.0, 0.17))
+	for step: int in SHADOW_STEPS:
+		var radius: float = rect.size.x * lerpf(0.08, 0.21, step / float(SHADOW_STEPS - 1))
+		draw_circle(Vector2.ZERO, radius, Color(0.0, 0.0, 0.02, 0.05), true, -1, true)
 	draw_set_transform(Vector2.ZERO)
 
 

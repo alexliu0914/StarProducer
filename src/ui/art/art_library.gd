@@ -56,15 +56,13 @@ static func portrait_id(character_id: String) -> String:
 	return "portrait_%s" % character_id
 
 
-## 由下往上疊放的圖層 ID。沒有該服裝時用預設服裝，沒有該表情時用平靜表情。
-## 全身圖已是正式素材時，只採用同樣已交付的表情，避免占位圖的五官蓋在正式立繪上。
+## 由下往上疊放的圖層 ID。沒有該服裝時用預設服裝，沒有該表情時依序用平靜表情、全身圖原本的神情。
 func character_layers(character_id: String, outfit: String, expression: String) -> Array[String]:
 	var worn: String = outfit if assets.has(body_id(character_id, outfit)) else DEFAULT_OUTFIT
 	var layers: Array[String] = [body_id(character_id, worn)]
-	var needs_official: bool = has_official(layers[0])
 	for wanted: String in [expression, DEFAULT_EXPRESSION]:
 		var face: String = face_id(character_id, worn, wanted)
-		if assets.has(face) and (has_official(face) or not needs_official):
+		if has_official(face):
 			layers.append(face)
 			break
 	return layers

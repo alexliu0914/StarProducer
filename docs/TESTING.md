@@ -43,13 +43,13 @@ $GODOT --headless --path . --script res://tools/bench_saves.gd  # 4、52、520�
 ## 畫面檢查
 `test_screen_layout.gd` 在五種解析度、大字模式與兩側瀏海下，檢查每個畫面的按鈕大小、重疊、文字截斷、安全區、臉部遮擋與背景比例。新增畫面時，加到 `tests/support/screen_gallery.gd` 就會納入檢查與截圖。
 
-重新產生 `docs/images/p1-3a/` 的截圖與總覽圖，需要 Xvfb：
+重新產生 `docs/images/p1-3b/` 的截圖、總覽與美術檢查圖，需要 Xvfb、Python 3 與 Pillow：
 ```bash
 tools/capture_all.sh
 ```
 只看單一畫面：
 ```bash
 xvfb-run -a -s "-screen 0 1600x720x24" $GODOT --path . --audio-driver Dummy --rendering-driver opengl3 \
-  --resolution 1600x720 --script res://tools/capture_screens.gd -- /tmp/shots 07-dialogue --large --notch
+  --resolution 1600x720 --script res://tools/capture_screens.gd -- /tmp/shots 07-dialogue-mu --large --notch
 ```
 截圖由遊戲實際渲染，但使用軟體繪圖，顏色與手機可能略有差異。

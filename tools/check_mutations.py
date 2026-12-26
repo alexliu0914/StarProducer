@@ -33,6 +33,9 @@ PROFILE = "src/ui/screens/profile_screen.gd"
 DIALOGUE = "src/ui/screens/dialogue_screen.gd"
 ART = "src/ui/art/art_library.gd"
 ART_VIEW = "src/ui/art/art_view.gd"
+PORTRAIT = "src/ui/components/portrait_view.gd"
+THEME = "src/ui/design/theme_builder.gd"
+LOCATION = "src/ui/screens/location_screen.gd"
 SAFE = "src/ui/components/safe_frame.gd"
 PIN = "src/ui/components/map_pin.gd"
 TICKET = "src/ui/components/save_ticket.gd"
@@ -148,7 +151,11 @@ MUTATIONS = [
     (TICKET, "RECOVERY_NAMES[result.source]", "RECOVERY_NAMES[LoadResult.Source.BACKUP]"),
     # 美術載入與版面
     (ART, "return official if official else", "return"),
-    (ART, " and (has_official(face) or not needs_official)", ""),
+    (ART, "\t\tif has_official(face):\n", "\t\tif assets.has(face):\n"),
+    (PORTRAIT, "\t\tif _texture == null:\n", "\t\tif false:\n"),
+    (PORTRAIT, "height * asset.size.y / asset.size.x, height", "height, height"),
+    (THEME, "UiTokens.TEXT_OUTLINE if (style[3] as Color).get_luminance() > 0.3 else 0", "0"),
+    (LOCATION, "\t_character.zoom = location.figure_height\n", "\t_character.zoom = 0.9\n"),
     (ART, "return png if not ResourceLoader.exists(asset.file) and ResourceLoader.exists(png) else asset.file", "return asset.file"),
     (ART, "if assets.has(body_id(character_id, outfit)) else DEFAULT_OUTFIT", ""),
     (ART_VIEW, "maxf(view.x / image.x, view.y / image.y)", "minf(view.x / image.x, view.y / image.y)"),
@@ -196,6 +203,9 @@ FOCUSED = {
     TICKET: "test_saves_screen",
     ART: "test_art_assets",
     ART_VIEW: "test_art_assets",
+    PORTRAIT: "test_art_assets",
+    THEME: "test_art_assets",
+    LOCATION: "test_screen_layout",
     SAFE: "test_screen_layout",
     PIN: "test_screen_layout",
     MAP_SCENE: "test_screen_layout",

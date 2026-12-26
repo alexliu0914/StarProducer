@@ -1,6 +1,6 @@
 class_name PrototypeStory
 extends RefCounted
-## P1.3A 畫面原型的文字與地點資料。只供展示流程，不影響遊戲規則與存檔。
+## 畫面原型的文字與地點資料。只供展示流程，不影響遊戲規則與存檔。
 
 const PATH: String = "res://data/prototype_story.json"
 
@@ -15,6 +15,8 @@ class Location extends RefCounted:
 	## 地圖與場景圖片上的比例座標。
 	var map_position: Vector2
 	var stand: Vector2
+	## 立繪高度占畫面高度的比例，配合場景的遠近。
+	var figure_height: float
 	var description: String
 	var observation: String
 	## 每一步為一句台詞（expression、text），或一組選項（choices）。
@@ -65,6 +67,7 @@ static func _read_location(record: Dictionary) -> Location:
 	location.artist_id = record.get("artist_id", "")
 	location.map_position = _point(record["map_position"])
 	location.stand = _point(record.get("stand", [0.5, 0.9]))
+	location.figure_height = record.get("figure_height", 0.7)
 	location.description = record["description"]
 	location.observation = record.get("observation", "")
 	location.dialogue = record.get("dialogue", [])

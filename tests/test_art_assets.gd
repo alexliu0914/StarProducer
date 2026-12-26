@@ -3,6 +3,11 @@ extends TestCase
 
 const FIXTURE_ROOT: String = "res://tests/fixtures/art"
 const MISSING_ROOT: String = "res://no_such_folder"
+const SOURCES: String = "res://art_sources/p13b"
+## 使用者核准的七張正式美術。
+const APPROVED: Array[String] = [
+	"bg_title", "bg_office", "bg_city_map", "bg_riverside", "bg_theatre", "char_mu_default_body", "char_yuan_default_body",
+]
 const DOCUMENTED: Array[String] = [
 	"id", "category", "file", "usage", "size", "min_size", "safe_area", "ui_occlusion", "stance", "gaze", "priority", "note",
 ]
@@ -12,7 +17,8 @@ func _records() -> Array:
 	return JSON.parse_string(FileAccess.get_file_as_string(ArtLibrary.MANIFEST_PATH))["assets"]
 
 
-func test_every_asset_is_documented_and_has_a_matching_placeholder() -> void:
+## 沒有正式素材時，只有圖示沿用占位圖，表情與頭像由全身立繪代替，其餘一律必須交付。
+func test_every_asset_is_documented_and_has_something_to_show() -> void:
 	var library: ArtLibrary = ArtLibrary.new()
 	var files: Dictionary[String, bool] = {}
 	check_eq(library.assets.size(), _records().size(), "ID 不重複")
@@ -21,32 +27,91 @@ func test_every_asset_is_documented_and_has_a_matching_placeholder() -> void:
 			check(record.has(field), "%s 缺少 %s" % [record["id"], field])
 		check(not files.has(record["file"]), "%s 檔名重複" % record["id"])
 		files[record["file"]] = true
-		if not record.has("placeholder"):
-			check(library.has_official(record["id"]), "%s 沒有占位圖時必須有正式素材" % record["id"])
-			continue
-		var texture: Texture2D = load(library.assets[record["id"]].placeholder)
-		check(texture != null, "%s 沒有占位圖" % record["id"])
-		var spec: Vector2 = library.assets[record["id"]].size
-		var actual: Vector2 = texture.get_size()
-		check(absf(actual.x / actual.y - spec.x / spec.y) < ArtLibrary.RATIO_TOLERANCE, "%s 占位圖比例不符" % record["id"])
+		if record.has("placeholder"):
+			var texture: Texture2D = load(library.assets[record["id"]].placeholder)
+			check(texture != null, "%s 沒有占位圖" % record["id"])
+			var spec: Vector2 = library.assets[record["id"]].size
+			check(absf(texture.get_size().aspect() - spec.aspect()) < ArtLibrary.RATIO_TOLERANCE, "%s 占位圖比例不符" % record["id"])
+		elif not record["category"] in ["character_face", "portrait"]:
+			check(library.has_official(record["id"]), "%s 必須有正式素材" % record["id"])
 
 
-func test_official_files_match_the_required_ratio() -> void:
+func test_official_files_match_the_required_size() -> void:
 	var library: ArtLibrary = ArtLibrary.new()
-	for id: String in library.assets:
-		if library.has_official(id):
-			var actual: Vector2 = library.texture(id).get_size()
-			var spec: Vector2 = library.assets[id].size
-			check(absf(actual.x / actual.y - spec.x / spec.y) < ArtLibrary.RATIO_TOLERANCE, "%s 正式素材比例為 %s，規格為 %s" % [id, actual, spec])
-	check(true, "尚無正式素材時視為通過")
+	var delivered: Array[String] = []
+	for record: Dictionary in _records():
+		var id: String = record["id"]
+		if not library.has_official(id):
+			continue
+		delivered.append(id)
+		var actual: Vector2 = library.texture(id).get_size()
+		var spec: Vector2 = library.assets[id].size
+		check(absf(actual.aspect() - spec.aspect()) < ArtLibrary.RATIO_TOLERANCE, "%s 正式素材比例為 %s，規格為 %s" % [id, actual, spec])
+		check(actual.x >= record["min_size"][0] and actual.y >= record["min_size"][1], "%s 低於最低解析度 %s" % [id, actual])
+	for id: String in APPROVED:
+		check(id in delivered, "%s 是已核准的正式素材" % id)
+
+
+## 核准的原圖不可被覆寫，也不可被 Godot 匯入或打包。
+func test_approved_sources_are_untouched_and_not_packaged() -> void:
+	var folder: String = ProjectSettings.globalize_path(SOURCES)
+	check(FileAccess.file_exists(folder.path_join(".gdignore")), "原圖目錄不可匯入")
+	var lines: PackedStringArray = FileAccess.get_file_as_string(folder.path_join("SHA256SUMS")).strip_edges().split("\n")
+	check_eq(lines.size(), APPROVED.size(), "原圖數量")
+	for line: String in lines:
+		var parts: PackedStringArray = line.split(" ", false)
+		check_eq(FileAccess.get_sha256(folder.path_join(parts[1].strip_edges())), parts[0], "%s 與核准版本相同" % parts[1])
+
+
+## 背景只轉檔，不縮放、不拉伸，也不改色。
+func test_backgrounds_keep_every_approved_pixel() -> void:
+	for id: String in APPROVED:
+		if not id.begins_with("bg_"):
+			continue
+		var file: String = "backgrounds/%s" % id.trim_prefix("bg_")
+		var source: Image = Image.load_from_file(ProjectSettings.globalize_path(SOURCES.path_join(file + ".png")))
+		var derived: Image = Image.load_from_file(ProjectSettings.globalize_path("res://assets/art/%s.webp" % file))
+		source.convert(Image.FORMAT_RGB8)
+		derived.convert(Image.FORMAT_RGB8)
+		check(source.get_size() == derived.get_size() and source.get_data() == derived.get_data(), "%s 與原圖逐像素相同" % id)
+
+
+## 去背乾淨、主體不透明，而且頭頂、腳底與臉部都在清單記錄的位置，畫面才能只靠清單定位。
+func test_official_characters_are_cut_out_and_aligned() -> void:
+	var library: ArtLibrary = ArtLibrary.new()
+	for character: String in ["mu", "yuan"]:
+		var asset: ArtAsset = library.assets[ArtLibrary.body_id(character, "default")]
+		var image: Image = library.texture(asset.id).get_image()
+		image.clear_mipmaps()
+		image.convert(Image.FORMAT_RGBA8)
+		var size: Vector2 = image.get_size()
+		var used: Rect2 = image.get_used_rect()
+		check(absf(used.position.y / size.y - 0.07) < 0.01, "%s 頭頂在 %.3f" % [character, used.position.y / size.y])
+		check(absf(used.end.y / size.y - asset.pivot.y) < 0.004, "%s 腳底在 %.3f" % [character, used.end.y / size.y])
+		var shoes: Rect2i = Rect2i(0, int(size.y * 0.93), int(size.x), int(size.y * 0.07))
+		var feet: Rect2 = image.get_region(shoes).get_used_rect()
+		check(absf(feet.get_center().x / size.x - asset.pivot.x) < 0.01, "%s 雙腳中點在 %.3f" % [character, feet.get_center().x / size.x])
+		var solid: int = 0
+		var faint: int = 0
+		var data: PackedByteArray = image.get_data()
+		for index: int in range(3, data.size(), 4):
+			if data[index] == 255:
+				solid += 1
+			elif data[index] > 0:
+				faint += 1
+		check(solid > 400000, "%s 主體完全不透明，共 %d 像素" % [character, solid])
+		check(faint < solid * 0.05, "%s 半透明只出現在邊緣與髮絲，共 %d 像素" % [character, faint])
+		var face: Rect2i = Rect2i(asset.face.position * size, asset.face.size * size)
+		check(_opaque_share(image, face) > 0.95, "%s 臉部範圍在頭部之內" % character)
 
 
 func test_official_art_replaces_the_placeholder_without_code_changes() -> void:
 	var library: ArtLibrary = ArtLibrary.new(FIXTURE_ROOT)
 	check(library.has_official("bg_title"), "已提供正式素材")
 	check_eq(library.texture("bg_title").get_size(), Vector2(320, 144), "使用正式素材")
-	check(not library.has_official("bg_office"), "未提供正式素材")
-	check_eq(library.texture("bg_office").get_size(), Vector2(3200, 1440), "其餘仍使用占位圖")
+	check(not library.has_official("icon_cash"), "未提供正式素材")
+	check_eq(library.texture("icon_cash").get_size(), Vector2(96, 96), "沿用占位圖")
+	check(library.texture("bg_office") == null, "兩者都沒有時由程式繪製")
 
 
 func test_missing_art_returns_null_and_keeps_the_same_framing() -> void:
@@ -71,7 +136,7 @@ func test_missing_art_returns_null_and_keeps_the_same_framing() -> void:
 
 
 func test_unknown_outfit_or_expression_falls_back() -> void:
-	var library: ArtLibrary = ArtLibrary.new()
+	var library: ArtLibrary = ArtLibrary.new(FIXTURE_ROOT)
 	check_eq(library.character_layers("mu", "default", "smile"),
 		["char_mu_default_body", "char_mu_default_face_smile"] as Array[String], "指定表情")
 	check_eq(library.character_layers("mu", "no_such_outfit", "smile"),
@@ -80,15 +145,38 @@ func test_unknown_outfit_or_expression_falls_back() -> void:
 		["char_mu_default_body", "char_mu_default_face_neutral"] as Array[String], "沒有的表情改用平靜")
 
 
-## 先交付全身圖與部分表情時，不可把占位圖的五官疊到正式立繪上。
-func test_placeholder_faces_never_cover_an_official_body() -> void:
-	var library: ArtLibrary = ArtLibrary.new(FIXTURE_ROOT)
-	check(library.has_official("char_mu_default_body") and library.has_official("char_mu_default_face_neutral"), "樣本只有全身圖與平靜表情")
-	for expression: String in ["neutral", "smile", "determined"]:
-		check_eq(library.character_layers("mu", "default", expression),
-			["char_mu_default_body", "char_mu_default_face_neutral"] as Array[String], "%s 改用正式的平靜表情" % expression)
-	check_eq(library.character_layers("yuan", "default", "smile"),
-		["char_yuan_default_body", "char_yuan_default_face_smile"] as Array[String], "全為占位圖時照常疊放")
+## 正式全身圖已含五官。還沒交付的表情不可疊上任何圖層，否則會出現雙重五官。
+func test_undelivered_faces_never_cover_the_body() -> void:
+	var partial: ArtLibrary = ArtLibrary.new(FIXTURE_ROOT)
+	check_eq(partial.character_layers("mu", "default", "determined"),
+		["char_mu_default_body", "char_mu_default_face_neutral"] as Array[String], "未交付的表情改用正式的平靜表情")
+	var library: ArtLibrary = ArtLibrary.new()
+	for character: String in ["mu", "yuan"]:
+		for expression: String in ["neutral", "smile", "surprised", "troubled", "determined"]:
+			var expected: Array[String] = [ArtLibrary.body_id(character, "default")]
+			for wanted: String in [expression, "neutral"]:
+				if library.has_official(ArtLibrary.face_id(character, "default", wanted)):
+					expected.append(ArtLibrary.face_id(character, "default", wanted))
+					break
+			check_eq(library.character_layers(character, "default", expression), expected, "%s 的 %s" % [character, expression])
+
+
+func test_portrait_uses_the_delivered_file_or_crops_the_body() -> void:
+	var view: PortraitView = PortraitView.new()
+	view.setup(ArtLibrary.new(FIXTURE_ROOT), "mu")
+	check_eq(view._texture.get_size(), Vector2(32, 32), "已交付頭像")
+	check_eq(view._region, Rect2(0, 0, 1, 1), "顯示整張頭像")
+	var library: ArtLibrary = ArtLibrary.new()
+	for character: String in ["mu", "yuan"]:
+		var body: ArtAsset = library.assets[ArtLibrary.body_id(character, "default")]
+		view.setup(library, character)
+		check(view._texture == library.texture(body.id), "%s 改用全身立繪" % character)
+		check(view._region.encloses(body.face), "%s 臉部完整" % character)
+		check(Rect2(0, 0, 1, 1).encloses(view._region), "%s 裁切範圍在圖內" % character)
+		check(absf((view._region.size * body.size).aspect() - 1.0) < 0.001, "%s 沒有拉伸" % character)
+	view.setup(ArtLibrary.new(MISSING_ROOT, MISSING_ROOT), "mu")
+	check(view._texture == null, "沒有任何圖片時畫成單色圓形")
+	view.free()
 
 
 func test_png_deliveries_are_accepted_like_webp() -> void:
@@ -123,7 +211,7 @@ func test_background_safe_areas_are_visible_on_every_screen() -> void:
 
 
 func test_backgrounds_cover_every_screen_without_stretching() -> void:
-	var image: Vector2 = Vector2(3200, 1440)
+	var image: Vector2 = Vector2(1672, 941)
 	for view: Vector2 in [Vector2(1280, 720), Vector2(1113, 626), Vector2(1600, 720), Vector2(1544, 720), Vector2(1680, 720), Vector2(960, 720)]:
 		for focus: Vector2 in [Vector2(0.5, 0.5), Vector2(0.0, 0.0), Vector2(1.0, 1.0)]:
 			var rect: Rect2 = ArtView.cover(image, view, focus)
@@ -177,12 +265,22 @@ func test_theme_file_matches_the_design_tokens() -> void:
 			check(actual.get_color(item, type).is_equal_approx(expected.get_color(item, type)), "%s 的 %s" % [type, item])
 		for item: String in expected.get_font_size_list(type):
 			check_eq(actual.get_font_size(item, type), expected.get_font_size(item, type), "%s 的 %s" % [type, item])
+		for item: String in expected.get_constant_list(type):
+			check_eq(actual.get_constant(item, type), expected.get_constant(item, type), "%s 的 %s" % [type, item])
 		for item: String in expected.get_stylebox_list(type):
 			var wanted: StyleBoxFlat = expected.get_stylebox(item, type) as StyleBoxFlat
 			if wanted:
 				var found: StyleBoxFlat = actual.get_stylebox(item, type) as StyleBoxFlat
 				check(found != null and found.bg_color.is_equal_approx(wanted.bg_color) and found.skew.is_equal_approx(wanted.skew),
 					"%s 的 %s，請重新執行 tools/build_theme.gd" % [type, item])
+
+
+func _opaque_share(image: Image, area: Rect2i) -> float:
+	var solid: int = 0
+	for y: int in range(area.position.y, area.end.y):
+		for x: int in range(area.position.x, area.end.x):
+			solid += int(image.get_pixel(x, y).a > 0.99)
+	return solid / float(area.get_area())
 
 
 func _scripts(directory: String) -> Array[String]:
