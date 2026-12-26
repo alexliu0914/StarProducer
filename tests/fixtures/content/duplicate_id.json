@@ -1,8 +1,134 @@
 {
- "version":1,"cash":60000,"rent":8000,"share_percent":40,
- "artists":[
- {"id":"mu","name":"甲","age":23,"sing":320,"act":180,"cap_sing":900,"cap_act":500},
- {"id":"mu","name":"乙","age":26,"sing":180,"act":320,"cap_sing":500,"cap_act":900}],
- "actions":[{"id":"rest","cost":0,"fatigue":-20}],
- "auditions":[{"id":"demo","week":2,"rival":380,"gross":30000}]
+ "version": 1,
+ "cash": 60000,
+ "rent": 8000,
+ "share_percent": 40,
+ "rules": {
+  "final_week": 4,
+  "debt_grace_weeks": 1,
+  "exhausted_fatigue": 80,
+  "tired_fatigue": 50,
+  "audition": {
+   "prep_action": "rehearse",
+   "prep_bonus": 15,
+   "prep_max": 3,
+   "fatigue_divisor": 2,
+   "win_fans": 100
+  }
+ },
+ "artists": [
+  {
+   "id": "mu",
+   "name": "江沐禾",
+   "age": 23,
+   "sing": 320,
+   "act": 180,
+   "cap_sing": 900,
+   "cap_act": 500
+  },
+  {
+   "id": "mu",
+   "name": "許知遠",
+   "age": 26,
+   "sing": 180,
+   "act": 320,
+   "cap_sing": 500,
+   "cap_act": 900
+  }
+ ],
+ "actions": [
+  {
+   "id": "rest",
+   "cost": 0,
+   "fatigue": -20
+  },
+  {
+   "id": "shift",
+   "cost": 0,
+   "gross": 5000,
+   "fatigue": 12,
+   "weekly_limit": 6
+  },
+  {
+   "id": "vocal",
+   "cost": 1500,
+   "stat": "sing",
+   "gain": 12,
+   "gain_tired": 6,
+   "fatigue": 15
+  },
+  {
+   "id": "drama",
+   "cost": 1500,
+   "stat": "act",
+   "gain": 12,
+   "gain_tired": 6,
+   "fatigue": 15
+  },
+  {
+   "id": "rehearse",
+   "cost": 0,
+   "fatigue": 10
+  },
+  {
+   "id": "joint",
+   "cost": 0,
+   "fatigue": 10,
+   "event_only": true
+  }
+ ],
+ "auditions": [
+  {
+   "id": "demo",
+   "week": 2,
+   "rival": 380,
+   "gross": 30000
+  },
+  {
+   "id": "festival",
+   "week": 4,
+   "rival": 440,
+   "gross": 60000
+  }
+ ],
+ "events": [
+  {
+   "id": "joint_offer",
+   "trigger": "week_end",
+   "conditions": {
+    "week": 2
+   },
+   "once": true,
+   "text": "那天你在台下替我打拍子。下次，要不要一起上台？",
+   "choices": [
+    {
+     "id": "accept",
+     "label": "接受合演",
+     "effects": [
+      {
+       "type": "lock_slots",
+       "week": 3,
+       "slots": [
+        0,
+        1
+       ],
+       "action": "joint"
+      },
+      {
+       "type": "audition_bonus",
+       "week": 4,
+       "value": 25,
+       "action": "joint",
+       "count": 2
+      }
+     ]
+    },
+    {
+     "id": "decline",
+     "label": "婉拒",
+     "effects": []
+    }
+   ]
+  }
+ ]
 }

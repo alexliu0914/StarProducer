@@ -18,11 +18,16 @@ mkdir -p "$OUT"
 touch "$ROOT/build/.gdignore"
 
 # 測試金鑰只存在 .toolchain/，重複使用才能覆蓋安裝。不用於正式發布。
+# CI 以 ANDROID_DEBUG_KEYSTORE_BASE64 傳入固定金鑰，未設定時才自行產生。
 KEYSTORE="$TOOLCHAIN/debug.keystore"
-if [[ ! -f "$KEYSTORE" ]]; then
+if [[ -n "${ANDROID_DEBUG_KEYSTORE_BASE64:-}" ]]; then
+	base64 --decode <<<"$ANDROID_DEBUG_KEYSTORE_BASE64" >"$KEYSTORE"
+	echo "使用固定的測試金鑰"
+elif [[ ! -f "$KEYSTORE" ]]; then
 	"$JAVA_HOME/bin/keytool" -genkeypair -keystore "$KEYSTORE" -storetype PKCS12 \
 		-alias androiddebugkey -storepass android -keypass android \
 		-keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+	echo "已產生新的測試金鑰，這個 APK 無法覆蓋安裝其他金鑰簽出的版本"
 fi
 export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$KEYSTORE"
 export GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey
@@ -47,7 +52,7 @@ EOF
 import_project
 run_godot --headless --export-debug Android "$APK"
 
-"$BUILD_TOOLS/apksigner" verify --verbose "$APK"
+"$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK"
 badging="$("$BUILD_TOOLS/aapt" dump badging "$APK")"
 grep -E '^(package|sdkVersion|targetSdkVersion|uses-permission|application-label:|native-code)' <<<"$badging"
 if grep -q "android.permission.INTERNET" <<<"$badging"; then

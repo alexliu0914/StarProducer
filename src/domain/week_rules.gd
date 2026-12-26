@@ -1,0 +1,71 @@
+class_name WeekRules
+extends RefCounted
+## 一週結算的純規則。預覽與正式執行共用 settle，因此結果必定一致。
+
+
+## 回傳結算後的新狀態，不修改傳入的狀態。plan 必須已通過檢查。
+static func settle(catalog: Catalog, before: GameState, plan: WeekPlan) -> GameState:
+	var state: GameState = before.copy()
+	for slot: int in WeekPlan.SLOT_COUNT:
+		_run_slot(catalog, state, slot, plan.action_at(slot))
+	_pay_rent(catalog, state)
+	state.debt_weeks = state.debt_weeks + 1 if state.cash < 0 else 0
+	state.phase = GameState.Phase.REPORT
+	return state
+
+
+static func _run_slot(catalog: Catalog, state: GameState, slot: int, planned_id: String) -> void:
+	var artist: ArtistState = state.artist
+	var planned: Catalog.Action = catalog.actions[planned_id]
+	var reason: LedgerEntry.Reason = _check_slot(catalog, state, planned)
+	var action: Catalog.Action = planned
+	if reason != LedgerEntry.Reason.PLANNED:
+		action = catalog.actions[Catalog.REST]
+
+	var entry: LedgerEntry = LedgerEntry.new()
+	entry.week = state.week
+	entry.slot = slot
+	entry.reason = reason
+	entry.planned_id = planned_id
+	entry.action_id = action.id
+	entry.expense = action.cost
+	@warning_ignore("integer_division")
+	entry.income = action.gross * catalog.share_percent / 100
+	entry.artist_income = action.gross - entry.income
+	state.cash += entry.income - entry.expense
+	entry.cash_after = state.cash
+
+	# 訓練量看動作前的疲勞，因此先成長再改變疲勞。
+	if action.stat:
+		var gain: int = action.gain if artist.fatigue < catalog.tired_fatigue else action.gain_tired
+		var cap: int = catalog.artists[artist.id].caps[action.stat]
+		entry.stat = action.stat
+		entry.ability_before = artist.abilities[action.stat]
+		entry.ability_after = mini(entry.ability_before + gain, cap)
+		artist.abilities[action.stat] = entry.ability_after
+	entry.fatigue_before = artist.fatigue
+	entry.fatigue_after = clampi(artist.fatigue + action.fatigue, 0, 100)
+	artist.fatigue = entry.fatigue_after
+	state.ledger.append(entry)
+
+
+static func _check_slot(catalog: Catalog, state: GameState, planned: Catalog.Action) -> LedgerEntry.Reason:
+	if planned.id == Catalog.REST:
+		return LedgerEntry.Reason.PLANNED
+	if state.artist.fatigue >= catalog.exhausted_fatigue:
+		return LedgerEntry.Reason.EXHAUSTED
+	# 免費動作在負債時仍可執行。
+	if planned.cost > 0 and state.cash < planned.cost:
+		return LedgerEntry.Reason.NO_CASH
+	return LedgerEntry.Reason.PLANNED
+
+
+static func _pay_rent(catalog: Catalog, state: GameState) -> void:
+	var entry: LedgerEntry = LedgerEntry.new()
+	entry.week = state.week
+	entry.reason = LedgerEntry.Reason.RENT
+	entry.action_id = LedgerEntry.RENT_SOURCE
+	entry.expense = catalog.rent
+	state.cash -= catalog.rent
+	entry.cash_after = state.cash
+	state.ledger.append(entry)

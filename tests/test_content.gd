@@ -13,7 +13,7 @@ func _check_rejected(content: Variant, expected: String) -> void:
 func test_opening_data_is_valid() -> void:
 	var result: ContentLoader = ContentLoader.load_catalog()
 	check_eq(result.errors, PackedStringArray(), "正式資料應通過")
-	check_eq(result.data["artists"].size(), 2, "首月應有兩位新人")
+	check_eq(result.catalog.artists.size(), 2, "首月應有兩位新人")
 
 
 func test_rejects_wrong_root_and_missing_lists() -> void:
@@ -36,7 +36,7 @@ func test_rejects_fractional_and_text_money() -> void:
 
 
 func test_rejects_duplicate_ids_in_every_list() -> void:
-	for list_name: String in ["artists", "actions", "auditions"]:
+	for list_name: String in ["artists", "actions", "auditions", "events"]:
 		var content: Dictionary = _opening()
 		content[list_name].append(content[list_name][0].duplicate())
 		_check_rejected(content, "%s：ID 重複" % list_name)
@@ -59,7 +59,7 @@ func test_rejects_unknown_stat_and_partial_training() -> void:
 	content["actions"][2]["stat"] = "dance"
 	content["actions"][3].erase("gain")
 	_check_rejected(content, "不存在的能力 dance")
-	_check_rejected(content, "stat 與 gain 必須同時存在")
+	_check_rejected(content, "stat、gain、gain_tired 必須同時存在")
 
 
 func test_rejects_missing_or_paid_rest() -> void:
@@ -68,6 +68,50 @@ func test_rejects_missing_or_paid_rest() -> void:
 	_check_rejected(content, "cost 必須為 0")
 	content["actions"].remove_at(0)
 	_check_rejected(content, "缺少必要動作 rest")
+
+
+func test_rejects_rest_that_cannot_break_exhaustion() -> void:
+	for fatigue: int in [0, 5]:
+		var content: Dictionary = _opening()
+		content["actions"][0]["fatigue"] = fatigue
+		_check_rejected(content, "actions[rest]：fatigue 必須小於 0")
+	for field: String in ["gross", "weekly_limit"]:
+		var content: Dictionary = _opening()
+		content["actions"][0][field] = 1
+		_check_rejected(content, "actions[rest]：不可設定 %s" % field)
+
+
+func test_rejects_missing_or_invalid_rules() -> void:
+	var content: Dictionary = _opening()
+	content["rules"]["exhausted_fatigue"] = 101
+	content["rules"]["audition"]["fatigue_divisor"] = 0
+	content["rules"]["audition"]["prep_action"] = "nap"
+	_check_rejected(content, "exhausted_fatigue 必須介於")
+	_check_rejected(content, "fatigue_divisor 必須介於")
+	_check_rejected(content, "prep_action 指向不存在的動作 nap")
+	content.erase("rules")
+	_check_rejected(content, "rules：必須是物件")
+
+
+func test_rejects_tired_training_above_normal() -> void:
+	var content: Dictionary = _opening()
+	content["actions"][2]["gain_tired"] = 13
+	_check_rejected(content, "gain_tired 不可高於 gain")
+
+
+func test_rejects_unsafe_events() -> void:
+	var content: Dictionary = _opening()
+	var event: Dictionary = content["events"][0]
+	event["trigger"] = "anytime"
+	event["conditions"]["week"] = 0
+	event["choices"][0]["effects"][0]["slots"] = [0, 0]
+	event["choices"][0]["effects"][1]["action"] = "duet"
+	event["choices"][1]["effects"] = [{"type": "run_script"}]
+	_check_rejected(content, "不支援的 trigger anytime")
+	_check_rejected(content, "week 必須介於")
+	_check_rejected(content, "slots 必須是 0 到 20 的不重複格子")
+	_check_rejected(content, "指向不存在的動作 duet")
+	_check_rejected(content, "不支援的效果")
 
 
 func test_rejects_unknown_field() -> void:
@@ -80,4 +124,4 @@ func test_loader_reports_missing_and_malformed_files() -> void:
 	check(not ContentLoader.load_catalog("res://data/missing.json").errors.is_empty(), "缺檔應回報錯誤")
 	var malformed: ContentLoader = ContentLoader.load_catalog("res://tests/fixtures/content/malformed.json")
 	check(not malformed.errors.is_empty(), "語法錯誤應回報錯誤")
-	check(malformed.data.is_empty(), "失敗時不應提供資料")
+	check(malformed.catalog == null, "失敗時不應提供資料")
