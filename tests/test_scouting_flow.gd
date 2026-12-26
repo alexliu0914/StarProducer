@@ -517,7 +517,7 @@ func test_exploration_save_failure_is_reported_once() -> void:
 	await _back(shell)
 	await _back(shell)
 	await _back(shell)
-	check(_texts(shell.screen.modal).contains("還沒存檔的進度會消失"), "離開前仍如實說明")
+	check(_texts(shell.screen.modal).contains("探索進度沒有保存"), "離開前仍如實說明")
 	_press(shell, "NoticeCloseButton")
 	files.broken = false
 	await _back(shell)
@@ -549,6 +549,25 @@ func test_exploration_save_failure_is_reported_again_for_another_game() -> void:
 	check(shell.screen.modal.is_open(), "原因改變時再次說明")
 
 
+## 離開時寫入失敗，要在還能補救的地方說明，不能等到標題畫面才提醒。
+func test_failed_save_on_leaving_is_explained_before_the_game_ends() -> void:
+	var files: SwitchableFiles = SwitchableFiles.new()
+	var shell: AppShell = await _open(files)
+	_new_game(shell)
+	_travel(shell, "mu")
+	_press(shell, "AdvanceButton")
+	files.broken = true
+	await _back(shell)
+	await _back(shell)
+	await _back(shell)
+	check(_texts(shell.screen.modal).contains("探索進度沒有保存"), "離開前說明：%s" % _texts(shell.screen.modal))
+	_press(shell, "NoticeConfirmButton")
+	await tree.process_frame
+	await tree.process_frame
+	check_eq(shell.current_route(), Routes.TITLE, "回到標題")
+	check(not shell.screen.modal.is_open(), "標題畫面不再跳出無法重試的提醒")
+
+
 func test_deleting_the_exploration_save_warns_before_leaving() -> void:
 	var shell: AppShell = await _open()
 	_new_game(shell)
@@ -560,7 +579,7 @@ func test_deleting_the_exploration_save_warns_before_leaving() -> void:
 	_press(shell, "NoticeConfirmButton")
 	shell.open(Routes.OFFICE, {}, true)
 	await _back(shell)
-	check(_texts(shell.screen.modal).contains("還沒存檔的進度會消失"), "不可說已經保存：%s" % _texts(shell.screen.modal))
+	check(_texts(shell.screen.modal).contains("探索進度沒有保存"), "不可說已經保存：%s" % _texts(shell.screen.modal))
 
 
 func test_loading_an_older_exploration_warns_about_the_current_one() -> void:
@@ -595,6 +614,17 @@ func test_new_game_warns_about_both_automatic_saves() -> void:
 	file.close()
 	_press(shell, "StartButton")
 	check(_texts(shell.screen.modal).contains("「探索」的欄位裡有目前讀不出來的檔案"), "指出讀不出來的欄位")
+	_press(shell, "NoticeCloseButton")
+	var unreadable: String = FileAccess.get_file_as_string(_gallery.store.path(EXPLORE))
+	_gallery.show("13-office-mu")
+	shell.context.service.save_game(AUTO)
+	file = FileAccess.open(_gallery.store.path(EXPLORE), FileAccess.WRITE)
+	file.store_string(unreadable)
+	file.close()
+	shell.open(Routes.TITLE, {}, true)
+	_press(shell, "StartButton")
+	warning = _texts(shell.screen.modal)
+	check(warning.contains("「探索」的欄位裡有目前讀不出來的檔案") and warning.contains("自動存檔裡有第 1 週的進度"), "另一個欄位仍會被取代，也要提醒：%s" % warning)
 
 
 func test_automatic_saves_cannot_be_written_by_hand() -> void:

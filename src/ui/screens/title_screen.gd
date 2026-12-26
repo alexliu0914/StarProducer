@@ -65,11 +65,16 @@ func _autosave_warning() -> Array[String]:
 					replaced.append("自動存檔裡有第 %d 週的進度%s，新遊戲簽下藝人後就會被取代。" % [existing.session.state.week, origin])
 			_:
 				blocked.append("「%s」" % SavesScreen.SLOT_NAMES[slot])
-	if not blocked.is_empty():
-		return ["新遊戲無法自動存檔", "%s的欄位裡有目前讀不出來的檔案，不會被覆蓋。請先到「讀取存檔」查看。" % "和".join(blocked)]
-	if replaced.is_empty():
+	if replaced.is_empty() and blocked.is_empty():
 		return []
-	return ["自動存檔會被取代", "\n".join(replaced) + "\n想保留的話，請先讀取，再另存一份。"]
+	# 兩個欄位各自寫入，一個讀不出來時，另一個仍會被取代，因此兩種說明都要給。
+	var lines: Array[String] = []
+	if not blocked.is_empty():
+		lines.append("%s的欄位裡有目前讀不出來的檔案，不會被覆蓋，也無法自動存檔。請先到「讀取存檔」查看。" % "和".join(blocked))
+	if not replaced.is_empty():
+		lines.append_array(replaced)
+		lines.append("想保留的話，請先讀取，再另存一份。")
+	return ["新遊戲無法自動存檔" if not blocked.is_empty() else "自動存檔會被取代", "\n".join(lines)]
 
 
 func _start() -> void:

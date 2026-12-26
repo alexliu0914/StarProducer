@@ -61,6 +61,8 @@ func _on_back() -> void:
 	var note: String = "還沒存檔的進度會消失。"
 	if context.service.is_exploration_saved():
 		note = "探索進度已自動保存。\n可以從「讀取存檔」的「探索」繼續。"
+	elif context.service.is_exploring() and not context.state().story.read.is_empty():
+		note = "探索進度沒有保存，現在離開就會消失。\n可以先留下來，再手動存檔。"
 	modal.confirm("回到標題？", note, "回到標題", restart_at.bind(Routes.TITLE), "留下來")
 
 
