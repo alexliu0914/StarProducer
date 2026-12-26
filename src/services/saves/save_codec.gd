@@ -194,20 +194,29 @@ func _read_ledger(value: Variant, state: GameState) -> void:
 
 
 func _read_entry(value: Variant, week: int, slot: int, expected: GameState) -> LedgerEntry:
-	var label: String = "帳本第 %d 週第 %d 格" % [week, slot]
-	if not _check(value is Dictionary, "%s必須是物件" % label):
-		return null
-	var record: Dictionary = value
-	_check_fields(record, ENTRY_FIELDS, label)
-	if _error:
-		return null
 	var entry: LedgerEntry = LedgerEntry.new()
+	if _check(value is Dictionary, "必須是物件"):
+		var record: Dictionary = value
+		_check_fields(record, ENTRY_FIELDS, "")
+		if not _error:
+			_fill_entry(entry, record, week, slot)
+		if not _error:
+			_check_entry(entry, expected)
+	# 長期存檔有數萬筆，只在出錯時才組合位置說明。
+	if _error:
+		_error = "帳本第 %d 週第 %d 格：%s" % [week, slot, _error]
+	return entry
+
+
+func _fill_entry(entry: LedgerEntry, record: Dictionary, week: int, slot: int) -> void:
 	entry.week = _int(record, "week", week, week)
 	entry.slot = _int(record, "slot", slot, slot)
 	entry.reason = _id(record, "reason", REASONS)
-	for field: String in ["planned_id", "action_id", "stat"]:
-		if _check(record[field] is String, "%s的 %s 必須是文字" % [label, field]):
-			entry.set(field, record[field])
+	if _check(record["planned_id"] is String and record["action_id"] is String and record["stat"] is String,
+			"planned_id、action_id 與 stat 必須是文字"):
+		entry.planned_id = record["planned_id"]
+		entry.action_id = record["action_id"]
+		entry.stat = record["stat"]
 	entry.income = _int(record, "income", 0, MAX_INT)
 	entry.artist_income = _int(record, "artist_income", 0, MAX_INT)
 	entry.expense = _int(record, "expense", 0, MAX_INT)
@@ -216,39 +225,34 @@ func _read_entry(value: Variant, week: int, slot: int, expected: GameState) -> L
 	entry.ability_after = _int(record, "ability_after", 0, MAX_INT)
 	entry.fatigue_before = _int(record, "fatigue_before", 0, 100)
 	entry.fatigue_after = _int(record, "fatigue_after", 0, 100)
-	if _error:
-		_error = "%s：%s" % [label, _error]
-		return null
-	_check_entry(entry, label, expected)
-	return entry
 
 
 ## 核對一筆紀錄與前一筆銜接，並把 expected 推進到這一筆之後。
-func _check_entry(entry: LedgerEntry, label: String, expected: GameState) -> void:
+func _check_entry(entry: LedgerEntry, expected: GameState) -> void:
 	expected.cash += entry.income - entry.expense
-	_check(entry.cash_after == expected.cash, "%s：現金與收支不符" % label)
+	_check(entry.cash_after == expected.cash, "現金與收支不符")
 	var artist: ArtistState = expected.artist
 	if entry.slot == LedgerEntry.NO_SLOT:
 		_check(entry.reason == LedgerEntry.Reason.RENT and entry.action_id == LedgerEntry.RENT_SOURCE
 			and not entry.planned_id and not entry.stat and entry.fatigue_before == 0 and entry.fatigue_after == 0,
-			"%s：租金紀錄不正確" % label)
+			"租金紀錄不正確")
 	else:
-		for id: String in [entry.planned_id, entry.action_id]:
-			_check(_catalog.actions.has(id), "%s：未知行程 %s" % [label, id])
+		if not _catalog.actions.has(entry.planned_id) or not _catalog.actions.has(entry.action_id):
+			_check(false, "未知行程 %s 或 %s" % [entry.planned_id, entry.action_id])
 		match entry.reason:
 			LedgerEntry.Reason.PLANNED:
-				_check(entry.action_id == entry.planned_id, "%s：執行的動作與排程不同" % label)
+				_check(entry.action_id == entry.planned_id, "執行的動作與排程不同")
 			LedgerEntry.Reason.EXHAUSTED, LedgerEntry.Reason.NO_CASH:
-				_check(entry.action_id == Catalog.REST, "%s：被迫休息的動作不正確" % label)
+				_check(entry.action_id == Catalog.REST, "被迫休息的動作不正確")
 			_:
-				_check(false, "%s：reason 不適用於行程" % label)
-		_check(entry.fatigue_before == artist.fatigue, "%s：疲勞與前一筆不連續" % label)
+				_check(false, "reason 不適用於行程")
+		_check(entry.fatigue_before == artist.fatigue, "疲勞與前一筆不連續")
 		artist.fatigue = entry.fatigue_after
 	if not entry.stat:
-		_check(entry.ability_before == 0 and entry.ability_after == 0, "%s：沒有訓練卻有能力變化" % label)
-	elif _check(artist.abilities.has(entry.stat), "%s：未知能力 %s" % [label, entry.stat]):
-		_check(entry.ability_before == artist.abilities[entry.stat], "%s：能力與前一筆不連續" % label)
-		_check(entry.ability_after >= entry.ability_before, "%s：訓練後能力下降" % label)
+		_check(entry.ability_before == 0 and entry.ability_after == 0, "沒有訓練卻有能力變化")
+	elif _check(artist.abilities.has(entry.stat), "未知能力"):
+		_check(entry.ability_before == artist.abilities[entry.stat], "能力與前一筆不連續")
+		_check(entry.ability_after >= entry.ability_before, "訓練後能力下降")
 		artist.abilities[entry.stat] = entry.ability_after
 
 
@@ -270,12 +274,14 @@ func _check_phase(state: GameState) -> void:
 
 ## 不允許未知欄位，否則下次存檔會默默丟掉它們。
 func _check_fields(record: Dictionary, fields: Array[String], label: String) -> void:
+	if record.has_all(fields) and record.size() == fields.size():
+		return
 	for field: String in fields:
-		if not _check(record.has(field), "%s缺少欄位 %s" % [label, field]):
-			return
-	if record.size() != fields.size():
-		for field: Variant in record:
-			_check(field in fields, "%s有未知欄位 %s" % [label, field])
+		if not record.has(field):
+			_check(false, "%s缺少欄位 %s" % [label, field])
+	for field: Variant in record:
+		if not field in fields:
+			_check(false, "%s有未知欄位 %s" % [label, field])
 
 
 func _int(record: Dictionary, field: String, minimum: int, maximum: int) -> int:
@@ -294,8 +300,10 @@ func _is_int(value: Variant, minimum: int, maximum: int) -> bool:
 func _id(record: Dictionary, field: String, ids: Dictionary) -> int:
 	var value: Variant = record.get(field)
 	var key: Variant = ids.find_key(value) if value is String else null
-	_check(key != null, "%s 的值 %s 不正確" % [field, value])
-	return key if key != null else 0
+	if key == null:
+		_check(false, "%s 的值 %s 不正確" % [field, value])
+		return 0
+	return key
 
 
 func _check(condition: bool, message: String) -> bool:

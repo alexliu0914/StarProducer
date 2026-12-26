@@ -5,6 +5,9 @@ const SAVED: SaveResult.Status = SaveResult.Status.SAVED
 const RECOVERED: LoadResult.Status = LoadResult.Status.RECOVERED
 const GARBAGE: String = "{\"schema\":1,\"checksum\":\"壞掉"
 
+## 只供讀檔，不可修改。
+var _content: Catalog = catalog()
+
 
 ## 存入指定週次的遊戲，回傳該檔案內容。
 func _bytes_at(week: int) -> PackedByteArray:
@@ -17,7 +20,7 @@ func _bytes_at(week: int) -> PackedByteArray:
 
 
 func _week(slot: SaveStore.Slot = ONE) -> int:
-	var result: LoadResult = store.load_slot(slot, catalog())
+	var result: LoadResult = store.load_slot(slot, _content)
 	return result.session.state.week if result.session else 0
 
 
@@ -95,6 +98,20 @@ func test_damaged_main_file_recovers_from_backup() -> void:
 		result = store.load_slot(ONE, catalog())
 		check_eq(result.status, LoadResult.Status.DAMAGED, "%s：兩份都損壞" % label)
 		check(result.session == null, "%s：不提供遊戲" % label)
+		check_eq(store.save(ONE, session_at(4)).status, SAVED, "%s：仍可存入新進度" % label)
+		check_eq(_week(), 4, "%s：新進度可讀" % label)
+
+
+func test_damage_after_a_successful_save_is_noticed_by_the_next_save() -> void:
+	store.save(ONE, session_at(1))
+	store.save(ONE, session_at(2))
+	var backup: PackedByteArray = read_bytes(store.path(ONE, SaveStore.BACKUP))
+	var damaged: PackedByteArray = read_bytes(store.path(ONE))
+	damaged[200] = damaged[200] ^ 1
+	write_bytes(store.path(ONE), damaged)
+	check_eq(store.save(ONE, session_at(3)).status, SAVED, "存檔")
+	check_eq(read_bytes(store.path(ONE, SaveStore.BACKUP)), backup, "已驗證的紀錄不可套用到損壞的內容")
+	check_eq(read_bytes(store.path(ONE, SaveStore.DAMAGED)), damaged, "損壞檔另外保留")
 
 
 func test_saving_over_a_damaged_file_keeps_the_good_backup() -> void:
@@ -191,6 +208,10 @@ func test_migrations_run_in_order_from_any_version() -> void:
 	check_eq(migrations.upgrade(original, 2, 3), {"trail": "2"}, "2 到 3")
 	check_eq(migrations.upgrade(original, 3, 3), {"trail": ""}, "已是目標版本")
 	check_eq(migrations.upgrade(original, 1, 4), {}, "缺少步驟視為失敗")
+	var in_place: SaveMigrations = SaveMigrations.new({1: func(body: Dictionary) -> Dictionary:
+		body["trail"] = "changed"
+		return body})
+	check_eq(in_place.upgrade(original, 1, 2), {"trail": "changed"}, "步驟可直接修改內容")
 	check_eq(original, {"trail": ""}, "不修改輸入")
 
 
@@ -260,7 +281,9 @@ func test_any_failed_or_interrupted_step_keeps_a_playable_save() -> void:
 				_arrange(layout[1])
 				check_eq(_week(), layout[2], label + "：前置狀態")
 				var files: FaultyFiles = FaultyFiles.new(mode, fail_at)
-				var saved: bool = SaveStore.new(directory, files).save(ONE, next).status == SAVED
+				var outcome: SaveResult.Status = SaveStore.new(directory, files).save(ONE, next).status
+				var saved: bool = outcome == SAVED
+				check(outcome != SaveResult.Status.INVALID_STATE, label + "：檔案錯誤不可說成遊戲狀態錯誤")
 				check(not files.overwrote_by_rename, label + "：不可改名覆蓋既有檔案")
 				var week: int = _week()
 				if saved:

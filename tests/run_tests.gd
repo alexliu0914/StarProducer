@@ -1,6 +1,6 @@
 extends SceneTree
 ## 無畫面測試入口。任何失敗、沒有斷言或找不到測試都回傳非零。
-## 可用 -- --suite-dir=res://路徑 指定其他測試目錄。
+## 可用 -- --suite-dir=res://路徑 指定其他測試目錄，--files=test_a,test_b 只執行部分檔案。
 
 const DEFAULT_DIR: String = "res://tests"
 
@@ -11,14 +11,19 @@ func _initialize() -> void:
 
 func _run_all() -> void:
 	var directory: String = DEFAULT_DIR
+	var only: PackedStringArray = []
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--suite-dir="):
 			directory = argument.trim_prefix("--suite-dir=")
+		elif argument.begins_with("--files="):
+			only = argument.trim_prefix("--files=").split(",")
 
 	var total: int = 0
 	var failed: int = 0
 	for file: String in DirAccess.get_files_at(directory):
 		if not file.begins_with("test_") or not file.ends_with(".gd"):
+			continue
+		if not only.is_empty() and not file.get_basename() in only:
 			continue
 		var script: GDScript = load(directory.path_join(file))
 		for method: Dictionary in script.get_script_method_list():

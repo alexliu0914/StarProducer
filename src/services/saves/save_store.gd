@@ -38,9 +38,14 @@ const PROTECTED: Array[LoadResult.Status] = [
 	LoadResult.Status.MIGRATION_FAILED,
 ]
 
+## 記住的已驗證檔案數。四個槽各有正式檔與備份，其餘為替換中的檔案。
+const VERIFIED_LIMIT: int = 16
+
 var _directory: String
 var _files: SaveFiles
 var _migrations: SaveMigrations
+## 已完整驗證過的檔案內容。相同內容不必重複核對，長期存檔才不會越存越慢。
+var _verified: PackedStringArray = []
 
 
 func _init(
@@ -91,7 +96,7 @@ func load_slot(slot: Slot, catalog: Catalog) -> LoadResult:
 func save(slot: Slot, session: GameSession) -> SaveResult:
 	var statuses: Dictionary[String, LoadResult.Status] = {}
 	for suffix: String in SOURCES:
-		var existing: LoadResult = _examine(path(slot, suffix), session.catalog)
+		var existing: LoadResult = _examine(path(slot, suffix), session.catalog, true)
 		if existing.status in PROTECTED:
 			return SaveResult.new(SaveResult.Status.PROTECTED, "；".join(existing.errors))
 		statuses[suffix] = existing.status
@@ -108,9 +113,8 @@ func save(slot: Slot, session: GameSession) -> SaveResult:
 	if failure == null:
 		_remove_if_exists(path(slot, PREVIOUS))
 		return SaveResult.new(SaveResult.Status.SAVED)
-	# 正式檔還在時才清掉新檔，否則它可能是唯一的最新進度。
-	if statuses[MAIN] != LoadResult.Status.LOADED or _files.exists(path(slot)):
-		_remove_if_exists(temporary)
+	# 既然回報失敗，就不留下可能被讀成新進度的檔案。
+	_remove_if_exists(temporary)
 	return failure
 
 
@@ -123,14 +127,27 @@ func delete(slot: Slot) -> Error:
 	return OK
 
 
-func _examine(file: String, catalog: Catalog) -> LoadResult:
+## status_only 為真時，曾驗證過的內容直接視為有效，結果不含 session。
+func _examine(file: String, catalog: Catalog, status_only: bool = false) -> LoadResult:
 	var name: String = file.get_file()
 	if not _files.exists(file):
 		return LoadResult.failed(LoadResult.Status.EMPTY, "%s：不存在" % name)
 	var content: SaveFiles.FileContent = _files.read(file)
 	if content.error != OK:
 		return LoadResult.failed(LoadResult.Status.UNREADABLE, "%s：無法讀取，%s" % [name, error_string(content.error)])
+	if status_only and not content.bytes.is_empty() and _verified.has(_fingerprint(content.bytes, catalog)):
+		var known: LoadResult = LoadResult.new()
+		known.status = LoadResult.Status.LOADED
+		return known
 	return _parse(content.bytes, catalog, name)
+
+
+## 由完整內容計算，任何一個位元組不同就必須重新驗證。
+func _fingerprint(bytes: PackedByteArray, catalog: Catalog) -> String:
+	var hashing: HashingContext = HashingContext.new()
+	hashing.start(HashingContext.HASH_SHA256)
+	hashing.update(bytes)
+	return "%d:%s" % [catalog.get_instance_id(), hashing.finish().hex_encode()]
 
 
 func _parse(bytes: PackedByteArray, catalog: Catalog, name: String) -> LoadResult:
@@ -149,6 +166,10 @@ func _parse(bytes: PackedByteArray, catalog: Catalog, name: String) -> LoadResul
 	# 校驗碼正確但升級後不合法，較可能是遷移程式有錯，因此保護原檔。
 	if is_old and result.status == LoadResult.Status.DAMAGED:
 		result.status = LoadResult.Status.MIGRATION_FAILED
+	if result.status == LoadResult.Status.LOADED:
+		_verified.append(_fingerprint(bytes, catalog))
+		if _verified.size() > VERIFIED_LIMIT:
+			_verified.remove_at(0)
 	return result
 
 

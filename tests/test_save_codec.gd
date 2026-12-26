@@ -164,6 +164,12 @@ func test_rejects_illegal_content() -> void:
 		["格子紀錄寫成租金", func(b: Dictionary) -> void: b["ledger"][0]["reason"] = "rent", "帳本"],
 		["照排程卻執行別的動作", func(b: Dictionary) -> void: b["ledger"][0]["planned_id"] = "vocal", "帳本"],
 		["紀錄金額被改", func(b: Dictionary) -> void: b["ledger"][0]["income"] = 9999.0, "現金"],
+		["只有週次寫錯", func(b: Dictionary) -> void: b["ledger"][30]["week"] = 1.0, "week"],
+		["只有格子寫錯", func(b: Dictionary) -> void: b["ledger"][3]["slot"] = 4.0, "slot"],
+		["只有餘額寫錯", func(b: Dictionary) -> void: b["ledger"][5]["cash_after"] += 1.0, "現金"],
+		["最後一次訓練能力倒退", func(b: Dictionary) -> void:
+			b["ledger"][26]["ability_after"] = 320.0
+			b["roster"][0]["sing"] = 320.0, "下降"],
 		["紀錄金額為負", func(b: Dictionary) -> void: b["ledger"][0]["expense"] = -1.0, "expense"],
 		["紀錄能力跳號", func(b: Dictionary) -> void: b["ledger"][1]["ability_before"] = 1.0, "帳本"],
 		["紀錄能力倒退", func(b: Dictionary) -> void: b["ledger"][1]["ability_after"] = 1.0, "帳本"],
