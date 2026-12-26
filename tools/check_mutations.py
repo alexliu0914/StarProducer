@@ -136,6 +136,7 @@ MUTATIONS = [
     (SESSION, "\t\tstate = WeekRules.settle(catalog, state, plan)\n\t\tprogressed.emit()", "\t\tstate = WeekRules.settle(catalog, state, plan)"),
     (SESSION, "\t\tstate.phase = GameState.Phase.PLANNING\n\tprogressed.emit()", "\t\tstate.phase = GameState.Phase.PLANNING"),
     # 探索自動存檔
+    (TITLE, "\tif not replaced.is_empty():\n\t\tlines.append_array", "\tif blocked.is_empty():\n\t\tlines.append_array"),
     (SESSION, "\t\tif not step.effects.is_empty():\n\t\t\texplored.emit()\n", ""),
     (SESSION, "\t_apply(option.effects)\n\texplored.emit()\n", "\t_apply(option.effects)\n"),
     (SERVICE, "SaveStore.Slot.EXPLORE if exploring else SaveStore.Slot.AUTO", "SaveStore.Slot.AUTO"),
@@ -159,6 +160,8 @@ MUTATIONS = [
     (SHELL, " and _warned_status == result.status", ""),
     (SHELL, "func _retry_autosave() -> void:\n\t_warned_session = null\n", "func _retry_autosave() -> void:\n"),
     (OFFICE, "\tcontext.service.flush_exploration()\n", ""),
+    (OFFICE, "elif context.service.is_exploring() and not", "elif false and not"),
+    (SHELL, "\tif context.service.session == null or context.service.session != _warned_session:\n\t\t_save_problem = null\n\t\treturn\n", ""),
     (OFFICE, "\tif context.service.is_exploration_saved():\n", "\tif true:\n"),
     (SAVES, "[SaveStore.Slot.AUTO, SaveStore.Slot.EXPLORE]\n", "[SaveStore.Slot.AUTO]\n"),
     # 探索、揭露與簽約

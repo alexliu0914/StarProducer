@@ -117,6 +117,10 @@ func _on_autosaved(result: SaveResult) -> void:
 func _report_save_problem() -> void:
 	if _save_problem == null or _changing or screen.modal.is_open():
 		return
+	# 那一局已經結束，重試也存不到任何東西。
+	if context.service.session == null or context.service.session != _warned_session:
+		_save_problem = null
+		return
 	var reason: String = SavesScreen.SAVE_PROBLEMS[_save_problem.status]
 	_save_problem = null
 	screen.modal.confirm("自動存檔失敗", reason + "\n遊戲可以繼續，也能回工作室手動存檔。\n現在關閉會遺失剛才的進度。", "重試", _retry_autosave, "先繼續")
