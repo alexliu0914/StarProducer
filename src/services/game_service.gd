@@ -2,7 +2,7 @@ class_name GameService
 extends RefCounted
 ## 畫面使用的入口。持有目前遊戲，負責開局、存讀檔與自動存檔。
 
-## 每次自動存檔後發出，失敗時畫面應提醒玩家。
+## 每次自動存檔後發出，包含探索槽。失敗時畫面應提醒玩家。
 signal autosaved(result: SaveResult)
 
 var catalog: Catalog
@@ -10,6 +10,10 @@ var catalog: Catalog
 var session: GameSession
 
 var _store: SaveStore
+## 探索槽目前的內容是否屬於這一局。不屬於時，簽約後不可清除它。
+var _owns_exploration: bool = false
+## 已寫入或讀出時的已讀節點數，用來判斷探索有沒有新進展。
+var _saved_reads: int = 0
 
 
 func _init(game_catalog: Catalog, store: SaveStore = SaveStore.new()) -> void:
@@ -25,7 +29,9 @@ func start_new_game(seed_value: int) -> void:
 func close_game() -> void:
 	if session:
 		session.progressed.disconnect(autosave)
+		session.explored.disconnect(_on_explored)
 	session = null
+	_owns_exploration = false
 
 
 func save_game(slot: SaveStore.Slot) -> SaveResult:
@@ -39,6 +45,7 @@ func load_game(slot: SaveStore.Slot) -> LoadResult:
 	var result: LoadResult = inspect(slot)
 	if result.session:
 		_use(result.session)
+		_owns_exploration = slot == SaveStore.Slot.EXPLORE
 	return result
 
 
@@ -51,14 +58,46 @@ func delete_save(slot: SaveStore.Slot) -> Error:
 	return _store.delete(slot)
 
 
-## 規則推進時自動呼叫。日後進入背景或暫停事件時，畫面也可直接呼叫。
+func is_exploring() -> bool:
+	return session != null and session.state.phase == GameState.Phase.SCOUTING
+
+
+## 探索進度是否已全部寫入探索槽。
+func is_exploration_saved() -> bool:
+	return is_exploring() and _owns_exploration and _saved_reads == session.state.story.read.size()
+
+
+## 規則推進時自動呼叫。簽約前寫入探索槽，之後寫入自動槽。
 func autosave() -> SaveResult:
-	var result: SaveResult = save_game(SaveStore.Slot.AUTO)
+	var exploring: bool = is_exploring()
+	var result: SaveResult = save_game(SaveStore.Slot.EXPLORE if exploring else SaveStore.Slot.AUTO)
+	if result.status == SaveResult.Status.SAVED:
+		if exploring:
+			_owns_exploration = true
+			_saved_reads = session.state.story.read.size()
+		elif _owns_exploration:
+			# 正式進度已包含全部探索內容，且確定寫入後才清除。
+			_store.delete(SaveStore.Slot.EXPLORE)
+			_owns_exploration = false
 	autosaved.emit(result)
 	return result
+
+
+## 離開遊戲或進入背景前呼叫。只在探索有尚未保存的內容時寫入。
+func flush_exploration() -> void:
+	if is_exploring() and _saved_reads != session.state.story.read.size():
+		autosave()
+
+
+## 簽約後仍會播放劇情，那時不寫入探索槽，也不額外寫入自動槽。
+func _on_explored() -> void:
+	if is_exploring():
+		autosave()
 
 
 func _use(next: GameSession) -> void:
 	close_game()
 	session = next
+	_saved_reads = session.state.story.read.size()
 	session.progressed.connect(autosave)
+	session.explored.connect(_on_explored)

@@ -140,3 +140,116 @@ func _restart(slot: SaveStore.Slot) -> GameService:
 	var service: GameService = _service()
 	check_eq(service.load_game(slot).status, LOADED, "重新啟動後讀檔")
 	return service
+
+
+func _play(service: GameService, artist_id: String, action: String, picks: Array = []) -> void:
+	Scout.play(ContentLoader.load_all().story, service.session, artist_id, action, picks)
+
+
+## 探索的每個進展都寫入探索槽，正式自動存檔完全不受影響。
+func test_exploration_is_saved_without_touching_the_formal_autosave() -> void:
+	store.save(AUTO, session_at(3))
+	var formal: PackedByteArray = read_bytes(store.path(AUTO))
+	var service: GameService = _service()
+	service.start_new_game(42)
+	check_eq(store.load_slot(EXPLORE, catalog()).status, LoadResult.Status.EMPTY, "還沒有進展時不寫入")
+	for action: String in [Story.MEET, Story.TALK, Story.AUDITION]:
+		_play(service, "yuan", action)
+		service.flush_exploration()
+		check(service.is_exploration_saved(), "%s 後已保存" % action)
+		check_same(store.load_slot(EXPLORE, catalog()).session, service.session, "%s 後" % action)
+	check_eq(read_bytes(store.path(AUTO)), formal, "上一局的自動存檔不變")
+	check(not FileAccess.file_exists(store.path(AUTO, SaveStore.BACKUP)), "也沒有把它擠成備份")
+
+
+## 選擇的當下就存檔，程式突然關閉也不會遺失。
+func test_a_choice_is_saved_immediately() -> void:
+	var service: GameService = _service()
+	service.start_new_game(42)
+	_play(service, "mu", Story.MEET)
+	var story: Story = ContentLoader.load_all().story
+	var player: StoryPlayer = StoryPlayer.new(story, service.session, story.scene_for(service.session, "mu", Story.TALK))
+	player.skip()
+	player.choose("crowd")
+	var stored: GameSession = store.load_slot(EXPLORE, catalog()).session
+	check_eq(stored.state.story.choices.get("mu_talk_ask", ""), "crowd", "選擇已寫入")
+	check(stored.knows("mu", CandidateState.Mark.MET), "先前的進度也在")
+
+
+func test_signing_moves_the_progress_to_the_formal_autosave() -> void:
+	var service: GameService = _service()
+	service.start_new_game(42)
+	for action: String in [Story.MEET, Story.TALK, Story.AUDITION]:
+		_play(service, "mu", action)
+	service.session.sign_artist("mu")
+	check_same(_autosaved_session(), service.session, "簽約後寫入自動槽")
+	check_eq(store.load_slot(EXPLORE, catalog()).status, LoadResult.Status.EMPTY, "探索存檔已併入正式進度")
+	var saves: int = _autosaves.size()
+	_play(service, "mu", Story.SIGNED)
+	_play(service, "mu", Story.TALK)
+	# 目前的劇情在簽約後沒有選項，直接發出訊號，確保日後加入選項也一樣。
+	service.session.explored.emit()
+	check_eq(_autosaves.size(), saves, "簽約後的劇情不再寫入任何自動存檔")
+
+
+## 正式存檔沒有成功前，探索存檔是唯一的進度，不可清除。
+func test_exploration_survives_a_failed_signing_autosave() -> void:
+	var files: BrokenAutoFiles = BrokenAutoFiles.new()
+	store = SaveStore.new(directory, files)
+	var service: GameService = _service()
+	service.start_new_game(42)
+	for action: String in [Story.MEET, Story.TALK, Story.AUDITION]:
+		_play(service, "mu", action)
+	files.broken = true
+	service.session.sign_artist("mu")
+	check_eq(_autosaves[-1].status, SaveResult.Status.IO_ERROR, "自動存檔失敗")
+	check(store.load_slot(EXPLORE, catalog()).session.can_sign("mu"), "仍可由探索存檔繼續")
+	files.broken = false
+	check_eq(service.autosave().status, SaveResult.Status.SAVED, "重試成功")
+	check(_autosaved_session().is_signed("mu"), "正式進度")
+	check_eq(store.load_slot(EXPLORE, catalog()).status, LoadResult.Status.EMPTY, "之後才清除探索存檔")
+
+
+## 讀取另一局的正式存檔繼續玩，不可刪掉還在探索中的那一局。
+func test_playing_another_game_keeps_the_exploration() -> void:
+	var service: GameService = _service()
+	service.start_new_game(1)
+	_play(service, "yuan", Story.MEET)
+	var exploring: PackedByteArray = read_bytes(store.path(EXPLORE))
+	store.save(ONE, session_at(2))
+	service.load_game(ONE)
+	service.session.commit_week(service.session.state.plan)
+	check_eq(read_bytes(store.path(EXPLORE)), exploring, "探索存檔不變")
+	service.start_new_game(2)
+	Scout.sign(service.session, "mu")
+	check_eq(read_bytes(store.path(EXPLORE)), exploring, "沒寫過探索存檔的一局簽約時也不清除")
+	service.load_game(EXPLORE)
+	service.start_new_game(3)
+	Scout.sign(service.session, "mu")
+	check_eq(read_bytes(store.path(EXPLORE)), exploring, "離開探索中的一局後，新的一局也不清除它")
+
+
+func test_loaded_exploration_continues_in_the_same_slot() -> void:
+	var service: GameService = _service()
+	service.start_new_game(42)
+	_play(service, "mu", Story.MEET)
+	service = _restart(EXPLORE)
+	check(service.is_exploring() and service.is_exploration_saved(), "讀回探索進度")
+	var count: int = _autosaves.size()
+	service.flush_exploration()
+	check_eq(_autosaves.size(), count, "沒有新進展時不重複寫入")
+	_play(service, "mu", Story.TALK)
+	service.flush_exploration()
+	check_same(store.load_slot(EXPLORE, catalog()).session, service.session, "接著寫入同一個槽")
+	service.session.sign_artist("yuan")
+	_play(service, "mu", Story.AUDITION)
+	service.session.sign_artist("mu")
+	check_eq(store.load_slot(EXPLORE, catalog()).status, LoadResult.Status.EMPTY, "簽約後併入正式進度")
+
+
+## 只有寫入自動槽時失敗。
+class BrokenAutoFiles extends SaveFiles:
+	var broken: bool = false
+
+	func write(path: String, bytes: PackedByteArray) -> Error:
+		return ERR_FILE_CANT_WRITE if broken and path.contains("auto.json") else super(path, bytes)

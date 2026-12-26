@@ -1,10 +1,11 @@
 class_name SaveStore
 extends RefCounted
-## 四個存檔槽的讀寫、備份與中斷恢復。流程與檔案配置見 docs/SAVE_SYSTEM.md。
+## 五個存檔槽的讀寫、備份與中斷恢復。流程與檔案配置見 docs/SAVE_SYSTEM.md。
 ##
 ## 每次改名的目標都是不存在的檔名，因此不依賴各平台覆蓋檔案的行為。
 
-enum Slot { AUTO, MANUAL_1, MANUAL_2, MANUAL_3 }
+## AUTO 為簽約後的自動存檔，EXPLORE 為簽約前的探索，兩者互不覆蓋。
+enum Slot { AUTO, MANUAL_1, MANUAL_2, MANUAL_3, EXPLORE }
 
 const DEFAULT_DIRECTORY: String = "user://saves"
 const FILE_NAMES: Dictionary[Slot, String] = {
@@ -12,6 +13,7 @@ const FILE_NAMES: Dictionary[Slot, String] = {
 	Slot.MANUAL_1: "manual_1.json",
 	Slot.MANUAL_2: "manual_2.json",
 	Slot.MANUAL_3: "manual_3.json",
+	Slot.EXPLORE: "explore.json",
 }
 
 const MAIN: String = ""
@@ -38,8 +40,8 @@ const PROTECTED: Array[LoadResult.Status] = [
 	LoadResult.Status.MIGRATION_FAILED,
 ]
 
-## 記住的已驗證檔案數。四個槽各有正式檔與備份，其餘為替換中的檔案。
-const VERIFIED_LIMIT: int = 16
+## 記住的已驗證檔案數。五個槽各有正式檔與備份，其餘為替換中的檔案。
+const VERIFIED_LIMIT: int = 20
 
 var _directory: String
 var _files: SaveFiles
