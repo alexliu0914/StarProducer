@@ -169,7 +169,7 @@ func _dismiss_notice() -> void:
 
 
 func _accept() -> void:
-	if _current != _notice or Time.get_ticks_msec() < _settle_until:
+	if Time.get_ticks_msec() < _settle_until:
 		return
 	var action: Callable = _on_confirm
 	close()

@@ -88,6 +88,7 @@ func test_crossfade_keeps_the_background_and_never_mixes_text() -> void:
 		var shell: AppShell = await _open(sample[0])
 		var params: Dictionary = {"artist": "mu", "action": Story.OBSERVE} if sample[1] == Routes.DIALOGUE else {}
 		var frames: int = 0
+		var blended: bool = false
 		shell.open(sample[1], params)
 		var host: Node = _host(shell)
 		check_eq(host.get_child_count(), 2, "%s：動畫期間新舊各一個" % sample[0])
@@ -100,10 +101,13 @@ func test_crossfade_keeps_the_background_and_never_mixes_text() -> void:
 				text.append(_strongest(screen))
 				check(screen.position == Vector2.ZERO and screen.scale == Vector2.ONE and screen.rotation == 0.0, "沒有移動、縮放或旋轉")
 			check(solid, "%s：背景沒有變暗或露出底色" % sample[0])
+			var fresh: float = (shell.screen.get_node("Background") as CanvasItem).modulate.a
+			blended = blended or (host.get_child_count() == 2 and fresh > 0.0 and fresh < 1.0)
 			check(text.size() < 2 or minf(text[0], text[1]) <= 0.001, "%s：新舊文字不交疊 %s" % [sample[0], text])
 			check_eq(shell.transition._dark, 0.0, "沒有黑屏")
 			await tree.process_frame
 		check(frames > 3, "%s：有 %d 格動畫" % [sample[0], frames])
+		check_eq(blended, not sample[2], "%s：背景不同才淡化" % sample[0])
 		check_eq(host.get_child_count(), 1, "舊畫面已釋放")
 		check_eq(_strongest(shell.screen), 1.0, "新畫面完全顯示")
 		check_eq((shell.screen.get_node("Background") as CanvasItem).modulate.a, 1.0, "新背景完全顯示")
@@ -304,6 +308,8 @@ func test_windows_fade_without_letting_clicks_through() -> void:
 	var at: Vector2 = _center(shell, "NoticeConfirmButton")
 	for tap: int in 4:
 		_click(at)
+		_type(KEY_ENTER)
+		_pad(JOY_BUTTON_A)
 	check_eq(accepted[0], 1, "只執行一次")
 	check(not modal.is_open() and modal.visible, "立即關閉，畫面上還在淡出")
 	_click(_center(shell, "ExploreButton"))

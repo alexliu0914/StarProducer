@@ -214,6 +214,49 @@ func test_the_last_offence_is_remembered() -> void:
 
 
 ## 用手算的數字固定公式，權重、方向或捨去方式改變都會失敗。
+## 誠意算是為先前的失望道過歉，數值也不會超出範圍。
+func test_starting_over_mends_the_setback_and_stays_in_range() -> void:
+	var hurt: RelationshipState = _state_with(20, 80)
+	var event: RelationshipState.Event = RelationshipState.Event.new()
+	event.source = "hurt"
+	event.approach = "promise"
+	event.is_setback = true
+	event.change = {"trust": -5}
+	hurt.events.append(event)
+	check(_history(hurt).has_setback, "失望")
+	RelationshipRules.start_over(_people, hurt, "start_over@9")
+	check(not _history(hurt).has_setback and _history(hurt).is_repaired(), "已經修復")
+	var edge: RelationshipState = _state_with(98, 4)
+	RelationshipRules.start_over(_people, edge, "start_over@9")
+	for axis: String in People.AXES:
+		check(edge.value(axis) >= 0 and edge.value(axis) <= People.AXIS_MAX, "%s 是 %d" % [axis, edge.value(axis)])
+	var low: RelationshipState = _state_with(0, 100)
+	RelationshipRules.start_over(_people, low, "start_over@9")
+	for axis: String in _people.start_over:
+		check_eq(low.value(axis), (100 if axis == People.WARINESS else 0) + _people.start_over[axis], "%s 加上完整的誠意" % axis)
+
+
+## 劇情資料寫錯而提早套用時，規則層仍只在暫時拒絕時接受，同一天只算一次。
+func test_the_session_only_accepts_sincerity_when_refused() -> void:
+	var session: GameSession = _new_game()
+	var effect: Story.Effect = Story.Effect.new()
+	effect.type = Story.EffectType.START_OVER
+	effect.artist = "mu"
+	var state: RelationshipState = session.state.candidates["mu"].relationship
+	for axis: String in state.start:
+		state.start[axis] = 0 if axis == People.WARINESS else 100
+	session._apply([effect], "node")
+	check_eq(state.events.size(), 0, "願意談的時候沒有作用")
+	for axis: String in state.start:
+		state.start[axis] = 100 if axis == People.WARINESS else 0
+	session._apply([effect], "node")
+	session._apply([effect], "node")
+	check_eq(state.events.size(), 1, "同一天只算一次")
+	session.end_day()
+	session._apply([effect], "node")
+	check_eq(state.events.size(), 2, "隔天可以再來")
+
+
 func test_contract_score_formula() -> void:
 	var state: RelationshipState = RelationshipState.new()
 	state.start.assign({"trust": 71, "preference": 63, "respect": 58, "familiarity": 47, "affinity": 39, "wariness": 22})
