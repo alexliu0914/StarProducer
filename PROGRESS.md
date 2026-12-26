@@ -1,6 +1,6 @@
 # 進度
 ## P1.1 遊戲核心、養成公式、時間系統，2026-12-26，待審查
-分支 `claude/admiring-euler-k3xkfc`，疊在 PR #2 的最新提交上。
+分支 `claude/admiring-euler-k3xkfc`，以含 P0 的 `main` 為目標。
 ### 完成範圍
 * `GameSession` 指令：新遊戲、簽約、排程、預覽、執行、週報、前進下一週。拒絕錯誤階段、重複提交、舊週計畫與超額打工。
 * 週結算：分帳、課程、疲勞、強制休息、能力上限、租金、救援期與破產，每筆附來源、金額、前後值與原因。
@@ -15,7 +15,7 @@ tools/verify.sh
 ### 驗收結果
 |項目|狀態|證據|
 |---|---|---|
-|啟動、資料驗證、49 項測試|PASS|雲端 `tools/verify.sh`，GitHub CI 尚未執行|
+|啟動、資料驗證、49 項測試|PASS|雲端 `tools/verify.sh`，GitHub CI 結果見 PR 的檢查|
 |兩條路線四週，每週淨增 1000，主能力 +24|PASS|`test_week_rules.gd`|
 |全休息 28000、每週六份打工 76000|PASS|同上|
 |疲勞 49/50/79/80、能力封頂、缺錢、負債與救援|PASS|同上|
@@ -30,8 +30,8 @@ tools/verify.sh
 * 尚無存檔。固定金鑰需先由專案擁有者設定 GitHub Secret，步驟見 [BUILD](docs/BUILD.md)。
 ### 下一步
 P1.2 存檔、讀檔與自動備份。順序見 [BACKLOG.md](BACKLOG.md)。
-## P0 雲端開發基礎，2026-12-25，審查通過，待合併
-分支 `claude/project-thread-5etnha`，PR #2。
+## P0 雲端開發基礎，2026-12-25，審查通過，已合併
+分支 `claude/project-thread-5etnha`，PR #2，合併提交 `8197359`。
 ### 完成範圍
 * Godot 4.7.2 標準版專案，Compatibility Renderer，1280×720 橫向，離線繁中字型。
 * 原創標題畫面：版本、開始遊戲（顯示開發中）、停用的讀檔、設定、離開。返回鍵先關面板。
