@@ -24,12 +24,15 @@ const CONDITION_FIELDS: Dictionary[String, Array] = {
 	"passed": ["node", "at_least"],
 	"away": ["artist", "at_least"],
 	"hurt_by": ["artist", "approach"],
+	"refused": ["artist"],
+	"can_start_over": ["artist"],
 }
 const EFFECT_FIELDS: Dictionary[String, Array] = {
 	"mark": ["artist", "mark"],
 	"reveal": ["artist", "ability"],
 	"act": ["artist", "approach"],
 	"learn": ["artist", "fact"],
+	"start_over": ["artist"],
 }
 ## 台詞中可用的代換文字。另有 {ago:節點}，換成讀到該節點是多久以前。
 const PLACEHOLDERS: Array[String] = ["age", "sing", "act", "rival", "other"]
@@ -40,6 +43,7 @@ const REQUIRED: Dictionary[String, Dictionary] = {
 	Story.AUDITION: {"type": "mark", "mark": "talked"},
 	Story.INVITE: {"type": "mark", "mark": "auditioned"},
 	Story.SIGNED: {"type": "signed"},
+	Story.REFUSE: {"type": "refused"},
 }
 ## 工作室與 data/world.json 的地點。
 const PLACES: Array[String] = [Story.STUDIO, "riverside", "theatre"]
@@ -233,6 +237,11 @@ func _check_breach(node: Dictionary, label: String) -> void:
 
 ## 會留下記憶的場景只發生一次，因此不可依賴之後還能改變的事，也不可讓某條路線從此走不下去。
 func _check_remembered(scene: Dictionary) -> void:
+	# 節點的效果只在第一次讀到時執行，會留下記憶的選擇也只有一次，因此只能放在一般場景的選項。
+	var starts_over: Callable = func(record: Dictionary) -> bool:
+		return record.get("effects", []).any(func(effect: Dictionary) -> bool: return effect["type"] == "start_over")
+	if scene["nodes"].any(starts_over) or (_is_remembered(scene) and _choices_of(scene).any(starts_over)):
+		_errors.append("%s：start_over 只能放在一般場景的選項" % scene["id"])
 	if not _is_remembered(scene):
 		return
 	for record: Dictionary in [scene] + scene["nodes"] + _choices_of(scene):

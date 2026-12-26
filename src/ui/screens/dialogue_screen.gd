@@ -112,10 +112,19 @@ func _present_step() -> void:
 	%Character.visible = not step.is_offstage
 	%NameTag.modulate.a = 0.0 if step.speaker == Story.NARRATOR else 1.0
 	%NameLabel.text = _speaker_name(step)
-	(%Background as ArtView).asset_id = _background_of(_player.scene)
+	_show_place(_background_of(_player.scene))
 	_show_reveal(step)
 	_offer()
 	_say(_text_of(step))
+
+
+## 開場時直接顯示，之後換到另一個地點才淡化。同一地點的下一句沒有任何轉場。
+func _show_place(background: String) -> void:
+	var view: ArtView = %Background
+	if view.asset_id:
+		view.crossfade_to(background, context.motion.seconds(Motion.Kind.PLACE))
+	else:
+		view.asset_id = background
 
 
 ## 場景指定的地點，沒有指定時為新人平常所在的地方。簽約後在工作室。

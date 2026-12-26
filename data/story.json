@@ -395,6 +395,19 @@
    {"id": "mu_shut_price2", "speaker": "mu", "expression": "neutral", "text": "他們要的還是改歌名。數字我就不說了。"},
    {"id": "mu_shut_end", "speaker": "narrator", "expression": "neutral", "text": "她把那張名片對摺，再對摺，摺到不能再摺。", "effects": [{"type": "learn", "artist": "mu", "fact": "had_offer"}, {"type": "learn", "artist": "mu", "fact": "title_change"}]}
   ]},
+  {"id": "mu_start_over", "artist": "mu", "action": "talk", "daily": true, "when": [{"type": "can_start_over", "artist": "mu"}], "nodes": [
+   {"id": "mu_start_over_chair", "speaker": "narrator", "expression": "neutral", "text": "她沒有問你來做什麼。旁邊放著一張摺疊椅，沒有打開，也沒有收起來。"},
+   {"id": "mu_start_over_first", "speaker": "mu", "expression": "neutral", "text": "你還在來啊。……我以為你找到別人了。", "when": [{"type": "read", "node": "mu_start_over_end", "is": false}]},
+   {"id": "mu_start_over_again", "speaker": "mu", "expression": "neutral", "text": "……今天也來。", "when": [{"type": "read", "node": "mu_start_over_end"}]},
+   {"id": "mu_start_over_ask", "speaker": "mu", "expression": "neutral", "text": "我今天只唱歌，不聊簽約。", "choices": [{"id": "watch", "label": "那我幫妳顧吉他盒。", "next": "mu_start_over_watch1", "effects": [{"type": "start_over", "artist": "mu"}]}, {"id": "listen", "label": "我坐遠一點聽，唱完就走。", "next": "mu_start_over_listen1", "effects": [{"type": "start_over", "artist": "mu"}]}, {"id": "leave", "label": "今天先不打擾妳。", "next": "mu_start_over_leave1"}]},
+   {"id": "mu_start_over_watch1", "speaker": "narrator", "expression": "neutral", "text": "風把歌詞紙吹走。你跑去撿回來，找了一顆石頭壓好。"},
+   {"id": "mu_start_over_watch2", "speaker": "mu", "expression": "neutral", "text": "……石頭壓到副歌了。不過，謝謝。", "next": "mu_start_over_closed"},
+   {"id": "mu_start_over_listen1", "speaker": "narrator", "expression": "neutral", "text": "你從第一首坐到最後一首，沒有看手機，也沒有上前說話。", "next": "mu_start_over_closed"},
+   {"id": "mu_start_over_leave1", "speaker": "mu", "expression": "neutral", "text": "嗯。路上小心。", "next": "mu_start_over_end"},
+   {"id": "mu_start_over_closed", "speaker": "narrator", "expression": "neutral", "text": "她收線的時候，把那張摺疊椅打開了一半，又停下來。", "when": [{"type": "refused", "artist": "mu"}]},
+   {"id": "mu_start_over_open", "speaker": "mu", "expression": "neutral", "text": "椅子給你坐。……合約的事，你可以再問我一次。", "when": [{"type": "refused", "artist": "mu", "is": false}]},
+   {"id": "mu_start_over_end", "speaker": "narrator", "expression": "neutral", "text": "對岸的燈還亮著。有些事，沒有辦法一次講完。"}
+  ]},
   {"id": "mu_idle_rain", "artist": "mu", "action": "talk", "when": [{"type": "read", "node": "mu_offer_end"}, {"type": "passed", "node": "mu_offer_end", "at_least": 1, "is": false}], "nodes": [
    {"id": "mu_idle_rain_bridge", "speaker": "narrator", "expression": "neutral", "text": "雨還沒停。你們躲在橋下，聽了一會兒雨聲。"}
   ]},
@@ -484,6 +497,14 @@
    {"id": "mu_signed_hello", "speaker": "mu", "expression": "smile", "text": "那……以後請多指教，經紀人。"},
    {"id": "mu_signed_rival", "speaker": "narrator", "expression": "neutral", "text": "同一個晚上，{rival}的車停在小劇場門口。{other}上了車。"},
    {"id": "mu_signed_promise", "speaker": "mu", "expression": "determined", "text": "外面還有很多人會唱歌。所以，我們得更努力一點。", "exit": "office"}
+  ]},
+  {"id": "mu_refuse", "artist": "mu", "action": "refuse", "nodes": [
+   {"id": "mu_refuse_read1", "speaker": "mu", "expression": "neutral", "text": "我看完了。條件沒有不好。"},
+   {"id": "mu_refuse_read2", "speaker": "mu", "expression": "troubled", "text": "……可是，我現在沒辦法簽給你。"},
+   {"id": "mu_refuse_read3", "speaker": "narrator", "expression": "neutral", "text": "她把合約摺好，兩隻手還給你。"},
+   {"id": "mu_refuse_reason", "speaker": "mu", "expression": "neutral", "text": "你知道是為什麼。", "when": [{"type": "setback", "artist": "mu"}]},
+   {"id": "mu_refuse_later", "speaker": "mu", "expression": "neutral", "text": "先收著吧。等哪天，我跟你講話不用先想一下的時候，再拿來。"},
+   {"id": "mu_refuse_hint", "speaker": "narrator", "expression": "neutral", "text": "你把合約收回包包。在談這個之前，也許該先把話說開。"}
   ]},
   {"id": "yuan_first", "artist": "yuan", "action": "meet", "daily": true, "when": [{"type": "mark", "artist": "yuan", "mark": "met", "is": false}], "nodes": [
    {"id": "yuan_first_open1", "speaker": "narrator", "expression": "neutral", "text": "舞台燈熄了一半。觀眾席上，只剩幾張沒人收走的節目單。"},
@@ -836,6 +857,20 @@
    {"id": "yuan_shut_job3", "speaker": "yuan", "expression": "smile", "text": "不過，謝謝你寫了日期。"},
    {"id": "yuan_shut_end", "speaker": "narrator", "expression": "neutral", "text": "紙箱蓋上之前，你看到最上面那張節目單，角落好像有鉛筆字。"}
   ]},
+  {"id": "yuan_start_over", "artist": "yuan", "action": "talk", "daily": true, "when": [{"type": "can_start_over", "artist": "yuan"}], "nodes": [
+   {"id": "yuan_start_over_lines", "speaker": "narrator", "expression": "neutral", "text": "他坐在台下對詞。對手的台詞，也是他自己念。"},
+   {"id": "yuan_start_over_first", "speaker": "yuan", "expression": "neutral", "text": "今天沒有票要給你。……你要坐，也可以。", "when": [{"type": "read", "node": "yuan_start_over_end", "is": false}]},
+   {"id": "yuan_start_over_again", "speaker": "yuan", "expression": "neutral", "text": "你又來了。燈光師都比你晚到。", "when": [{"type": "read", "node": "yuan_start_over_end"}]},
+   {"id": "yuan_start_over_ask", "speaker": "yuan", "expression": "neutral", "text": "缺一個幫忙念台詞的。先說，念壞了不算錢。", "choices": [{"id": "read", "label": "我來念。從哪一頁開始？", "next": "yuan_start_over_read1", "effects": [{"type": "start_over", "artist": "yuan"}]}, {"id": "chairs", "label": "你練你的，椅子我來排。", "next": "yuan_start_over_chairs1", "effects": [{"type": "start_over", "artist": "yuan"}]}, {"id": "leave", "label": "今天先不吵你。", "next": "yuan_start_over_leave1"}]},
+   {"id": "yuan_start_over_read1", "speaker": "narrator", "expression": "neutral", "text": "你念錯了兩個字，自己停下來，回頭重念了一次。"},
+   {"id": "yuan_start_over_read2", "speaker": "yuan", "expression": "neutral", "text": "……大部分的人，會直接念下去。", "next": "yuan_start_over_closed"},
+   {"id": "yuan_start_over_chairs1", "speaker": "narrator", "expression": "neutral", "text": "你把椅子一張一張排好。第六排那張還是會咬人，你把它也排進去了。"},
+   {"id": "yuan_start_over_chairs2", "speaker": "yuan", "expression": "neutral", "text": "那張你沒有藏起來。", "next": "yuan_start_over_closed"},
+   {"id": "yuan_start_over_leave1", "speaker": "yuan", "expression": "neutral", "text": "慢走。地上有線。", "next": "yuan_start_over_end"},
+   {"id": "yuan_start_over_closed", "speaker": "narrator", "expression": "neutral", "text": "他把劇本翻到下一頁。沒有趕你，也沒有留你。", "when": [{"type": "refused", "artist": "yuan"}]},
+   {"id": "yuan_start_over_open", "speaker": "yuan", "expression": "neutral", "text": "那份合約，哪天再帶來。……這次我會帶筆。", "when": [{"type": "refused", "artist": "yuan", "is": false}]},
+   {"id": "yuan_start_over_end", "speaker": "narrator", "expression": "neutral", "text": "舞台上只剩一盞燈。你走的時候，他還在念同一頁。"}
+  ]},
   {"id": "yuan_idle", "artist": "yuan", "action": "talk", "nodes": [
    {"id": "yuan_idle_stay", "speaker": "narrator", "expression": "neutral", "text": "他說要鎖門，結果又蹲下來轉一顆螺絲。你幫他扶著椅背，誰都沒有急著走。", "when": [{"type": "passed", "node": "yuan_first_end", "at_least": 1, "is": false}]},
    {"id": "yuan_idle_open", "speaker": "narrator", "expression": "neutral", "text": "他在鎖椅子的螺絲。你幫他扶著椅背，兩個人都沒有急著說話。", "when": [{"type": "passed", "node": "yuan_first_end", "at_least": 1}]},
@@ -914,6 +949,14 @@
    {"id": "yuan_signed_hello", "speaker": "yuan", "expression": "smile", "text": "許知遠，正式演出。這次不是替補。"},
    {"id": "yuan_signed_rival", "speaker": "narrator", "expression": "neutral", "text": "同一個晚上，{rival}的車停在河堤邊。{other}收好吉他，上了車。"},
    {"id": "yuan_signed_promise", "speaker": "yuan", "expression": "determined", "text": "她的歌很好聽。下次同台，我可不能忘詞。", "exit": "office"}
+  ]},
+  {"id": "yuan_refuse", "artist": "yuan", "action": "refuse", "nodes": [
+   {"id": "yuan_refuse_read1", "speaker": "yuan", "expression": "neutral", "text": "每一條我都看得懂。寫得很清楚。"},
+   {"id": "yuan_refuse_read2", "speaker": "yuan", "expression": "neutral", "text": "但是這個角色，我現在接不下來。"},
+   {"id": "yuan_refuse_reason", "speaker": "yuan", "expression": "neutral", "text": "不是合約的問題。", "when": [{"type": "setback", "artist": "yuan"}]},
+   {"id": "yuan_refuse_pen", "speaker": "narrator", "expression": "neutral", "text": "他把筆蓋蓋回去，放在合約上面，一起推還給你。"},
+   {"id": "yuan_refuse_later", "speaker": "yuan", "expression": "neutral", "text": "等哪天你來，不是為了叫我簽名，再帶它來吧。"},
+   {"id": "yuan_refuse_hint", "speaker": "narrator", "expression": "neutral", "text": "你把合約收回包包。在談這個之前，也許該先把話說開。"}
   ]}
  ],
  "impressions": [

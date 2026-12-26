@@ -38,7 +38,7 @@ func run(watch: bool = true, gap: int = 1) -> Playthrough:
 		session.visit(artist_id)
 		if not session.knows(artist_id, CandidateState.Mark.MET):
 			play(Story.MEET)
-		elif story.has_news(session, artist_id):
+		elif story.has_news(session, artist_id) and story.scene_for(session, artist_id, Story.TALK).is_remembered:
 			play(Story.TALK)
 		elif turn > 1:
 			break
@@ -74,6 +74,18 @@ func play(action: String) -> void:
 			player.choose(option.id)
 		else:
 			player.advance()
+
+
+## 每天重新拿出誠意，直到對方願意談。回傳花了幾天，走不到時為 -1。
+func start_over(limit: int = 10) -> int:
+	policy = Playthrough.by_score(1)
+	for days: int in limit:
+		if not session.is_refused(artist_id):
+			return days
+		session.end_day()
+		session.visit(artist_id)
+		play(Story.TALK)
+	return -1
 
 
 func relationship() -> RelationshipState:

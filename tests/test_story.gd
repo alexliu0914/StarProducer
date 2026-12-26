@@ -73,6 +73,9 @@ func test_rejects_illegal_story() -> void:
 		["客串角色沒有名字", func(d: Dictionary) -> void: _node(d, "mu_talk_ask")["speaker"] = "guest", "必須有 name"],
 		["新人另有名字", func(d: Dictionary) -> void: _node(d, "mu_talk_ask")["name"] = "路人", "不可有"],
 		["不在場標示型別", func(d: Dictionary) -> void: _node(d, "mu_talk_ask")["offstage"] = "yes", "offstage"],
+		["沒有拒絕簽約的場景", func(d: Dictionary) -> void: d["scenes"] = d["scenes"].filter(func(s: Dictionary) -> bool: return s["id"] != "mu_refuse"), "mu 沒有 refuse"],
+		["誠意寫在節點上", func(d: Dictionary) -> void: _node(d, "mu_talk_ask")["effects"] = [{"type": "start_over", "artist": "mu"}], "start_over 只能放在"],
+		["誠意寫在只有一次的選擇", func(d: Dictionary) -> void: _node(d, "mu_talk_ask")["choices"][0]["effects"] = [{"type": "start_over", "artist": "mu"}, {"type": "act", "artist": "mu", "approach": "listen"}], "start_over 只能放在"],
 		["印象洩漏數值", func(d: Dictionary) -> void: d["impressions"] = [{"artist": "mu", "text": "x", "when": [{"type": "relation", "artist": "mu", "axis": "trust", "at_least": 9}]}], "洩漏"],
 		["條件多出選項", func(d: Dictionary) -> void: d["scenes"][0]["when"] = [{"type": "signed", "artist": "mu", "option": "x"}], "未知欄位 option"],
 		["只有一個選項", func(d: Dictionary) -> void: _node(d, "mu_talk_ask")["choices"].pop_back(), "choices"],
@@ -145,7 +148,7 @@ func test_every_route_ends_and_every_line_is_reachable() -> void:
 					if audition == 0:
 						Scout.audition(_story, session, other)
 					check_eq(session.sign_artist(id), GameSession.Outcome.OK, "簽約")
-					log += Scout.play(_story, session, id, Story.SIGNED) + Scout.play(_story, session, id, Story.TALK)
+					log += Scout.play(_story, session, id, Story.REFUSE) + Scout.play(_story, session, id, Story.SIGNED) + Scout.play(_story, session, id, Story.TALK)
 					log += Scout.play(_story, session, other, Story.TALK) + Scout.play(_story, session, other, Story.TALK)
 					for node: String in log:
 						seen[node] = true

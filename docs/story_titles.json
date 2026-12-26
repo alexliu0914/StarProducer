@@ -52,5 +52,9 @@
  "mu_observe_rain": "觀察：雨天",
  "mu_idle_rain": "閒聊：雨天",
  "mu_idle_late": "閒聊：錄音之後",
- "mu_observe_late": "觀察：錄音之後"
+ "mu_observe_late": "觀察：錄音之後",
+ "mu_refuse": "暫時拒絕簽約",
+ "yuan_refuse": "暫時拒絕簽約",
+ "mu_start_over": "重新來過",
+ "yuan_start_over": "重新來過"
 }

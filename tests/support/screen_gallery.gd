@@ -79,8 +79,15 @@ static func create(parent: Node, library: ArtLibrary = ArtLibrary.new(), files: 
 	gallery.shell = (load("res://scenes/app.tscn") as PackedScene).instantiate()
 	gallery.shell.context = UiContext.new(gallery.store, SettingsStore.new(SETTINGS_PATH), library, ReadLog.new(READ_LOG_PATH))
 	parent.add_child(gallery.shell)
-	gallery.shell.curtain.instant = true
+	gallery.shell.context.motion.instant = true
 	return gallery
+
+
+## 等到換場結束，或超過兩秒。
+static func settled(shell: AppShell) -> void:
+	var limit: int = Time.get_ticks_msec() + 2000
+	while (shell.transition.is_blocking() or shell._changing) and Time.get_ticks_msec() < limit:
+		await shell.get_tree().process_frame
 
 
 ## 開啟指定畫面並停在可檢查的狀態。每次都是新的遊戲，探索進度由正式劇情推進。

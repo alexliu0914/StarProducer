@@ -2,8 +2,8 @@ class_name Story
 extends RefCounted
 ## 型別化的劇情。只接受已通過 StoryValidator 的資料，格式見 docs/DIALOGUE_SYSTEM.md。
 
-enum ConditionType { MARK, CHOSE, READ, SIGNED, RIVAL, DID, ORDER, SETBACK, REPAIRED, RELATION, FACT, VISITS, PASSED, AWAY, HURT_BY }
-enum EffectType { MARK, REVEAL, ACT, LEARN }
+enum ConditionType { MARK, CHOSE, READ, SIGNED, RIVAL, DID, ORDER, SETBACK, REPAIRED, RELATION, FACT, VISITS, PASSED, AWAY, HURT_BY, REFUSED, START_OVER }
+enum EffectType { MARK, REVEAL, ACT, LEARN, START_OVER }
 
 const CONDITION_IDS: Dictionary[String, ConditionType] = {
 	"mark": ConditionType.MARK,
@@ -21,12 +21,15 @@ const CONDITION_IDS: Dictionary[String, ConditionType] = {
 	"passed": ConditionType.PASSED,
 	"away": ConditionType.AWAY,
 	"hurt_by": ConditionType.HURT_BY,
+	"refused": ConditionType.REFUSED,
+	"can_start_over": ConditionType.START_OVER,
 }
 const EFFECT_IDS: Dictionary[String, EffectType] = {
 	"mark": EffectType.MARK,
 	"reveal": EffectType.REVEAL,
 	"act": EffectType.ACT,
 	"learn": EffectType.LEARN,
+	"start_over": EffectType.START_OVER,
 }
 ## 玩家能對新人做的事。每種行動由符合條件的第一個場景回應。
 const MEET: String = "meet"
@@ -35,9 +38,11 @@ const TALK: String = "talk"
 const AUDITION: String = "audition"
 const INVITE: String = "invite"
 const SIGNED: String = "signed"
+## 看完合約後暫時不願意簽。
+const REFUSE: String = "refuse"
 ## 只由其他場景接續，玩家不能直接開始。
 const CHAINED: String = "chained"
-const ACTIONS: Array[String] = [MEET, OBSERVE, TALK, AUDITION, INVITE, SIGNED, CHAINED]
+const ACTIONS: Array[String] = [MEET, OBSERVE, TALK, AUDITION, INVITE, REFUSE, SIGNED, CHAINED]
 ## 場景結束後要去的畫面。空字串代表回到原處。
 const EXITS: Array[String] = ["", "profile", "contract", "office"]
 const NARRATOR: String = "narrator"
@@ -228,7 +233,8 @@ func _chain(scene: Scene) -> Array[Scene]:
 ## 今天已經和這位新人有過一段新的相處，包含接續的部分。沒看完的由 _is_unfinished 接續，不會走到這裡。
 func _is_waiting_for_tomorrow(session: GameSession, scene: Scene) -> bool:
 	return scene.is_daily and scenes.values().any(func(other: Scene) -> bool:
-		return other.is_daily and other.artist == scene.artist and _was_played_today(session, other))
+		# 可以重複的每日一段（重新來過）由自己的條件限制，先離開再回來仍可以繼續。
+		return other.is_daily and (other != scene or scene.is_remembered) and other.artist == scene.artist and _was_played_today(session, other))
 
 
 func _was_played_today(session: GameSession, scene: Scene) -> bool:

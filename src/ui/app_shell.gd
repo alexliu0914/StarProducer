@@ -16,7 +16,7 @@ var _history: Array[Dictionary] = []
 ## 換場途中不接受新的換頁，也不接受任何操作。
 var _changing: bool = false
 
-@onready var curtain: Curtain = %Curtain
+@onready var transition: ScreenTransition = %Transition
 @onready var _host: Control = %ScreenHost
 
 
@@ -24,13 +24,13 @@ func _ready() -> void:
 	if context == null:
 		context = UiContext.new()
 	_history = [{"route": Routes.TITLE, "params": {}}]
-	_show_current()
+	_make_screen()
 	screen.modal.apply_settings()
 	if context.service:
 		context.service.autosaved.connect(_on_autosaved)
 
 
-## 幕只能擋住觸控。鍵盤與手把在這裡攔下，否則連按確認鍵會操作到幕後的新畫面，例如覆蓋存檔。
+## 轉場層只能擋住觸控。鍵盤與手把在這裡攔下，否則連按確認鍵會操作到剛出現的新畫面，例如覆蓋存檔。
 func _input(event: InputEvent) -> void:
 	if _changing and not event is InputEventMouse and not event is InputEventScreenTouch and not event is InputEventScreenDrag:
 		get_viewport().set_input_as_handled()
@@ -49,21 +49,22 @@ func current_route() -> StringName:
 func open(route: StringName, params: Dictionary = {}, reset: bool = false) -> void:
 	if _changing:
 		return
+	var kind: Motion.Kind = Motion.between(current_route(), route)
 	if reset:
 		_history.clear()
 	_history.append({"route": route, "params": params})
-	_change_screen()
+	_change_screen(kind)
 
 
 ## 取代目前畫面，返回時會略過它。前一個畫面就是目標時直接回去，不重複堆疊。
 func replace(route: StringName, params: Dictionary = {}) -> void:
 	if _changing:
 		return
+	var kind: Motion.Kind = Motion.between(current_route(), route)
 	_history.pop_back()
-	if not _history.is_empty() and _history[-1]["route"] == route and _history[-1]["params"] == params:
-		_change_screen()
-	else:
-		open(route, params)
+	if _history.is_empty() or _history[-1]["route"] != route or _history[-1]["params"] != params:
+		_history.append({"route": route, "params": params})
+	_change_screen(kind)
 
 
 ## 沒有上一個畫面時回到標題。
@@ -73,22 +74,22 @@ func back() -> void:
 	_history.pop_back()
 	if _history.is_empty():
 		_history.append({"route": Routes.TITLE, "params": {}})
-	_change_screen()
+	_change_screen(Motion.Kind.BACK)
 
 
-func _change_screen() -> void:
+func _change_screen(kind: Motion.Kind) -> void:
 	_changing = true
-	screen.accepts_back = false
-	await curtain.play(_show_current)
+	var old: GameScreen = screen
+	old.accepts_back = false
+	if old.is_ending_day:
+		kind = Motion.Kind.END_DAY
+	await transition.play(old, _make_screen, _discard.bind(old), kind, context.motion.seconds(kind), context.motion.guard_msec())
 	_changing = false
 	screen.accepts_back = true
 	_report_save_problem()
 
 
-func _show_current() -> void:
-	if screen:
-		_host.remove_child(screen)
-		screen.queue_free()
+func _make_screen() -> GameScreen:
 	screen = (load(Routes.SCENES[current_route()]) as PackedScene).instantiate()
 	screen.context = context
 	screen.accepts_back = not _changing
@@ -97,6 +98,12 @@ func _show_current() -> void:
 	screen.replaced.connect(replace)
 	screen.back_requested.connect(back)
 	_host.add_child(screen)
+	return screen
+
+
+func _discard(old: GameScreen) -> void:
+	_host.remove_child(old)
+	old.queue_free()
 
 
 ## 自動存檔失敗不會中斷遊戲，但必須讓玩家知道並能重試。換場途中先記下，到新畫面再提醒。

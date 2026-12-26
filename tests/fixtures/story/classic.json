@@ -79,6 +79,7 @@
   {"id": "mu_invite_wait", "speaker": "mu", "expression": "neutral", "text": "嗯，不急。這種事，本來就該想清楚。"},
   {"id": "mu_invite_weekend", "speaker": "mu", "expression": "smile", "text": "我週末都在這裡。你來的話，我多唱一首。"}
  ]},
+ {"id": "mu_refuse", "artist": "mu", "action": "refuse", "nodes": [{"id": "mu_refuse_no", "speaker": "mu", "expression": "neutral", "text": "現在還不行。"}]},
  {"id": "mu_signed", "artist": "mu", "action": "signed", "when": [{"type": "signed", "artist": "mu"}],"nodes":[
   {"id": "mu_signed_name", "speaker": "narrator", "expression": "neutral", "text": "她把名字簽在最後一格，一筆一畫，寫得很慢。"},
   {"id": "mu_signed_keep", "speaker": "mu", "expression": "smile", "text": "你說過歌名會留著。我記得，所以我簽了。", "when": [{"type": "chose", "node": "mu_dream_ask", "option": "keep"}]},
@@ -166,6 +167,7 @@
   {"id": "yuan_invite_wait", "speaker": "yuan", "expression": "neutral", "text": "了解，待定。這個詞我很熟，每次徵選都聽得到。"},
   {"id": "yuan_invite_joke", "speaker": "yuan", "expression": "smile", "text": "開玩笑的。你慢慢想，反正我都會在台上。"}
  ]},
+ {"id": "yuan_refuse", "artist": "yuan", "action": "refuse", "nodes": [{"id": "yuan_refuse_no", "speaker": "yuan", "expression": "neutral", "text": "現在還不行。"}]},
  {"id": "yuan_signed", "artist": "yuan", "action": "signed", "when": [{"type": "signed", "artist": "yuan"}],"nodes":[
   {"id": "yuan_signed_name", "speaker": "narrator", "expression": "neutral", "text": "他簽完名，把合約拿遠了看，又拿近了看。"},
   {"id": "yuan_signed_counts", "speaker": "yuan", "expression": "smile", "text": "你說觀眾會記得我演了什麼。那這一張，先記住我的名字。", "when": [{"type": "chose", "node": "yuan_dream_ask", "option": "counts"}]},

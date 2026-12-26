@@ -43,6 +43,20 @@ static func act(people: People, artist_id: String, state: RelationshipState, app
 	state.events.append(event)
 
 
+## 重新拿出誠意，也算為先前的失望道過歉。能不能使用由 GameSession.can_start_over 決定：
+## 只有暫時拒絕時、每天一次，因此最多只會回到最低的分成門檻附近，不能用來刷分。
+static func start_over(people: People, state: RelationshipState, source: String) -> void:
+	var event: RelationshipState.Event = RelationshipState.Event.new()
+	event.source = source
+	event.approach = People.START_OVER
+	for axis: String in people.start_over:
+		var before: int = state.value(axis)
+		var change: int = clampi(before + people.start_over[axis], 0, People.AXIS_MAX) - before
+		if change != 0:
+			event.change[axis] = change
+	state.events.append(event)
+
+
 ## 越接近頂點越難再進步，離頂點還有距離時至少為 1。
 static func _taper(gain: int, room: int, taper_room: int) -> int:
 	@warning_ignore("integer_division")
@@ -87,7 +101,7 @@ class History extends RefCounted:
 static func history(people: People, state: RelationshipState) -> History:
 	var result: History = History.new()
 	for event: RelationshipState.Event in state.events:
-		if people.has_tag(event.approach, People.REPAIR):
+		if event.approach == People.START_OVER or people.has_tag(event.approach, People.REPAIR):
 			if result.has_setback:
 				result.repairs += 1
 				result.has_setback = false

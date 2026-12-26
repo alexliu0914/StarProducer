@@ -18,6 +18,14 @@ var library: ArtLibrary:
 		_refresh()
 
 var _texture: Texture2D
+## 交叉淡化時逐漸消失的前一張，結束後立即釋放。
+var _previous: Texture2D
+var _previous_id: String
+var _previous_alpha: float = 0.0:
+	set(value):
+		_previous_alpha = value
+		queue_redraw()
+var _blend: Tween
 
 
 func _init() -> void:
@@ -25,6 +33,23 @@ func _init() -> void:
 	clip_contents = true
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	resized.connect(queue_redraw)
+
+
+## 換成另一張背景，前一張在 seconds 秒內淡出。
+func crossfade_to(id: String, seconds: float) -> void:
+	if id == asset_id:
+		return
+	if _blend:
+		_blend.kill()
+	_previous = _texture if seconds > 0.0 else null
+	_previous_id = asset_id
+	asset_id = id
+	if _previous == null:
+		return
+	_previous_alpha = 1.0
+	_blend = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_blend.tween_property(self, "_previous_alpha", 0.0, seconds)
+	_blend.tween_callback(func() -> void: _previous = null)
 
 
 ## 圖片在這個元件內的範圍，通常比元件大。
@@ -72,5 +97,7 @@ func _draw() -> void:
 		draw_polygon(
 			[Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)],
 			[UiTokens.INK, UiTokens.INK, UiTokens.DUSK, UiTokens.DUSK])
+	if _previous:
+		draw_texture_rect(_previous, cover(_previous.get_size(), size, library.assets[_previous_id].focus), false, Color(1, 1, 1, _previous_alpha))
 	if tint.a > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, size), tint)

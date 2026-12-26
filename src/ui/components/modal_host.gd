@@ -11,6 +11,7 @@ const HISTORY_SIZE: Vector2 = Vector2(860, 380)
 const HISTORY_CHROME: float = 290.0
 
 var settings: SettingsStore
+var motion: Motion
 
 var _notice: PanelContainer
 var _title: Label
@@ -21,11 +22,16 @@ var _settings_panel: PanelContainer
 var _large_text: Button
 var _fullscreen: Button
 var _text_speed: Button
+var _transitions: Button
 var _history_panel: PanelContainer
 var _history_lines: VBoxContainer
 var _history_scroll: ScrollText
 var _current: Control = null
 var _on_confirm: Callable
+var _center: CenterContainer = CenterContainer.new()
+var _fade: Tween
+## 剛開啟時，在這個時刻之前的確認視為連點的第二下，不執行。
+var _settle_until: int = 0
 
 
 func _init() -> void:
@@ -33,12 +39,11 @@ func _init() -> void:
 	name = "Overlay"
 	color = Color(UiTokens.INK, 0.72)
 	hide()
-	var center: CenterContainer = CenterContainer.new()
-	add_child(center)
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_build_notice(center)
-	_build_settings(center)
-	_build_history(center)
+	add_child(_center)
+	_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_build_notice(_center)
+	_build_settings(_center)
+	_build_history(_center)
 
 
 func _ready() -> void:
@@ -91,15 +96,31 @@ func show_history(history: DialogueHistory) -> void:
 		_history_scroll.scroll_vertical = int(_history_scroll.get_v_scroll_bar().max_value)
 
 
+## 立即關閉並交還操作，畫面上再淡出。淡出途中仍擋住觸控，但視窗裡的按鈕已不能按。
 func close() -> void:
 	_current = null
-	hide()
+	_center.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
+	_fade_to(0.0)
 	closed.emit()
+
+
+func _fade_to(alpha: float) -> void:
+	if _fade:
+		_fade.kill()
+	var seconds: float = motion.seconds(Motion.Kind.WINDOW)
+	if seconds <= 0.0:
+		modulate.a = alpha
+		visible = alpha > 0.0
+		return
+	_fade = create_tween()
+	_fade.tween_property(self, "modulate:a", alpha, seconds)
+	if alpha <= 0.0:
+		_fade.tween_callback(hide)
 
 
 ## 讓所屬畫面能以 %名稱 取得視窗內的元件。
 func expose_names(screen: Control) -> void:
-	for node: Node in [self, _notice, _title, _body, _confirm, _dismiss, _settings_panel, _large_text, _fullscreen, _text_speed,
+	for node: Node in [self, _notice, _title, _body, _confirm, _dismiss, _settings_panel, _large_text, _fullscreen, _text_speed, _transitions,
 			_settings_panel.find_child("SettingsCloseButton", true, false), _history_panel, _history_lines,
 			_history_panel.find_child("HistoryCloseButton", true, false)]:
 		node.owner = screen
@@ -117,12 +138,19 @@ func _open(panel: Control, first_focus: Control) -> void:
 	_notice.visible = panel == _notice
 	_settings_panel.visible = panel == _settings_panel
 	_history_panel.visible = panel == _history_panel
+	if not visible:
+		modulate.a = 0.0
 	show()
+	_center.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_INHERITED
+	_settle_until = Time.get_ticks_msec() + motion.guard_msec()
+	_fade_to(1.0)
 	opened.emit()
 	first_focus.grab_focus(true)
 
 
 func _accept() -> void:
+	if _current != _notice or Time.get_ticks_msec() < _settle_until:
+		return
 	var action: Callable = _on_confirm
 	close()
 	action.call()
@@ -146,10 +174,17 @@ func _build_settings(parent: Control) -> void:
 	_settings_panel = _panel(parent, "SettingsPanel")
 	var rows: VBoxContainer = _settings_panel.get_child(0)
 	_label(rows, "SettingsTitle", "PanelTitle").text = "設定"
-	_large_text = _button(rows, "LargeTextButton", _toggle_large_text)
-	_text_speed = _button(rows, "TextSpeedButton", _cycle_text_speed)
-	_fullscreen = _button(rows, "FullscreenButton", _toggle_fullscreen)
-	for toggle: Button in [_large_text, _text_speed, _fullscreen]:
+	# 兩欄，大字模式才放得下。
+	var grid: GridContainer = GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 16)
+	grid.add_theme_constant_override("v_separation", 16)
+	rows.add_child(grid)
+	_large_text = _button(grid, "LargeTextButton", _toggle_large_text)
+	_text_speed = _button(grid, "TextSpeedButton", _cycle_text_speed)
+	_transitions = _button(grid, "TransitionsButton", _toggle_transitions)
+	_fullscreen = _button(grid, "FullscreenButton", _toggle_fullscreen)
+	for toggle: Button in [_large_text, _text_speed, _transitions, _fullscreen]:
 		toggle.theme_type_variation = "PanelButton"
 	var done: Button = _button(rows, "SettingsCloseButton", close)
 	done.theme_type_variation = "PrimaryButton"
@@ -213,6 +248,11 @@ func _cycle_text_speed() -> void:
 	_commit_settings()
 
 
+func _toggle_transitions() -> void:
+	settings.soft_transitions = not settings.soft_transitions
+	_commit_settings()
+
+
 func _toggle_fullscreen() -> void:
 	settings.fullscreen = not settings.fullscreen
 	_commit_settings()
@@ -239,4 +279,5 @@ func apply_settings() -> void:
 func _refresh_settings() -> void:
 	_large_text.text = "大字模式：%s" % ("開" if settings.large_text else "關")
 	_text_speed.text = "文字速度：%s" % SettingsStore.TEXT_SPEEDS[settings.text_speed][0]
+	_transitions.text = "轉場效果：%s" % ("柔和" if settings.soft_transitions else "關閉")
 	_fullscreen.text = "全螢幕：%s" % ("開" if settings.fullscreen else "關")

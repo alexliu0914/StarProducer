@@ -206,7 +206,7 @@ func test_visiting_both_people_before_deciding() -> void:
 	var notes: String = _texts(shell.screen)
 	check_eq(notes.count("320"), 2, "兩位各揭露一項")
 	check_eq(notes.count("？"), 2, "另一項能力仍未知")
-	check_eq(notes.count("可以簽約"), 2, "兩位都可以簽約")
+	check_eq(notes.count("可以談簽約"), 2, "兩位都可以談簽約")
 	(shell.screen.get_node("%Columns").get_child(1).get_node("Button") as Button).pressed.emit()
 	_press(shell, "SignButton")
 	_read(shell, ["plan", "later"])
@@ -541,13 +541,40 @@ func test_leaving_a_dialogue_midway() -> void:
 	check(_button(shell, "NextButton").visible, "聊完後可以試演")
 
 
+## 由畫面操作：願意看合約，按下簽約後被拒絕，回到原本的地方。重新來過之後才能簽。
+func test_a_refusal_is_explained_and_can_be_overcome() -> void:
+	for id: String in PLACES:
+		var shell: AppShell = await _open()
+		_gallery.show("03-office")
+		var session: GameSession = _session(shell)
+		var journey: Playthrough = Playthrough.new(shell.context.content.story, session, id, Playthrough.by_score(-1)).run()
+		shell.open(Routes.PROFILE, {"artist": id})
+		_press(shell, "SignButton")
+		_read(shell, ["contract"])
+		check_eq(shell.current_route(), Routes.CONTRACT, "願意看合約")
+		_press(shell, "SignButton")
+		_press(shell, "NoticeConfirmButton")
+		check_eq(shell.current_route(), Routes.DIALOGUE, "由對方說明")
+		check(session.state.artist == null, "沒有簽約")
+		_read(shell)
+		check_eq(shell.current_route(), Routes.PROFILE, "回到談簽約之前的地方")
+		check(not _texts(shell.screen).contains("評價"), "不顯示分數")
+		journey.start_over()
+		shell.open(Routes.CONTRACT, {"artist": id}, true)
+		_press(shell, "SignButton")
+		_press(shell, "NoticeConfirmButton")
+		check(session.is_signed(id), "重新來過之後可以簽約")
+		tear_down()
+		await tree.process_frame
+
+
 func test_signing_twice_is_impossible() -> void:
 	var shell: AppShell = await _open()
 	_gallery.show("11-contract-mu")
 	var service: GameService = shell.context.service
 	var saves: Array[int] = [0]
 	service.autosaved.connect(func(_result: SaveResult) -> void: saves[0] += 1)
-	shell.curtain.instant = false
+	shell.context.motion.instant = false
 	_press(shell, "SignButton")
 	var confirm: Button = _button(shell, "NoticeConfirmButton")
 	var contract: ContractScreen = shell.screen
@@ -556,9 +583,9 @@ func test_signing_twice_is_impossible() -> void:
 		contract._sign()
 	check_eq(saves[0], 1, "只簽約並存檔一次")
 	check(service.session.is_signed("mu") and service.session.is_rival("yuan"), "結果正確")
-	await tree.create_timer(Curtain.DURATION * 2 + 0.3).timeout
+	await ScreenGallery.settled(shell)
 	check_eq(shell.current_route(), Routes.DIALOGUE, "進入簽約劇情")
-	shell.curtain.instant = true
+	shell.context.motion.instant = true
 	await _back(shell)
 	check_eq(shell.current_route(), Routes.OFFICE, "返回鍵回到工作室，不會回到合約")
 	shell.open(Routes.CONTRACT, {"artist": "yuan"})
@@ -652,12 +679,13 @@ func test_failure_during_a_transition_is_not_lost() -> void:
 	var shell: AppShell = await _open(files)
 	_gallery.show("11-contract-mu")
 	files.broken = true
-	shell.curtain.instant = false
+	shell.context.motion.instant = false
 	_press(shell, "SignButton")
+	shell.screen.modal._settle_until = 0
 	_press(shell, "NoticeConfirmButton")
 	await tree.process_frame
 	check(not shell.screen.modal.is_open(), "換場途中先不提醒")
-	await tree.create_timer(Curtain.DURATION * 2 + 0.3).timeout
+	await ScreenGallery.settled(shell)
 	check_eq(shell.current_route(), Routes.DIALOGUE, "新畫面")
 	check(shell.screen.modal.is_open() and _texts(shell.screen.modal).contains("自動存檔失敗"), "在新畫面提醒")
 
@@ -742,7 +770,7 @@ func test_exploration_survives_a_sudden_exit() -> void:
 	shell = (load("res://scenes/app.tscn") as PackedScene).instantiate()
 	shell.context = UiContext.new(_gallery.store, SettingsStore.new(ScreenGallery.SETTINGS_PATH), ArtLibrary.new(), ReadLog.new(ScreenGallery.READ_LOG_PATH))
 	_viewport.add_child(shell)
-	shell.curtain.instant = true
+	shell.context.motion.instant = true
 	_gallery.shell = shell
 	_press(shell, "LoadButton")
 	var ticket: SaveTicket = shell.screen.get_node("%%Tickets/Ticket%d" % EXPLORE)

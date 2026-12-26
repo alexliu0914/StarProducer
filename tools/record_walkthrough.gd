@@ -1,0 +1,18 @@
+extends SceneTree
+## 錄下以真實點擊走過主要畫面的過程，供檢查轉場。需要顯示環境，以固定影格輸出，不代表手機的流暢度。
+## 用法：godot --resolution 1280x720 --write-movie 輸出.avi --fixed-fps 60 --script res://tools/record_walkthrough.gd -- [--off]
+
+
+func _initialize() -> void:
+	_record.call_deferred()
+
+
+func _record() -> void:
+	var walk: Walkthrough = Walkthrough.new()
+	walk.show_taps = true
+	root.add_child(walk)
+	walk.start(not "--off" in OS.get_cmdline_user_args())
+	walk.stepped.connect(func(label: String) -> void: print("%.2f %s" % [Engine.get_process_frames() / 60.0, label]))
+	await walk.run()
+	walk.finish()
+	quit(0)

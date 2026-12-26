@@ -57,48 +57,48 @@ func test_back_is_ignored_while_changing_screens() -> void:
 	var shell: AppShell = await _open()
 	_gallery.show("03-office")
 	_press(shell, "ExploreButton")
-	shell.curtain.instant = true
+	shell.context.motion.instant = true
 	shell.screen.go_back()
-	shell.curtain.instant = false
+	shell.context.motion.instant = false
 	# 正要離開工作室時按返回，不可開啟「回到標題」的確認視窗。
-	_press(shell, "ExploreButton")
 	var leaving: GameScreen = shell.screen
+	_press(shell, "ExploreButton")
 	shell.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	await tree.process_frame
 	check(is_instance_valid(leaving) and not leaving.modal.is_open(), "離開中的畫面不處理返回鍵")
-	await tree.create_timer(Curtain.DURATION * 2 + 0.3).timeout
+	await ScreenGallery.settled(shell)
 	check_eq(shell.current_route(), Routes.CITY_MAP, "照常前往地圖")
 	shell.screen.go_back()
 	shell.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	shell.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
-	check_eq(shell.curtain.mouse_filter, Control.MOUSE_FILTER_STOP, "換場時擋住觸控")
-	await tree.create_timer(Curtain.DURATION * 2 + 0.3).timeout
+	check(shell.transition.is_blocking(), "換場時擋住觸控")
+	await ScreenGallery.settled(shell)
 	check_eq(shell.current_route(), Routes.OFFICE, "只返回一次")
 	check(not shell.screen.modal.is_open(), "沒有把返回鍵帶到下一個畫面")
-	check_eq(shell.curtain.mouse_filter, Control.MOUSE_FILTER_IGNORE, "換場後恢復操作")
+	check(not shell.transition.is_blocking(), "換場後恢復操作")
 
 
-## 用真正的按鍵事件連按。滑鼠由幕擋住，鍵盤與手把必須另外處理。
+## 用真正的按鍵事件連按。滑鼠由轉場層擋住，鍵盤與手把必須另外處理。
 func test_repeated_confirm_key_changes_screen_only_once() -> void:
 	var shell: AppShell = await _open()
 	_gallery.show("03-office")
-	shell.curtain.instant = false
+	shell.context.motion.instant = false
 	for attempt: int in 4:
 		_push_confirm()
 		await tree.process_frame
-	await tree.create_timer(Curtain.DURATION * 2 + 0.3).timeout
+	await ScreenGallery.settled(shell)
 	check_eq(shell.current_route(), Routes.CITY_MAP, "只進到地圖")
-	shell.curtain.instant = true
+	shell.context.motion.instant = true
 	shell.screen.go_back()
 	check_eq(shell.current_route(), Routes.OFFICE, "返回一次就回到工作室")
 
 
-## 新畫面在幕拉開前就有預設焦點，此時的確認鍵不可生效。
+## 新畫面淡入時就有預設焦點，此時的確認鍵不可生效。
 func test_confirm_key_is_ignored_until_the_new_screen_is_revealed() -> void:
 	var shell: AppShell = await _open()
 	_gallery.show("03-office")
 	var files: Dictionary = _saved_files()
-	shell.curtain.instant = false
+	shell.context.motion.instant = false
 	shell.open(Routes.PROLOGUE, {}, true)
 	await _mash_confirm_while_changing(shell)
 	check_eq(shell.current_route(), Routes.PROLOGUE, "停在開場")
@@ -108,13 +108,13 @@ func test_confirm_key_is_ignored_until_the_new_screen_is_revealed() -> void:
 	check(not shell.screen.modal.is_open(), "沒有開啟覆蓋存檔的視窗")
 	check_eq(_saved_files(), files, "沒有覆蓋存檔")
 	_push_confirm()
-	check(shell.screen.modal.is_open(), "幕拉開後確認鍵恢復作用")
+	check(shell.screen.modal.is_open(), "轉場結束後確認鍵恢復作用")
 
 
-## 換場期間每一格都按一次確認鍵，到幕拉開為止。
+## 換場期間每一格都按一次確認鍵，到轉場結束為止。
 func _mash_confirm_while_changing(shell: AppShell) -> void:
 	var presses: int = 0
-	while shell.curtain.mouse_filter == Control.MOUSE_FILTER_STOP:
+	while shell.transition.is_blocking():
 		_push_confirm()
 		presses += 1
 		await tree.process_frame

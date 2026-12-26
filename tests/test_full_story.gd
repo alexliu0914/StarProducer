@@ -102,6 +102,97 @@ func test_apologising_repairs_part_of_the_damage() -> void:
 		check(journey.session.can_sign(id), "%s 修復後仍可談簽約" % id)
 
 
+## 願意看合約不代表願意簽。評價不到 20 時，任何入口都簽不了，由對方親口拒絕。
+func test_a_refused_contract_cannot_be_signed() -> void:
+	for id: String in IDS:
+		var journey: Playthrough = _play(id, Playthrough.by_score(-1))
+		var session: GameSession = journey.session
+		check(session.can_sign(id) and session.is_refused(id), "%s 肯看合約，但評價 %d 太低" % [id, journey.score()])
+		check_eq(session.sign_artist(id), GameSession.Outcome.REFUSED, "%s 不能簽約" % id)
+		check(session.state.artist == null and session.state.phase == GameState.Phase.SCOUTING, "%s 仍在準備期" % id)
+		journey.play(Story.REFUSE)
+		check(not journey.chapters[-1].lines.is_empty(), "%s 說明拒絕" % id)
+		check_eq(session.contract_score(id), journey.score(), "被拒絕不影響關係")
+
+
+## 兩位都冒犯到底，仍然能在幾天內回到願意談的程度，但只回到最低的分成。
+func test_even_the_worst_relationship_can_start_over() -> void:
+	var session: GameSession = GameSession.new_game(_content.catalog, 1)
+	var journeys: Array[Playthrough] = []
+	for id: String in IDS:
+		journeys.append(Playthrough.new(_content.story, session, id, Playthrough.by_score(-1)).run())
+	for journey: Playthrough in journeys:
+		var id: String = journey.artist_id
+		check(session.is_refused(id), "%s 冒犯到底會被拒絕" % id)
+		var days: int = journey.start_over()
+		check(days >= 1 and days <= 4, "%s 用了 %d 天" % [id, days])
+		check_eq(session.share_ceiling(id), 25, "%s 只回到最低的分成" % id)
+	check_eq(session.sign_artist("yuan"), GameSession.Outcome.OK, "可以簽約")
+
+
+## 關係在每個可能的低點都回得來，包含所有項目都見底。
+func test_no_relationship_is_beyond_repair() -> void:
+	for id: String in IDS:
+		var rng: SeededRng = SeededRng.new(4)
+		for route: int in 60:
+			var careless: Callable = func(journey: Playthrough, options: Array[Story.Option]) -> Story.Option:
+				return (Playthrough.by_score(-1) if rng.roll(1, 10) <= 8 else Playthrough.at_random(rng)).call(journey, options)
+			var journey: Playthrough = _play(id, careless, rng.roll(0, 1) == 1)
+			check(journey.start_over() >= 0, "%s 第 %d 條路線" % [id, route])
+		var bottom: Playthrough = _play(id, Playthrough.by_score(-1))
+		for axis: String in People.AXES:
+			bottom.relationship().start[axis] = 100 if axis == People.WARINESS else 0
+		bottom.relationship().events.clear()
+		check_eq(bottom.score(), 0, "全部見底")
+		check(bottom.start_over() in [3, 4], "%s 由 0 分回來" % id)
+
+
+## 誠意每天只算一次，而且只在被拒絕時有用。單純拜訪、換日或中途離開都不會增加任何數值。
+func test_starting_over_cannot_be_farmed() -> void:
+	for id: String in IDS:
+		var journey: Playthrough = _play(id, Playthrough.by_score(-1))
+		var session: GameSession = journey.session
+		var before: int = journey.score()
+		for day: int in 20:
+			session.end_day()
+			session.visit(id)
+			journey.play(Story.OBSERVE)
+			journey.play(Story.INVITE)
+			journey.play(Story.REFUSE)
+		check_eq(journey.score(), before, "%s 只拜訪不會加分" % id)
+		journey.policy = func(_journey: Playthrough, options: Array[Story.Option]) -> Story.Option: return options[-1]
+		journey.play(Story.TALK)
+		check_eq(journey.score(), before, "%s 選擇先離開沒有效果" % id)
+		journey.policy = Playthrough.by_score(1)
+		journey.play(Story.TALK)
+		var once: int = journey.score()
+		check(once > before, "%s 同一天可以改變主意" % id)
+		for again: int in 5:
+			journey.play(Story.TALK)
+		check_eq(journey.score(), once, "%s 每天只算一次" % id)
+		journey.start_over()
+		var accepted: int = journey.score()
+		check(accepted >= 20 and accepted < 30, "%s 回到 %d 分" % [id, accepted])
+		for day: int in 20:
+			session.end_day()
+			session.visit(id)
+			check(not _content.story.has_news(session, id), "%s 不再出現" % id)
+			journey.play(Story.TALK)
+		check_eq(journey.score(), accepted, "%s 願意談之後不再增加" % id)
+
+
+## 八種分成上限都有實際走得到的路線。
+func test_every_share_ceiling_is_reachable() -> void:
+	for id: String in IDS:
+		var found: Dictionary[int, bool] = {}
+		var policies: Array[Callable] = [Playthrough.by_score(1), Playthrough.in_the_middle()]
+		var rng: SeededRng = SeededRng.new(1)
+		for route: int in 200:
+			found[_play(id, policies[route] if route < policies.size() else Playthrough.at_random(rng), route % 2 == 0).session.share_ceiling(id)] = true
+		for share: int in range(25, 65, 5):
+			check(found.has(share), "%s 沒有走到 %d%% 的路線" % [id, share])
+
+
 ## 一位玩家的情報與事件，不會因為等待或反覆拜訪而增加。
 func test_waiting_and_repeating_gains_nothing() -> void:
 	for id: String in IDS:
@@ -152,7 +243,9 @@ func test_every_line_can_be_reached() -> void:
 					journey.play(Story.TALK)
 			journey.run(route % 5 != 0, 1 if route % 4 else 8)
 			journey.play(Story.INVITE)
-			if session.can_sign(id):
+			if session.can_sign(id) and session.is_refused(id):
+				journey.play(Story.REFUSE)
+			elif session.can_sign(id):
 				session.sign_artist(id)
 				for action: String in [Story.SIGNED, Story.TALK]:
 					journey.play(action)
@@ -161,6 +254,15 @@ func test_every_line_can_be_reached() -> void:
 			for played: Playthrough in [journey, stranger]:
 				for node: String in played.seen():
 					seen[node] = true
+		# 冒犯到底，被拒絕後每天重新來過。
+		var worst: Playthrough = _play(id, Playthrough.by_score(-1))
+		worst.play(Story.REFUSE)
+		worst.policy = Playthrough.at_random(rng)
+		for day: int in 20:
+			worst.session.end_day()
+			worst.play(Story.TALK)
+		for node: String in worst.seen():
+			seen[node] = true
 	var missing: Array[String] = []
 	for step: Story.Step in _all_steps():
 		if not seen.has(step.id):
@@ -232,7 +334,7 @@ func test_leaving_midway_never_loses_a_chapter() -> void:
 				session.visit(id)
 				var scene: Story.Scene = _content.story.scene_for(session, id, Story.TALK)
 				if not _walk_until(session, scene, rng, rng.roll(1, 14)):
-					if scene.is_daily:
+					if scene.is_daily and scene.is_remembered:
 						left += 1
 						check_eq(_content.story.scene_for(session, id, Story.TALK).id, scene.id, "%s 當天可以接著看" % scene.id)
 						session.end_day()

@@ -56,12 +56,39 @@
 |`StatMeter`|能力值|
 |`SaveTicket`、`ContractPaper`|票根與合約，共用 `Ticket` 的外形|
 |`Scrim`|由一側淡出的暗角|
-|`Curtain`|換場效果|
+|`ScreenTransition`|換場的交叉淡化，並在換場時擋住操作|
 |`ArtView`、`CharacterView`、`PortraitView`、`IconView`|背景、立繪、頭像、圖示|
+## 轉場
+所有時間集中在 `src/ui/motion.gd` 的 `Motion.MSEC`，畫面只說明是哪一種切換。
+|切換|毫秒|效果|
+|---|---|---|
+|標題進入遊戲|350|交叉淡化|
+|工作室進入地圖|220|交叉淡化|
+|地圖抵達地點|250|交叉淡化|
+|地點進入對話、人物資料與其他細看的畫面、返回|150|背景不動，人物與介面淡化|
+|對話下一句|0|沒有轉場|
+|對話途中換地點|250|只有背景交叉淡化|
+|設定與一般彈窗|120|淡入淡出|
+|結束今天|450|淡暗再亮起|
+|其他|220|交叉淡化|
+
+* 不使用滑動、斜切、旋轉、縮放、白閃。只有結束今天會變暗。
+* 文字與按鈕先淡出再淡入，新舊文字不會交疊。人物與暗角全程互相淡化，中間不會忽然變亮。
+* 背景與染色相同時，背景完全不動。
+* 舊畫面只留到動畫結束，不擷取畫面，也不使用 Viewport。
+* 設定的「轉場效果」為柔和或關閉，存在裝置的 `user://settings.json`，與遊戲存檔無關。關閉時立即切換。
+* 不論柔和或關閉，每次切換後至少 0.2 秒不接受觸控、按鍵與返回鍵，彈窗剛開啟的 0.2 秒內也不接受確認。連點的第二下不會落在新畫面上。
+
+錄影與量測：
+```bash
+godot --resolution 1280x720 --write-movie 輸出.avi --fixed-fps 60 --script res://tools/record_walkthrough.gd -- [--off]
+godot --resolution 1600x720 --script res://tools/measure_transitions.gd -- [--off] [--rounds=8]
+```
 ## 新增畫面
 1. 建立繼承 `GameScreen` 的腳本，在 `_setup` 填入內容。場景必須有名為 `%SafeArea` 的 `SafeFrame`。
 2. 在 `Routes` 登記，以 `go_to`、`restart_at` 換頁。
-3. 加到 `tests/support/screen_gallery.gd`。
+3. 根節點下要有名為 `Background` 的 `ArtView`，其他內容放在它之後的各層，轉場才能分開處理。
+4. 加到 `tests/support/screen_gallery.gd`。
 
 `context` 提供設定、美術、內容資料、`GameService`、劇情與世界資料，畫面不自行建立服務。
 ## 版面規則

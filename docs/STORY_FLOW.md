@@ -24,6 +24,7 @@ flowchart TD
   mu_stop["隱藏故事：公車站與歌名"]
   mu_interview["換她面試你"]
   mu_shut["還不想說"]
+  mu_start_over["重新來過"]
   mu_idle_rain["閒聊：雨天"]
   mu_idle_late["閒聊：錄音之後"]
   mu_idle["平常的閒聊"]
@@ -37,6 +38,7 @@ flowchart TD
   mu_pitch(["提出邀請"])
   mu_invite["簽約邀請"]
   mu_signed["簽約成功"]
+  mu_refuse["暫時拒絕簽約"]
   mu_signed -->|"已簽下江沐禾"| mu_partner
   mu_again -->|"有未修復的失望"| mu_repair
   mu_repair -->|"有未修復的失望"| mu_repair_again
@@ -452,6 +454,25 @@ flowchart LR
   mu_shut_end["她把那張名片對摺，再對摺，摺到…"]
 ```
 
+### 重新來過（mu_start_over）
+
+```mermaid
+flowchart LR
+  mu_start_over_chair["她沒有問你來做什麼。旁邊放著一…<br/>⋯<br/>我今天只唱歌，不聊簽約。"]
+  mu_start_over_chair -->|"那我幫妳顧吉他盒。"| mu_start_over_watch1
+  mu_start_over_chair -->|"我坐遠一點聽，唱完就走。"| mu_start_over_listen1
+  mu_start_over_chair -->|"今天先不打擾妳。"| mu_start_over_leave1
+  mu_start_over_watch1["風把歌詞紙吹走。你跑去撿回來，…"]
+  mu_start_over_watch1 --> mu_start_over_closed
+  mu_start_over_listen1["你從第一首坐到最後一首，沒有看…"]
+  mu_start_over_listen1 --> mu_start_over_closed
+  mu_start_over_leave1["嗯。路上小心。"]
+  mu_start_over_leave1 --> mu_start_over_end
+  mu_start_over_closed["她收線的時候，把那張摺疊椅打開…"]
+  mu_start_over_closed --> mu_start_over_end
+  mu_start_over_end["對岸的燈還亮著。有些事，沒有辦…"]
+```
+
 ### 試演（mu_audition）
 
 ```mermaid
@@ -546,6 +567,7 @@ flowchart TD
   yuan_matinee(["隱藏故事：坐在媽媽旁邊"])
   yuan_terms["三個條件"]
   yuan_shut["還不想說"]
+  yuan_start_over["重新來過"]
   yuan_idle["平常的閒聊"]
   yuan_observe["觀察"]
   yuan_observe_line["觀察：那句台詞"]
@@ -555,6 +577,7 @@ flowchart TD
   yuan_pitch(["提出邀請"])
   yuan_invite["簽約邀請"]
   yuan_signed["簽約成功"]
+  yuan_refuse["暫時拒絕簽約"]
   yuan_signed -->|"已簽下許知遠"| yuan_partner
   yuan_again -->|"有未修復的失望"| yuan_repair
   yuan_repair -->|"有未修復的失望"| yuan_repair_again
@@ -908,6 +931,25 @@ flowchart LR
   yuan_shut_job1["他真的看了。站著看，一頁一頁翻…"]
   yuan_shut_job1 --> yuan_shut_end
   yuan_shut_end["紙箱蓋上之前，你看到最上面那張…"]
+```
+
+### 重新來過（yuan_start_over）
+
+```mermaid
+flowchart LR
+  yuan_start_over_lines["他坐在台下對詞。對手的台詞，也…<br/>⋯<br/>缺一個幫忙念台詞的。先說，念壞…"]
+  yuan_start_over_lines -->|"我來念。從哪一頁開始？"| yuan_start_over_read1
+  yuan_start_over_lines -->|"你練你的，椅子我來排。"| yuan_start_over_chairs1
+  yuan_start_over_lines -->|"今天先不吵你。"| yuan_start_over_leave1
+  yuan_start_over_read1["你念錯了兩個字，自己停下來，回…"]
+  yuan_start_over_read1 --> yuan_start_over_closed
+  yuan_start_over_chairs1["你把椅子一張一張排好。第六排那…"]
+  yuan_start_over_chairs1 --> yuan_start_over_closed
+  yuan_start_over_leave1["慢走。地上有線。"]
+  yuan_start_over_leave1 --> yuan_start_over_end
+  yuan_start_over_closed["他把劇本翻到下一頁。沒有趕你，…"]
+  yuan_start_over_closed --> yuan_start_over_end
+  yuan_start_over_end["舞台上只剩一盞燈。你走的時候，…"]
 ```
 
 ### 試演（yuan_audition）

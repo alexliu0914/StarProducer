@@ -3,6 +3,7 @@ extends RefCounted
 ## 所有畫面共用的服務。畫面不自行建立服務，因此測試可以整組替換。
 
 var settings: SettingsStore
+var motion: Motion
 var art: ArtLibrary
 var content: ContentLoader
 ## 內容資料異常時為 null，此時只能停在標題畫面。
@@ -20,6 +21,7 @@ func _init(
 ) -> void:
 	settings = settings_store
 	settings.load_settings()
+	motion = Motion.new(settings)
 	art = library
 	content = ContentLoader.load_all()
 	if content.story:

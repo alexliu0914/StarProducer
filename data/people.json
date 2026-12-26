@@ -5,6 +5,7 @@
  "taper_room": 54,
  "repair_percent": 80,
  "setback_trust": 4,
+ "start_over": {"trust": 8, "preference": 6, "respect": 6, "familiarity": 4, "affinity": 5, "wariness": -10},
  "share_bands": [
   {"score": 95, "company_share": 60},
   {"score": 85, "company_share": 55},

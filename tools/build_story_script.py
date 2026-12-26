@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 FACES = {"neutral": "", "smile": "微笑", "surprised": "驚訝", "troubled": "為難", "determined": "堅定"}
-ACTIONS = {"meet": "初次相遇", "observe": "觀察", "talk": "交談", "audition": "試演", "invite": "邀請簽約", "signed": "簽約成功", "chained": "接續上一段"}
+ACTIONS = {"meet": "初次相遇", "observe": "觀察", "talk": "交談", "audition": "試演", "invite": "邀請簽約", "refuse": "暫時拒絕簽約", "signed": "簽約成功", "chained": "接續上一段"}
 MARKS = {"met": "見過面", "observed": "觀察過", "talked": "聊過", "auditioned": "試演過"}
 PLACES = {"studio": "你的工作室", "riverside": "河岸廣場", "theatre": "小劇場"}
 AXES = {"trust": "信任", "respect": "尊重", "support": "支持感", "wariness": "防備", "familiarity": "熟悉度", "interest": "合作意願"}
@@ -33,6 +33,8 @@ def describe(condition: dict) -> str:
         "signed": lambda: f"已簽下{who}",
         "rival": lambda: f"{who}加入對手",
         "away": lambda: f"距離上次拜訪 {condition['at_least']} 天以上",
+        "refused": lambda: f"{who}暫時不願意簽約",
+        "can_start_over": lambda: f"{who}暫時不願意簽約，而且今天還沒重新拿出誠意",
         "hurt_by": lambda: f"最近一次失望是因為「{APPROACHES[condition['approach']]}」",
     }[kind]()
     return text if condition.get("is", True) else f"還沒有「{text}」" if kind in ("read", "passed", "mark") else f"沒有「{text}」"
@@ -43,6 +45,8 @@ def effects(record: dict) -> list[str]:
     for effect in record.get("effects", []):
         if effect["type"] == "act":
             result.append(f"做法：{APPROACHES[effect['approach']]}")
+        elif effect["type"] == "start_over":
+            result.append("重新拿出誠意，每天一次")
         elif effect["type"] == "learn":
             result.append(f"筆記新增「{FACTS[effect['artist'], effect['fact']]}」")
     return result

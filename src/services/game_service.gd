@@ -143,4 +143,4 @@ static func _includes(later: GameSession, earlier: GameSession) -> bool:
 ## 探索內容的摘要。選擇可以在已讀過的節點改變，因此不能只看讀過幾句。
 static func _progress_of(game: GameSession) -> int:
 	return hash([game.state.prep_day, game.state.story.read.keys(), game.state.story.choices, game.state.story.skipped.keys(),
-		game.state.candidates.values().map(func(candidate: CandidateState) -> Array: return candidate.visits)])
+		game.state.candidates.values().map(func(candidate: CandidateState) -> Array: return [candidate.visits, candidate.relationship.events.size()])])

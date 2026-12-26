@@ -23,6 +23,8 @@ flowchart TD
     Invite -->|再考慮一下| Location
     Invite --> Contract[合約]
     Contract -->|確認簽約，自動存檔| Signed[簽約成功劇情]
+    Contract -->|關係太差| Refuse[暫時拒絕]
+    Refuse -->|回到談簽約之前| Location
     Signed --> Office
 ```
 河岸廣場與小劇場共用 `location.tscn`。相遇、交談、試演、邀請與簽約成功共用 `dialogue.tscn`，內容由 `data/story.json` 決定。

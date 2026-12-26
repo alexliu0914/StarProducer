@@ -46,7 +46,7 @@ func test_start_shows_in_development_and_back_closes_it() -> void:
 	check(screen.get_node("%NoticePanel").is_visible_in_tree(), "應開啟提示")
 	check_eq(screen.get_node("%NoticeTitle").text, "開發中", "提示標題")
 	screen.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
-	check(not screen.get_node("%Overlay").visible, "返回鍵應先關閉面板")
+	check(not screen.modal.is_open(), "返回鍵應先關閉面板")
 	check(screen.get_node("%StartButton").has_focus(), "焦點應回到開始遊戲")
 	await _close_title()
 
@@ -69,7 +69,7 @@ func test_large_text_is_applied_and_saved() -> void:
 	saved.load_settings()
 	check_eq(saved.large_text, true, "設定應寫入檔案")
 	_press(screen, "SettingsCloseButton")
-	check(not screen.get_node("%Overlay").visible, "關閉鍵應關閉面板")
+	check(not screen.modal.is_open(), "關閉鍵應關閉面板")
 	await _close_title()
 
 
