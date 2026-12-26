@@ -103,7 +103,7 @@ func _show_draft() -> void:
 func _ask_to_propose() -> void:
 	var offer: int = _talks().offer()
 	if draft > offer:
-		modal.confirm("提出公司 %d%%？" % draft, "會用掉一次反提案，之後剩 %d 次。\n要求太高時，對方可能會不高興，甚至今天就不談了。" % (context.service.session.counters_left(artist_id) - 1), "提出", _propose.bind(_talks().moves.size()), "再想一下")
+		modal.confirm("提出公司 %d%%？" % draft, "會用掉一次反提案，之後剩 %d 次。\n要求太高時，對方可能會不高興，\n甚至今天就不談了。" % (context.service.session.counters_left(artist_id) - 1), "提出", _propose.bind(_talks().moves.size()), "再想一下")
 	else:
 		modal.confirm("讓利到公司 %d%%？" % draft, "%s會拿到 %d%%。不會用掉反提案的次數，\n但是要再提高，就得重新反提案。" % [_artist_name(), 100 - draft], "讓利", _propose.bind(_talks().moves.size()), "再想一下")
 

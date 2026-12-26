@@ -7,6 +7,38 @@
 * 八種分成都真的影響收入。預覽、結算、週報與帳本使用同一個分帳函式。
 * 存檔第 4 版。第 1 到 3 版都能升級，已簽約的維持公司 40%，帳本不變。
 
+### 八種分成的實際成交
+兩人都有由真實劇情談成 25% 到 60% 的路線，簽約後的打工、預覽、週報與帳本都以該比例計算。完整對話與收入見 [NEGOTIATION_ROUTES](docs/NEGOTIATION_ROUTES.md)。
+### 驗收結果
+|項目|狀態|證據|
+|---|---|---|
+|啟動、資料與劇情驗證、審稿文件一致、355 項測試、18 項金鑰測試|PASS|`tools/verify.sh`|
+|開價、每一種回應、三次用完、破裂、重談、重新開價、收回條件|PASS|`test_negotiation.gd`，含 300 局隨機操作後檢查全部保證|
+|八種分成的成交與收入，兩位新人|PASS|同上，以真實劇情談成後排入工作|
+|離開、換日、結束、強制關閉與讀檔都不回復次數|PASS|同上、`test_talks_screens.gd`、`test_game_service.gd`|
+|開價與談判桌不洩漏上限|PASS|同上|
+|第 1 到 3 版存檔升級，已簽約維持 40%，帳本不變|PASS|`test_save_migration.gd`，第 3 版樣本由合併後的 main 寫出|
+|連點、返回鍵、鍵盤與手把、存檔失敗與重試|PASS|`test_talks_screens.gd`|
+|五種解析度、大字、兩側瀏海|PASS|`test_screen_layout.gd`、[截圖](docs/images/p1-3e-3)|
+|獨立審查|PASS|兩輪共八份審查，意見都已處理。第二輪有一位審查者的工作副本在途中被另一位誤刪，該份結果的完整性無法完全確認|
+|測試有效性|執行中|`tools/check_mutations.py`，這次改動的檔案共 308 項|
+|Android 實機|未驗證|需使用者以 APK 確認|
+
+錄影：[江沐禾](docs/videos/p1-3e-3/talks-mu.mp4)、[許知遠](docs/videos/p1-3e-3/talks-yuan.mp4)，以固定影格輸出，不代表手機的流暢度。圓圈是錄影時標示的點擊位置。
+
+重現審稿文件：
+```bash
+godot --headless --script res://tools/negotiation_routes.gd -- docs/NEGOTIATION_ROUTES.md
+tools/capture_all.sh
+```
+### 限制
+* 每週行程、預覽與週報的畫面屬於 P1.4，還沒有開放。因此收入整合目前只能由自動測試與上述文件驗證，試玩時看得到的是談判桌與合約上的試算。
+* 答應過的事只是劇情約定，沒有數值效果，合約上已標明。
+* 讓利不會增加好感，續約與違約也沒有實作，都列在 [BACKLOG](BACKLOG.md)。
+* 公司名稱暫用「二樓經紀」，在 `data/world.json` 可以直接修改。
+### 下一步
+等待 ChatGPT 獨立審查與玩家試玩。P1.3E-4 與 P1.4 尚未開始。
+
 ## P1.3E-2 深度劇情與準備期日期，2026-12-26，已合併
 ChatGPT 複審通過，玩家以 `658876d` 完成 Android 實機試玩並確認滿意。依序以 Merge Commit 合併，每一步都確認 HEAD 與核准版本相同、CI 通過、沒有未解決的意見與衝突。
 |PR|核准的 HEAD|合併後的 main|

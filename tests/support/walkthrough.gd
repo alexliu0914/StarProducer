@@ -82,10 +82,10 @@ func negotiate(artist_id: String) -> void:
 	await _read()
 
 
-## 一路讀完，選項選第一個。每一句停留的時間較短。
+## 一路讀完，選項選第一個。每一句停久一點，影片才看得完台詞。
 func _read() -> void:
 	var normal: float = pace
-	pace *= 0.75
+	pace *= 2.2
 	for line: int in 80:
 		if shell.current_route() != Routes.DIALOGUE:
 			break
