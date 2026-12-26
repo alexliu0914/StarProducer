@@ -10,7 +10,7 @@ tools/verify.sh
 |啟動|headless 開啟標題畫面 30 影格並印出「啟動完成」|
 |資料驗證|`data/opening.json` 通過，重複 ID 的樣本必須被拒|
 |測試|`tests/test_*.gd` 全數通過，刻意失敗的樣本必須回傳非零|
-|測試金鑰|`tools/test_debug_keystore.sh`，14 種情境。需要 JDK，CI 缺少時視為失敗，本機缺少時標示未驗證|
+|測試金鑰|`tools/test_debug_keystore.sh`，18 種情境。需要 JDK，CI 缺少時視為失敗，本機缺少時標示未驗證|
 
 Godot 遇到腳本錯誤時仍可能以 0 結束。`tools/common.sh` 的 `run_godot` 因此也檢查輸出，出現 `ERROR` 即視為失敗。
 ## 單獨執行

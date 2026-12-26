@@ -33,6 +33,8 @@ command -v "$KEYTOOL" >/dev/null || { echo "找不到可用的 keytool，請安�
 # 與目標同一個檔案系統，mv 才是單一步驟的替換。
 workdir="$(mktemp -d "$(dirname "$KEYSTORE")/keystore.XXXXXX")"
 trap 'rm -rf "$workdir"' EXIT
+# 收到訊號時改走正常結束，才會執行上面的清理。
+trap 'exit 1' HUP INT TERM
 candidate="$workdir/candidate.keystore"
 
 if [[ -n "$secret" ]]; then
@@ -46,7 +48,8 @@ else
 	message="已產生新的測試金鑰，這個 APK 無法覆蓋安裝其他金鑰簽出的版本"
 fi
 
-store=(-keystore "$candidate" -storepass "$PASSWORD")
+# 指定 PKCS12 可擋下 apksigner 讀不到的 JCEKS。JDK 仍會相容讀取 JKS。
+store=(-keystore "$candidate" -storetype PKCS12 -storepass "$PASSWORD")
 keytool_quiet -list "${store[@]}" >/dev/null || fail "無法讀取 Keystore，或密碼不符"
 entry="$(keytool_quiet -list "${store[@]}" -alias "$ALIAS")" || fail "找不到別名 $ALIAS"
 grep -q "PrivateKeyEntry" <<<"$entry" || fail "別名 $ALIAS 沒有私鑰"
@@ -54,7 +57,7 @@ grep -q "PrivateKeyEntry" <<<"$entry" || fail "別名 $ALIAS 沒有私鑰"
 keytool_quiet -certreq "${store[@]}" -keypass "$PASSWORD" -alias "$ALIAS" -file "$workdir/request" >/dev/null \
 	|| fail "私鑰無法簽章"
 request="$(keytool_quiet -printcertreq -file "$workdir/request")" || fail "私鑰與憑證不成對"
-grep -qE "Public Key: .*(RSA|EC)" <<<"$request" || fail "APK 簽章只支援 RSA 或 EC 金鑰"
+grep -qE "Public Key: [0-9]+-bit (RSA|EC) " <<<"$request" || fail "APK 簽章只支援 RSA 或 EC 金鑰"
 
 chmod 600 "$candidate"
 mv "$candidate" "$KEYSTORE"

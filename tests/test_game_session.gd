@@ -119,6 +119,7 @@ func test_editing_a_report_never_reaches_the_ledger_or_other_reports() -> void:
 	session.set_slot(0, "shift")
 	session.set_slot(2, "vocal")
 	session.commit_week(session.state.plan)
+	check(session.state.ledger[1].is_read_only(), "帳本頁寫入後唯讀")
 	var kept: WeekReport = session.report(1)
 	var edited: WeekReport = session.report(1)
 	check_eq(edited.interrupted.size(), 1, "有一格被迫休息")

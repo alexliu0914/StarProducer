@@ -21,14 +21,14 @@ tools/check_mutations.py   # 需要 Python 3 與 JDK
 ### 驗收結果
 |項目|狀態|證據|
 |---|---|---|
-|啟動、資料驗證、56 項規則與介面測試、14 項金鑰測試|PASS|雲端 `tools/verify.sh`，GitHub CI 結果見 PR 的檢查|
+|啟動、資料驗證、56 項規則與介面測試、18 項金鑰測試|PASS|雲端 `tools/verify.sh`，GitHub CI 結果見 PR 的檢查|
 |兩條路線四週，每週淨增 1000，主能力 +24|PASS|`test_week_rules.gd`|
 |全休息 28000、每週六份打工 76000|PASS|同上|
 |疲勞 49/50/79/80、能力封頂、缺錢、負債與救援|PASS|同上|
 |重複提交、舊週計畫、預覽不改狀態|PASS|`test_game_session.gd`|
-|規則測試有效性|PASS|`tools/check_mutations.py` 故意改壞 31 處，全部抓到，含首次審查的 17 處|
+|規則測試有效性|PASS|`tools/check_mutations.py` 故意改壞 36 處，全部抓到，含首次審查的 17 處|
 |修改週報或預覽不影響帳本|PASS|`test_game_session.gd`，修正前失敗|
-|無效金鑰不破壞既有金鑰|PASS|`tools/test_debug_keystore.sh`，修正前的邏輯有 10 項失敗|
+|無效金鑰不破壞既有金鑰|PASS|`tools/test_debug_keystore.sh`，修正前有 8 種無效金鑰會覆蓋既有金鑰，無效 Base64 會留下暫存檔|
 |1560 週歷史下預覽一週|約 0.5 ms，修正前 5.2 ms|雲端 headless 中位數，非手機數據|
 |固定金鑰的兩次 APK 建置憑證相同|PASS（雲端本機）|以 Ubuntu 的 apksigner 驗證，未設定時憑證不同|
 |Actions 使用固定金鑰、實機覆蓋安裝|未驗證|需先設定 GitHub Secret，且沒有實機|

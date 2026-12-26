@@ -24,7 +24,7 @@ APK 若含網路權限，建置會失敗。
 ## 測試金鑰
 `tools/build_android.sh` 透過 `tools/debug_keystore.sh` 準備 `.toolchain/debug.keystore`，不提交也不進快取。同一台電腦會重複使用。
 
-新金鑰先寫入暫存目錄，確認 Keystore 可讀、密碼為 `android`、別名 `androiddebugkey` 存在且含私鑰、私鑰能簽章並通過驗章、演算法為 RSA 或 EC，全部通過才替換。任何一項失敗都會中止建置，既有金鑰不變，也不顯示 Secret 內容。
+新金鑰先寫入暫存目錄，確認 Keystore 為 PKCS12 或 JKS 且可讀、密碼為 `android`、別名 `androiddebugkey` 存在且含私鑰、私鑰能簽章並通過驗章、演算法為 RSA 或 EC，全部通過才替換。任何一項失敗都會中止建置，既有金鑰不變，也不顯示 Secret 內容。
 
 Actions 從 GitHub Secret `ANDROID_DEBUG_KEYSTORE_BASE64` 讀取固定金鑰。未設定時每次產生新金鑰，安裝另一次建置的 APK 前要先移除舊版，存檔會一併消失。設定方式：
 1. 產生金鑰並轉成一行文字。

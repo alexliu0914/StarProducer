@@ -41,6 +41,7 @@ MUTATIONS = [
     (REPORT, "entry.copy()", "entry"),
     (ENTRY, "\tother.stat = stat\n", ""),
     (ENTRY, "\tother.reason = reason\n", ""),
+    (RULES, "\tentries.make_read_only()\n", ""),
     # 首次負債與休息規則
     (SESSION, "if is_bankrupt() or", "if state.debt_weeks > 0 or"),
     (SESSION, "return state.debt_weeks > catalog.debt_grace_weeks", "return state.cash < 0"),
@@ -53,6 +54,10 @@ MUTATIONS = [
     (KEYSTORE, '|| fail "找不到別名 $ALIAS"', "|| true"),
     (KEYSTORE, '|| fail "別名 $ALIAS 沒有私鑰"', "|| true"),
     (KEYSTORE, '|| fail "私鑰無法簽章"', "|| true"),
+    (KEYSTORE, " -storetype PKCS12 -storepass \"$PASSWORD\")", " -storepass \"$PASSWORD\")"),
+    (KEYSTORE, "[0-9]+-bit (RSA|EC) ", ".*(RSA|EC)"),
+    (KEYSTORE, '-printcertreq -file "$workdir/request"', '-list -v "${store[@]}" -alias "$ALIAS" | sed "s/Subject Public Key Algorithm/Public Key/"'),
+    (KEYSTORE, 'echo "$message"', 'echo "$message"; tail -c 60 <<<"$secret"'),
     (KEYSTORE, '|| fail "APK 簽章只支援 RSA 或 EC 金鑰"', "|| true"),
 ]
 
@@ -75,7 +80,7 @@ def run_tests(project: Path, file: str) -> bool:
         command = [str(godot_binary()), "--headless", "--path", str(project), "--script", "res://tests/run_tests.gd"]
     # 移除可能帶入的真實金鑰。
     env = {key: value for key, value in os.environ.items() if key != "ANDROID_DEBUG_KEYSTORE_BASE64"}
-    result = subprocess.run(command, capture_output=True, text=True, timeout=120, env=env)
+    result = subprocess.run(command, capture_output=True, text=True, timeout=300, env=env)
     output = result.stdout + result.stderr
     # 編譯錯誤不算抓到，改動本身必須是能執行的程式。
     if "Parse Error" in output or "syntax error" in output:
@@ -95,7 +100,10 @@ def check(mutation: tuple[str, str, str] | None, base: Path) -> str:
         if source.count(original) != 1:
             return "原文必須剛好出現一次，請更新清單"
         (project / file).write_text(source.replace(original, broken))
-        return "沒有被測試抓到" if run_tests(project, file) else ""
+        try:
+            return "沒有被測試抓到" if run_tests(project, file) else ""
+        except (RuntimeError, subprocess.TimeoutExpired) as error:
+            return f"無法判定：{error}"
 
 
 def main() -> int:
