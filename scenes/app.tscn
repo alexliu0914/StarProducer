@@ -1,0 +1,45 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/ui/app_shell.gd" id="1"]
+[ext_resource type="Script" path="res://src/ui/components/curtain.gd" id="2"]
+
+[node name="App" type="Control"]
+script = ExtResource("1")
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="ScreenHost" type="Control" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="PrototypeTag" type="Label" parent="."]
+unique_name_in_owner = true
+theme_type_variation = &"CaptionLabel"
+text = "畫面原型・占位美術"
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.0
+anchor_top = 0.0
+anchor_right = 1.0
+anchor_bottom = 0.0
+offset_top = 4.0
+offset_bottom = 36.0
+horizontal_alignment = 1
+theme_override_colors/font_outline_color = Color(0.063, 0.086, 0.165, 0.8)
+theme_override_constants/outline_size = 6
+mouse_filter = 2
+
+[node name="Curtain" type="Control" parent="."]
+unique_name_in_owner = true
+script = ExtResource("2")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2

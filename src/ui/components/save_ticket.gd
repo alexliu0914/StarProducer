@@ -1,0 +1,66 @@
+class_name SaveTicket
+extends Button
+## 一個存檔槽，畫成票根。左側是槽名，右側是進度。
+
+const TEAR: float = 112.0
+## 排程是最常見的階段，不另外標示。
+const PHASE_NAMES: Dictionary[GameState.Phase, String] = {
+	GameState.Phase.SCOUTING: "　尋找新人",
+	GameState.Phase.PLANNING: "",
+	GameState.Phase.REPORT: "　週報",
+	GameState.Phase.FINISHED: "　結束",
+}
+## 沒有可顯示的進度時，標題與說明。
+const STATUS_TEXTS: Dictionary[LoadResult.Status, Array] = {
+	LoadResult.Status.EMPTY: ["空的存檔槽", ""],
+	LoadResult.Status.DAMAGED: ["存檔損壞", "正式檔與備份都無法讀取。"],
+	LoadResult.Status.UNREADABLE: ["暫時無法讀取", "檔案可能正被使用，請稍後再試。"],
+	LoadResult.Status.NEWER_SCHEMA: ["較新的存檔", "請先更新遊戲。"],
+	LoadResult.Status.INCOMPATIBLE_CATALOG: ["版本不同的存檔", "這個版本無法讀取。"],
+	LoadResult.Status.MIGRATION_FAILED: ["無法升級的存檔", "原檔已保留。"],
+}
+
+@onready var _portrait: PortraitView = %Portrait
+
+
+func _init() -> void:
+	theme_type_variation = "BareButton"
+	for changed: Signal in [focus_entered, focus_exited, mouse_entered, mouse_exited, resized, button_down, button_up]:
+		changed.connect(queue_redraw)
+
+
+func show_slot(library: ArtLibrary, catalog: Catalog, slot_name: String, result: LoadResult) -> void:
+	%SlotLabel.text = slot_name
+	var state: GameState = result.session.state if result.session else null
+	_portrait.visible = state != null and state.artist != null
+	if state == null:
+		%HeadlineLabel.text = STATUS_TEXTS[result.status][0]
+		%DetailLabel.text = STATUS_TEXTS[result.status][1]
+		%TimeLabel.text = ""
+	else:
+		_portrait.setup(library, state.artist.id if state.artist else "")
+		%HeadlineLabel.text = "第 %d 週%s" % [state.week, PHASE_NAMES[state.phase]]
+		%DetailLabel.text = "%s　%s 元" % [catalog.artists[state.artist.id].name if state.artist else "尚未簽約", UiTokens.money(state.cash)]
+		%TimeLabel.text = _local_time(result.saved_at)
+		if result.status == LoadResult.Status.RECOVERED:
+			%TimeLabel.text += "　由備份恢復"
+	%DetailLabel.visible = not %DetailLabel.text.is_empty()
+	%TimeLabel.visible = not %TimeLabel.text.is_empty()
+	queue_redraw()
+
+
+## 存檔記錄 UTC 時間，顯示時換成裝置所在時區。
+static func _local_time(unix_time: int) -> String:
+	var bias: int = Time.get_time_zone_from_system()["bias"]
+	return Time.get_datetime_string_from_unix_time(unix_time + bias * 60, true).left(16)
+
+
+func _draw() -> void:
+	var active: bool = has_focus() or is_hovered()
+	var paper: Color = UiTokens.PAPER_SHADE.lerp(UiTokens.INK, 0.35) if disabled else UiTokens.PAPER
+	if button_pressed:
+		paper = UiTokens.PAPER_SHADE
+	var rect: Rect2 = Rect2(Vector2.ZERO, size).grow(-4)
+	Ticket.draw_on(self, rect, TEAR, UiTokens.AMBER if active and not disabled else paper, Color(UiTokens.INK, 0.35))
+	if active and not disabled:
+		Ticket.draw_on(self, rect.grow(-5), TEAR - 5, paper, Color(UiTokens.INK, 0.35))

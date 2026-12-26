@@ -18,3 +18,5 @@ phase 目前為 scouting、planning、report、finished，choice 於 P1.5 加入
 事件格式含 id、trigger、conditions、once、choices、effects，僅允許白名單效果，禁止動態執行字串。目前白名單為 `lock_slots` 與 `audition_bonus`，trigger 只有 `week_end`，完整範例見 `data/opening.json` 的 `joint_offer`。載入檢查 ID 唯一、外鍵、型別、金額與能力範圍。
 ## 手機畫面
 以 1280×720 為基準，測 16:9 及 20:9 安全區。頂列週次、現金、租金，左側藝人與疲勞，中間七欄三列，底列預估與執行。點格開底部選單，長按僅提供捷徑。至少 48dp 觸控區。結算頁先列勝負與差距，點開才看明細。返回鍵先關面板，背景切換保存草稿。使用可離線顯示繁中的授權字型。
+
+實作方式見 [UI_DESIGN](UI_DESIGN.md)。`AppShell` 持有共用的 `UiContext`、目前畫面與返回紀錄。畫面只透過 `GameSession` 的指令、預覽與週報，以及 `GameService` 存讀檔，不自行計算規則。畫面原型的暫時資料放在 `PrototypeState` 與 `data/prototype_story.json`，不進入 `GameState` 與存檔。

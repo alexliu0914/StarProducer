@@ -14,7 +14,7 @@ tools/verify.sh          # 匯入、啟動、資料驗證、全部測試
 |---|---|
 |`src/domain`|純 `RefCounted` 規則，不碰畫面與檔案。`GameSession` 是唯一入口，`WeekRules` 結算一週|
 |`src/services`|內容讀取與驗證、裝置設定、存檔。畫面以 `GameService` 為入口，見 [SAVE_SYSTEM](SAVE_SYSTEM.md)|
-|`src/ui`、`scenes`|畫面與導覽，不計算規則|
+|`src/ui`、`scenes`|畫面與導覽，不計算規則。見 [UI_DESIGN](UI_DESIGN.md) 與 [SCREEN_FLOW](SCREEN_FLOW.md)|
 |`data`|JSON 靜態內容|
 |`assets`|字型、圖示、主題|
 |`tests`|無畫面測試。`fixtures` 是刻意錯誤的資料與測試|
@@ -49,5 +49,7 @@ tools/verify.sh          # 匯入、啟動、資料驗證、全部測試
 ## 素材來源
 |素材|來源與授權|
 |---|---|
-|`NotoSansTC-Regular.otf`|[Noto CJK Sans2.004](https://github.com/notofonts/noto-cjk/tree/Sans2.004)，SIL OFL 1.1，全文在 `assets/fonts/OFL.txt`，隨遊戲一併匯出|
-|圖示、標題背景|本專案原創，SVG 與程式繪製|
+|`NotoSansTC-Regular.otf`、`NotoSansTC-Bold.otf`|[Noto CJK Sans2.004](https://github.com/notofonts/noto-cjk/tree/Sans2.004)，SIL OFL 1.1，全文在 `assets/fonts/OFL.txt`，隨遊戲一併匯出|
+|`NotoSerifTC-Black.otf`|[Noto CJK Serif2.003](https://github.com/notofonts/noto-cjk/tree/Serif2.003)，SIL OFL 1.1，授權全文相同|
+|`assets/placeholder/`|本專案原創占位圖，由 `tools/placeholder_art/generate.py` 產生，不是正式美術|
+|遊戲圖示|本專案原創 SVG|

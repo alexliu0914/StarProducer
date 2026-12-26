@@ -1,0 +1,103 @@
+class_name GameScreen
+extends Control
+## 所有畫面的基底：取得共用服務、彈出視窗、返回鍵與換頁要求。
+##
+## 子畫面覆寫 _setup 建立內容，場景內必須有名為 %SafeArea 的 SafeFrame。
+
+## reset 為真時清空返回紀錄。
+signal navigate(route: StringName, params: Dictionary, reset: bool)
+signal back_requested
+
+var context: UiContext
+var params: Dictionary = {}
+var modal: ModalHost = ModalHost.new()
+## 換場途中由外殼關閉，避免同一次返回鍵被處理兩次。
+var accepts_back: bool = true
+
+var _return_focus: Control = null
+
+@onready var safe_area: SafeFrame = %SafeArea
+
+
+func _ready() -> void:
+	if context == null:
+		context = UiContext.new()
+	_share_art(self)
+	modal.settings = context.settings
+	add_child(modal)
+	modal.expose_names(self)
+	modal.opened.connect(_on_modal_opened)
+	modal.closed.connect(_on_modal_closed)
+	_setup()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if modal.is_open():
+			go_back()
+		else:
+			# 通知傳遞途中不能增減節點，因此等傳遞結束再換頁。
+			go_back.call_deferred()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		go_back()
+
+
+## 建立畫面內容。context 與 params 已可使用。
+func _setup() -> void:
+	pass
+
+
+## 沒有彈出視窗時的返回行為。預設回到上一個畫面。
+func _on_back() -> void:
+	back_requested.emit()
+
+
+## 返回鍵先關閉彈出視窗。
+func go_back() -> void:
+	if not accepts_back:
+		return
+	if modal.is_open():
+		modal.close()
+	else:
+		_on_back()
+
+
+func go_to(route: StringName, next_params: Dictionary = {}) -> void:
+	navigate.emit(route, next_params, false)
+
+
+## 換到新畫面並清空返回紀錄。
+func restart_at(route: StringName, next_params: Dictionary = {}) -> void:
+	navigate.emit(route, next_params, true)
+
+
+func setup_top_bar(bar: TopBar, can_go_back: bool = true) -> void:
+	bar.setup(context.art, can_go_back)
+	bar.show_state(context.state())
+	bar.back_pressed.connect(go_back)
+	bar.settings_pressed.connect(modal.show_settings)
+
+
+func _share_art(node: Node) -> void:
+	if node is ArtView:
+		(node as ArtView).library = context.art
+	elif node is CharacterView:
+		(node as CharacterView).library = context.art
+	for child: Node in node.get_children():
+		_share_art(child)
+
+
+func _on_modal_opened() -> void:
+	_return_focus = get_viewport().gui_get_focus_owner()
+	# 避免鍵盤或手把把焦點移到視窗後方。
+	safe_area.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
+
+
+func _on_modal_closed() -> void:
+	safe_area.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
+	if is_instance_valid(_return_focus):
+		_return_focus.grab_focus(true)

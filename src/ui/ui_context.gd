@@ -1,0 +1,26 @@
+class_name UiContext
+extends RefCounted
+## 所有畫面共用的服務。畫面不自行建立服務，因此測試可以整組替換。
+
+var settings: SettingsStore
+var art: ArtLibrary
+var content: ContentLoader
+## 內容資料異常時為 null，此時只能停在標題畫面。
+var service: GameService
+var story: PrototypeStory
+var prototype: PrototypeState = PrototypeState.new()
+
+
+func _init(store: SaveStore = SaveStore.new(), settings_store: SettingsStore = SettingsStore.new(), library: ArtLibrary = ArtLibrary.new()) -> void:
+	settings = settings_store
+	settings.load_settings()
+	art = library
+	content = ContentLoader.load_catalog()
+	if content.catalog:
+		service = GameService.new(content.catalog, store)
+	story = PrototypeStory.load_story()
+
+
+## 目前遊戲的狀態。還沒開始遊戲時為 null。
+func state() -> GameState:
+	return service.session.state if service and service.session else null

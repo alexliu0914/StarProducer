@@ -17,6 +17,9 @@ var character_id: String
 var outfit: String = ArtLibrary.DEFAULT_OUTFIT
 var expression: String = ArtLibrary.DEFAULT_EXPRESSION
 
+## 必須保留參照。繪圖指令只記錄貼圖編號，沒有其他參照時貼圖會被釋放而變成白色。
+var _layers: Array[Texture2D] = []
+
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -28,6 +31,11 @@ func _init() -> void:
 func show_character(id: String, new_expression: String = ArtLibrary.DEFAULT_EXPRESSION) -> void:
 	character_id = id
 	expression = new_expression
+	_layers.clear()
+	for layer: String in library.character_layers(character_id, outfit, expression):
+		var texture: Texture2D = library.texture(layer)
+		if texture:
+			_layers.append(texture)
 	queue_redraw()
 
 
@@ -64,14 +72,19 @@ func _draw() -> void:
 	if _body() == null:
 		return
 	var rect: Rect2 = figure_rect()
-	var drawn: bool = false
-	for layer: String in library.character_layers(character_id, outfit, expression):
-		var texture: Texture2D = library.texture(layer)
-		if texture:
-			draw_texture_rect(texture, rect, false)
-			drawn = true
-	if not drawn:
+	if framing == Framing.FULL:
+		_draw_shadow(rect)
+	for texture: Texture2D in _layers:
+		draw_texture_rect(texture, rect, false)
+	if _layers.is_empty():
 		_draw_silhouette(rect)
+
+
+## 腳下的影子，讓人物站在場景的地面上。
+func _draw_shadow(rect: Rect2) -> void:
+	draw_set_transform(anchor * size, 0.0, Vector2(1.0, 0.16))
+	draw_circle(Vector2.ZERO, rect.size.x * 0.24, Color(UiTokens.INK, 0.5), true, -1, true)
+	draw_set_transform(Vector2.ZERO)
 
 
 ## 完全沒有圖片時的剪影，維持相同的站位與高度。

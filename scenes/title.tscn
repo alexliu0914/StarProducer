@@ -1,171 +1,116 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=5 format=3]
 
-[ext_resource type="Script" path="res://src/ui/title_screen.gd" id="1"]
-[ext_resource type="Script" path="res://src/ui/title_backdrop.gd" id="2"]
+[ext_resource type="Script" path="res://src/ui/screens/title_screen.gd" id="1"]
+[ext_resource type="Script" path="res://src/ui/art/art_view.gd" id="2"]
+[ext_resource type="Script" path="res://src/ui/components/scrim.gd" id="3"]
+[ext_resource type="Script" path="res://src/ui/components/safe_frame.gd" id="4"]
 
 [node name="TitleScreen" type="Control"]
+script = ExtResource("1")
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-script = ExtResource("1")
 
-[node name="Backdrop" type="Control" parent="."]
+[node name="Background" type="Control" parent="."]
+unique_name_in_owner = true
+script = ExtResource("2")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+asset_id = "bg_title"
+
+[node name="LeftScrim" type="Control" parent="."]
+script = ExtResource("3")
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.0
+anchor_top = 0.0
+anchor_right = 0.62
+anchor_bottom = 1.0
+from_side = "left"
+strength = 0.86
+
+[node name="SafeArea" type="MarginContainer" parent="."]
+unique_name_in_owner = true
+script = ExtResource("4")
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
-script = ExtResource("2")
 
-[node name="SafeArea" type="MarginContainer" parent="."]
-unique_name_in_owner = true
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-
-[node name="Columns" type="HBoxContainer" parent="SafeArea"]
+[node name="Rows" type="VBoxContainer" parent="SafeArea"]
 layout_mode = 2
-theme_override_constants/separation = 32
+theme_override_constants/separation = 0
+mouse_filter = 2
 
-[node name="Brand" type="VBoxContainer" parent="SafeArea/Columns"]
+[node name="TopRow" type="HBoxContainer" parent="SafeArea/Rows"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Brand" type="VBoxContainer" parent="SafeArea/Rows/TopRow"]
 layout_mode = 2
 size_flags_horizontal = 3
+theme_override_constants/separation = 0
+mouse_filter = 2
 
-[node name="TopSpace" type="Control" parent="SafeArea/Columns/Brand"]
-custom_minimum_size = Vector2(0, 56)
+[node name="TitleLabel" type="Label" parent="SafeArea/Rows/TopRow/Brand"]
 layout_mode = 2
-
-[node name="TitleLabel" type="Label" parent="SafeArea/Columns/Brand"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.965, 0.941, 0.894, 1)
-theme_override_font_sizes/font_size = 104
+theme_type_variation = &"HeroLabel"
 text = "星途製作人"
 
-[node name="TaglineLabel" type="Label" parent="SafeArea/Columns/Brand"]
+[node name="TaglineLabel" type="Label" parent="SafeArea/Rows/TopRow/Brand"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.949, 0.663, 0.231, 1)
-theme_override_font_sizes/font_size = 30
+theme_type_variation = &"HeadingLabel"
 text = "末班車前，再唱一首"
+theme_override_colors/font_color = Color(0.949, 0.663, 0.231, 1)
 
-[node name="Fill" type="Control" parent="SafeArea/Columns/Brand"]
+[node name="VersionLabel" type="Label" parent="SafeArea/Rows/TopRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"CaptionLabel"
+size_flags_vertical = 0
+theme_override_colors/font_outline_color = Color(0.063, 0.086, 0.165, 0.8)
+theme_override_constants/outline_size = 6
+
+[node name="Fill" type="Control" parent="SafeArea/Rows"]
 layout_mode = 2
 size_flags_vertical = 3
+mouse_filter = 2
 
-[node name="VersionLabel" type="Label" parent="SafeArea/Columns/Brand"]
+[node name="Menu" type="VBoxContainer" parent="SafeArea/Rows"]
+layout_mode = 2
+size_flags_horizontal = 0
+theme_override_constants/separation = 18
+
+[node name="StartButton" type="Button" parent="SafeArea/Rows/Menu"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.965, 0.941, 0.894, 1)
-theme_override_colors/font_outline_color = Color(0.063, 0.086, 0.165, 1)
-theme_override_constants/outline_size = 8
-theme_override_font_sizes/font_size = 22
-
-[node name="Menu" type="VBoxContainer" parent="SafeArea/Columns"]
-custom_minimum_size = Vector2(380, 0)
-layout_mode = 2
-theme_override_constants/separation = 16
-alignment = 1
-
-[node name="StartButton" type="Button" parent="SafeArea/Columns/Menu"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 96)
-layout_mode = 2
+custom_minimum_size = Vector2(560, 112)
 theme_type_variation = &"PrimaryButton"
 text = "開始遊戲"
+theme_override_font_sizes/font_size = 36
 
-[node name="LoadButton" type="Button" parent="SafeArea/Columns/Menu"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 96)
+[node name="Row" type="HBoxContainer" parent="SafeArea/Rows/Menu"]
 layout_mode = 2
-disabled = true
-text = "讀取存檔（尚未開放）"
+theme_override_constants/separation = 16
 
-[node name="SettingsButton" type="Button" parent="SafeArea/Columns/Menu"]
+[node name="LoadButton" type="Button" parent="SafeArea/Rows/Menu/Row"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 96)
 layout_mode = 2
+custom_minimum_size = Vector2(216, 96)
+text = "讀取存檔"
+
+[node name="SettingsButton" type="Button" parent="SafeArea/Rows/Menu/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(156, 96)
 text = "設定"
 
-[node name="QuitButton" type="Button" parent="SafeArea/Columns/Menu"]
+[node name="QuitButton" type="Button" parent="SafeArea/Rows/Menu/Row"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 96)
 layout_mode = 2
+custom_minimum_size = Vector2(156, 96)
 text = "離開"
-
-[node name="Overlay" type="ColorRect" parent="."]
-unique_name_in_owner = true
-visible = false
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-color = Color(0.031, 0.043, 0.086, 0.78)
-
-[node name="Center" type="CenterContainer" parent="Overlay"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-
-[node name="NoticePanel" type="PanelContainer" parent="Overlay/Center"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(640, 0)
-layout_mode = 2
-
-[node name="Rows" type="VBoxContainer" parent="Overlay/Center/NoticePanel"]
-layout_mode = 2
-theme_override_constants/separation = 20
-
-[node name="NoticeTitle" type="Label" parent="Overlay/Center/NoticePanel/Rows"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_type_variation = &"PanelTitle"
-horizontal_alignment = 1
-
-[node name="NoticeBody" type="Label" parent="Overlay/Center/NoticePanel/Rows"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_type_variation = &"PanelLabel"
-horizontal_alignment = 1
-
-[node name="NoticeCloseButton" type="Button" parent="Overlay/Center/NoticePanel/Rows"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 96)
-layout_mode = 2
-theme_type_variation = &"PrimaryButton"
-text = "知道了"
-
-[node name="SettingsPanel" type="PanelContainer" parent="Overlay/Center"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(640, 0)
-layout_mode = 2
-
-[node name="Rows" type="VBoxContainer" parent="Overlay/Center/SettingsPanel"]
-layout_mode = 2
-theme_override_constants/separation = 20
-
-[node name="SettingsTitle" type="Label" parent="Overlay/Center/SettingsPanel/Rows"]
-layout_mode = 2
-theme_type_variation = &"PanelTitle"
-text = "設定"
-horizontal_alignment = 1
-
-[node name="LargeTextButton" type="Button" parent="Overlay/Center/SettingsPanel/Rows"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 96)
-layout_mode = 2
-theme_type_variation = &"PanelButton"
-
-[node name="FullscreenButton" type="Button" parent="Overlay/Center/SettingsPanel/Rows"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 96)
-layout_mode = 2
-theme_type_variation = &"PanelButton"
-
-[node name="SettingsCloseButton" type="Button" parent="Overlay/Center/SettingsPanel/Rows"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 96)
-layout_mode = 2
-theme_type_variation = &"PrimaryButton"
-text = "關閉"

@@ -10,6 +10,7 @@ const REST: String = "rest"
 class Artist extends RefCounted:
 	var id: String
 	var name: String
+	var age: int
 	var abilities: Dictionary[String, int] = {}
 	var caps: Dictionary[String, int] = {}
 
@@ -58,6 +59,7 @@ static func from_data(data: Dictionary) -> Catalog:
 		var artist: Artist = Artist.new()
 		artist.id = record["id"]
 		artist.name = record["name"]
+		artist.age = record["age"]
 		for ability: String in ABILITIES:
 			artist.abilities[ability] = int(record[ability])
 			artist.caps[ability] = int(record["cap_" + ability])

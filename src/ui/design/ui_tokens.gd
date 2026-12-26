@@ -28,7 +28,9 @@ const SIZE_HERO: int = 112
 
 ## 720 高畫布上的最小觸控尺寸，在 S23 Ultra 約為 50dp。
 const TOUCH: float = 96.0
-const EDGE: int = 24
+## 內容到螢幕邊緣的距離，左右與上下。
+const EDGE_X: int = 40
+const EDGE_Y: int = 24
 const LARGE_TEXT_SCALE: float = 1.15
 ## 斜切角度，取自舞台光束。所有可按的元件共用。
 const SKEW: float = 0.16
