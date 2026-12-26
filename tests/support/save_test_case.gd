@@ -7,6 +7,7 @@ const AUTO: SaveStore.Slot = SaveStore.Slot.AUTO
 const ONE: SaveStore.Slot = SaveStore.Slot.MANUAL_1
 const TWO: SaveStore.Slot = SaveStore.Slot.MANUAL_2
 const THREE: SaveStore.Slot = SaveStore.Slot.MANUAL_3
+const EXPLORE: SaveStore.Slot = SaveStore.Slot.EXPLORE
 const LOADED: LoadResult.Status = LoadResult.Status.LOADED
 
 var directory: String = ROOT.path_join(str(Time.get_ticks_usec()))

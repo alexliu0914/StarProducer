@@ -5,7 +5,7 @@ extends GameScreen
 
 func _setup() -> void:
 	var version: String = ProjectSettings.get_setting("application/config/version")
-	%VersionLabel.text = "版本 %s　P1.3C 開發版" % version
+	%VersionLabel.text = "版本 %s　P1.3D 開發版" % version
 	%StartButton.pressed.connect(_ask_to_start)
 	%LoadButton.pressed.connect(go_to.bind(Routes.SAVES, {"saving": false}))
 	%SettingsButton.pressed.connect(modal.show_settings)
@@ -42,22 +42,39 @@ func _ask_to_start() -> void:
 	if warning.is_empty():
 		modal.confirm("開發中", note, "開始新遊戲", _start, "返回")
 	else:
-		modal.confirm(warning[0], warning[1] + "\n\n" + note, "開始新遊戲", _start, "返回")
+		modal.confirm(warning[0], warning[1], "開始新遊戲", _start, "返回")
 
 
-## 自動存檔只有一份，新遊戲簽約後就會取代它，因此先告知玩家。
+## 探索與自動存檔各只有一份，新遊戲會依序取代它們，因此先告知玩家。
 ## 回傳標題與說明，不需要提醒時為空。
 func _autosave_warning() -> Array[String]:
-	var existing: LoadResult = context.service.inspect(SaveStore.Slot.AUTO)
-	match existing.status:
-		LoadResult.Status.EMPTY, LoadResult.Status.DAMAGED:
-			return []
-		LoadResult.Status.LOADED, LoadResult.Status.RECOVERED:
-			var origin: String = ""
-			if existing.status == LoadResult.Status.RECOVERED:
-				origin = "（%s）" % SaveTicket.RECOVERY_NAMES[existing.source]
-			return ["自動存檔會被取代", "自動存檔裡有第 %d 週的進度%s，新遊戲簽下藝人後就會被取代。想保留的話，請先讀取，再另存一份。" % [existing.session.state.week, origin]]
-	return ["新遊戲無法自動存檔", "自動存檔的欄位裡有目前讀不出來的檔案，不會被覆蓋。請先到「讀取存檔」查看。"]
+	var replaced: Array[String] = []
+	var blocked: Array[String] = []
+	for slot: SaveStore.Slot in [SaveStore.Slot.EXPLORE, SaveStore.Slot.AUTO]:
+		var existing: LoadResult = context.service.inspect(slot)
+		match existing.status:
+			LoadResult.Status.EMPTY, LoadResult.Status.DAMAGED:
+				pass
+			LoadResult.Status.LOADED, LoadResult.Status.RECOVERED:
+				var origin: String = ""
+				if existing.status == LoadResult.Status.RECOVERED:
+					origin = "（%s）" % SaveTicket.RECOVERY_NAMES[existing.source]
+				if slot == SaveStore.Slot.EXPLORE:
+					replaced.append("探索存檔裡有還沒簽約的進度%s，新遊戲開始探索後就會被取代。" % origin)
+				else:
+					replaced.append("自動存檔裡有第 %d 週的進度%s，新遊戲簽下藝人後就會被取代。" % [existing.session.state.week, origin])
+			_:
+				blocked.append("「%s」" % SavesScreen.SLOT_NAMES[slot])
+	if replaced.is_empty() and blocked.is_empty():
+		return []
+	# 兩個欄位各自寫入，一個讀不出來時，另一個仍會被取代，因此兩種說明都要給。
+	var lines: Array[String] = []
+	if not blocked.is_empty():
+		lines.append("%s的欄位裡有目前讀不出來的檔案，不會被覆蓋，也無法自動存檔。請先到「讀取存檔」查看。" % "和".join(blocked))
+	if not replaced.is_empty():
+		lines.append_array(replaced)
+		lines.append("想保留的話，請先讀取，再另存一份。")
+	return ["新遊戲無法自動存檔" if not blocked.is_empty() else "自動存檔會被取代", "\n".join(lines)]
 
 
 func _start() -> void:

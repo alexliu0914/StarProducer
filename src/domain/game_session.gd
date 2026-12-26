@@ -4,6 +4,8 @@ extends RefCounted
 
 ## 完成簽約、結算或關閉週報後發出，此時狀態已更新完畢。排程與預覽不會發出。
 signal progressed
+## 探索有了值得保存的進展後發出：得到標記、揭露能力或做出選擇。
+signal explored
 
 enum Outcome {
 	OK,
@@ -96,12 +98,15 @@ func read_step(step: Story.Step) -> void:
 	if not state.story.read.has(step.id):
 		state.story.read[step.id] = true
 		_apply(step.effects)
+		if not step.effects.is_empty():
+			explored.emit()
 
 
 ## 記錄選擇。重複選擇時以最近一次為準，效果都可以安全地重複執行。
 func choose(step: Story.Step, option: Story.Option) -> void:
 	state.story.choices[step.id] = option.id
 	_apply(option.effects)
+	explored.emit()
 
 
 func _holds(condition: Story.Condition) -> bool:

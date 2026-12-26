@@ -3,6 +3,7 @@ extends TestCase
 
 const PLACES: Dictionary[String, String] = {"mu": "riverside", "yuan": "theatre"}
 const AUTO: SaveStore.Slot = SaveStore.Slot.AUTO
+const EXPLORE: SaveStore.Slot = SaveStore.Slot.EXPLORE
 const THREE: SaveStore.Slot = SaveStore.Slot.MANUAL_3
 
 var _gallery: ScreenGallery
@@ -424,6 +425,197 @@ func test_schema_1_save_opens_the_signed_studio() -> void:
 		check(office.contains(expected), "工作室應顯示「%s」" % expected)
 	_travel(shell, "yuan")
 	check(not shell.screen.get_node("%Actions").visible, "不必重新簽約")
+
+
+## 模擬對話途中程式被關閉：只留下磁碟上的檔案，重新開啟後接續。
+func test_exploration_survives_a_sudden_exit() -> void:
+	var shell: AppShell = await _open()
+	_new_game(shell)
+	_travel(shell, "mu")
+	_read(shell)
+	_press(shell, "TalkButton")
+	_press(shell, "SkipButton")
+	_choose(shell, "crowd")
+	var expected: GameSession = _session(shell)
+	var formal: String = FileAccess.get_md5(_gallery.store.path(AUTO))
+	shell.queue_free()
+	await tree.process_frame
+
+	shell = (load("res://scenes/app.tscn") as PackedScene).instantiate()
+	shell.context = UiContext.new(_gallery.store, SettingsStore.new(ScreenGallery.SETTINGS_PATH), ArtLibrary.new())
+	_viewport.add_child(shell)
+	shell.curtain.instant = true
+	_gallery.shell = shell
+	_press(shell, "LoadButton")
+	var ticket: SaveTicket = shell.screen.get_node("%%Tickets/Ticket%d" % EXPLORE)
+	check(ticket.get_node("%DetailLabel").text.contains("見過 1 位"), "票根顯示探索進度")
+	ticket.pressed.emit()
+	check_eq(shell.current_route(), Routes.OFFICE, "讀回探索")
+	check_eq(_session(shell).state.story.choices, expected.state.story.choices, "選擇還在")
+	check(_session(shell).knows("mu", CandidateState.Mark.MET), "相遇還在")
+	check_eq(FileAccess.get_md5(_gallery.store.path(AUTO)), formal, "上一局的自動存檔不變")
+	_travel(shell, "mu")
+	check_eq(shell.current_route(), Routes.LOCATION, "不必重新相遇")
+
+
+## 切到背景或關閉視窗時，把沒有觸發存檔的閱讀進度也寫入。
+func test_leaving_the_app_saves_what_was_read() -> void:
+	for event: int in [Node.NOTIFICATION_APPLICATION_PAUSED, Node.NOTIFICATION_WM_CLOSE_REQUEST]:
+		var shell: AppShell = await _open()
+		_new_game(shell)
+		shell.propagate_notification(event)
+		check(_stored(EXPLORE) == null, "還沒探索時不寫入")
+		_travel(shell, "yuan")
+		_press(shell, "AdvanceButton")
+		check(_stored(EXPLORE) == null, "只讀了旁白")
+		shell.propagate_notification(event)
+		check_eq(_stored(EXPLORE).state.story.read.size(), _session(shell).state.story.read.size(), "已讀紀錄寫入")
+		_gallery.show("13-office-mu")
+		var formal: String = FileAccess.get_md5(_gallery.store.path(AUTO))
+		shell.propagate_notification(event)
+		check_eq(FileAccess.get_md5(_gallery.store.path(AUTO)), formal, "簽約後不因切換背景改寫自動存檔")
+		tear_down()
+		await tree.process_frame
+
+
+## 探索時每個選擇都會存檔，因此同一個問題只提醒一次，恢復後才會再次提醒。
+func test_exploration_save_failure_is_reported_once() -> void:
+	var files: SwitchableFiles = SwitchableFiles.new()
+	var shell: AppShell = await _open(files)
+	_new_game(shell)
+	files.broken = true
+	_travel(shell, "mu")
+	_read(shell)
+	await tree.process_frame
+	check(shell.screen.modal.is_open() and _texts(shell.screen.modal).contains("自動存檔失敗"), "第一次失敗會提醒")
+	_press(shell, "NoticeConfirmButton")
+	await tree.process_frame
+	check(shell.screen.modal.is_open(), "重試仍失敗時再次說明")
+	_press(shell, "NoticeCloseButton")
+	_press(shell, "TalkButton")
+	_read(shell)
+	await tree.process_frame
+	check(not shell.screen.modal.is_open(), "選擇先繼續後不再打斷")
+	await _back(shell)
+	await _back(shell)
+	await _back(shell)
+	check(_texts(shell.screen.modal).contains("探索進度沒有保存"), "離開前仍如實說明")
+	_press(shell, "NoticeCloseButton")
+	files.broken = false
+	await _back(shell)
+	check(_texts(shell.screen.modal).contains("已自動保存"), "恢復後離開前會補存")
+	check(_stored(EXPLORE).knows("mu", CandidateState.Mark.TALKED), "進度已寫入")
+
+
+## 換了一局，或失敗原因改變時要再提醒。
+func test_exploration_save_failure_is_reported_again_for_another_game() -> void:
+	var files: SwitchableFiles = SwitchableFiles.new()
+	var shell: AppShell = await _open(files)
+	files.broken = true
+	for count: int in 2:
+		_new_game(shell)
+		_travel(shell, "mu")
+		_read(shell)
+		await tree.process_frame
+		check(shell.screen.modal.is_open() and _texts(shell.screen.modal).contains("自動存檔失敗"), "第 %d 局都會提醒" % (count + 1))
+		_press(shell, "NoticeCloseButton")
+		if count == 0:
+			shell.open(Routes.TITLE, {}, true)
+	# 換成較新版本寫入的檔案，失敗原因由無法寫入變成不可覆寫。
+	var file: FileAccess = FileAccess.open(_gallery.store.path(EXPLORE), FileAccess.WRITE)
+	file.store_string("{\"schema\":%d," % (SaveMigrations.CURRENT_SCHEMA + 1))
+	file.close()
+	_press(shell, "TalkButton")
+	_read(shell)
+	await tree.process_frame
+	check(shell.screen.modal.is_open(), "原因改變時再次說明")
+
+
+## 離開時寫入失敗，要在還能補救的地方說明，不能等到標題畫面才提醒。
+func test_failed_save_on_leaving_is_explained_before_the_game_ends() -> void:
+	var files: SwitchableFiles = SwitchableFiles.new()
+	var shell: AppShell = await _open(files)
+	_new_game(shell)
+	_travel(shell, "mu")
+	_press(shell, "AdvanceButton")
+	files.broken = true
+	await _back(shell)
+	await _back(shell)
+	await _back(shell)
+	check(_texts(shell.screen.modal).contains("探索進度沒有保存"), "離開前說明：%s" % _texts(shell.screen.modal))
+	_press(shell, "NoticeConfirmButton")
+	await tree.process_frame
+	await tree.process_frame
+	check_eq(shell.current_route(), Routes.TITLE, "回到標題")
+	check(not shell.screen.modal.is_open(), "標題畫面不再跳出無法重試的提醒")
+
+
+func test_deleting_the_exploration_save_warns_before_leaving() -> void:
+	var shell: AppShell = await _open()
+	_new_game(shell)
+	_travel(shell, "mu")
+	_read(shell)
+	shell.open(Routes.SAVES)
+	_press(shell, "DeleteTab")
+	(shell.screen.get_node("%%Tickets/Ticket%d" % EXPLORE) as Button).pressed.emit()
+	_press(shell, "NoticeConfirmButton")
+	shell.open(Routes.OFFICE, {}, true)
+	await _back(shell)
+	check(_texts(shell.screen.modal).contains("探索進度沒有保存"), "不可說已經保存：%s" % _texts(shell.screen.modal))
+
+
+func test_loading_an_older_exploration_warns_about_the_current_one() -> void:
+	var shell: AppShell = await _open()
+	_new_game(shell)
+	shell.context.service.save_game(THREE)
+	_travel(shell, "yuan")
+	_read(shell)
+	shell.open(Routes.SAVES)
+	_press(shell, "LoadTab")
+	(shell.screen.get_node("%%Tickets/Ticket%d" % THREE) as Button).pressed.emit()
+	check(_texts(shell.screen.modal).contains("還有另一份進度，繼續探索後會被取代"), "先提醒：%s" % _texts(shell.screen.modal))
+	_press(shell, "NoticeCloseButton")
+	(shell.screen.get_node("%%Tickets/Ticket%d" % EXPLORE) as Button).pressed.emit()
+	check(not _texts(shell.screen.modal).contains("另一份進度"), "讀取探索欄位本身不必提醒")
+
+
+func test_new_game_warns_about_both_automatic_saves() -> void:
+	var shell: AppShell = await _open()
+	_gallery.show("05-riverside")
+	shell.open(Routes.TITLE, {}, true)
+	_press(shell, "StartButton")
+	var warning: String = _texts(shell.screen.modal)
+	check(warning.contains("探索存檔裡有還沒簽約的進度") and warning.contains("自動存檔裡有第 2 週的進度"), "兩份都提醒：%s" % warning)
+	_press(shell, "NoticeCloseButton")
+	_gallery.store.delete(AUTO)
+	_press(shell, "StartButton")
+	check(not _texts(shell.screen.modal).contains("第 2 週"), "只提醒存在的那一份")
+	_press(shell, "NoticeCloseButton")
+	var file: FileAccess = FileAccess.open(_gallery.store.path(EXPLORE), FileAccess.WRITE)
+	file.store_string("{\"schema\":%d," % (SaveMigrations.CURRENT_SCHEMA + 1))
+	file.close()
+	_press(shell, "StartButton")
+	check(_texts(shell.screen.modal).contains("「探索」的欄位裡有目前讀不出來的檔案"), "指出讀不出來的欄位")
+	_press(shell, "NoticeCloseButton")
+	var unreadable: String = FileAccess.get_file_as_string(_gallery.store.path(EXPLORE))
+	_gallery.show("13-office-mu")
+	shell.context.service.save_game(AUTO)
+	file = FileAccess.open(_gallery.store.path(EXPLORE), FileAccess.WRITE)
+	file.store_string(unreadable)
+	file.close()
+	shell.open(Routes.TITLE, {}, true)
+	_press(shell, "StartButton")
+	warning = _texts(shell.screen.modal)
+	check(warning.contains("「探索」的欄位裡有目前讀不出來的檔案") and warning.contains("自動存檔裡有第 1 週的進度"), "另一個欄位仍會被取代，也要提醒：%s" % warning)
+
+
+func test_automatic_saves_cannot_be_written_by_hand() -> void:
+	var shell: AppShell = await _open()
+	_gallery.show("14-saves")
+	for slot: SaveStore.Slot in [AUTO, EXPLORE]:
+		check((shell.screen.get_node("%%Tickets/Ticket%d" % slot) as Button).disabled, "存檔時不可選")
+	_press(shell, "LoadTab")
+	check(not (shell.screen.get_node("%%Tickets/Ticket%d" % EXPLORE) as Button).disabled, "讀檔時可以選")
 
 
 func test_starting_over_forgets_the_previous_exploration() -> void:

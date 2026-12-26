@@ -72,6 +72,8 @@ static func create(parent: Node, library: ArtLibrary = ArtLibrary.new(), files: 
 func show(screen_name: String) -> void:
 	var service: GameService = shell.context.service
 	service.start_new_game(42)
+	# 探索會自動存檔，先清掉上一個畫面留下的內容。
+	store.delete(SaveStore.Slot.EXPLORE)
 	match screen_name:
 		"01-title":
 			shell.open(Routes.TITLE, {}, true)
@@ -197,6 +199,7 @@ func show(screen_name: String) -> void:
 			sign_with("yuan")
 			_read_until("mu", Story.TALK, "mu_rival_first_name")
 		"14-saves":
+			play("mu")
 			shell.open(Routes.SAVES, {"saving": true})
 		"14b-load-problems":
 			shell.open(Routes.SAVES)
@@ -298,8 +301,12 @@ func _show_problem_tickets() -> void:
 	rich.session.state.week = 520
 	rich.session.state.cash = 123456789
 	rich.session.state.phase = GameState.Phase.REPORT
+	var exploring: LoadResult = LoadResult.new()
+	exploring.status = LoadResult.Status.LOADED
+	exploring.session = shell.context.service.session
+	exploring.saved_at = recovered.saved_at
 	var results: Array[LoadResult] = [recovered, rich,
-		LoadResult.failed(LoadResult.Status.UNREADABLE, ""), LoadResult.failed(LoadResult.Status.INCOMPATIBLE_CATALOG, "")]
+		LoadResult.failed(LoadResult.Status.UNREADABLE, ""), LoadResult.failed(LoadResult.Status.INCOMPATIBLE_CATALOG, ""), exploring]
 	for slot: SaveStore.Slot in SaveStore.Slot.values():
 		var ticket: SaveTicket = shell.screen.get_node("%%Tickets/Ticket%d" % slot)
 		ticket.show_slot(shell.context.art, catalog, SavesScreen.SLOT_NAMES[slot], results[slot])

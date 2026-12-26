@@ -5,18 +5,21 @@ extends GameScreen
 enum Mode { SAVE, LOAD, DELETE }
 
 const TICKET: PackedScene = preload("res://scenes/components/save_ticket.tscn")
+## 依畫面排列順序。
 const SLOT_NAMES: Dictionary[SaveStore.Slot, String] = {
 	SaveStore.Slot.AUTO: "自動",
+	SaveStore.Slot.EXPLORE: "探索",
 	SaveStore.Slot.MANUAL_1: "壹",
 	SaveStore.Slot.MANUAL_2: "貳",
 	SaveStore.Slot.MANUAL_3: "參",
 }
-## 招牌文字與說明。
-const MODE_TEXTS: Dictionary[Mode, Array] = {
-	Mode.SAVE: ["存檔", "選一個欄位存下目前進度。自動存檔會自己更新。"],
-	Mode.LOAD: ["讀取存檔", "選擇要繼續的進度。"],
-	Mode.DELETE: ["刪除存檔", "選擇要刪除的存檔，備份也會一起刪除。"],
+const MODE_NAMES: Dictionary[Mode, String] = {
+	Mode.SAVE: "存檔",
+	Mode.LOAD: "讀取存檔",
+	Mode.DELETE: "刪除存檔",
 }
+## 由遊戲自動更新，玩家不能手動寫入。
+const AUTOMATIC: Array[SaveStore.Slot] = [SaveStore.Slot.AUTO, SaveStore.Slot.EXPLORE]
 ## 恢復前的說明與確認按鈕，依實際來源而不同。
 const RECOVERY_TEXTS: Dictionary[LoadResult.Source, Array] = {
 	LoadResult.Source.BACKUP: ["正式存檔無法使用，\n找到第 %d 週的有效備份，是否讀取？", "讀取備份"],
@@ -37,6 +40,8 @@ var _results: Dictionary[SaveStore.Slot, LoadResult] = {}
 
 func _setup() -> void:
 	setup_top_bar(%TopBar)
+	# 空間留給五個存檔槽，每張票根已有自己的週次與資金。
+	(%TopBar as TopBar).show_state(null)
 	# 還沒開始遊戲時沒有東西可存。
 	%SaveTab.visible = context.state() != null
 	%SaveTab.pressed.connect(switch_to.bind(Mode.SAVE))
@@ -58,8 +63,7 @@ func switch_to(next: Mode) -> void:
 	%SaveTab.set_pressed_no_signal(mode == Mode.SAVE)
 	%LoadTab.set_pressed_no_signal(mode == Mode.LOAD)
 	%DeleteTab.set_pressed_no_signal(mode == Mode.DELETE)
-	(%TopBar as TopBar).show_place(context.art, MODE_TEXTS[mode][0], "icon_save", UiTokens.CORAL if mode == Mode.DELETE else UiTokens.AMBER)
-	%HintLabel.text = MODE_TEXTS[mode][1]
+	(%TopBar as TopBar).show_place(context.art, MODE_NAMES[mode], "icon_save", UiTokens.CORAL if mode == Mode.DELETE else UiTokens.AMBER)
 	refresh()
 
 
@@ -70,7 +74,7 @@ func refresh() -> void:
 		_tickets[slot].show_slot(context.art, context.content.catalog, SLOT_NAMES[slot], result)
 		match mode:
 			Mode.SAVE:
-				_tickets[slot].disabled = slot == SaveStore.Slot.AUTO
+				_tickets[slot].disabled = slot in AUTOMATIC
 			Mode.LOAD:
 				_tickets[slot].disabled = result.session == null
 			Mode.DELETE:
@@ -110,6 +114,8 @@ func _save(slot: SaveStore.Slot) -> void:
 func _ask_to_load(slot: SaveStore.Slot) -> void:
 	var loss: String = "目前還沒存檔的進度會消失。" if context.state() else ""
 	var found: LoadResult = _results[slot]
+	if slot != SaveStore.Slot.EXPLORE and context.service.would_replace_exploration(found.session):
+		loss += ("\n" if loss else "") + "「探索」欄位裡還有另一份進度，繼續探索後會被取代。"
 	if found.status == LoadResult.Status.RECOVERED:
 		var body: String = RECOVERY_TEXTS[found.source][0] % found.session.state.week
 		if loss:

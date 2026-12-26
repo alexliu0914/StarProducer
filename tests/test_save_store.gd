@@ -41,17 +41,18 @@ func test_save_and_load_every_situation() -> void:
 
 
 func test_slots_are_independent() -> void:
-	var slots: Array[SaveStore.Slot] = [AUTO, ONE, TWO, THREE]
-	check_eq(SaveStore.Slot.size(), slots.size(), "一個自動槽與三個手動槽")
+	var slots: Array[SaveStore.Slot] = [AUTO, ONE, TWO, THREE, SaveStore.Slot.EXPLORE]
+	check_eq(SaveStore.Slot.size(), slots.size(), "自動槽、三個手動槽與探索槽")
 	for index: int in slots.size():
 		check_eq(store.load_slot(slots[index], catalog()).status, LoadResult.Status.EMPTY, "尚未使用的存檔槽")
-		store.save(slots[index], session_at(index + 1))
+		# 正式遊戲只有四週，第五個槽放第 1 週。
+		store.save(slots[index], session_at(index % 4 + 1))
 	for index: int in slots.size():
-		check_eq(_week(slots[index]), index + 1, "存檔槽 %d" % index)
+		check_eq(_week(slots[index]), index % 4 + 1, "存檔槽 %d" % index)
 	store.save(ONE, session_at(4))
 	write_text(store.path(TWO), GARBAGE)
 	check_eq(store.delete(THREE), OK, "刪除")
-	check_eq([_week(AUTO), _week(ONE), _week(TWO), _week(THREE)], [1, 4, 0, 0], "只影響指定的槽")
+	check_eq([_week(AUTO), _week(ONE), _week(TWO), _week(THREE), _week(SaveStore.Slot.EXPLORE)], [1, 4, 0, 0, 1], "只影響指定的槽")
 
 
 func test_previous_save_becomes_the_backup() -> void:

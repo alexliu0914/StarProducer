@@ -5,7 +5,6 @@ extends Button
 const TEAR: float = 104.0
 ## 附在資金後面的說明。安排行程是最常見的階段，不另外標示。
 const PHASE_NOTES: Dictionary[GameState.Phase, String] = {
-	GameState.Phase.SCOUTING: "",
 	GameState.Phase.PLANNING: "",
 	GameState.Phase.REPORT: " 週報",
 	GameState.Phase.FINISHED: " 結束",
@@ -53,7 +52,7 @@ func show_slot(library: ArtLibrary, catalog: Catalog, slot_name: String, result:
 	else:
 		_portrait.setup(library, state.artist.id if state.artist else "")
 		%HeadlineLabel.text = "第 %d 週 %s" % [state.week, catalog.artists[state.artist.id].name if state.artist else "尚未簽約"]
-		%DetailLabel.text = "%s 元%s" % [UiTokens.money(state.cash), PHASE_NOTES[state.phase]]
+		%DetailLabel.text = "%s 元%s" % [UiTokens.money(state.cash), _met_note(state) if state.phase == GameState.Phase.SCOUTING else PHASE_NOTES[state.phase]]
 		%TimeLabel.text = _local_time(result.saved_at)
 	%SourceLabel.visible = result.status == LoadResult.Status.RECOVERED
 	if %SourceLabel.visible:
@@ -62,6 +61,14 @@ func show_slot(library: ArtLibrary, catalog: Catalog, slot_name: String, result:
 	%DetailLabel.visible = not %DetailLabel.text.is_empty()
 	%TimeLabel.visible = not %TimeLabel.text.is_empty()
 	queue_redraw()
+
+
+## 簽約前的進度看不出週次差別，改以見過幾位新人表示。
+static func _met_note(state: GameState) -> String:
+	var met: int = 0
+	for candidate: CandidateState in state.candidates.values():
+		met += int(candidate.has(CandidateState.Mark.MET))
+	return "　見過 %d 位" % met if met else ""
 
 
 ## 存檔記錄 UTC 時間，顯示時換成裝置所在時區。

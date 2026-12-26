@@ -30,6 +30,7 @@ STORY = "src/domain/story.gd"
 PLAYER = "src/domain/story_player.gd"
 STORY_VALIDATOR = "src/services/story_validator.gd"
 METER = "src/ui/components/stat_meter.gd"
+OFFICE = "src/ui/screens/office_screen.gd"
 PROLOGUE = "src/ui/screens/prologue_screen.gd"
 MAP = "src/ui/screens/city_map_screen.gd"
 SHELL = "src/ui/app_shell.gd"
@@ -130,10 +131,39 @@ MUTATIONS = [
     (STORE, "_verified.has(_fingerprint(content.bytes, catalog))", "not _verified.is_empty()"),
     (STORE, "if is_old and result.status == LoadResult.Status.DAMAGED:", "if false:"),
     # 自動存檔
-    (SERVICE, "\tif result.session:\n\t\t_use(result.session)", "\t_use(result.session)"),
+    (SERVICE, "\tif result.session:\n\t\t_use", "\tif true:\n\t\t_use"),
     (SERVICE, "\t\tsession.progressed.disconnect(autosave)", "\t\tpass"),
     (SESSION, "\t\tstate = WeekRules.settle(catalog, state, plan)\n\t\tprogressed.emit()", "\t\tstate = WeekRules.settle(catalog, state, plan)"),
     (SESSION, "\t\tstate.phase = GameState.Phase.PLANNING\n\tprogressed.emit()", "\t\tstate.phase = GameState.Phase.PLANNING"),
+    # 探索自動存檔
+    (TITLE, "\tif not replaced.is_empty():\n\t\tlines.append_array", "\tif blocked.is_empty():\n\t\tlines.append_array"),
+    (SESSION, "\t\tif not step.effects.is_empty():\n\t\t\texplored.emit()\n", ""),
+    (SESSION, "\t_apply(option.effects)\n\texplored.emit()\n", "\t_apply(option.effects)\n"),
+    (SERVICE, "SaveStore.Slot.EXPLORE if exploring else SaveStore.Slot.AUTO", "SaveStore.Slot.AUTO"),
+    (SERVICE, "\tif stored and _includes(session, stored):", "\tif stored:"),
+    (SERVICE, "later.rng.to_save()[\"seed\"] == earlier.rng.to_save()[\"seed\"]", "true"),
+    (SERVICE, "later.state.story.read.has_all(earlier.state.story.read.keys())", "true"),
+    (SERVICE, "later.state.story.choices.get(node) == earlier.state.story.choices[node]", "true"),
+    (SERVICE, "return hash([game.state.story.read.keys(), game.state.story.choices])", "return game.state.story.read.size()"),
+    (SERVICE, "\tif slot == SaveStore.Slot.EXPLORE:\n\t\t_is_in_exploration_slot = false\n", ""),
+    (SERVICE, "\tif next.state.phase != GameState.Phase.SCOUTING:\n\t\treturn false\n", ""),
+    (SAVES, "if slot != SaveStore.Slot.EXPLORE and context.service.would_replace_exploration(found.session):", "if false:"),
+    (SERVICE, "\tif result.status == SaveResult.Status.SAVED:\n\t\tif exploring:", "\tif true:\n\t\tif exploring:"),
+    (SERVICE, "\t\tdelete_save(SaveStore.Slot.EXPLORE)\n", "\t\tpass\n"),
+    (SERVICE, "\tsession = null\n\t_is_in_exploration_slot = false\n", "\tsession = null\n"),
+    (SERVICE, "\t\t_is_in_exploration_slot = slot == SaveStore.Slot.EXPLORE\n", ""),
+    (SERVICE, "if is_exploring() and _saved_progress != _progress_of(session):", "if session:"),
+    (SERVICE, "func _on_explored() -> void:\n\tif is_exploring():", "func _on_explored() -> void:\n\tif true:"),
+    (SHELL, "\t\tcontext.service.flush_exploration()\n", "\t\tpass\n"),
+    (SHELL, "\tif context.service.is_exploring() and _warned_session == playing and _warned_status == result.status:\n\t\treturn\n", ""),
+    (SHELL, "_warned_session == playing and ", "_warned_session and "),
+    (SHELL, " and _warned_status == result.status", ""),
+    (SHELL, "func _retry_autosave() -> void:\n\t_warned_session = null\n", "func _retry_autosave() -> void:\n"),
+    (OFFICE, "\tcontext.service.flush_exploration()\n", ""),
+    (OFFICE, "elif context.service.is_exploring() and not", "elif false and not"),
+    (SHELL, "\tif context.service.session == null or context.service.session != _warned_session:\n\t\t_save_problem = null\n\t\treturn\n", ""),
+    (OFFICE, "\tif context.service.is_exploration_saved():\n", "\tif true:\n"),
+    (SAVES, "[SaveStore.Slot.AUTO, SaveStore.Slot.EXPLORE]\n", "[SaveStore.Slot.AUTO]\n"),
     # 探索、揭露與簽約
     (SESSION, "\tif not knows(artist_id, CandidateState.Mark.AUDITIONED):\n", "\tif false:\n"),
     (SESSION, "\tstate.rival_id = other_artist(artist_id)\n", ""),
@@ -204,7 +234,7 @@ MUTATIONS = [
     (TITLE, "%LoadButton.disabled = SaveStore.Slot.values().all(_is_empty)", "%LoadButton.disabled = false"),
     (SAVES, "\t\t\t\tLoadResult.Status.EMPTY:\n\t\t\t\t\t_save(slot)", "\t\t\t\tLoadResult.Status.EMPTY, LoadResult.Status.LOADED:\n\t\t\t\t\t_save(slot)"),
     (SAVES, "\t\t\t\tLoadResult.Status.DAMAGED:\n", "\t\t\t\tLoadResult.Status.NEWER_SCHEMA:\n"),
-    (SAVES, "_tickets[slot].disabled = slot == SaveStore.Slot.AUTO", "_tickets[slot].disabled = false"),
+    (SAVES, "_tickets[slot].disabled = slot in AUTOMATIC", "_tickets[slot].disabled = false"),
     (SAVES, "\tif found.status == LoadResult.Status.RECOVERED:\n", "\tif false:\n"),
     (SAVES, "RECOVERY_TEXTS[found.source][0]", "RECOVERY_TEXTS[LoadResult.Source.BACKUP][0]"),
     (SAVES, "SaveTicket.RECOVERY_NAMES[found.source]", "SaveTicket.RECOVERY_NAMES[LoadResult.Source.BACKUP]"),
@@ -256,13 +286,13 @@ FOCUSED = {
     ENTRY: "test_week_rules,test_game_session",
     SESSION: "test_week_rules,test_game_session,test_game_service,test_scouting,test_story",
     **dict.fromkeys([STATE, CANDIDATE, STORY, PLAYER, STORY_VALIDATOR], "test_scouting,test_story"),
-    **dict.fromkeys([METER, PROLOGUE, MAP], "test_scouting_flow"),
+    **dict.fromkeys([METER, PROLOGUE, MAP, OFFICE], "test_scouting_flow"),
     CODEC: "test_save_codec,test_save_migration",
     STORE: "test_save_store",
     ENVELOPE: "test_save_store",
     MIGRATIONS: "test_save_store,test_save_migration",
     SERVICE: "test_game_service",
-    SAVES: "test_saves_screen",
+    SAVES: "test_saves_screen,test_scouting_flow",
     TICKET: "test_saves_screen",
     ART: "test_art_assets",
     ART_VIEW: "test_art_assets",

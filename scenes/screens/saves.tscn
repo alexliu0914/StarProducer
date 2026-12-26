@@ -36,43 +36,36 @@ layout_mode = 2
 theme_override_constants/separation = 10
 mouse_filter = 2
 
-[node name="TopBar" type="HBoxContainer" parent="SafeArea/Rows"]
+[node name="Header" type="HBoxContainer" parent="SafeArea/Rows"]
+layout_mode = 2
+theme_override_constants/separation = 12
+mouse_filter = 2
+
+[node name="TopBar" type="HBoxContainer" parent="SafeArea/Rows/Header"]
 unique_name_in_owner = true
 script = ExtResource("4")
 layout_mode = 2
 mouse_filter = 2
-
-[node name="Header" type="HBoxContainer" parent="SafeArea/Rows"]
-layout_mode = 2
-theme_override_constants/separation = 16
-mouse_filter = 2
-
-[node name="HintLabel" type="Label" parent="SafeArea/Rows/Header"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_type_variation = &"Label"
 size_flags_horizontal = 3
-size_flags_vertical = 4
-autowrap_mode = 3
 
 [node name="SaveTab" type="Button" parent="SafeArea/Rows/Header"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(140, 96)
+custom_minimum_size = Vector2(130, 96)
 text = "存檔"
 toggle_mode = true
 
 [node name="LoadTab" type="Button" parent="SafeArea/Rows/Header"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(140, 96)
+custom_minimum_size = Vector2(130, 96)
 text = "讀檔"
 toggle_mode = true
 
 [node name="DeleteTab" type="Button" parent="SafeArea/Rows/Header"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(140, 96)
+custom_minimum_size = Vector2(130, 96)
 text = "刪除"
 toggle_mode = true
 
