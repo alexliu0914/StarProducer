@@ -21,7 +21,7 @@ mouse_filter = 2
 [node name="PrototypeTag" type="Label" parent="."]
 unique_name_in_owner = true
 theme_type_variation = &"CaptionLabel"
-text = "畫面原型・占位美術"
+text = "畫面原型"
 layout_mode = 1
 anchors_preset = -1
 anchor_left = 0.0

@@ -15,8 +15,8 @@
   "name": "工作室",
   "icon": "icon_home",
   "map_position": [
-   0.5,
-   0.475
+   0.505,
+   0.53
   ],
   "description": "老唱片行的二樓，你的經紀公司。"
  },
@@ -29,13 +29,14 @@
    "background": "bg_riverside",
    "artist_id": "mu",
    "map_position": [
-    0.316,
-    0.61
+    0.317,
+    0.68
    ],
    "stand": [
-    0.625,
-    0.88
+    0.615,
+    0.825
    ],
+   "figure_height": 0.7,
    "description": "週末晚上有街頭演出。今晚的歌聲傳到了對岸。",
    "observation": "唱到副歌時，她放下麥克風，整個河堤的人還在唱。",
    "dialogue": [
@@ -83,13 +84,14 @@
    "background": "bg_theatre",
    "artist_id": "yuan",
    "map_position": [
-    0.6625,
-    0.465
+    0.722,
+    0.455
    ],
    "stand": [
-    0.625,
-    0.83
+    0.612,
+    0.748
    ],
+   "figure_height": 0.62,
    "description": "巷子裡的黑盒子劇場。散場了，舞台燈還沒關。",
    "observation": "他忘了台詞，卻用一段即興獨白救了整場戲。",
    "dialogue": [

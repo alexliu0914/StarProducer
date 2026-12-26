@@ -13,6 +13,7 @@ func _setup() -> void:
 	_background.asset_id = location.background
 	setup_top_bar(%TopBar)
 	(%TopBar as TopBar).show_place(context.art, location.name, location.icon, location.accent)
+	_character.zoom = location.figure_height
 	_character.show_character(location.artist_id)
 	_background.resized.connect(_place_character)
 	_place_character()

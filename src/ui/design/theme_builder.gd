@@ -12,6 +12,9 @@ static func build() -> Theme:
 	theme.default_font = load(REGULAR)
 	theme.default_font_size = UiTokens.SIZE_BODY
 	theme.set_color("font_color", "Label", UiTokens.PAPER)
+	# 亮色文字直接壓在場景上，以墨色描邊隔開燈光與樹葉。紙張上的深色文字不需要。
+	theme.set_color("font_outline_color", "Label", Color(UiTokens.INK, 0.85))
+	theme.set_constant("outline_size", "Label", UiTokens.TEXT_OUTLINE)
 	_labels(theme)
 	_buttons(theme)
 	theme.set_stylebox("panel", "PanelContainer", _paper())
@@ -42,6 +45,7 @@ static func _labels(theme: Theme) -> void:
 		theme.set_font("font", style[0], load(style[1]))
 		theme.set_font_size("font_size", style[0], style[2])
 		theme.set_color("font_color", style[0], style[3])
+		theme.set_constant("outline_size", style[0], UiTokens.TEXT_OUTLINE if (style[3] as Color).get_luminance() > 0.3 else 0)
 
 
 static func _buttons(theme: Theme) -> void:

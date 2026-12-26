@@ -1,6 +1,6 @@
 class_name ContractScreen
 extends GameScreen
-## 簽約確認。P1.3A 只展示畫面，不呼叫 GameSession.sign_artist，也不會觸發存檔。
+## 簽約確認。目前只展示畫面，不呼叫 GameSession.sign_artist，也不會觸發存檔。
 
 var _artist: Catalog.Artist
 

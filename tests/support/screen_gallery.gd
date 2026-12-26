@@ -14,12 +14,14 @@ const NAMES: Dictionary[String, String] = {
 	"04-city-map": "城市探索地圖",
 	"05-riverside": "河岸廣場",
 	"06-theatre": "小劇場",
-	"07-dialogue": "人物對話",
-	"07b-dialogue-choices": "人物對話（選項）",
+	"07-dialogue-mu": "人物對話：江沐禾",
+	"07b-dialogue-yuan": "人物對話：許知遠",
+	"07c-dialogue-choices": "人物對話（選項）",
 	"08-profile-mu": "人物資料：江沐禾",
 	"08b-profile-yuan": "人物資料：許知遠",
-	"09-contract": "簽約確認",
-	"09b-contract-confirm": "簽約確認視窗",
+	"09-contract-mu": "簽約確認：江沐禾",
+	"09b-contract-yuan": "簽約確認：許知遠",
+	"09c-contract-confirm": "簽約確認視窗",
 	"10-saves": "存檔與讀檔",
 	"10b-load-problems": "讀檔（各種狀態）",
 	"10c-recover-backup": "從備份恢復",
@@ -71,17 +73,21 @@ func show(screen_name: String) -> void:
 		"06-theatre":
 			shell.context.prototype.talked["theatre"] = true
 			shell.open(Routes.LOCATION, theatre)
-		"07-dialogue":
+		"07-dialogue-mu":
 			_open_dialogue(riverside, 3)
-		"07b-dialogue-choices":
+		"07b-dialogue-yuan":
+			_open_dialogue(theatre, 1)
+		"07c-dialogue-choices":
 			_open_dialogue(theatre, 2)
 		"08-profile-mu":
 			shell.open(Routes.PROFILE, riverside)
 		"08b-profile-yuan":
 			shell.open(Routes.PROFILE, theatre)
-		"09-contract":
+		"09-contract-mu":
 			shell.open(Routes.CONTRACT, riverside)
-		"09b-contract-confirm":
+		"09b-contract-yuan":
+			shell.open(Routes.CONTRACT, theatre)
+		"09c-contract-confirm":
 			shell.open(Routes.CONTRACT, theatre)
 			shell.screen.get_node("%SignButton").pressed.emit()
 		"10-saves":

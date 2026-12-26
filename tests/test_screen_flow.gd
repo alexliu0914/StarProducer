@@ -216,6 +216,29 @@ func test_every_screen_opens_without_any_art() -> void:
 		check(_gallery.shell.screen.is_visible_in_tree(), screen_name)
 
 
+## 大型背景只在使用中的畫面保留，離開後立即釋放，不會越走越吃記憶體。
+func test_only_the_current_screen_keeps_its_large_art() -> void:
+	var shell: AppShell = await _open()
+	var library: ArtLibrary = shell.context.art
+	var expected: Dictionary[String, Array] = {
+		"01-title": ["bg_title"],
+		"03-office": ["bg_office"],
+		"04-city-map": ["bg_city_map"],
+		"05-riverside": ["bg_riverside", library.figure("mu", "default", "neutral")],
+		"06-theatre": ["bg_theatre", library.figure("yuan", "default", "neutral")],
+		"08-profile-mu": ["bg_riverside", library.figure("mu", "default", "smile")],
+	}
+	for screen_name: String in expected:
+		_gallery.show(screen_name)
+		await tree.process_frame
+		await tree.process_frame
+		var loaded: Array = []
+		for asset: ArtAsset in library.assets.values():
+			if asset.category != "icon" and ResourceLoader.has_cached(asset.file):
+				loaded.append(asset.id)
+		check_eq(loaded, expected[screen_name], "%s 載入的大型圖片" % screen_name)
+
+
 func test_signed_game_cannot_sign_again() -> void:
 	var shell: AppShell = await _open()
 	check(shell.context.service.load_game(SaveStore.Slot.AUTO).session != null, "讀取已簽約的遊戲")

@@ -1,11 +1,13 @@
 class_name CharacterView
 extends Control
-## 人物立繪。由服裝與表情圖層疊成，依腳底或臉部定位，因此換圖不必調整畫面。
+## 人物立繪。依腳底或臉部定位，因此換表情、服裝或解析度都不必調整畫面。
 
 enum Framing {
 	FULL, ## anchor 為腳底位置，zoom 為全身高度占畫面高度的比例
 	BUST, ## anchor 為臉部中心，zoom 為臉部高度占畫面高度的比例
 }
+
+const SHADOW_STEPS: int = 14
 
 @export var framing: Framing = Framing.FULL
 ## 畫面比例座標。
@@ -18,7 +20,7 @@ var outfit: String = ArtLibrary.DEFAULT_OUTFIT
 var expression: String = ArtLibrary.DEFAULT_EXPRESSION
 
 ## 必須保留參照。繪圖指令只記錄貼圖編號，沒有其他參照時貼圖會被釋放而變成白色。
-var _layers: Array[Texture2D] = []
+var _texture: Texture2D
 
 
 func _init() -> void:
@@ -31,11 +33,7 @@ func _init() -> void:
 func show_character(id: String, new_expression: String = ArtLibrary.DEFAULT_EXPRESSION) -> void:
 	character_id = id
 	expression = new_expression
-	_layers.clear()
-	for layer: String in library.character_layers(character_id, outfit, expression):
-		var texture: Texture2D = library.texture(layer)
-		if texture:
-			_layers.append(texture)
+	_texture = library.texture(library.figure(character_id, outfit, expression))
 	queue_redraw()
 
 
@@ -65,7 +63,7 @@ func face_rect() -> Rect2:
 func _body() -> ArtAsset:
 	if library == null or not character_id:
 		return null
-	return library.assets.get(library.character_layers(character_id, outfit, expression)[0])
+	return library.assets.get(library.worn_body(character_id, outfit))
 
 
 func _draw() -> void:
@@ -74,16 +72,18 @@ func _draw() -> void:
 	var rect: Rect2 = figure_rect()
 	if framing == Framing.FULL:
 		_draw_shadow(rect)
-	for texture: Texture2D in _layers:
-		draw_texture_rect(texture, rect, false)
-	if _layers.is_empty():
+	if _texture:
+		draw_texture_rect(_texture, rect, false)
+	else:
 		_draw_silhouette(rect)
 
 
-## 腳下的影子，讓人物站在場景的地面上。
+## 腳下由內往外淡出的影子，讓人物站在場景的地面上。
 func _draw_shadow(rect: Rect2) -> void:
-	draw_set_transform(anchor * size, 0.0, Vector2(1.0, 0.16))
-	draw_circle(Vector2.ZERO, rect.size.x * 0.24, Color(UiTokens.INK, 0.5), true, -1, true)
+	draw_set_transform(anchor * size, 0.0, Vector2(1.0, 0.17))
+	for step: int in SHADOW_STEPS:
+		var radius: float = rect.size.x * lerpf(0.08, 0.21, step / float(SHADOW_STEPS - 1))
+		draw_circle(Vector2.ZERO, radius, Color(0.0, 0.0, 0.02, 0.05), true, -1, true)
 	draw_set_transform(Vector2.ZERO)
 
 

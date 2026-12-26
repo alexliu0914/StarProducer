@@ -102,6 +102,7 @@ func _check_screen(canvas: Vector2, insets: Vector4) -> void:
 			return (node is ContractPaper or node is PanelContainer) and (node as Control).is_visible_in_tree()))
 		_check_faces(screen, buttons + labels + papers)
 	_check_backgrounds(screen, canvas)
+	_check_standing(screen)
 
 
 ## 整個畫面都可點的按鈕本來就在其他元件後方，不列入。
@@ -158,6 +159,18 @@ func _check_faces(screen: GameScreen, controls: Array[Control]) -> void:
 		check(Rect2(Vector2.ZERO, character.size).encloses(face), "%s：臉部超出畫面 %s" % [_where, face])
 		for control: Control in controls:
 			check(not face.intersects(control.get_global_rect()), "%s：%s 遮住臉部" % [_where, control.name])
+
+
+## 全身立繪的頭頂不可碰到資源列，雙腳也必須在畫面內。
+func _check_standing(screen: GameScreen) -> void:
+	if not screen is LocationScreen:
+		return
+	var character: CharacterView = screen.get_node("%Character")
+	var rect: Rect2 = character.figure_rect()
+	var head: float = rect.position.y + rect.size.y * 0.07
+	var bar: Rect2 = (screen.get_node("%TopBar") as Control).get_global_rect()
+	check(head >= bar.end.y - TOLERANCE, "%s：頭頂 %d 碰到資源列 %d" % [_where, head, bar.end.y])
+	check(character.anchor.y <= 0.93, "%s：腳底在 %.2f，太靠近下緣" % [_where, character.anchor.y])
 
 
 func _check_backgrounds(screen: GameScreen, canvas: Vector2) -> void:

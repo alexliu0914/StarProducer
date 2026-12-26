@@ -51,5 +51,7 @@ tools/verify.sh          # 匯入、啟動、資料驗證、全部測試
 |---|---|
 |`NotoSansTC-Regular.otf`、`NotoSansTC-Bold.otf`|[Noto CJK Sans2.004](https://github.com/notofonts/noto-cjk/tree/Sans2.004)，SIL OFL 1.1，全文在 `assets/fonts/OFL.txt`，隨遊戲一併匯出|
 |`NotoSerifTC-Black.otf`|[Noto CJK Serif2.003](https://github.com/notofonts/noto-cjk/tree/Serif2.003)，SIL OFL 1.1，授權全文相同|
-|`assets/placeholder/`|本專案原創占位圖，由 `tools/placeholder_art/generate.py` 產生，不是正式美術|
+|`art_sources/`|核准的美術原圖，只供製作，不匯入也不打包|
+|`assets/art/`|正式美術，由 `tools/art/build_official_art.py` 產生|
+|`assets/placeholder/`|原創介面圖示，由 `tools/placeholder_art/generate.py` 產生，不是正式美術|
 |遊戲圖示|本專案原創 SVG|
