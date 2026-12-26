@@ -111,7 +111,7 @@ func meets(conditions: Array[Story.Condition]) -> bool:
 
 
 ## 記錄已讀。效果只在第一次讀到時執行，因此重看劇情不會重複獲得任何東西。
-## 回傳是否有值得保存的進展。由 StoryPlayer 處理完整步後才發出 explored，自動存檔才不會只存到一半。
+## 回傳是否有值得保存的進展。explored 由 StoryPlayer 在玩家的整個動作處理完後發出，自動存檔才不會只存到一半。
 func read_step(step: Story.Step) -> bool:
 	if state.story.read.has(step.id):
 		return false
@@ -127,12 +127,13 @@ func skip_step(step: Story.Step) -> void:
 
 ## 記錄選擇。重複選擇時以最近一次為準，效果都可以安全地重複執行。
 ## 影響關係的選擇只有第一次算數，否則重看劇情就能改寫說過的話。
-func choose(step: Story.Step, option: Story.Option) -> void:
+## 回傳值與 read_step 相同。
+func choose(step: Story.Step, option: Story.Option) -> bool:
 	if decided_option(step):
-		return
+		return false
 	state.story.choices[step.id] = option.id
 	_apply(option.effects, step.id)
-	explored.emit()
+	return true
 
 
 ## 影響關係的節點先前已決定的選項。還沒決定，或該選項已從劇情移除時為 null。

@@ -190,6 +190,28 @@ func test_every_exploration_autosave_is_complete() -> void:
 	check_eq(player.step.id, nodes[0]["id"], "還停在第一句")
 
 
+## 不論按繼續、選擇或略過，每次存檔都和當下的遊戲完全相同，包含選擇之後略過的節點。
+func test_autosaves_match_the_game_after_every_action() -> void:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://docs/drafts/p1-3e-meetings.json"))
+	for node: Dictionary in data["scenes"][0]["nodes"]:
+		if node["id"] in ["mu_first_song1", "mu_first_song2", "mu_first_part1"]:
+			node["when"] = [{"type": "revisits", "artist": "mu", "at_least": 1}]
+	var scene: Story.Scene = Story.from_data(data).scenes["mu_first"]
+	var service: GameService = _service()
+	service.start_new_game(42)
+	var player: StoryPlayer = StoryPlayer.new(null, service.session, scene)
+	for pick: String in ["song", "part"]:
+		player.skip()
+		var before: int = _autosaves.size()
+		player.choose(pick)
+		check_eq(_autosaves.size(), before + 1, "%s：一個動作只存一次" % pick)
+		check_same(store.load_slot(EXPLORE, catalog()).session, service.session, "%s 之後" % pick)
+	check_eq(service.session.state.story.skipped.keys(), ["mu_first_song1", "mu_first_song2", "mu_first_part1"], "選擇之後略過的節點")
+	var count: int = _autosaves.size()
+	player.advance()
+	check_eq(_autosaves.size(), count, "只讀了一句普通台詞，不必存檔")
+
+
 func test_signing_moves_the_progress_to_the_formal_autosave() -> void:
 	var service: GameService = _service()
 	service.start_new_game(42)
@@ -295,7 +317,7 @@ func test_a_choice_that_failed_to_save_is_retried() -> void:
 	player.skip()
 	service.flush_exploration()
 	files.broken = true
-	service.session.choose(player.step, player.step.options[0])
+	player.choose(player.step.options[0].id)
 	check(not service.is_exploration_saved(), "選擇還沒寫入")
 	files.broken = false
 	service.flush_exploration()

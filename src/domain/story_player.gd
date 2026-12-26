@@ -10,12 +10,15 @@ var scene: Story.Scene
 
 var _story: Story
 var _session: GameSession
+## 這次動作是否有值得保存的進展。
+var _has_progress: bool = false
 
 
 func _init(story: Story, session: GameSession, first: Story.Scene) -> void:
 	_story = story
 	_session = session
 	_begin(first)
+	_publish()
 
 
 ## 重看已經決定的關係選擇時不再詢問，直接沿著當時的路線走。
@@ -25,6 +28,29 @@ func is_waiting_for_choice() -> bool:
 
 ## 等待選擇的節點必須用 choose。
 func advance() -> void:
+	_go_on()
+	_publish()
+
+
+func choose(option_id: String) -> void:
+	if not is_waiting_for_choice():
+		return
+	for option: Story.Option in step.options:
+		if option.id == option_id:
+			_has_progress = _session.choose(step, option) or _has_progress
+			_leave(option.next, option.exit)
+			_publish()
+			return
+
+
+## 快轉到下一個選項或場景結束。途中每個節點照常記錄，因此不會遺失狀態。
+func skip() -> void:
+	while step and not is_waiting_for_choice():
+		_go_on()
+	_publish()
+
+
+func _go_on() -> void:
 	if step == null or is_waiting_for_choice():
 		return
 	var decided: Story.Option = _session.decided_option(step)
@@ -34,20 +60,11 @@ func advance() -> void:
 		_leave(step.next, step.exit)
 
 
-func choose(option_id: String) -> void:
-	if not is_waiting_for_choice():
-		return
-	for option: Story.Option in step.options:
-		if option.id == option_id:
-			_session.choose(step, option)
-			_leave(option.next, option.exit)
-			return
-
-
-## 快轉到下一個選項或場景結束。途中每個節點照常記錄，因此不會遺失狀態。
-func skip() -> void:
-	while step and not is_waiting_for_choice():
-		advance()
+## 玩家的一個動作可能經過好幾個節點，全部記錄完才通知一次。
+func _publish() -> void:
+	if _has_progress:
+		_has_progress = false
+		_session.explored.emit()
 
 
 func _begin(next_scene: Story.Scene) -> void:
@@ -77,11 +94,9 @@ func _enter(index: int) -> void:
 		_remember_skip(step)
 		_leave(step.next, step.exit)
 		return
-	var has_progress: bool = _session.read_step(step)
+	_has_progress = _session.read_step(step) or _has_progress
 	if step.options.is_empty():
 		_decide_following(step)
-	if has_progress:
-		_session.explored.emit()
 
 
 ## 會留下記憶的場景只發生一次，之後都照當時的樣子重演：讀過的照播，當時略過的仍然略過。
