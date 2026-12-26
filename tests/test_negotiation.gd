@@ -165,6 +165,53 @@ func test_every_kind_of_reply() -> void:
 	check_eq([_last(held), _talks(held).offer()], [ContractTalks.Kind.HELD, 45], "已經到上限，不再往上")
 
 
+## 「今天已經這樣回應過」只看當天。隔天再問，對方不會說「剛剛」。
+func test_repeated_replies_only_count_the_same_day() -> void:
+	var again: Story.Condition = _condition(Story.TalksState.SAME_AGAIN)
+	var today: Story.Condition = _condition(Story.TalksState.TODAY)
+	var session: GameSession = _session(60)
+	_explain(session)
+	check(not session.meets([today]), "還沒談過")
+	session.open_talks("mu")
+	session.hear_terms("mu")
+	_propose(session, _talks(session).offer() + 5)
+	check_eq([_last(session), session.meets([again]), session.meets([today])], [ContractTalks.Kind.ACCEPTED, false, true], "第一次同意")
+	_propose(session, _talks(session).offer() + 5)
+	check_eq([_last(session), session.meets([again])], [ContractTalks.Kind.ACCEPTED, true], "同一天第二次")
+	session.end_day()
+	check(not session.meets([today]), "隔天還沒談")
+	_propose(session, _talks(session).offer() + 5)
+	check_eq([_last(session), session.meets([again]), session.meets([today])], [ContractTalks.Kind.ACCEPTED, false, true], "隔天的第一次")
+
+
+func _condition(state: Story.TalksState) -> Story.Condition:
+	var condition: Story.Condition = Story.Condition.new()
+	condition.type = Story.ConditionType.TALKS
+	condition.target = "mu"
+	condition.talks = state
+	condition.expected = true
+	return condition
+
+
+## 曾經不高興之後，如果剛剛才同意、接受讓利或在等理由，談判桌的態度不可警告「不要再加」。
+func test_a_warning_never_follows_a_kind_reply() -> void:
+	for id: String in IDS:
+		var stances: Dictionary[ContractTalks.Kind, String] = {}
+		for kind: ContractTalks.Kind in [ContractTalks.Kind.STRAINED, ContractTalks.Kind.HELD, ContractTalks.Kind.CONCEDED, ContractTalks.Kind.ACCEPTED, ContractTalks.Kind.ASKED_WHY]:
+			var session: GameSession = _session(50, id)
+			_explain(session, id)
+			session.open_talks(id)
+			session.hear_terms(id)
+			var talks: ContractTalks = _talks(session, id)
+			var offer: int = talks.offer()
+			talks.moves.append(ContractTalks.Move.new(session.state.prep_day, ContractTalks.Kind.STRAINED, offer, 60))
+			if kind != ContractTalks.Kind.STRAINED:
+				talks.moves.append(ContractTalks.Move.new(session.state.prep_day, kind, offer, offer))
+			stances[kind] = _content.story.stance_of(session, id)
+		for kind: ContractTalks.Kind in [ContractTalks.Kind.CONCEDED, ContractTalks.Kind.ACCEPTED, ContractTalks.Kind.ASKED_WHY]:
+			check(stances[kind] != stances[ContractTalks.Kind.STRAINED], "%s 在 %s 之後仍說「%s」" % [id, ContractTalks.KIND_IDS[kind], stances[kind]])
+
+
 ## 折衷的幅度與忍受的程度依人而不同。
 func test_the_two_people_negotiate_differently() -> void:
 	var results: Dictionary[String, Array] = {}

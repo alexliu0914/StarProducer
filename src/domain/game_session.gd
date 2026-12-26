@@ -393,7 +393,10 @@ func _is_in_talks(condition: Story.Condition) -> bool:
 		Story.TalksState.CANNOT_COVER_RENT:
 			return talks.is_started() and ContractRules.cannot_cover_rent(catalog, talks.offer())
 		Story.TalksState.SAME_AGAIN:
-			return talks.is_started() and talks.this_round().filter(func(move: ContractTalks.Move) -> bool: return move.kind == talks.moves[-1].kind).size() > 1
+			return talks.is_started() and talks.this_round().filter(func(move: ContractTalks.Move) -> bool:
+				return move.kind == talks.moves[-1].kind and move.day == talks.moves[-1].day).size() > 1
+		Story.TalksState.TODAY:
+			return talks.is_started() and talks.moves[-1].day == state.prep_day
 	return false
 
 

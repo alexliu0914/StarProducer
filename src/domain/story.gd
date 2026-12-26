@@ -4,7 +4,7 @@ extends RefCounted
 
 enum ConditionType { MARK, CHOSE, READ, SIGNED, RIVAL, DID, ORDER, SETBACK, REPAIRED, RELATION, FACT, VISITS, PASSED, AWAY, HURT_BY, REFUSED, START_OVER, OFFER, ASKED, LAST_MOVE, TALKS }
 ## 合約談判的進度，供劇情選擇說法。都是玩家已經知道的事，不含隱藏的上限。
-enum TalksState { STARTED, OPEN, CLOSED_TODAY, AGAIN, LAST_COUNTER, FINAL, STRAINED, BROKEN_BEFORE, PLAN_EXPLAINED, CANNOT_COVER_RENT, SAME_AGAIN }
+enum TalksState { STARTED, OPEN, CLOSED_TODAY, AGAIN, LAST_COUNTER, FINAL, STRAINED, BROKEN_BEFORE, PLAN_EXPLAINED, CANNOT_COVER_RENT, SAME_AGAIN, TODAY }
 enum EffectType { MARK, REVEAL, ACT, LEARN, START_OVER }
 
 const CONDITION_IDS: Dictionary[String, ConditionType] = {
@@ -42,6 +42,7 @@ const TALKS_IDS: Dictionary[String, TalksState] = {
 	"plan_explained": TalksState.PLAN_EXPLAINED,
 	"cannot_cover_rent": TalksState.CANNOT_COVER_RENT,
 	"same_again": TalksState.SAME_AGAIN,
+	"today": TalksState.TODAY,
 }
 const EFFECT_IDS: Dictionary[String, EffectType] = {
 	"mark": EffectType.MARK,

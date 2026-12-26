@@ -139,6 +139,40 @@ func test_people_and_shade_never_blink() -> void:
 		await tree.process_frame
 
 
+## 談判桌與正式合約有同一張紙，換場途中紙張中央一直是紙，不會閃一下。
+func test_the_contract_paper_never_blinks() -> void:
+	for sample: Array in [["10d-talks-mu", Routes.CONTRACT, {"artist": "mu", "share": 45}], ["11b-contract-yuan", Routes.TALKS, {"artist": "yuan"}]]:
+		var shell: AppShell = await _open(sample[0])
+		var center: Vector2 = (shell.screen.get_node("%Paper") as Control).get_global_rect().get_center()
+		shell.open(sample[1], sample[2])
+		check_eq(shell.current_route(), sample[1], "%s 換到新畫面" % sample[0])
+		var host: Node = _host(shell)
+		var frames: int = 0
+		while _in_time(shell.transition.is_blocking() and host.get_child_count() == 2):
+			await tree.process_frame
+			if host.get_child_count() < 2:
+				break
+			frames += 1
+			var through: float = 1.0
+			for screen: Node in host.get_children():
+				for paper: Node in screen.find_children("*", "", true, false).filter(func(node: Node) -> bool: return node is ContractPaper):
+					if (paper as Control).get_global_rect().has_point(center):
+						through *= 1.0 - _opacity(paper, screen)
+			check(through < 0.05, "%s：紙張只剩 %.2f" % [sample[0], 1.0 - through])
+		check(frames > 2, "%s：檢查過換場途中" % sample[0])
+		tear_down()
+		await tree.process_frame
+
+
+## 節點到畫面之間各層透明度的乘積。
+func _opacity(node: Node, screen: Node) -> float:
+	var result: float = 1.0
+	while node != screen:
+		result *= (node as CanvasItem).modulate.a if node is CanvasItem else 1.0
+		node = node.get_parent()
+	return result
+
+
 ## 手機載入較慢時，停頓不可吃掉動畫，也不可讓保護時間提早結束。
 func test_slow_loading_neither_skips_the_animation_nor_the_guard() -> void:
 	for sample: Array in [["人物資料", true], ["結束今天", true], ["關閉動畫", false]]:

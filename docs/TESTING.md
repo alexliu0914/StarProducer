@@ -13,6 +13,8 @@ tools/verify.sh
 |測試|`tests/test_*.gd` 全數通過，刻意失敗的樣本必須回傳非零|
 |測試金鑰|`tools/test_debug_keystore.sh`，18 種情境。需要 JDK，CI 缺少時視為失敗，本機缺少時標示未驗證|
 
+測試檔案分成六組，各自使用獨立的 `user://`，同時執行的數量不超過處理器核心數。每一組的上限是 300 秒，超過就算失敗。超過 2 秒的測試會標出時間。
+
 CI 另有 `windows` 工作，在 Windows Server 2025 以 `tools/test_windows.sh` 執行同一組 `tests/`。
 
 Godot 遇到腳本錯誤時仍可能以 0 結束。`tools/common.sh` 的 `run_godot` 因此也檢查輸出，出現 `ERROR` 即視為失敗。

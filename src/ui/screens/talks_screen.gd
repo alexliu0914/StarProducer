@@ -5,6 +5,8 @@ extends GameScreen
 
 ## 收入試算使用的總收入。
 const SAMPLE_INCOME: int = 10000
+## 調整到最低或最高時，按鈕的透明度。
+const LIMIT_ALPHA: float = 0.35
 
 var artist_id: String
 ## 玩家正在調整、還沒提出的公司分成。
@@ -82,8 +84,9 @@ func _show_draft() -> void:
 	# 保留位置只改透明度，調整時按鈕才不會在手指下移動。
 	%WarningLabel.modulate.a = 0.0 if %WarningLabel.text.is_empty() else 1.0
 	%CountersLabel.text = "反提案剩 %d 次" % left
-	%LessButton.disabled = draft <= ContractRules.lowest_share(catalog.people)
-	%MoreButton.disabled = draft >= ContractRules.highest_share(catalog.people)
+	# 到底之後只變淡、不停用。停用會讓焦點移走，連按的下一次就會按到別的按鈕。
+	%LessButton.modulate.a = LIMIT_ALPHA if draft <= ContractRules.lowest_share(catalog.people) else 1.0
+	%MoreButton.modulate.a = LIMIT_ALPHA if draft >= ContractRules.highest_share(catalog.people) else 1.0
 	%AcceptButton.text = "接受 %d%%" % offer
 	%CounterButton.disabled = draft == offer or (draft > offer and left == 0)
 	%CounterButton.text = "反提案"
@@ -92,16 +95,15 @@ func _show_draft() -> void:
 	elif draft < offer:
 		%CounterButton.text = "讓利到 %d%%" % draft
 	# 停用的按鈕留著焦點時，方向鍵會卡住。
-	for pair: Array in [[%LessButton, %MoreButton], [%MoreButton, %LessButton], [%CounterButton, %AcceptButton]]:
-		if (pair[0] as Button).disabled and (pair[0] as Button).has_focus():
-			(pair[1] as Button).grab_focus()
+	if (%CounterButton as Button).disabled and (%CounterButton as Button).has_focus():
+		(%AcceptButton as Button).grab_focus()
 
 
 ## 提高會用掉一次機會，讓利則一定會被接受，因此都先確認。
 func _ask_to_propose() -> void:
 	var offer: int = _talks().offer()
 	if draft > offer:
-		modal.confirm("提出公司 %d%%？" % draft, "會用掉一次反提案，之後剩 %d 次。\n要求太高時，對方可能會不高興。" % (context.service.session.counters_left(artist_id) - 1), "提出", _propose.bind(_talks().moves.size()), "再想一下")
+		modal.confirm("提出公司 %d%%？" % draft, "會用掉一次反提案，之後剩 %d 次。\n要求太高時，對方可能會不高興，甚至今天就不談了。" % (context.service.session.counters_left(artist_id) - 1), "提出", _propose.bind(_talks().moves.size()), "再想一下")
 	else:
 		modal.confirm("讓利到公司 %d%%？" % draft, "%s會拿到 %d%%。不會用掉反提案的次數，\n但是要再提高，就得重新反提案。" % [_artist_name(), 100 - draft], "讓利", _propose.bind(_talks().moves.size()), "再想一下")
 

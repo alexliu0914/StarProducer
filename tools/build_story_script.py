@@ -13,7 +13,7 @@ FACES = {"neutral": "", "smile": "微笑", "surprised": "驚訝", "troubled": "�
 ACTIONS = {"meet": "初次相遇", "observe": "觀察", "talk": "交談", "audition": "試演", "invite": "邀請簽約", "refuse": "暫時拒絕簽約", "terms": "開出條件", "concern": "詢問顧慮", "direction": "說明培養方向", "reply": "回應提案", "pause": "暫緩", "end_talks": "結束談判", "signed": "簽約成功", "chained": "接續上一段"}
 MARKS = {"met": "見過面", "observed": "觀察過", "talked": "聊過", "auditioned": "試演過"}
 MOVES = {"opened": "剛開出條件", "heard": "聽完條件", "accepted": "接受提高", "asked_why": "先問原因", "countered": "改提折衷", "held": "拒絕提高", "strained": "明顯不高興", "broke": "談判破裂", "conceded": "玩家讓利", "lowered": "收回部分條件", "ended": "玩家結束談判", "reopened": "重新接觸"}
-TALKS = {"started": "談過合約", "open": "合約還在談", "closed_today": "今天剛破裂或結束", "again": "第二次以後開價", "last_counter": "反提案剩一次", "final": "反提案用完", "strained": "已經不耐煩", "broken_before": "曾經談判破裂", "plan_explained": "說明過培養規劃", "cannot_cover_rent": "公司分成付不出租金", "same_again": "這一輪已經這樣回應過"}
+TALKS = {"started": "談過合約", "open": "合約還在談", "closed_today": "今天剛破裂或結束", "again": "第二次以後開價", "last_counter": "反提案剩一次", "final": "反提案用完", "strained": "已經不耐煩", "broken_before": "曾經談判破裂", "plan_explained": "說明過培養規劃", "cannot_cover_rent": "公司分成付不出租金", "same_again": "今天已經這樣回應過", "today": "今天談過"}
 PLACES = {"studio": "你的工作室", "riverside": "河岸廣場", "theatre": "小劇場"}
 AXES = {"trust": "信任", "respect": "尊重", "support": "支持感", "wariness": "防備", "familiarity": "熟悉度", "interest": "合作意願"}
 

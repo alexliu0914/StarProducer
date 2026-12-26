@@ -34,9 +34,12 @@ run_godot() {
 
 # 把測試分成幾組同時執行，每組使用自己的 user://，否則會互相刪除存檔。任何一組失敗就回傳非零。
 run_all_tests() {
-	local shards=3 home status=0 pids=() pid shard
+	local shards=6 workers home status=0 pids=() pid shard
+	workers="$(nproc 2>/dev/null || echo 2)"
 	home="$(mktemp -d)"
 	for ((shard = 1; shard <= shards; shard++)); do
+		# 同時執行的數量不超過處理器核心數，否則每一組都會變慢而超過時間上限。
+		while (($(jobs -rp | wc -l) >= workers)); do sleep 0.3; done
 		mkdir -p "$home/$shard"
 		(
 			export XDG_DATA_HOME="$home/$shard"

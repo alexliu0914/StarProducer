@@ -567,7 +567,7 @@ flowchart LR
   mu_talks_broke_sorry1 --> mu_talks_broke_sit
   mu_talks_broke_reason1["好啊。那天我一直在等這個，結果…"]
   mu_talks_broke_reason1 --> mu_talks_broke_sit
-  mu_talks_broke_sit["這次慢慢講。再談不攏，就先停在…"]
+  mu_talks_broke_sit["這次慢慢講。再談不攏，就先停下…"]
   mu_talks_broke_later1["那你去坐那邊。今天沒有合約，只…"]
 ```
 
@@ -615,7 +615,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  mu_invite_back["合約的事，你想好了嗎？我也想了…<br/>⋯<br/>讓我看清楚，上面寫了什麼。"]
+  mu_invite_back["合約的事，你想好了嗎？我也想了…<br/>⋯<br/>先讓我把合約看過。每一行都要。"]
   mu_invite_back -->|"條件都寫在合約裡，我們一起看。"| exit_contract
   mu_invite_back -->|"我想再考慮一下。"| mu_invite_wait
   mu_invite_wait["嗯，不急。這種事，本來就該想清…"]
@@ -630,7 +630,7 @@ flowchart LR
   mu_terms_open_warm -->|"先練聲，再找小場地。我有排日期。"| mu_terms_plan1
   mu_terms_open_warm -->|"這是行情，每間公司都這樣。"| mu_terms_market_company
   mu_terms_open_warm -->|"妳最怕錢用在哪裡？"| mu_terms_ask1
-  mu_terms_cost1["每一筆？我在店裡結帳，差三塊錢…"]
+  mu_terms_cost1["每一筆？我在咖啡店結帳，差三塊…"]
   mu_terms_cost1 --> mu_terms_deal
   mu_terms_plan1["有日期？"]
   mu_terms_plan1 --> mu_terms_deal
@@ -653,7 +653,7 @@ flowchart LR
   mu_worry_song_time1["她沒有馬上回答，手指在弦上按了…"]
   mu_worry_song_time1 --> mu_worry_song_end_warm
   mu_worry_song_star1["……"]
-  mu_worry_song_star1 --> mu_worry_song_end_warm
+  mu_worry_song_star1 --> mu_worry_song_end
   mu_worry_song_company1["照公司的安排，是連寫什麼都要安…"]
   mu_worry_song_company1 --> mu_worry_song_end
   mu_worry_song_want1["……沒有人問過我這個。都是問我…"]
@@ -1359,10 +1359,12 @@ flowchart LR
   yuan_worry_backup_you1["謝謝。可是先來的，不一定演得好。"]
   yuan_worry_backup_you1 --> yuan_worry_backup_end_warm
   yuan_worry_backup_spare1["安全。"]
-  yuan_worry_backup_spare1 --> yuan_worry_backup_end_warm
+  yuan_worry_backup_spare1 --> yuan_worry_backup_end
   yuan_worry_backup_what1["……好問題。我想了三秒，發現都…"]
   yuan_worry_backup_what1 --> yuan_worry_backup_end_warm
   yuan_worry_backup_end_warm["這題我存了很久。講出來，椅子好…"]
+  yuan_worry_backup_end_warm --> yuan_worry_backup_end
+  yuan_worry_backup_end["他把本子翻到下一頁，用手掌把摺…"]
 ```
 
 ### 顧慮：沒有名字的工作（yuan_worry_name）

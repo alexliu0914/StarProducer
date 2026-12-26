@@ -1,7 +1,7 @@
 extends SceneTree
 ## 無畫面測試入口。任何失敗、沒有斷言或找不到測試都回傳非零。
 ## 可用 -- --suite-dir=res://路徑 指定其他測試目錄，--files=test_a,test_b 只執行部分檔案，
-## --shard=1/3 只執行三組中的第一組。每個檔案一定屬於其中一組。
+## --shard=1/6 只執行六組中的第一組。每個檔案一定屬於其中一組。
 
 const DEFAULT_DIR: String = "res://tests"
 
@@ -44,12 +44,15 @@ func _run_all() -> void:
 			total += 1
 			var case: TestCase = script.new()
 			case.tree = self
+			var started: int = Time.get_ticks_msec()
 			await case.call(method_name)
+			var seconds: float = (Time.get_ticks_msec() - started) / 1000.0
 			case.tear_down()
 			if case.checks == 0:
 				case.failures.append("沒有執行任何斷言")
 			if case.failures.is_empty():
-				print("PASS %s.%s" % [file.get_basename(), method_name])
+				# 標出較慢的測試，總時間接近上限時才知道從哪裡縮短。
+				print("PASS %s.%s%s" % [file.get_basename(), method_name, " %.1f 秒" % seconds if seconds > 2.0 else ""])
 			else:
 				failed += 1
 				print("FAIL %s.%s" % [file.get_basename(), method_name])

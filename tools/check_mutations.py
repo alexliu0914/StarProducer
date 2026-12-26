@@ -460,7 +460,13 @@ MUTATIONS = [
     (TALKS_SCREEN, "clampi(draft + change, ContractRules.lowest_share(people), ContractRules.highest_share(people))", "draft + change"),
     (TALKS_SCREEN, "\t\t_talk_about(Story.REPLY)\n", "\t\tpass\n"),
     (TALKS_SCREEN, "0.0 if %WarningLabel.text.is_empty() else 1.0", "0.0"),
-    (TALKS_SCREEN, "[%LessButton, %MoreButton], [%MoreButton, %LessButton], [%CounterButton", "[%LessButton, %AcceptButton], [%MoreButton, %AcceptButton], [%CounterButton"),
+    (TALKS_SCREEN, "\tif (%CounterButton as Button).disabled and (%CounterButton as Button).has_focus():\n", "\tif false:\n"),
+    (SESSION, "move.kind == talks.moves[-1].kind and move.day == talks.moves[-1].day)", "move.kind == talks.moves[-1].kind)"),
+    (SESSION, "return talks.is_started() and talks.moves[-1].day == state.prep_day\n", "return talks.is_started()\n"),
+    (LOCATION, "\tif talks.is_closed() and talks.moves[-1].day == session.state.prep_day:\n", "\tif false:\n"),
+    (LOCATION, "\tif talks.is_closed() and talks.moves[-1].day == session.state.prep_day:\n", "\tif talks.is_closed():\n"),
+    (LOCATION, "talks.is_closed() and not session.is_refused(id) else \"談談簽約\"", "talks.is_open() else \"談談簽約\""),
+    (TRANSITION, "\tif stays:\n\t\t_keep_paper(old, fresh)\n", ""),
     (TALKS_SCREEN, "\"接受 %d%%\" % offer", "\"接受 %d%%\" % draft"),
     (CONTRACT, "\tmatch context.service.session.sign_artist(artist_id, _share):\n", "\tmatch context.service.session.sign_artist(artist_id, 40):\n"),
     (CONTRACT, "\"\\n\" + warning if warning else \"\"", "\"\""),
@@ -552,6 +558,7 @@ def godot_binary() -> Path:
     return toolchain / f"godot-{versions['GODOT_VERSION']}-{versions['GODOT_STATUS']}" / "godot"
 
 
+LAYOUT_TESTS = "test_screen_layout,test_screen_layout_large,test_screen_layout_cutouts"
 # 先跑最相關的測試，沒抓到才跑全部，結論與每次跑全部相同。
 FOCUSED = {
     RULES: "test_week_rules,test_game_session",
@@ -576,10 +583,10 @@ FOCUSED = {
     ART_VIEW: "test_art_assets,test_transitions",
     PORTRAIT: "test_art_assets",
     THEME: "test_art_assets",
-    SAFE: "test_screen_layout",
-    PIN: "test_screen_layout",
-    MAP_SCENE: "test_screen_layout",
-    DIALOGUE_SCENE: "test_screen_layout",
+    SAFE: LAYOUT_TESTS,
+    PIN: LAYOUT_TESTS,
+    MAP_SCENE: LAYOUT_TESTS,
+    DIALOGUE_SCENE: LAYOUT_TESTS,
     **dict.fromkeys([SHELL, SCREEN, TITLE, PROFILE, DIALOGUE, CONTRACT, LOCATION, READ_LOG, HISTORY], "test_talks_screens,test_scouting_flow,test_screen_flow,test_reading_aids,test_transitions"),
     **dict.fromkeys([TRANSITION, MODAL, MOTION, SETTINGS], "test_transitions,test_screen_flow,test_settings_store"),
 }

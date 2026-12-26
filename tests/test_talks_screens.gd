@@ -79,10 +79,11 @@ func test_adjusting_only_changes_the_draft() -> void:
 		check_eq(_text(shell, "SampleLabel"), "每 10,000 元　公司得 %s　江沐禾得 %s" % [UiTokens.money(share * 100), UiTokens.money(10000 - share * 100)], "試算")
 		check_eq((shell.screen.get_node("%ShareBar") as ShareBar).company_share, share, "比例圖")
 		check(_text(shell, "DraftLabel").contains("公司 %d%%" % share) and _text(shell, "DraftLabel").contains("目前公司 45%"), "同時看得到目前談到的條件")
-	check(_button(shell, "MoreButton").disabled, "最高 60%")
-	for step: int in 7:
+	_press(shell, "MoreButton")
+	check_eq((shell.screen as TalksScreen).draft, 60, "最高 60%")
+	for step: int in 9:
 		_press(shell, "LessButton")
-	check_eq([_text(shell, "CounterButton"), _button(shell, "LessButton").disabled], ["讓利到 25%", true], "最低 25%")
+	check_eq([_text(shell, "CounterButton"), (shell.screen as TalksScreen).draft], ["讓利到 25%", 25], "最低 25%")
 	check(_text(shell, "WarningLabel").contains("打工排滿只收 7,500 元") and shell.screen.get_node("%WarningLabel").modulate.a == 1.0, "25% 提醒付不出租金")
 	_press(shell, "MoreButton")
 	check_eq([_text(shell, "WarningLabel"), shell.screen.get_node("%WarningLabel").modulate.a], ["", 0.0], "30% 沒有這個問題")
@@ -196,14 +197,19 @@ func test_breaking_talks_and_coming_back() -> void:
 			shell.context.service.session.state.candidates[id].relationship.start[axis] -= -30 if axis == People.WARINESS else 30
 		shell.open(Routes.LOCATION, {"location": PLACES[id]}, true)
 		shell.open(Routes.TALKS, {"artist": id})
-		while not _button(shell, "MoreButton").disabled:
+		while (shell.screen as TalksScreen).draft < 60:
 			_press(shell, "MoreButton")
 		_press(shell, "CounterButton")
 		_press(shell, "NoticeConfirmButton")
 		check_eq(_talks(shell, id).moves[-1].kind, ContractTalks.Kind.BROKE, "談判破裂")
 		_read(shell)
 		check_eq(shell.current_route(), Routes.LOCATION, "離開談判桌")
+		check(_text(shell, "NarrationLabel").contains("明天可以重新談"), "說明什麼時候可以再談")
 		shell.context.service.session.end_day()
+		shell.context.service.session.visit(id)
+		shell.open(Routes.LOCATION, {"location": PLACES[id]}, true)
+		check_eq(_text(shell, "NextButton"), "重新談合約", "隔天的按鈕")
+		check(not _text(shell, "NarrationLabel").contains("明天可以重新談"), "隔天不再顯示")
 		_press(shell, "NextButton")
 		_read(shell)
 		check_eq([shell.current_route(), _text(shell, "CountersLabel")], [Routes.TALKS, "反提案剩 1 次"], "隔天多一次機會")
@@ -323,13 +329,11 @@ func test_keyboard_moves_along_each_row_and_stops_at_the_limits() -> void:
 		for index: int in range(row.size() - 2, -1, -1):
 			_type(KEY_LEFT)
 			check(_button(shell, row[index]).has_focus(), "往左到 %s" % row[index])
-	for sample: Array in [["MoreButton", 60, "LessButton"], ["LessButton", 25, "MoreButton"]]:
+	for sample: Array in [["MoreButton", 60], ["LessButton", 25]]:
 		_button(shell, sample[0]).grab_focus()
-		while not _button(shell, sample[0]).disabled:
+		for press: int in 10:
 			_type(KEY_ENTER)
-		check_eq([(shell.screen as TalksScreen).draft, _button(shell, sample[2]).has_focus()], [sample[1], true], "%s 到底之後" % sample[0])
-		_type(KEY_ENTER)
-		check_eq(shell.current_route(), Routes.TALKS, "再按一次仍在談判桌")
+		check_eq([shell.current_route(), (shell.screen as TalksScreen).draft, _button(shell, sample[0]).has_focus()], [Routes.TALKS, sample[1], true], "%s 多按幾下也停在最後" % sample[0])
 
 
 func _type(key: Key) -> void:
@@ -344,9 +348,9 @@ func _type(key: Key) -> void:
 func test_buttons_stay_in_place_while_adjusting() -> void:
 	var shell: AppShell = await _open("10d-talks-mu")
 	var places: Dictionary = {}
-	while not _button(shell, "MoreButton").disabled:
+	while (shell.screen as TalksScreen).draft < 60:
 		_press(shell, "MoreButton")
-	while not _button(shell, "LessButton").disabled:
+	while (shell.screen as TalksScreen).draft > 25:
 		await tree.process_frame
 		places[["LessButton", "MoreButton", "CounterButton", "AcceptButton"].map(func(button: String) -> Rect2: return _button(shell, button).get_global_rect())] = true
 		_press(shell, "LessButton")

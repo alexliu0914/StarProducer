@@ -84,6 +84,22 @@ static func _is_same_scrim(layer: CanvasItem, other: GameScreen) -> bool:
 	return layer is Scrim and twin is Scrim and (layer as Scrim).looks_like(twin)
 
 
+## 談判桌與正式合約都有同一張紙。舊的文字淡出後，新的還沒出現前，紙張不可消失，否則像閃一下。
+## 襯底放在舊畫面裡，隨舊畫面一起釋放。
+static func _keep_paper(old: GameScreen, fresh: GameScreen) -> void:
+	var before: Control = old.get_node_or_null("%Paper")
+	var after: Control = fresh.get_node_or_null("%Paper")
+	if before == null or after == null:
+		return
+	var area: Rect2 = before.get_global_rect().intersection(after.get_global_rect())
+	var paper: ContractPaper = ContractPaper.new()
+	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	old.add_child(paper)
+	old.move_child(paper, old.safe_area.get_index())
+	paper.position = area.position - old.global_position
+	paper.size = area.size
+
+
 ## 文字與按鈕先出後進。人物全程互相淡化，中間不會空無一人。
 ## 暗角則先進後出，兩層半透明疊起來比單獨一層淺，同時淡化會讓畫面下緣忽然變亮。
 func _crossfade(old: GameScreen, make: Callable, discard: Callable, seconds: float) -> void:
@@ -99,13 +115,16 @@ func _crossfade(old: GameScreen, make: Callable, discard: Callable, seconds: flo
 		layer.modulate.a = 0.0
 	to.modulate.a = 0.0
 	await _loaded()
+	var leaving: Array[CanvasItem] = _layers(old)
+	if stays:
+		_keep_paper(old, fresh)
 	# 兩張背景都放到人物與暗角之下，新背景淡入時才不會先蓋掉舊的暗角。
 	from.z_index = -2
 	to.z_index = -1
 	var tween: Tween = create_tween().set_parallel()
 	tween.tween_interval(seconds)
 	var out: float = seconds * OUT_SHARE
-	for layer: CanvasItem in _layers(old):
+	for layer: CanvasItem in leaving:
 		if stays and (layer is CharacterView or _is_same_scrim(layer, fresh)):
 			continue
 		if layer is Scrim:

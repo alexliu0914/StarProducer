@@ -292,6 +292,9 @@ func test_every_line_can_be_reached() -> void:
 	for id: String in IDS:
 		var other: String = "yuan" if id == "mu" else "mu"
 		for route: int in 400:
+			# 全部走到之後，再多走也不會改變結果。
+			if route % 20 == 0 and _missing(seen, id).is_empty():
+				break
 			var session: GameSession = GameSession.new_game(_content.catalog, 1)
 			var policy: Callable = careful if route < 40 else Playthrough.at_random(rng)
 			# 有時先認識另一位，有時早早試演、婉拒簽約，有時故事聊完才試演。
@@ -330,6 +333,8 @@ func test_every_line_can_be_reached() -> void:
 				for node: String in played.seen():
 					seen[node] = true
 		for route: int in 240:
+			if route % 20 == 0 and _missing(seen, id).is_empty():
+				break
 			var talker: Playthrough = _talk_at_random(id, route, rng)
 			for node: String in talker.seen():
 				seen[node] = true
@@ -349,11 +354,17 @@ func test_every_line_can_be_reached() -> void:
 					worst.play(Story.INVITE)
 			for node: String in worst.seen():
 				seen[node] = true
+	for id: String in IDS:
+		check_eq(_missing(seen, id), [] as Array[String], "走不到的台詞")
+
+
+func _missing(seen: Dictionary[String, bool], id: String) -> Array[String]:
 	var missing: Array[String] = []
-	for step: Story.Step in _all_steps():
-		if not seen.has(step.id):
-			missing.append(step.id)
-	check_eq(missing, [] as Array[String], "走不到的台詞")
+	for scene: Story.Scene in _content.story.scenes.values():
+		for step: Story.Step in scene.steps:
+			if scene.artist == id and not seen.has(step.id):
+				missing.append(step.id)
+	return missing
 
 
 ## 以不同的相處方式坐上談判桌，再隨意提案、問話、暫緩、結束與重新接觸。
@@ -394,6 +405,9 @@ func _talk_at_random(id: String, route: int, rng: SeededRng) -> Playthrough:
 				4:
 					journey.session.end_talks(id)
 					journey.play(Story.END_TALKS)
+				_ when route % 6 == 0 and day == 0:
+					# 同一天一直小幅提高，都不說明規劃。
+					journey.propose(mini(journey.talks().offer() + 5, 60))
 				_:
 					journey.propose(clampi(journey.talks().offer() + [-10, 5, 5, 10, 10, 15, 25][rng.roll(0, 6)], 25, 60))
 		journey.play(Story.INVITE)
