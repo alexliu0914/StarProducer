@@ -71,7 +71,7 @@
   {"id": "mu_first_bye_same", "speaker": "mu", "expression": "smile", "text": "月底再來的話……我們就一起數。", "when": [{"type": "chose", "node": "mu_first_money_ask", "option": "same"}]},
   {"id": "mu_first_end", "speaker": "narrator", "expression": "neutral", "text": "她走了幾步又折回來，把擋路的小音箱拖到旁邊，讓後面的人先過。", "effects": [{"type": "mark", "artist": "mu", "mark": "met"}]}
  ]},
- {"id": "mu_again", "artist": "mu", "action": "talk", "when": [{"type": "read", "node": "mu_first_end"}, {"type": "revisits", "artist": "mu", "at_least": 1}, {"type": "read", "node": "mu_again_end", "is": false}], "nodes": [
+ {"id": "mu_again", "artist": "mu", "action": "talk", "when": [{"type": "read", "node": "mu_first_end"}, {"type": "passed", "node": "mu_first_end", "at_least": 1}, {"type": "read", "node": "mu_again_end", "is": false}], "nodes": [
   {"id": "mu_again_open", "speaker": "narrator", "expression": "neutral", "text": "她正在調音。看到你，手沒有停。"},
   {"id": "mu_again_cold_relax", "speaker": "mu", "expression": "neutral", "text": "又是你。今天是來聽歌，還是來談事情？", "when": [{"type": "chose", "node": "mu_first_bento_ask", "option": "relax"}]},
   {"id": "mu_again_cold_price", "speaker": "mu", "expression": "neutral", "text": "又是你。今天是來聽歌，還是來談事情？", "when": [{"type": "chose", "node": "mu_first_money_ask", "option": "price"}]},
@@ -168,7 +168,7 @@
   {"id": "yuan_first_bye_miss", "speaker": "yuan", "expression": "smile", "text": "下次早點來。開演前我最閒，還沒有外套要保管。", "when": [{"type": "chose", "node": "yuan_first_ask", "option": "miss"}]},
   {"id": "yuan_first_end", "speaker": "narrator", "expression": "neutral", "text": "他把燈一盞一盞關掉。最後一盞，留到你走出門才熄。", "effects": [{"type": "mark", "artist": "yuan", "mark": "met"}]}
  ]},
- {"id": "yuan_again", "artist": "yuan", "action": "talk", "when": [{"type": "read", "node": "yuan_first_end"}, {"type": "revisits", "artist": "yuan", "at_least": 1}, {"type": "read", "node": "yuan_again_end", "is": false}], "nodes": [
+ {"id": "yuan_again", "artist": "yuan", "action": "talk", "when": [{"type": "read", "node": "yuan_first_end"}, {"type": "passed", "node": "yuan_first_end", "at_least": 1}, {"type": "read", "node": "yuan_again_end", "is": false}], "nodes": [
   {"id": "yuan_again_open", "speaker": "narrator", "expression": "neutral", "text": "他坐在觀眾席第四排，膝蓋夾著螺絲起子，正在修一張椅子。"},
   {"id": "yuan_again_cold", "speaker": "yuan", "expression": "neutral", "text": "男主角在後台。……喔，你今天不是找他？", "when": [{"type": "chose", "node": "yuan_first_other_ask", "option": "leave"}]},
   {"id": "yuan_again_keep", "speaker": "yuan", "expression": "smile", "text": "這張救回來了。它說，它也聽得出差別。", "when": [{"type": "chose", "node": "yuan_first_differ_ask", "option": "keep"}]},

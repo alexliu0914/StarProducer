@@ -78,7 +78,7 @@ func test_unsigned_player_explores_from_the_beginning() -> void:
 	var session: GameSession = store.load_slot(ONE, catalog()).session
 	for id: String in session.state.candidates:
 		check(session.state.candidates[id].marks.is_empty(), "%s 尚未遇見" % id)
-	var story: Story = ContentLoader.load_all().story
+	var story: Story = Stories.classic()
 	Scout.audition(story, session, "yuan")
 	check_eq(session.sign_artist("yuan"), GameSession.Outcome.OK, "可以走完探索與簽約")
 
@@ -124,13 +124,19 @@ func test_reads_the_recorded_schema_2_file() -> void:
 	var state: GameState = result.session.state
 	check_eq([state.artist.id, state.rival_id, state.phase, state.week, state.cash], ["mu", "yuan", GameState.Phase.REPORT, 1, 61000], "遊戲狀態")
 	check_eq(state.candidates["mu"].revealed.keys(), ["sing"], "揭露的能力")
-	check_eq(state.story.read.keys(), body["story"]["read"], "已讀紀錄")
+	check(state.story.read.has_all(body["story"]["read"]), "已讀紀錄")
 	check(state.story.read.size() > 20 and state.story.choices.size() >= 3, "樣本包含劇情進度")
 	var written: Dictionary = JSON.parse_string(JSON.stringify(SaveCodec.encode(result.session, result.saved_at, result.game_version)))
 	for id: String in written["scouting"]:
-		for field: String in ["revisits", "facts", "relationship"]:
+		for field: String in ["visits", "facts", "relationship"]:
 			written["scouting"][id].erase(field)
+	check_eq(written["prep_day"], 1.0, "視為準備期第 1 天")
+	written.erase("prep_day")
 	written["story"].erase("skipped")
+	# 第 3 版改以節點對應日期，並補上兩人已完成的章節。
+	written["story"]["read"] = written["story"]["read"].keys().filter(func(node: String) -> bool: return node in body["story"]["read"])
+	(body["story"]["read"] as Array).sort()
+	(written["story"]["read"] as Array).sort()
 	check_eq(written, body, "除了第 3 版新增的欄位，重新寫出的內容完全相同")
 
 
@@ -145,11 +151,12 @@ func test_schema_2_exploration_is_kept() -> void:
 	var session: GameSession = result.session
 	check(session.can_sign("mu"), "完成過試演，不必重做")
 	check_eq(session.known_ability("mu", "sing"), 320, "已揭露的能力")
-	check_eq(session.state.story.read.keys(), body["story"]["read"], "已讀紀錄")
+	check(session.state.story.read.has_all(body["story"]["read"]), "已讀紀錄")
 	var known: RelationshipState = session.state.candidates["mu"].relationship
 	check_eq(People.AXES.map(known.value), [25, 30, 35, 30, 30, 60], "江沐禾由起點開始，熟悉度依進度補上")
 	check_eq(People.AXES.map(session.state.candidates["yuan"].relationship.value), [30, 30, 30, 5, 35, 45], "許知遠只見過一面")
-	check_eq([session.state.candidates["mu"].revisits, session.state.candidates["mu"].facts.size()], [0, 0], "再訪與情報")
+	check_eq([session.state.candidates["mu"].visits, session.state.candidates["mu"].facts.keys()], [[1] as Array[int], ["had_offer"]], "拜訪日期與已說過的情報")
+	check_eq([session.state.prep_day, session.days_since_read("mu_dream_ask")], [1, 0], "視為全部發生在第 1 天")
 	check(session.share_ceiling("mu") != People.REFUSED, "舊進度不會變成無法簽約")
 
 
@@ -167,16 +174,35 @@ func test_damaged_schema_2_content_is_refused() -> void:
 		check(store.load_slot(ONE, catalog()).session == null, "不提供遊戲")
 
 
-## 正式的第 3 版存檔樣本，內容為探索途中：江沐禾完成試演並接受過道歉，許知遠見過一次。
+## 第 2 版的進度接到新劇情的下一段，不必重新認識，也不必重做試演。
+func test_schema_2_players_continue_with_the_next_chapter() -> void:
+	var story: Story = ContentLoader.load_all().story
+	for sample: Array in [[["met"], "mu_again"], [["met", "talked"], "mu_shut"], [["met", "talked", "auditioned"], "mu_shut"]]:
+		var body: Dictionary = SaveEnvelope.unpack(read_bytes("res://tests/fixtures/saves/schema_2.json"), 2).body
+		body.merge({"phase": "scouting", "roster": [], "ledger": [], "plan": {}, "rival_id": "", "cash": 60000.0}, true)
+		body["scouting"] = {"mu": {"marks": sample[0], "revealed": []}, "yuan": {"marks": [], "revealed": []}}
+		write_bytes(store.path(ONE), SaveEnvelope.pack(2, body))
+		var session: GameSession = store.load_slot(ONE, catalog()).session
+		check(not story.has_news(session, "mu"), "%s：今天已經聊過" % [sample[0]])
+		session.end_day()
+		check_eq(story.scene_for(session, "mu", Story.TALK).id, sample[1], "%s：隔天接著進行" % [sample[0]])
+		check_eq(story.scene_for(session, "yuan", Story.MEET).id, "yuan_first", "沒見過的人從相遇開始")
+
+
+## 正式的第 3 版存檔樣本，內容為準備期第 3 天：江沐禾道過歉並完成試演，許知遠見過一次。
 func test_reads_the_recorded_schema_3_file() -> void:
 	var bytes: PackedByteArray = read_bytes("res://tests/fixtures/saves/schema_3.json")
 	write_bytes(store.path(ONE), bytes)
 	var result: LoadResult = store.load_slot(ONE, catalog())
 	check_eq(result.status, LOADED, "；".join(result.errors))
+	if result.session == null:
+		return
 	var body: Dictionary = SaveEnvelope.unpack(bytes, 3).body
 	var mu: CandidateState = result.session.state.candidates["mu"]
-	check_eq([mu.revisits, mu.facts.keys(), mu.relationship.events.map(func(event: RelationshipState.Event) -> String: return event.approach)],
-		[1, ["scam_fee"], ["push_sign", "joke", "apologize"]], "拜訪、情報與事件順序")
-	check_eq(result.session.state.candidates["yuan"].facts.keys(), ["three_months"], "許知遠的情報")
+	check_eq([result.session.state.prep_day, mu.visits], [3, [1, 2] as Array[int]], "日期")
+	check_eq(mu.relationship.events.slice(0, 3).map(func(event: RelationshipState.Event) -> String: return event.approach),
+		["push_sign", "joke", "apologize"], "事件順序")
+	check("scam_fee" in mu.facts, "情報")
+	check_eq(result.session.days_since_read("mu_first_end"), 2, "讀到的日期")
 	check(result.session.can_sign("mu"), "可以接著簽約")
 	check_eq(JSON.parse_string(JSON.stringify(SaveCodec.encode(result.session, result.saved_at, result.game_version))), body, "重新寫出的內容完全相同")

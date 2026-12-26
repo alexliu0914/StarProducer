@@ -32,6 +32,10 @@ func _ask() -> void:
 
 ## 規則層只接受一次簽約，因此連按也不會重複執行。
 func _sign() -> void:
-	if context.service.session.sign_artist(artist_id) == GameSession.Outcome.OK:
-		%SignButton.disabled = true
-		restart_at(Routes.DIALOGUE, {"artist": artist_id, "action": Story.SIGNED})
+	match context.service.session.sign_artist(artist_id):
+		GameSession.Outcome.OK:
+			%SignButton.disabled = true
+			restart_at(Routes.DIALOGUE, {"artist": artist_id, "action": Story.SIGNED})
+		GameSession.Outcome.REFUSED:
+			# 願意看合約不代表願意簽。由對方親口說明，之後回到談簽約之前的地方。
+			replace_with(Routes.DIALOGUE, {"artist": artist_id, "action": Story.REFUSE})

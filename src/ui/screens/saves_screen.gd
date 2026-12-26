@@ -22,8 +22,8 @@ const MODE_NAMES: Dictionary[Mode, String] = {
 const AUTOMATIC: Array[SaveStore.Slot] = [SaveStore.Slot.AUTO, SaveStore.Slot.EXPLORE]
 ## 恢復前的說明與確認按鈕，依實際來源而不同。
 const RECOVERY_TEXTS: Dictionary[LoadResult.Source, Array] = {
-	LoadResult.Source.BACKUP: ["正式存檔無法使用，\n找到第 %d 週的有效備份，是否讀取？", "讀取備份"],
-	LoadResult.Source.INTERRUPTED: ["上次存檔時遊戲意外中斷，\n找到第 %d 週的有效進度，是否恢復？", "恢復進度"],
+	LoadResult.Source.BACKUP: ["正式存檔無法使用，\n找到%s的有效備份，是否讀取？", "讀取備份"],
+	LoadResult.Source.INTERRUPTED: ["上次存檔時遊戲意外中斷，\n找到%s的有效進度，是否恢復？", "恢復進度"],
 }
 const SAVE_PROBLEMS: Dictionary[SaveResult.Status, String] = {
 	SaveResult.Status.NO_GAME: "目前沒有進行中的遊戲。",
@@ -117,7 +117,7 @@ func _ask_to_load(slot: SaveStore.Slot) -> void:
 	if slot != SaveStore.Slot.EXPLORE and context.service.would_replace_exploration(found.session):
 		loss += ("\n" if loss else "") + "「探索」欄位裡還有另一份進度，繼續探索後會被取代。"
 	if found.status == LoadResult.Status.RECOVERED:
-		var body: String = RECOVERY_TEXTS[found.source][0] % found.session.state.week
+		var body: String = RECOVERY_TEXTS[found.source][0] % TopBar.date_text(found.session.state)
 		if loss:
 			body += "\n\n" + loss
 		modal.confirm(SaveTicket.RECOVERY_NAMES[found.source], body, RECOVERY_TEXTS[found.source][1], _load.bind(slot))
@@ -133,6 +133,7 @@ func _load(slot: SaveStore.Slot) -> void:
 		refresh()
 		modal.notice("無法讀取", SaveTicket.STATUS_TEXTS[result.status][0])
 		return
+	context.history.clear()
 	restart_at(Routes.OFFICE)
 
 

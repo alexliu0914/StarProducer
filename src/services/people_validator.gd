@@ -3,12 +3,14 @@ extends RefCounted
 ## 檢查 data/people.json：權重、分成門檻、做法清單，以及每位新人的人格是否完整。
 
 const VERSION: int = 1
-const ROOT_FIELDS: Array[String] = ["version", "score_weights", "repeat_percent", "taper_room", "repair_percent", "share_bands", "approaches", "people"]
+const ROOT_FIELDS: Array[String] = ["version", "score_weights", "repeat_percent", "taper_room", "repair_percent", "setback_trust", "start_over", "share_bands", "approaches", "people"]
 const PERSON_FIELDS: Array[String] = ["artist", "initial", "profile", "facts", "reactions"]
 const REACTION_FIELDS: Array[String] = ["after", "setback", "change"]
 ## 單次互動的最大變化，避免一句話就決定整段關係。
 const MAX_CHANGE: int = 30
 const SHARE_STEP: int = 5
+## 一次誠意最多增加的評價。
+const MAX_START_OVER: int = 10
 const SHARE_MIN: int = 25
 const SHARE_MAX: int = 60
 
@@ -36,6 +38,8 @@ func _check_root(content: Variant, artists: Array[String]) -> void:
 	_check_repeat(root["repeat_percent"])
 	_check_int(root["taper_room"], 1, People.AXIS_MAX, "taper_room")
 	_check_int(root["repair_percent"], 0, 100, "repair_percent")
+	_check_int(root["setback_trust"], 1, People.AXIS_MAX, "setback_trust")
+	_check_start_over(root)
 	_check_bands(root["share_bands"])
 	_check_approaches(root["approaches"])
 	var found: Array[String] = []
@@ -56,6 +60,18 @@ func _check_repeat(value: Variant) -> void:
 		if _check_int(percent, 0, 100, "repeat_percent"):
 			_check(int(percent) <= previous, "repeat_percent 必須由大到小")
 			previous = int(percent)
+
+
+## 每一項都要變好，而且一次不可跨過超過一個分成門檻，否則得罪人再補救會比好好相處划算。
+func _check_start_over(root: Dictionary) -> void:
+	if not _check_axes(root["start_over"], -MAX_CHANGE, MAX_CHANGE, true, "start_over") or not root["score_weights"] is Dictionary:
+		return
+	var gain: int = 0
+	for axis: String in People.AXES:
+		var better: int = -int(root["start_over"][axis]) if axis == People.WARINESS else int(root["start_over"][axis])
+		_check(better >= 0, "start_over 的 %s 必須變好" % axis)
+		gain += better * int(root["score_weights"].get(axis, 0))
+	_check(gain >= 100 and gain <= MAX_START_OVER * 100, "start_over 必須讓評價增加 1 到 %d 分" % MAX_START_OVER)
 
 
 ## 必須由高到低並包含 0 分，任何評價才都有結果。

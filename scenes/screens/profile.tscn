@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://src/ui/components/scrim.gd" id="4"]
 [ext_resource type="Script" path="res://src/ui/components/safe_frame.gd" id="5"]
 [ext_resource type="Script" path="res://src/ui/components/top_bar.gd" id="6"]
+[ext_resource type="Script" path="res://src/ui/components/scroll_text.gd" id="7"]
 
 [node name="ProfileScreen" type="Control"]
 script = ExtResource("1")
@@ -93,36 +94,40 @@ size_flags_horizontal = 3
 theme_override_constants/separation = 6
 mouse_filter = 2
 
-[node name="NameLabel" type="Label" parent="SafeArea/Rows/Body/Facts"]
+[node name="Header" type="HBoxContainer" parent="SafeArea/Rows/Body/Facts"]
+layout_mode = 2
+theme_override_constants/separation = 20
+mouse_filter = 2
+
+[node name="NameLabel" type="Label" parent="SafeArea/Rows/Body/Facts/Header"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"DisplayLabel"
 
-[node name="RoleLabel" type="Label" parent="SafeArea/Rows/Body/Facts"]
+[node name="RoleLabel" type="Label" parent="SafeArea/Rows/Body/Facts/Header"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_vertical = 8
 theme_type_variation = &"EmphasisLabel"
 
-[node name="FactsLabel" type="Label" parent="SafeArea/Rows/Body/Facts"]
+[node name="Notes" type="ScrollContainer" parent="SafeArea/Rows/Body/Facts"]
+unique_name_in_owner = true
+script = ExtResource("7")
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="FactsLabel" type="Label" parent="SafeArea/Rows/Body/Facts/Notes"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"Label"
 autowrap_mode = 3
-
-[node name="Fill1" type="Control" parent="SafeArea/Rows/Body/Facts"]
-layout_mode = 2
-size_flags_vertical = 3
-mouse_filter = 2
+size_flags_horizontal = 3
 
 [node name="Abilities" type="HBoxContainer" parent="SafeArea/Rows/Body/Facts"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 40
-mouse_filter = 2
-
-[node name="Fill2" type="Control" parent="SafeArea/Rows/Body/Facts"]
-layout_mode = 2
-size_flags_vertical = 3
 mouse_filter = 2
 
 [node name="Buttons" type="HBoxContainer" parent="SafeArea/Rows/Body/Facts"]

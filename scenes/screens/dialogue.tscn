@@ -68,13 +68,6 @@ layout_mode = 2
 theme_override_constants/separation = 12
 mouse_filter = 2
 
-[node name="SkipButton" type="Button" parent="SafeArea/Rows"]
-unique_name_in_owner = true
-layout_mode = 2
-custom_minimum_size = Vector2(150, 96)
-text = "略過"
-size_flags_horizontal = 8
-
 [node name="Fill" type="Control" parent="SafeArea/Rows"]
 layout_mode = 2
 size_flags_vertical = 3
@@ -135,3 +128,22 @@ layout_mode = 2
 theme_type_variation = &"CaptionLabel"
 text = "點一下繼續"
 size_flags_horizontal = 8
+
+[node name="Tools" type="HBoxContainer" parent="SafeArea"]
+layout_mode = 2
+size_flags_horizontal = 8
+size_flags_vertical = 0
+theme_override_constants/separation = 12
+mouse_filter = 2
+
+[node name="SkipButton" type="Button" parent="SafeArea/Tools"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(150, 96)
+text = "快轉"
+
+[node name="HistoryButton" type="Button" parent="SafeArea/Tools"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(150, 96)
+text = "紀錄"

@@ -21,6 +21,7 @@ static func act(people: People, artist_id: String, state: RelationshipState, app
 	var repeated: int = past.repairs if repairing else state.count(approach)
 	var percent: int = people.repeat_percent[mini(repeated, people.repeat_percent.size() - 1)]
 	var reaction: People.Reaction = _reaction(people, artist_id, state, approach, past)
+	event.is_setback = reaction.change.get("trust", 0) <= -people.setback_trust
 	for axis: String in reaction.change:
 		var change: int = reaction.change[axis]
 		var before: int = state.value(axis)
@@ -37,6 +38,20 @@ static func act(people: People, artist_id: String, state: RelationshipState, app
 				gain = _taper(gain, maxi(0, room - past.losses.get(axis, 0)), people.taper_room)
 			change = gain * signi(change)
 		change = clampi(before + change, 0, People.AXIS_MAX) - before
+		if change != 0:
+			event.change[axis] = change
+	state.events.append(event)
+
+
+## 重新拿出誠意，也算為先前的失望道過歉。能不能使用由 GameSession.can_start_over 決定：
+## 只有暫時拒絕時、每天一次，因此最多只會回到最低的分成門檻附近，不能用來刷分。
+static func start_over(people: People, state: RelationshipState, source: String) -> void:
+	var event: RelationshipState.Event = RelationshipState.Event.new()
+	event.source = source
+	event.approach = People.START_OVER
+	for axis: String in people.start_over:
+		var before: int = state.value(axis)
+		var change: int = clampi(before + people.start_over[axis], 0, People.AXIS_MAX) - before
 		if change != 0:
 			event.change[axis] = change
 	state.events.append(event)
@@ -72,7 +87,7 @@ static func share_ceiling(people: People, contract_score: int) -> int:
 
 ## 失望與修復的經過，由事件依序推導。
 class History extends RefCounted:
-	## 信任下降之後還沒有道歉。
+	## 讓對方失望之後，還沒有道歉。
 	var has_setback: bool = false
 	## 真正修復過失望的次數。沒做錯事時的道歉不算。
 	var repairs: int = 0
@@ -86,13 +101,13 @@ class History extends RefCounted:
 static func history(people: People, state: RelationshipState) -> History:
 	var result: History = History.new()
 	for event: RelationshipState.Event in state.events:
-		if people.has_tag(event.approach, People.REPAIR):
+		if event.approach == People.START_OVER or people.has_tag(event.approach, People.REPAIR):
 			if result.has_setback:
 				result.repairs += 1
 				result.has_setback = false
 				result.losses.clear()
 			continue
-		if event.change.get("trust", 0) >= 0:
+		if not event.is_setback:
 			continue
 		result.has_setback = true
 		for axis: String in event.change:

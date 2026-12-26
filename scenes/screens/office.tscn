@@ -143,6 +143,16 @@ icon_alignment = 1
 vertical_icon_alignment = 0
 theme_override_constants/icon_max_width = 48
 
+[node name="EndDayButton" type="Button" parent="SafeArea/Rows/Dock"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(132, 104)
+theme_type_variation = &"DockButton"
+text = "結束今天"
+icon_alignment = 1
+vertical_icon_alignment = 0
+theme_override_constants/icon_max_width = 48
+
 [node name="SaveButton" type="Button" parent="SafeArea/Rows/Dock"]
 unique_name_in_owner = true
 layout_mode = 2

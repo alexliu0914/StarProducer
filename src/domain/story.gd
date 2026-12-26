@@ -2,8 +2,8 @@ class_name Story
 extends RefCounted
 ## 型別化的劇情。只接受已通過 StoryValidator 的資料，格式見 docs/DIALOGUE_SYSTEM.md。
 
-enum ConditionType { MARK, CHOSE, READ, SIGNED, RIVAL, DID, ORDER, SETBACK, REPAIRED, RELATION, FACT, REVISITS }
-enum EffectType { MARK, REVEAL, ACT, LEARN }
+enum ConditionType { MARK, CHOSE, READ, SIGNED, RIVAL, DID, ORDER, SETBACK, REPAIRED, RELATION, FACT, VISITS, PASSED, AWAY, HURT_BY, REFUSED, START_OVER }
+enum EffectType { MARK, REVEAL, ACT, LEARN, START_OVER }
 
 const CONDITION_IDS: Dictionary[String, ConditionType] = {
 	"mark": ConditionType.MARK,
@@ -17,13 +17,19 @@ const CONDITION_IDS: Dictionary[String, ConditionType] = {
 	"repaired": ConditionType.REPAIRED,
 	"relation": ConditionType.RELATION,
 	"fact": ConditionType.FACT,
-	"revisits": ConditionType.REVISITS,
+	"visits": ConditionType.VISITS,
+	"passed": ConditionType.PASSED,
+	"away": ConditionType.AWAY,
+	"hurt_by": ConditionType.HURT_BY,
+	"refused": ConditionType.REFUSED,
+	"can_start_over": ConditionType.START_OVER,
 }
 const EFFECT_IDS: Dictionary[String, EffectType] = {
 	"mark": EffectType.MARK,
 	"reveal": EffectType.REVEAL,
 	"act": EffectType.ACT,
 	"learn": EffectType.LEARN,
+	"start_over": EffectType.START_OVER,
 }
 ## 玩家能對新人做的事。每種行動由符合條件的第一個場景回應。
 const MEET: String = "meet"
@@ -32,14 +38,18 @@ const TALK: String = "talk"
 const AUDITION: String = "audition"
 const INVITE: String = "invite"
 const SIGNED: String = "signed"
+## 看完合約後暫時不願意簽。
+const REFUSE: String = "refuse"
 ## 只由其他場景接續，玩家不能直接開始。
 const CHAINED: String = "chained"
-const ACTIONS: Array[String] = [MEET, OBSERVE, TALK, AUDITION, INVITE, SIGNED, CHAINED]
+const ACTIONS: Array[String] = [MEET, OBSERVE, TALK, AUDITION, INVITE, REFUSE, SIGNED, CHAINED]
 ## 場景結束後要去的畫面。空字串代表回到原處。
 const EXITS: Array[String] = ["", "profile", "contract", "office"]
 const NARRATOR: String = "narrator"
 ## 玩家自己說的話。
 const PLAYER: String = "player"
+## 客串角色，名字寫在節點的 name。
+const GUEST: String = "guest"
 const EXPRESSIONS: Array[String] = ["neutral", "smile", "surprised", "troubled", "determined"]
 ## next 使用此值代表提前結束場景。
 const END: String = "end"
@@ -73,6 +83,8 @@ class Effect extends RefCounted:
 class Option extends RefCounted:
 	var id: String
 	var label: String
+	## 不符合時不顯示這個選項。
+	var when: Array[Condition] = []
 	var next: String
 	var exit: String
 	var effects: Array[Effect] = []
@@ -92,6 +104,10 @@ class Step extends RefCounted:
 	var once: bool
 	var next: String
 	var exit: String
+	## 客串角色的名字。
+	var guest_name: String
+	## 新人不在玩家身邊，不顯示立繪。
+	var is_offstage: bool
 	## 位於會留下記憶的場景時為真：第一次的選擇就是最後決定。
 	var is_final: bool
 
@@ -104,11 +120,26 @@ class Scene extends RefCounted:
 	var steps: Array[Step] = []
 	## 正常結束後接續的場景。
 	var next_scene: String
+	## 為真時是一段新的相處，同一位新人每天最多推進一段。
+	var is_daily: bool
+	## 發生的地點 ID。空字串代表新人平常所在的地方。
+	var place: String
 	## 場景中有任何影響關係或情報的效果。重看時完整重演當時的路線，見 StoryPlayer。
 	var is_remembered: bool
 
 
+## 新人筆記的「目前印象」，依序使用第一個符合條件的。
+class Impression extends RefCounted:
+	var artist: String
+	var when: Array[Condition] = []
+	var text: String
+
+
+## 工作室。其他地點使用 world.json 的 ID。
+const STUDIO: String = "studio"
+
 var scenes: Dictionary[String, Scene] = {}
+var impressions: Array[Impression] = []
 
 
 static func from_data(data: Dictionary) -> Story:
@@ -120,6 +151,8 @@ static func from_data(data: Dictionary) -> Story:
 		scene.action = record["action"]
 		scene.when = _conditions(record)
 		scene.next_scene = record.get("next_scene", "")
+		scene.place = record.get("place", "")
+		scene.is_daily = record.get("daily", false)
 		var nodes: Array = record["nodes"]
 		for index: int in nodes.size():
 			var step: Step = _step(nodes[index])
@@ -134,15 +167,100 @@ static func from_data(data: Dictionary) -> Story:
 		for step: Step in scene.steps:
 			step.is_final = scene.is_remembered
 		story.scenes[scene.id] = scene
+	for record: Dictionary in data.get("impressions", []):
+		var impression: Impression = Impression.new()
+		impression.artist = record["artist"]
+		impression.when = _conditions(record)
+		impression.text = record["text"]
+		story.impressions.append(impression)
 	return story
 
 
-## 依資料順序，第一個符合條件的場景。沒有時回傳 null。
+## 先接續還沒看完的段落，否則為依資料順序第一個符合條件的場景。沒有時回傳 null。
 func scene_for(session: GameSession, artist_id: String, action: String) -> Scene:
-	for scene: Scene in scenes.values():
-		if scene.artist == artist_id and scene.action == action and session.meets(scene.when):
+	var candidates: Array = scenes.values().filter(func(scene: Scene) -> bool: return scene.artist == artist_id and scene.action == action)
+	for scene: Scene in candidates:
+		if _is_unfinished(session, scene):
+			return scene
+	for scene: Scene in candidates:
+		if session.meets(scene.when) and not _is_waiting_for_tomorrow(session, scene):
 			return scene
 	return null
+
+
+## 會留下記憶的段落看到一半就離開。說過的話可能已經改變了關係，因此不再檢查進入條件，一定可以接著看完。
+func _is_unfinished(session: GameSession, scene: Scene) -> bool:
+	if session.state.phase != GameState.Phase.SCOUTING or not scene.is_remembered or not _was_started(session, scene):
+		return false
+	return _chain(scene).any(func(part: Scene) -> bool: return part.is_remembered and not _was_finished(session, part))
+
+
+func _was_started(session: GameSession, scene: Scene) -> bool:
+	return scene.steps.any(func(step: Step) -> bool: return session.state.story.read.has(step.id))
+
+
+## 沿著當時的路線走一次。由第 2 版升級的進度只有最後一句，也視為看完。
+func _was_finished(session: GameSession, scene: Scene) -> bool:
+	var progress: StoryProgress = session.state.story
+	if progress.read.has(scene.steps[-1].id):
+		return true
+	var next: String = scene.steps[0].id
+	for step: Step in scene.steps:
+		if step.id != next:
+			continue
+		if progress.skipped.has(step.id):
+			next = step.next
+			continue
+		if not progress.read.has(step.id):
+			return false
+		next = step.next
+		if not step.options.is_empty():
+			var decided: Option = session.decided_option(step)
+			if decided == null:
+				return false
+			next = decided.next
+	return true
+
+
+## 這個場景與它依序接續的場景。
+func _chain(scene: Scene) -> Array[Scene]:
+	var result: Array[Scene] = [scene]
+	while result[-1].next_scene:
+		result.append(scenes[result[-1].next_scene])
+	return result
+
+
+## 今天已經和這位新人有過一段新的相處，包含接續的部分。沒看完的由 _is_unfinished 接續，不會走到這裡。
+func _is_waiting_for_tomorrow(session: GameSession, scene: Scene) -> bool:
+	return scene.is_daily and scenes.values().any(func(other: Scene) -> bool:
+		# 可以重複的每日一段（重新來過）由自己的條件限制，先離開再回來仍可以繼續。
+		return other.is_daily and (other != scene or scene.is_remembered) and other.artist == scene.artist and _was_played_today(session, other))
+
+
+func _was_played_today(session: GameSession, scene: Scene) -> bool:
+	return _chain(scene).any(func(part: Scene) -> bool:
+		return part.steps.any(func(step: Step) -> bool: return session.days_since_read(step.id) == 0))
+
+
+## 交談是否有還沒聊過的內容。每日一段以外的都是平常的閒聊，隨時可以重複。
+func has_news(session: GameSession, artist_id: String) -> bool:
+	var scene: Scene = scene_for(session, artist_id, TALK)
+	return scene != null and scene.is_daily
+
+
+## 今天沒有新的內容，但是結束今天之後會有。
+func has_news_tomorrow(session: GameSession, artist_id: String) -> bool:
+	var tomorrow: GameSession = GameSession.new(session.catalog, session.state.copy(), null)
+	tomorrow.end_day()
+	return not has_news(session, artist_id) and has_news(tomorrow, artist_id)
+
+
+## 對這位新人目前的印象。還沒有印象時為空字串。
+func impression_of(session: GameSession, artist_id: String) -> String:
+	for impression: Impression in impressions:
+		if impression.artist == artist_id and session.meets(impression.when):
+			return impression.text
+	return ""
 
 
 static func _leaves_memory(step: Step) -> bool:
@@ -161,6 +279,8 @@ static func _step(record: Dictionary) -> Step:
 	step.when = _conditions(record)
 	step.effects = _effects(record)
 	step.once = record.get("once", false)
+	step.guest_name = record.get("name", "")
+	step.is_offstage = record.get("offstage", false)
 	step.next = record.get("next", "")
 	step.exit = record.get("exit", "")
 	for item: Dictionary in record.get("choices", []):
@@ -170,6 +290,7 @@ static func _step(record: Dictionary) -> Step:
 		option.next = item.get("next", "")
 		option.exit = item.get("exit", "")
 		option.effects = _effects(item)
+		option.when = _conditions(item)
 		step.options.append(option)
 	return step
 

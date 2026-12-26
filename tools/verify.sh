@@ -33,6 +33,13 @@ must_fail "重複 ID 資料" run_godot --headless --script res://tools/validate_
 step "美術需求文件"
 run_godot --headless --script res://tools/build_asset_doc.gd -- --check
 
+step "劇本文件"
+python3 "$ROOT/tools/build_story_script.py" --check
+routes="$(mktemp)"
+run_godot --headless --script res://tools/story_routes.gd -- "$routes"
+cmp "$routes" "$ROOT/docs/STORY_ROUTES.md"
+rm -f "$routes"
+
 step "規則與介面測試"
 run_godot --headless --script res://tests/run_tests.gd
 must_fail "刻意失敗的測試" run_godot --headless --script res://tests/run_tests.gd -- --suite-dir=res://tests/fixtures/failing_suite

@@ -5,7 +5,7 @@ extends GameScreen
 
 func _setup() -> void:
 	var version: String = ProjectSettings.get_setting("application/config/version")
-	%VersionLabel.text = "版本 %s　P1.3D 開發版" % version
+	%VersionLabel.text = "版本 %s　P1.3E 開發版" % version
 	%StartButton.pressed.connect(_ask_to_start)
 	%LoadButton.pressed.connect(go_to.bind(Routes.SAVES, {"saving": false}))
 	%SettingsButton.pressed.connect(modal.show_settings)
@@ -78,5 +78,6 @@ func _autosave_warning() -> Array[String]:
 
 
 func _start() -> void:
+	context.history.clear()
 	context.service.start_new_game(int(Time.get_unix_time_from_system() * 1000.0))
 	restart_at(Routes.PROLOGUE)

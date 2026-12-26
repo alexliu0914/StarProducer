@@ -12,6 +12,8 @@ const REFUSED: int = 0
 const PROMISE: String = "promise"
 const BREACH: String = "breach"
 const REPAIR: String = "repair"
+## 暫時拒絕時重新拿出誠意，不是劇情選項可以指定的做法。
+const START_OVER: String = "start_over"
 const TAGS: Array[String] = [PROMISE, BREACH, REPAIR]
 ## 每位人物都要填寫的設定。
 const PROFILE_FIELDS: Array[String] = [
@@ -52,6 +54,10 @@ var repeat_percent: Array[int] = []
 var taper_room: int
 ## 修復最多補回失去的百分之幾。
 var repair_percent: int
+## 一次讓信任下降這麼多，才算讓對方失望。小小的失言不必道歉，也不能靠道歉補回。
+var setback_trust: int
+## 對方暫時拒絕時，每天一次的誠意帶來的變化。
+var start_over: Dictionary[String, int] = {}
 ## 依 score 由高到低。
 var bands: Array[Band] = []
 ## 做法 ID 對應給開發者看的名稱。
@@ -67,6 +73,8 @@ static func from_data(data: Dictionary) -> People:
 	people.repeat_percent.assign((data["repeat_percent"] as Array).map(func(value: float) -> int: return int(value)))
 	people.taper_room = data["taper_room"]
 	people.repair_percent = data["repair_percent"]
+	people.setback_trust = data["setback_trust"]
+	people.start_over = _numbers(data["start_over"])
 	for record: Dictionary in data["share_bands"]:
 		var band: Band = Band.new()
 		band.score = record["score"]

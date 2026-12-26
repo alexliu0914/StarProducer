@@ -6,6 +6,8 @@ enum Phase { SCOUTING, PLANNING, REPORT, FINISHED }
 
 var phase: Phase = Phase.SCOUTING
 var week: int = 1
+## 開業準備期的第幾天。簽約後停在簽約那天。
+var prep_day: int = 1
 var cash: int
 ## 連續以負現金結束的週數。
 var debt_weeks: int = 0
@@ -25,6 +27,7 @@ func copy() -> GameState:
 	var other: GameState = GameState.new()
 	other.phase = phase
 	other.week = week
+	other.prep_day = prep_day
 	other.cash = cash
 	other.debt_weeks = debt_weeks
 	other.artist = artist.copy() if artist else null

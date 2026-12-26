@@ -51,7 +51,7 @@ func show_slot(library: ArtLibrary, catalog: Catalog, slot_name: String, result:
 		%TimeLabel.text = ""
 	else:
 		_portrait.setup(library, state.artist.id if state.artist else "")
-		%HeadlineLabel.text = "第 %d 週 %s" % [state.week, catalog.artists[state.artist.id].name if state.artist else "尚未簽約"]
+		%HeadlineLabel.text = "%s %s" % [TopBar.date_text(state), catalog.artists[state.artist.id].name if state.artist else "尚未簽約"]
 		%DetailLabel.text = "%s 元%s" % [UiTokens.money(state.cash), _met_note(state) if state.phase == GameState.Phase.SCOUTING else PHASE_NOTES[state.phase]]
 		%TimeLabel.text = _local_time(result.saved_at)
 	%SourceLabel.visible = result.status == LoadResult.Status.RECOVERED
@@ -63,7 +63,7 @@ func show_slot(library: ArtLibrary, catalog: Catalog, slot_name: String, result:
 	queue_redraw()
 
 
-## 簽約前的進度看不出週次差別，改以見過幾位新人表示。
+## 簽約前沒有藝人可顯示，改以見過幾位新人表示。
 static func _met_note(state: GameState) -> String:
 	var met: int = 0
 	for candidate: CandidateState in state.candidates.values():

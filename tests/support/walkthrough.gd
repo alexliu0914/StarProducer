@@ -1,0 +1,125 @@
+class_name Walkthrough
+extends Node
+## 以真實點擊走過主要畫面，供錄影與量測轉場使用。
+##
+## 路線：標題、開場、工作室、地圖、河岸廣場、對話、人物資料、返回地圖、小劇場、結束今天。
+## 兩位新人先以規則見過面，才會看到「抵達地點」與「進入對話」兩種轉場。
+
+const SAVES: String = "user://walkthrough_saves"
+const SETTINGS: String = "user://walkthrough_settings.json"
+const READ_LOG: String = "user://walkthrough_read_log.json"
+
+## 每次換頁前發出，內容為接下來的步驟名稱。
+signal stepped(label: String)
+
+var shell: AppShell
+## 每一步開始的間隔秒數。
+var pace: float = 1.3
+## 錄影時顯示點擊位置，遊戲本身沒有這個圓圈。
+var show_taps: bool = false
+
+var _tap: Panel
+
+
+func start(soft: bool) -> void:
+	for slot: SaveStore.Slot in SaveStore.Slot.values():
+		SaveStore.new(SAVES).delete(slot)
+	shell = (load("res://scenes/app.tscn") as PackedScene).instantiate()
+	shell.context = UiContext.new(SaveStore.new(SAVES), SettingsStore.new(SETTINGS), ArtLibrary.new(), ReadLog.new(READ_LOG))
+	# 舊版沒有這項設定，用 set 才能以同一支工具比較前後。
+	shell.context.settings.set("soft_transitions", soft)
+	add_child(shell)
+	var layer: CanvasLayer = CanvasLayer.new()
+	layer.layer = 10
+	add_child(layer)
+	_tap = Panel.new()
+	var ring: StyleBoxFlat = StyleBoxFlat.new()
+	ring.bg_color = Color(1, 1, 1, 0.35)
+	ring.set_corner_radius_all(30)
+	ring.set_border_width_all(3)
+	ring.border_color = Color.WHITE
+	_tap.add_theme_stylebox_override("panel", ring)
+	_tap.size = Vector2(60, 60)
+	_tap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tap.modulate.a = 0.0
+	layer.add_child(_tap)
+
+
+func run() -> void:
+	await _wait(pace)
+	await tap("開始遊戲", "StartButton")
+	if shell.screen.modal.is_open():
+		await tap("確認開始", "NoticeConfirmButton")
+	for page: int in shell.context.world.prologue_pages.size():
+		await tap("標題進入遊戲" if page == shell.context.world.prologue_pages.size() - 1 else "開場下一頁", "AdvanceButton")
+	for id: String in ["mu", "yuan"]:
+		Scout.play(shell.context.content.story, shell.context.service.session, id, Story.MEET)
+	# 換到隔天，才有新的一段可以聊。
+	shell.context.service.session.end_day()
+	await loop()
+
+
+## 由工作室出發，結束今天後回到工作室，可以重複執行。
+func loop() -> void:
+	await tap("工作室到地圖", "ExploreButton")
+	await tap("選擇地點", "Pins/Pin_riverside")
+	await tap("地圖到河岸廣場", "TravelButton")
+	await tap("河岸廣場到對話", "TalkButton")
+	await _talk()
+	await tap("人物資料", "ProfileButton")
+	await tap("返回河岸廣場", "TopBar/BackButton")
+	await tap("返回地圖", "TopBar/BackButton")
+	await tap("選擇地點", "Pins/Pin_theatre")
+	await tap("地圖到小劇場", "TravelButton")
+	await tap("返回地圖", "TopBar/BackButton")
+	await tap("詢問結束今天", "EndDayButton")
+	await tap("結束今天", "NoticeConfirmButton")
+
+
+## 讀到第一個選擇，回答之後再聽兩句，然後按返回鍵離開。
+func _talk() -> void:
+	var choices: Node = shell.screen.get_node_or_null("%Choices")
+	for line: int in 30:
+		if shell.current_route() != Routes.DIALOGUE:
+			return
+		if choices.visible:
+			await tap("回答", "Choices/%s" % choices.get_child(0).name)
+			break
+		await tap("對話下一句", "AdvanceButton")
+	for line: int in 2:
+		if shell.current_route() == Routes.DIALOGUE and not choices.visible:
+			await tap("對話下一句", "AdvanceButton")
+	if shell.current_route() == Routes.DIALOGUE:
+		stepped.emit("返回鍵離開對話")
+		shell.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+		await _wait(pace)
+
+
+func tap(label: String, button_name: String) -> void:
+	var button: Control = shell.screen.get_node("%" + button_name)
+	var at: Vector2 = button.get_global_rect().get_center()
+	stepped.emit(label)
+	if show_taps:
+		_tap.position = at - _tap.size * 0.5
+		_tap.modulate.a = 1.0
+		create_tween().tween_property(_tap, "modulate:a", 0.0, 0.45)
+	for pressed: bool in [true, false]:
+		var event: InputEventMouseButton = InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.position = at
+		event.global_position = at
+		event.pressed = pressed
+		get_viewport().push_input(event, true)
+	await _wait(pace)
+
+
+func _wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds).timeout
+
+
+func finish() -> void:
+	for slot: SaveStore.Slot in SaveStore.Slot.values():
+		SaveStore.new(SAVES).delete(slot)
+	for path: String in [SAVES, SETTINGS, READ_LOG]:
+		if FileAccess.file_exists(path) or DirAccess.dir_exists_absolute(path):
+			DirAccess.remove_absolute(path)

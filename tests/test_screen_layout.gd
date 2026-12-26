@@ -60,7 +60,7 @@ func test_large_text_with_cutouts_on_both_sides() -> void:
 	await _check_all_screens(UiTokens.LARGE_TEXT_SCALE, Vector4(56, 0, 56, 0))
 
 
-## 每一句台詞在最擠的情況下都要放得下，包含選項與能力揭露。
+## 每一句台詞在最擠的情況下都要放得下：所有選項、快轉、能力揭露與最長的日期用語同時出現。
 func test_every_story_line_fits_with_large_text_and_cutouts() -> void:
 	var insets: Vector4 = Vector4(56, 0, 56, 0)
 	SafeFrame.simulated_insets = insets
@@ -68,67 +68,39 @@ func test_every_story_line_fits_with_large_text_and_cutouts() -> void:
 	_viewport.size = _canvas(BASE, UiTokens.LARGE_TEXT_SCALE)
 	tree.root.add_child(_viewport)
 	_gallery = ScreenGallery.create(_viewport)
-	var lines: int = 0
-	for id: String in ["mu", "yuan"]:
-		for pick: int in 2:
-			_gallery.shell.context.service.start_new_game(42)
-			var session: GameSession = _gallery.shell.context.service.session
-			_gallery.shell.open(Routes.OFFICE, {}, true)
-			for action: String in [Story.MEET, Story.OBSERVE, Story.OBSERVE, Story.TALK, Story.TALK, Story.AUDITION, Story.INVITE, Story.TALK, "sign", Story.SIGNED, Story.TALK, "rival"]:
-				if action == "sign":
-					_gallery.sign_quietly(id)
-					continue
-				var artist: String = session.other_artist(id) if action == "rival" else id
-				_gallery.shell.open(Routes.DIALOGUE, {"artist": artist, "action": Story.TALK if action == "rival" else action})
-				while _gallery.shell.current_route() == Routes.DIALOGUE and (_gallery.shell.screen as DialogueScreen)._player.step:
-					var screen: DialogueScreen = _gallery.shell.screen
-					if screen._typing.is_running():
-						screen.advance()
-					await tree.process_frame
-					_where = screen._player.step.id
-					_check_screen(_viewport.size, insets)
-					lines += 1
-					if screen._player.is_waiting_for_choice():
-						# 邀請簽約時選擇再考慮，才能繼續走完其他台詞。
-						screen._choose(screen._player.step.options[1 if action == Story.INVITE else pick].id)
-					else:
-						screen.advance()
-	check(lines > 150, "檢查了 %d 句" % lines)
-
-
-## 新版相遇劇情有四個選項與玩家的台詞，在最擠的情況下也要放得下。
-func test_four_choices_fit_with_large_text_and_cutouts() -> void:
-	var insets: Vector4 = Vector4(56, 0, 56, 0)
-	SafeFrame.simulated_insets = insets
-	_viewport = SubViewport.new()
-	_viewport.size = _canvas(BASE, UiTokens.LARGE_TEXT_SCALE)
-	tree.root.add_child(_viewport)
-	_gallery = ScreenGallery.create(_viewport)
 	var context: UiContext = _gallery.shell.context
-	var errors: PackedStringArray = []
-	context.content.story = StoryWalker.load_draft("res://docs/drafts/p1-3e-meetings.json", context.service.catalog, errors)
-	var checked: Dictionary[String, bool] = {}
-	for id: String in ["mu", "yuan"]:
-		for route: StoryWalker.Route in StoryWalker.routes(context.content.story, func() -> GameSession: return GameSession.new_game(context.service.catalog, 1), id, Story.MEET):
-			context.service.start_new_game(42)
-			_gallery.shell.open(Routes.DIALOGUE, {"artist": id, "action": Story.MEET}, true)
-			var screen: DialogueScreen = _gallery.shell.screen
-			var picks: Array[String] = route.picks.duplicate()
-			while screen._player.step:
-				if screen._typing.is_running():
-					screen.advance()
-				var speaker: String = screen._player.step.speaker
-				check_eq(screen.get_node("%NameLabel").text == "你", speaker == Story.PLAYER, "%s 的名牌" % screen._player.step.id)
-				if not checked.has(screen._player.step.id):
-					checked[screen._player.step.id] = true
-					await tree.process_frame
-					_where = screen._player.step.id
-					_check_screen(_viewport.size, insets)
-				if screen._player.is_waiting_for_choice():
-					screen._choose(picks.pop_front())
-				else:
-					screen.advance()
-	check(checked.size() > 80, "檢查了 %d 句" % checked.size())
+	context.settings.text_speed = SettingsStore.TEXT_SPEEDS.size() - 1
+	var scenes: Dictionary[String, Story.Scene] = context.content.story.scenes
+	context.service.start_new_game(42)
+	var state: GameState = context.service.session.state
+	state.prep_day = 5
+	for scene: Story.Scene in scenes.values():
+		for step: Story.Step in scene.steps:
+			state.story.read[step.id] = 1
+			for option: Story.Option in step.options:
+				option.when.clear()
+	var lines: int = 0
+	for artist_id: String in ["mu", "yuan"]:
+		_gallery.shell.open(Routes.DIALOGUE, {"artist": artist_id, "action": Story.MEET}, true)
+		var screen: DialogueScreen = _gallery.shell.screen
+		for scene: Story.Scene in scenes.values().filter(func(each: Story.Scene) -> bool: return each.artist == artist_id):
+			screen._player.scene = scene
+			for step: Story.Step in scene.steps:
+				screen._player.step = step
+				screen._was_read = true
+				screen._present_step()
+				await tree.process_frame
+				_where = step.id
+				_check_screen(_viewport.size, insets)
+				check_eq(screen.get_node("%Choices").visible, not step.options.is_empty(), "%s 的選項" % step.id)
+				check_eq(screen.get_node("%NameLabel").text, {Story.NARRATOR: "", Story.PLAYER: "你", Story.GUEST: step.guest_name}.get(step.speaker, _artist_name(context, artist_id)), "%s 的名牌" % step.id)
+				check(not screen.get_node("%LineLabel").text.contains("{"), "%s 的代換文字" % step.id)
+				lines += 1
+	check_eq(lines, scenes.values().reduce(func(total: int, scene: Story.Scene) -> int: return total + scene.steps.size(), 0), "每一句都檢查過")
+
+
+func _artist_name(context: UiContext, artist_id: String) -> String:
+	return context.service.catalog.artists[artist_id].name
 
 
 func test_extreme_values_still_fit() -> void:
@@ -157,12 +129,16 @@ func _check_screen(canvas: Vector2, insets: Vector4) -> void:
 	var labels: Array[Control] = []
 	_collect(root, buttons, labels)
 	check(not buttons.is_empty(), "%s：沒有可操作的按鈕" % _where)
+	if screen.modal.is_open():
+		for panel: Node in screen.modal.find_children("*", "PanelContainer", true, false):
+			if (panel as Control).is_visible_in_tree():
+				check(bounds.encloses((panel as Control).get_global_rect()), "%s：視窗超出安全區 %s" % [_where, (panel as Control).get_global_rect()])
 	for button: Control in buttons:
 		var rect: Rect2 = button.get_global_rect()
 		check(bounds.encloses(rect), "%s：%s 超出安全區 %s" % [_where, button.name, rect])
 		check(rect.size.x >= UiTokens.TOUCH and rect.size.y >= UiTokens.TOUCH, "%s：%s 觸控範圍太小 %s" % [_where, button.name, rect.size])
 	for label: Control in labels:
-		check(bounds.encloses(label.get_global_rect()), "%s：文字「%s」超出安全區 %s" % [_where, (label as Label).text.left(12), label.get_global_rect()])
+		check(bounds.encloses(_shown_rect(label)), "%s：文字「%s」超出安全區 %s" % [_where, (label as Label).text.left(12), _shown_rect(label)])
 		_check_text(label)
 	_check_overlaps(buttons, buttons)
 	_check_overlaps(buttons, labels)
@@ -213,10 +189,22 @@ func _check_text(label: Label) -> void:
 	check(label.size.x + TOLERANCE >= label.get_minimum_size().x, "%s：文字「%s」太寬" % [_where, label.text.left(12)])
 
 
+## 可捲動區域內的元件，只有捲動範圍內的部分看得到。
+func _shown_rect(control: Control) -> Rect2:
+	var rect: Rect2 = control.get_global_rect()
+	var parent: Node = control.get_parent()
+	while parent is Control:
+		if parent is ScrollContainer:
+			var shown: Rect2 = rect.intersection((parent as Control).get_global_rect())
+			return shown if shown.has_area() else Rect2((parent as Control).get_global_rect().get_center(), Vector2.ZERO)
+		parent = parent.get_parent()
+	return rect
+
+
 func _check_overlaps(first: Array[Control], second: Array[Control]) -> void:
 	for index: int in first.size():
 		for other: Control in second.slice(index + 1) if first == second else second:
-			var shared: Rect2 = first[index].get_global_rect().intersection(other.get_global_rect())
+			var shared: Rect2 = _shown_rect(first[index]).intersection(_shown_rect(other))
 			check(shared.size.x <= TOLERANCE or shared.size.y <= TOLERANCE,
 				"%s：%s 與 %s 重疊 %s" % [_where, first[index].name, other.name, shared])
 
@@ -229,7 +217,7 @@ func _check_faces(screen: GameScreen, controls: Array[Control]) -> void:
 		var face: Rect2 = character.get_global_transform() * character.face_rect()
 		check(Rect2(Vector2.ZERO, character.size).encloses(face), "%s：臉部超出畫面 %s" % [_where, face])
 		for control: Control in controls:
-			check(not face.intersects(control.get_global_rect()), "%s：%s 遮住臉部" % [_where, control.name])
+			check(not face.intersects(_shown_rect(control)), "%s：%s 遮住臉部" % [_where, control.name])
 
 
 ## 全身立繪的頭頂不可碰到資源列，雙腳也必須在畫面內。

@@ -17,6 +17,8 @@ enum Outcome {
 	EVENT_ONLY,
 	WEEKLY_LIMIT,
 	NOT_AUDITIONED,
+	## 對方暫時不願意簽約。
+	REFUSED,
 }
 
 ## 還沒揭露的能力。
@@ -49,6 +51,8 @@ func sign_artist(artist_id: String) -> Outcome:
 		return Outcome.UNKNOWN_ARTIST
 	if not knows(artist_id, CandidateState.Mark.AUDITIONED):
 		return Outcome.NOT_AUDITIONED
+	if is_refused(artist_id):
+		return Outcome.REFUSED
 	state.artist = ArtistState.from_catalog(catalog.artists[artist_id])
 	state.rival_id = other_artist(artist_id)
 	state.phase = GameState.Phase.PLANNING
@@ -66,6 +70,21 @@ func other_artist(artist_id: String) -> String:
 
 func can_sign(artist_id: String) -> bool:
 	return state.phase == GameState.Phase.SCOUTING and knows(artist_id, CandidateState.Mark.AUDITIONED)
+
+
+## 評價太低，看完合約也不會答應。這是規則，不論由哪個畫面簽約都一樣。
+func is_refused(artist_id: String) -> bool:
+	return share_ceiling(artist_id) == People.REFUSED
+
+
+## 暫時拒絕，而且今天還沒重新拿出誠意。
+func can_start_over(artist_id: String) -> bool:
+	return state.phase == GameState.Phase.SCOUTING and is_refused(artist_id) \
+		and not state.candidates[artist_id].relationship.has_event(_start_over_source())
+
+
+func _start_over_source() -> String:
+	return "start_over@%d" % state.prep_day
 
 
 func is_signed(artist_id: String) -> bool:
@@ -89,10 +108,30 @@ func known_ability(artist_id: String, ability: String) -> int:
 	return UNKNOWN
 
 
-## 由地圖前往新人所在的地點。認識之後才算再次拜訪，只在探索期間計數，次數本身不會增加任何好感。
+## 由地圖前往新人所在的地點。只記錄日期，同一天來回多少次都一樣，也不會增加任何好感。
 func visit(artist_id: String) -> void:
-	if state.phase == GameState.Phase.SCOUTING and knows(artist_id, CandidateState.Mark.MET):
-		state.candidates[artist_id].revisits += 1
+	if state.phase == GameState.Phase.SCOUTING and state.candidates.has(artist_id) and not state.prep_day in state.candidates[artist_id].visits:
+		state.candidates[artist_id].visits.append(state.prep_day)
+
+
+## 結束今日探索，進入準備期的下一天。不花錢、不過週，也不改變任何關係。
+func end_day() -> Outcome:
+	if state.phase != GameState.Phase.SCOUTING:
+		return Outcome.WRONG_PHASE
+	state.prep_day += 1
+	explored.emit()
+	return Outcome.OK
+
+
+## 讀到這個節點是幾天前。沒讀過時為 -1。
+func days_since_read(node: String) -> int:
+	return state.prep_day - state.story.read[node] if state.story.read.has(node) else -1
+
+
+## 今天之前，最近一次拜訪是幾天前。沒有時為 -1。
+func days_since_visit(artist_id: String) -> int:
+	var earlier: Array = state.candidates[artist_id].visits.filter(func(day: int) -> bool: return day < state.prep_day)
+	return -1 if earlier.is_empty() else state.prep_day - earlier[-1]
 
 
 ## 合約評價，0 到 100。不可顯示給玩家。
@@ -115,7 +154,7 @@ func meets(conditions: Array[Story.Condition]) -> bool:
 func read_step(step: Story.Step) -> bool:
 	if state.story.read.has(step.id):
 		return false
-	state.story.read[step.id] = true
+	state.story.read[step.id] = state.prep_day
 	_apply(step.effects, step.id)
 	return not step.effects.is_empty()
 
@@ -171,8 +210,18 @@ func _holds(condition: Story.Condition) -> bool:
 			return _relationship(condition).value(condition.axis) >= condition.at_least
 		Story.ConditionType.FACT:
 			return state.candidates[condition.target].facts.has(condition.fact)
-		Story.ConditionType.REVISITS:
-			return state.candidates[condition.target].revisits >= condition.at_least
+		Story.ConditionType.VISITS:
+			return state.candidates[condition.target].visits.size() >= condition.at_least
+		Story.ConditionType.PASSED:
+			return days_since_read(condition.target) >= condition.at_least
+		Story.ConditionType.HURT_BY:
+			return state.candidates[condition.target].relationship.last_setback() == condition.approach
+		Story.ConditionType.REFUSED:
+			return is_refused(condition.target)
+		Story.ConditionType.START_OVER:
+			return can_start_over(condition.target)
+		Story.ConditionType.AWAY:
+			return days_since_visit(condition.target) >= condition.at_least
 	return false
 
 
@@ -192,6 +241,9 @@ func _apply(effects: Array[Story.Effect], source: String) -> void:
 				RelationshipRules.act(catalog.people, effect.artist, state.candidates[effect.artist].relationship, effect.approach, source)
 			Story.EffectType.LEARN:
 				state.candidates[effect.artist].facts[effect.fact] = true
+			Story.EffectType.START_OVER:
+				if can_start_over(effect.artist):
+					RelationshipRules.start_over(catalog.people, state.candidates[effect.artist].relationship, _start_over_source())
 
 
 ## 填入目前這週的排程。填入休息等同清空該格。

@@ -43,8 +43,13 @@ func show_place(library: ArtLibrary, text: String, icon_id: String, accent: Colo
 func show_state(state: GameState) -> void:
 	_resources.visible = state != null
 	if state:
-		week_label.text = "第 %d 週　" % state.week
+		week_label.text = "%s　" % date_text(state)
 		cash_label.text = "%s 元" % UiTokens.money(state.cash)
+
+
+## 簽約前為準備期的日期，之後為養成的週次。
+static func date_text(state: GameState) -> String:
+	return "準備期 第 %d 天" % state.prep_day if state.phase == GameState.Phase.SCOUTING else "第 %d 週" % state.week
 
 
 func _icon_button(library: ArtLibrary, node_name: String, icon_id: String, hint: String, target: Signal) -> Button:

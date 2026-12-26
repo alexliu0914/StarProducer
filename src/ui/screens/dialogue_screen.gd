@@ -4,27 +4,36 @@ extends GameScreen
 ##
 ## 參數 artist 與 action 指定場景。then 為相遇後要前往的地點。
 
-const CHARACTERS_PER_SECOND: float = 32.0
 ## 選項的間距。四個選項在大字模式下要收緊才放得下，觸控高度不變。
 const CHOICE_GAP: int = 10
 const TIGHT_CHOICE_GAP: int = 2
+## 快轉停下或選項剛出現後，忽略點擊的時間。
+const SETTLE_MSEC: int = 350
 
 var artist_id: String
 
 var _player: StoryPlayer
 var _typing: Tween
 var _values: Dictionary = {}
+## 快轉停下或選項剛出現時，在這個時刻之前的點擊視為連點，不推進也不選擇。
+var _settle_until: int = 0
+## 目前這一句在這次顯示之前就讀過，可以快轉。
+var _was_read: bool = false
 
 
 func _setup() -> void:
 	artist_id = params["artist"]
 	var session: GameSession = context.service.session
 	var story: Story = context.content.story
-	var in_studio: bool = session.is_signed(artist_id)
-	(%Background as ArtView).asset_id = context.world.prologue_background if in_studio else context.world.location_of(artist_id).background
 	%AdvanceButton.pressed.connect(advance)
 	%SkipButton.pressed.connect(_skip)
+	%HistoryButton.pressed.connect(func() -> void: modal.show_history(context.history))
 	%AdvanceButton.grab_focus(true)
+	# 一般台詞時，按上可以到「紀錄」，再按左到「快轉」。
+	%AdvanceButton.focus_neighbor_top = %AdvanceButton.get_path_to(%HistoryButton)
+	%HistoryButton.focus_neighbor_left = %HistoryButton.get_path_to(%SkipButton)
+	%SkipButton.focus_neighbor_right = %SkipButton.get_path_to(%HistoryButton)
+	modal.closed.connect(_focus_choices)
 	_values = {
 		"age": session.catalog.artists[artist_id].age,
 		"rival": context.world.rival,
@@ -37,38 +46,103 @@ func _setup() -> void:
 
 
 func advance() -> void:
+	if Time.get_ticks_msec() < _settle_until:
+		return
 	if _typing and _typing.is_running():
-		_typing.kill()
-		%LineLabel.visible_ratio = 1.0
+		_finish_typing()
 	elif not _player.is_waiting_for_choice():
 		_player.advance()
 		_show_step()
 
 
-## 快轉到下一個選項或結尾。途中的狀態照常記錄。
+## 快轉讀過的台詞，停在第一句沒讀過的，或需要選擇的地方。
 func _skip() -> void:
-	_player.skip()
-	_show_step()
-	if _player.step and _typing:
+	while _player.step and _was_read and not _player.is_waiting_for_choice():
+		_player.advance()
+		_note_step()
+	_settle_until = Time.get_ticks_msec() + SETTLE_MSEC
+	_present_step()
+
+
+func _finish_typing() -> void:
+	if _typing:
 		_typing.kill()
-		%LineLabel.visible_ratio = 1.0
+	%LineLabel.visible_ratio = 1.0
+	_open_choices()
+
+
+## 換場、切到背景或關閉時，把已讀紀錄寫入。
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_EXIT_TREE, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST] and context:
+		context.read_log.save()
 
 
 func _show_step() -> void:
+	_note_step()
+	_present_step()
+
+
+## 記下這一句已顯示過。快轉經過的每一句也會記錄。
+func _note_step() -> void:
+	var step: Story.Step = _player.step
+	if step:
+		_was_read = context.read_log.has(step)
+		context.read_log.add(step)
+		context.history.add(_speaker_name(step), _text_of(step))
+
+
+func _speaker_name(step: Story.Step) -> String:
+	match step.speaker:
+		Story.NARRATOR:
+			return ""
+		Story.PLAYER:
+			return "你"
+		Story.GUEST:
+			return step.guest_name
+	return context.service.session.catalog.artists[artist_id].name
+
+
+func _present_step() -> void:
 	var step: Story.Step = _player.step
 	if step == null:
 		_leave()
 		return
 	var session: GameSession = context.service.session
 	(%Character as CharacterView).show_character(artist_id, step.expression)
+	%Character.visible = not step.is_offstage
 	%NameTag.modulate.a = 0.0 if step.speaker == Story.NARRATOR else 1.0
-	%NameLabel.text = "你" if step.speaker == Story.PLAYER else session.catalog.artists[artist_id].name
+	%NameLabel.text = _speaker_name(step)
+	_show_place(_background_of(_player.scene))
+	_show_reveal(step)
+	_offer()
+	_say(_text_of(step))
+
+
+## 開場時直接顯示，之後換到另一個地點才淡化。同一地點的下一句沒有任何轉場。
+func _show_place(background: String) -> void:
+	var view: ArtView = %Background
+	if view.asset_id:
+		view.crossfade_to(background, context.motion.seconds(Motion.Kind.PLACE))
+	else:
+		view.asset_id = background
+
+
+## 場景指定的地點，沒有指定時為新人平常所在的地方。簽約後在工作室。
+func _background_of(scene: Story.Scene) -> String:
+	if scene.place and scene.place != Story.STUDIO:
+		return context.world.locations[scene.place].background
+	if scene.place == Story.STUDIO or context.service.session.is_signed(artist_id):
+		return context.world.prologue_background
+	return context.world.location_of(artist_id).background
+
+
+## 代換台詞中的數值與日期。
+func _text_of(step: Story.Step) -> String:
+	var session: GameSession = context.service.session
 	for ability: String in Catalog.ABILITIES:
 		var value: int = session.known_ability(artist_id, ability)
 		_values[ability] = StatMeter.HIDDEN_TEXT if value == GameSession.UNKNOWN else str(value)
-	_say(step.text.format(_values))
-	_show_reveal(step)
-	_offer(step)
+	return DayWords.fill(step.text, session).format(_values)
 
 
 func _say(text: String) -> void:
@@ -76,8 +150,13 @@ func _say(text: String) -> void:
 	label.text = text
 	if _typing:
 		_typing.kill()
+	var speed: float = SettingsStore.TEXT_SPEEDS[context.settings.text_speed][1]
+	if speed == 0.0:
+		_finish_typing()
+		return
 	_typing = create_tween()
-	_typing.tween_property(label, "visible_ratio", 1.0, text.length() / CHARACTERS_PER_SECOND).from(0.0)
+	_typing.tween_property(label, "visible_ratio", 1.0, text.length() / speed).from(0.0)
+	_typing.finished.connect(_open_choices)
 
 
 ## 揭露能力的節點，把數值以音量表顯示在畫面左側。
@@ -94,33 +173,60 @@ func _show_reveal(step: Story.Step) -> void:
 	%Reveal.visible = %Reveal.get_child_count() > 0
 
 
-func _offer(step: Story.Step) -> void:
+## 準備選項。整句顯示完才開放，避免想看完整句時誤選。
+func _offer() -> void:
 	for child: Node in %Choices.get_children():
 		%Choices.remove_child(child)
 		child.queue_free()
-	# 重看已決定的選擇時不再詢問，整個選項區會隱藏。
-	var choosing: bool = _player.is_waiting_for_choice()
-	for option: Story.Option in step.options:
+	var options: Array[Story.Option] = _player.options()
+	for option: Story.Option in options:
 		var button: Button = Button.new()
 		button.name = "Choice_%s" % option.id
 		button.theme_type_variation = "ChoiceButton"
 		button.custom_minimum_size = Vector2(0, UiTokens.TOUCH)
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.text = option.label
-		button.pressed.connect(_choose.bind(option.id))
+		button.pressed.connect(_pick.bind(option.id))
 		%Choices.add_child(button)
-	%Choices.add_theme_constant_override("separation", CHOICE_GAP if step.options.size() < 4 else TIGHT_CHOICE_GAP)
-	%Choices.visible = choosing
-	%SkipButton.visible = not choosing
+	%Choices.add_theme_constant_override("separation", CHOICE_GAP if options.size() < 4 else TIGHT_CHOICE_GAP)
+	%Choices.hide()
+	%AdvanceButton.focus_mode = Control.FOCUS_ALL
+	# 沒讀過的台詞不能快轉，因此直接不顯示。
+	%SkipButton.visible = _was_read and not _player.is_waiting_for_choice()
 	# 只改透明度，保留位置，台詞才不會跟著跳動。
-	%ContinueLabel.modulate.a = 0.0 if choosing else 1.0
-	if choosing:
-		(%Choices.get_child(0) as Button).grab_focus(true)
-	elif not %SkipButton.has_focus():
+	%ContinueLabel.modulate.a = 1.0
+	if not %SkipButton.has_focus():
 		%AdvanceButton.grab_focus(true)
 
 
+## 重看已決定的選擇時不再詢問，選項區保持隱藏。
+func _open_choices() -> void:
+	if not _player.is_waiting_for_choice():
+		return
+	_settle_until = Time.get_ticks_msec() + SETTLE_MSEC
+	%Choices.show()
+	# 全螢幕的按鈕會被當成每個方向最近的鄰居，方向鍵就到不了其他選項。
+	%AdvanceButton.focus_mode = Control.FOCUS_NONE
+	%ContinueLabel.modulate.a = 0.0
+	_focus_choices()
+
+
+## 視窗開啟時不搶焦點，關閉後再取得。
+func _focus_choices() -> void:
+	if %Choices.visible and not modal.is_open():
+		(%Choices.get_child(0) as Button).grab_focus(true)
+
+
+func _pick(option_id: String) -> void:
+	if Time.get_ticks_msec() >= _settle_until:
+		_choose(option_id)
+
+
 func _choose(option_id: String) -> void:
+	for option: Story.Option in _player.options():
+		if option.id == option_id:
+			context.history.add("你選擇", option.label)
+	_settle_until = 0
 	_player.choose(option_id)
 	_show_step()
 

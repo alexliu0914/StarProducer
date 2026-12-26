@@ -15,6 +15,8 @@ var params: Dictionary = {}
 var modal: ModalHost = ModalHost.new()
 ## 換場途中由外殼關閉，避免同一次返回鍵被處理兩次。
 var accepts_back: bool = true
+## 這次離開是因為結束今天，外殼會改用淡暗再亮起的轉場。
+var is_ending_day: bool = false
 
 var _return_focus: Control = null
 
@@ -26,6 +28,7 @@ func _ready() -> void:
 		context = UiContext.new()
 	_share_art(self)
 	modal.settings = context.settings
+	modal.motion = context.motion
 	add_child(modal)
 	modal.expose_names(self)
 	modal.opened.connect(_on_modal_opened)
@@ -60,7 +63,7 @@ func _on_back() -> void:
 
 ## 返回鍵先關閉彈出視窗。
 func go_back() -> void:
-	if not accepts_back:
+	if not accepts_back or modal.is_settling():
 		return
 	if modal.is_open():
 		modal.close()
@@ -88,6 +91,22 @@ func visit(location: World.Location) -> void:
 		go_to(Routes.LOCATION, there)
 
 
+## 先說明再換日，由玩家決定。換日後回到工作室。
+func ask_to_end_day() -> void:
+	modal.confirm("結束今日探索？", "明天是準備期第 %d 天。\n不會花錢，也不算正式的養成週數。" % (context.state().prep_day + 1), "結束今天", _end_day, "再待一會")
+
+
+## 今天的進度存不進去時先停下來，由玩家決定。
+func _end_day(even_if_unsaved: bool = false) -> void:
+	context.service.flush_exploration()
+	if context.service.has_unsaved_exploration() and not even_if_unsaved:
+		modal.confirm("今天的進度沒有自動存好", "還沒手動存檔的話，關閉遊戲後就會遺失。\n可以先留下來，到工作室手動存檔。", "仍要結束", _end_day.bind(true), "先留下來")
+		return
+	context.service.end_day()
+	is_ending_day = true
+	restart_at(Routes.OFFICE)
+
+
 ## 換到新畫面並清空返回紀錄。
 func restart_at(route: StringName, next_params: Dictionary = {}) -> void:
 	navigate.emit(route, next_params, true)
@@ -111,11 +130,11 @@ func _share_art(node: Node) -> void:
 
 func _on_modal_opened() -> void:
 	_return_focus = get_viewport().gui_get_focus_owner()
-	# 避免鍵盤或手把把焦點移到視窗後方。
-	safe_area.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
+	# 避免鍵盤或手把把焦點移到視窗後方，包含安全區以外的按鈕。
+	focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
 
 
 func _on_modal_closed() -> void:
-	safe_area.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
+	focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
 	if is_instance_valid(_return_focus):
 		_return_focus.grab_focus(true)

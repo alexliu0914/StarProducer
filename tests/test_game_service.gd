@@ -143,7 +143,7 @@ func _restart(slot: SaveStore.Slot) -> GameService:
 
 
 func _play(service: GameService, artist_id: String, action: String, picks: Array = []) -> void:
-	Scout.play(ContentLoader.load_all().story, service.session, artist_id, action, picks)
+	Scout.play(Stories.classic(), service.session, artist_id, action, picks)
 
 
 ## 探索的每個進展都寫入探索槽，正式自動存檔完全不受影響。
@@ -167,7 +167,7 @@ func test_a_choice_is_saved_immediately() -> void:
 	var service: GameService = _service()
 	service.start_new_game(42)
 	_play(service, "mu", Story.MEET)
-	var story: Story = ContentLoader.load_all().story
+	var story: Story = Stories.classic()
 	var player: StoryPlayer = StoryPlayer.new(story, service.session, story.scene_for(service.session, "mu", Story.TALK))
 	player.skip()
 	player.choose("crowd")
@@ -178,10 +178,10 @@ func test_a_choice_is_saved_immediately() -> void:
 
 ## 自動存檔的當下就要包含整步的結果。程式在之後任何一刻被關閉，都不會只存到一半。
 func test_every_exploration_autosave_is_complete() -> void:
-	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://docs/drafts/p1-3e-meetings.json"))
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Stories.MEETINGS))
 	var nodes: Array = data["scenes"][0]["nodes"]
 	nodes[0]["effects"] = [{"type": "learn", "artist": "mu", "fact": "cafe_job"}]
-	nodes[1]["when"] = [{"type": "revisits", "artist": "mu", "at_least": 1}]
+	nodes[1]["when"] = [{"type": "visits", "artist": "mu", "at_least": 2}]
 	var service: GameService = _service()
 	service.start_new_game(42)
 	var player: StoryPlayer = StoryPlayer.new(null, service.session, Story.from_data(data).scenes["mu_first"])
@@ -192,10 +192,10 @@ func test_every_exploration_autosave_is_complete() -> void:
 
 ## 不論按繼續、選擇或略過，每次存檔都和當下的遊戲完全相同，包含選擇之後略過的節點。
 func test_autosaves_match_the_game_after_every_action() -> void:
-	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://docs/drafts/p1-3e-meetings.json"))
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Stories.MEETINGS))
 	for node: Dictionary in data["scenes"][0]["nodes"]:
 		if node["id"] in ["mu_first_song1", "mu_first_song2", "mu_first_part1"]:
-			node["when"] = [{"type": "revisits", "artist": "mu", "at_least": 1}]
+			node["when"] = [{"type": "visits", "artist": "mu", "at_least": 2}]
 	var scene: Story.Scene = Story.from_data(data).scenes["mu_first"]
 	var service: GameService = _service()
 	service.start_new_game(42)
@@ -312,7 +312,7 @@ func test_a_choice_that_failed_to_save_is_retried() -> void:
 	var service: GameService = _service()
 	service.start_new_game(42)
 	_play(service, "mu", Story.MEET)
-	var story: Story = ContentLoader.load_all().story
+	var story: Story = Stories.classic()
 	var player: StoryPlayer = StoryPlayer.new(story, service.session, story.scene_for(service.session, "mu", Story.TALK))
 	player.skip()
 	service.flush_exploration()
@@ -323,6 +323,52 @@ func test_a_choice_that_failed_to_save_is_retried() -> void:
 	service.flush_exploration()
 	check(service.is_exploration_saved(), "恢復後補存")
 	check_eq(store.load_slot(EXPLORE, catalog()).session.state.story.choices, service.session.state.story.choices, "選擇已寫入")
+
+
+## 換日前先存今天的進度，換日後再存一次。換日失敗沒存到時，之後會補存。
+func test_ending_a_day_saves_before_and_after() -> void:
+	var files: BrokenAutoFiles = BrokenAutoFiles.new()
+	files.target = "explore.json"
+	store = SaveStore.new(directory, files)
+	var service: GameService = _service()
+	service.start_new_game(42)
+	service.session.visit("mu")
+	var days: Array[int] = []
+	service.autosaved.connect(func(result: SaveResult) -> void:
+		if result.status == SaveResult.Status.SAVED:
+			days.append(store.load_slot(EXPLORE, catalog()).session.state.prep_day))
+	service.end_day()
+	check_eq(days, [1, 2] as Array[int], "換日前與換日後")
+	files.broken = true
+	service.end_day()
+	files.broken = false
+	check(service.has_unsaved_exploration(), "只有日期不同，也還沒寫入")
+	service.flush_exploration()
+	check_eq(store.load_slot(EXPLORE, catalog()).session.state.prep_day, 3, "補存")
+
+
+## 一般場景可以改選。兩條路線都讀過之後，改變的只有選擇，仍要補存。
+func test_changing_only_a_choice_is_still_unsaved() -> void:
+	var files: BrokenAutoFiles = BrokenAutoFiles.new()
+	files.target = "explore.json"
+	store = SaveStore.new(directory, files)
+	var service: GameService = _service()
+	service.start_new_game(42)
+	var story: Story = Stories.classic()
+	for action: String in [Story.MEET, Story.TALK, Story.AUDITION]:
+		_play(service, "mu", action)
+	for option: int in [0, 1, 0]:
+		files.broken = option == 0 and not service.session.state.story.choices.get("mu_audition_ask", "").is_empty() and service.is_exploration_saved()
+		var player: StoryPlayer = StoryPlayer.new(story, service.session, story.scene_for(service.session, "mu", Story.AUDITION))
+		player.skip()
+		player.choose(player.step.options[option].id)
+		player.skip()
+		files.broken = false
+		if option == 1:
+			service.flush_exploration()
+	check(service.has_unsaved_exploration(), "只有選擇不同，也還沒寫入")
+	service.flush_exploration()
+	check_eq(store.load_slot(EXPLORE, catalog()).session.state.story.choices, service.session.state.story.choices, "補存後選擇一致")
 
 
 ## 手動存檔後讀回同一局再簽約，探索槽裡同一局的舊進度也要清除。
@@ -356,23 +402,50 @@ func test_signing_keeps_an_exploration_that_went_further() -> void:
 func test_only_an_included_exploration_counts_as_the_same_progress() -> void:
 	var service: GameService = _service()
 	var others: Dictionary[String, GameSession] = {}
-	for label: String in ["相同", "別局", "選擇不同", "再訪較多"]:
+	for label: String in ["相同", "別局", "選擇不同", "再訪較多", "日期較晚"]:
 		others[label] = GameSession.new_game(catalog(), 7 if label == "別局" else 42)
-		Scout.play(ContentLoader.load_all().story, others[label], "mu", Story.MEET)
-		Scout.play(ContentLoader.load_all().story, others[label], "mu", Story.TALK, ["own_song", "keep"])
+		Scout.play(Stories.classic(), others[label], "mu", Story.MEET)
+		Scout.play(Stories.classic(), others[label], "mu", Story.TALK, ["own_song", "keep"])
 	others["選擇不同"].state.story.choices["mu_dream_ask"] = "practical"
 	others["再訪較多"].visit("mu")
+	others["日期較晚"].end_day()
 	service.start_new_game(42)
 	_play(service, "mu", Story.MEET)
 	_play(service, "mu", Story.TALK, ["own_song", "keep"])
 	check(not service.would_replace_exploration(others["相同"]), "相同進度")
 	check(service.would_replace_exploration(others["別局"]), "進度相同的另一局")
 	check(service.would_replace_exploration(others["選擇不同"]), "選擇不同")
-	check(not service.would_replace_exploration(others["再訪較多"]), "再訪次數較多的進度已包含目前的內容")
+	for label: String in ["再訪較多", "日期較晚"]:
+		check(not service.would_replace_exploration(others[label]), "%s的進度已包含目前的內容" % label)
 	service.session.visit("mu")
 	service.flush_exploration()
-	check(service.would_replace_exploration(others["相同"]), "探索槽多了一次再訪")
+	check(service.would_replace_exploration(others["相同"]), "探索槽多了一次拜訪")
+	service.session.end_day()
+	check(service.would_replace_exploration(others["再訪較多"]), "探索槽已經到下一天")
 	check(not service.would_replace_exploration(session_at(2)), "已簽約的進度不會寫入探索槽")
+
+
+## 「重新來過」可以重複，同一天只多了一件相處的事，讀過的台詞與選擇都不變。
+func test_starting_over_counts_as_progress() -> void:
+	var service: GameService = _service()
+	service.start_new_game(42)
+	for id: String in ["mu", "yuan"]:
+		Scout.qualify(service.session, id)
+	var start: Dictionary[String, int] = service.session.state.candidates["mu"].relationship.start
+	for axis: String in start:
+		start[axis] = 100 if axis == People.WARINESS else 0
+	service.save_game(ONE)
+	var effect: Story.Effect = Story.Effect.new()
+	effect.type = Story.EffectType.START_OVER
+	effect.artist = "mu"
+	service.session._apply([effect], "node")
+	check(service.has_unsaved_exploration(), "還沒寫入")
+	service.flush_exploration()
+	var earlier: GameSession = store.load_slot(ONE, catalog()).session
+	check(service.would_replace_exploration(earlier), "較早的手動存檔沒有這次進展，要先提醒")
+	service.load_game(ONE)
+	service.session.sign_artist("yuan")
+	check_eq(store.load_slot(EXPLORE, catalog()).status, LOADED, "簽下另一位時，不可清掉進展較多的探索")
 
 
 func test_a_failed_clean_up_is_retried_after_the_next_week() -> void:

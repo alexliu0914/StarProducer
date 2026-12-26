@@ -56,7 +56,7 @@ func test_saves_to_an_empty_slot() -> void:
 	var shell: AppShell = await _open("14-saves")
 	_ticket(shell, THREE).pressed.emit()
 	check_eq(shell.screen.get_node("%NoticeTitle").text, "存好了", "提示")
-	check(_text(shell, THREE).begins_with("第 1 週 尚未簽約"), "畫面更新")
+	check(_text(shell, THREE).begins_with("準備期 第 2 天 尚未簽約"), "畫面更新")
 	check_eq(_week(THREE), 1, "寫入檔案")
 
 
@@ -159,6 +159,21 @@ func test_interrupted_save_beats_a_damaged_main_file() -> void:
 	_press(shell, "LoadTab")
 	check_eq(_source(shell, THREE), "中斷存檔恢復", "來源")
 	check(_text(shell, THREE).begins_with("第 3 週"), "進度")
+
+
+func test_recovering_an_exploration_names_the_preparation_day() -> void:
+	var shell: AppShell = await _open("03-office")
+	var service: GameService = shell.context.service
+	for day: int in 4:
+		service.end_day()
+	service.save_game(THREE)
+	service.save_game(THREE)
+	var file: FileAccess = FileAccess.open(_gallery.store.path(THREE), FileAccess.WRITE)
+	file.store_string("damaged")
+	file.close()
+	shell.open(Routes.SAVES)
+	_ticket(shell, THREE).pressed.emit()
+	check(shell.screen.get_node("%NoticeBody").text.contains("找到準備期 第 5 天的有效備份"), shell.screen.get_node("%NoticeBody").text)
 
 
 ## 沒有進行中的遊戲時，同樣先說明來源，但不提未存檔的進度。

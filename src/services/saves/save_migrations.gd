@@ -17,6 +17,10 @@ const SCHEMA_2_START: Dictionary[String, Dictionary] = {
 }
 ## 第 2 版的每個探索標記換算成的熟悉度。
 const SCHEMA_2_FAMILIARITY: Dictionary[String, int] = {"met": 5, "observed": 5, "talked": 10, "auditioned": 10}
+## 第 2 版的標記代表已完成第 3 版的哪一段劇情，因此會從下一段接著進行。
+const SCHEMA_2_CHAPTERS: Dictionary[String, String] = {"met": "first_end", "talked": "again_close", "auditioned": "audition_end"}
+## 第 2 版交談時已經說過的事。
+const SCHEMA_2_FACTS: Dictionary[String, String] = {"mu": "had_offer", "yuan": "credit_wish"}
 
 var _steps: Dictionary[int, Callable]
 
@@ -64,20 +68,32 @@ static func _add_scouting(body: Dictionary) -> Dictionary:
 	return body
 
 
-## 第 2 版沒有關係數值。從起點開始，並依已完成的探索補上熟悉度，標記、揭露與劇情紀錄都不變。
+## 第 2 版沒有準備期日期、關係數值與情報。視為全部發生在第 1 天，從關係起點開始，
+## 並依已完成的探索補上熟悉度、對應的新章節與當時已說過的情報。標記、揭露與選擇都不變，不必重做。
 static func _add_relationships(body: Dictionary) -> Dictionary:
 	var scouting: Variant = body.get("scouting")
-	if not scouting is Dictionary or not body.get("story") is Dictionary:
+	var story: Variant = body.get("story")
+	if not scouting is Dictionary or not story is Dictionary or not (story as Dictionary).get("read") is Array:
 		return {}
-	body["story"]["skipped"] = []
+	var read: Dictionary = {}
+	for node: Variant in story["read"]:
+		read[str(node)] = 1
 	for id: String in SCHEMA_2_START:
 		var record: Variant = scouting.get(id)
 		if not record is Dictionary or not record.get("marks") is Array:
 			return {}
 		var start: Dictionary = SCHEMA_2_START[id].duplicate()
+		var facts: Array = []
 		for mark: Variant in record["marks"]:
 			start["familiarity"] += SCHEMA_2_FAMILIARITY.get(str(mark), 0)
-		record["revisits"] = 0
-		record["facts"] = []
+			if SCHEMA_2_CHAPTERS.has(str(mark)):
+				read["%s_%s" % [id, SCHEMA_2_CHAPTERS[str(mark)]]] = 1
+			if str(mark) == "talked":
+				facts.append(SCHEMA_2_FACTS[id])
+		record["visits"] = [1] if "met" in record["marks"] else []
+		record["facts"] = facts
 		record["relationship"] = {"start": start, "events": []}
+	story["read"] = read
+	story["skipped"] = []
+	body["prep_day"] = 1
 	return body

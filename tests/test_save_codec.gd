@@ -35,7 +35,8 @@ func test_samples_cover_every_phase_and_reason() -> void:
 func test_saved_layout_uses_stable_text_ids() -> void:
 	var session: GameSession = new_session()
 	var yuan: CandidateState = session.state.candidates["yuan"]
-	yuan.revisits = 2
+	session.state.prep_day = 4
+	yuan.visits = [1, 3]
 	yuan.facts["saved_show"] = true
 	RelationshipRules.act(session.catalog.people, "yuan", yuan.relationship, "pity", "node")
 	session.set_slot(0, "shift")
@@ -49,13 +50,13 @@ func test_saved_layout_uses_stable_text_ids() -> void:
 		"plan": {"0": "shift", "20": "vocal"}, "ledger": [],
 		"rival_id": "yuan",
 		"scouting": {
-			"mu": {"marks": ["met", "talked", "auditioned"], "revealed": [], "revisits": 0, "facts": [], "relationship": {
+			"mu": {"marks": ["met", "talked", "auditioned"], "revealed": [], "visits": [], "facts": [], "relationship": {
 				"start": {"trust": 25, "preference": 30, "respect": 35, "familiarity": 0, "affinity": 30, "wariness": 60}, "events": []}},
-			"yuan": {"marks": [], "revealed": [], "revisits": 2, "facts": ["saved_show"], "relationship": {
+			"yuan": {"marks": [], "revealed": [], "visits": [1, 3], "facts": ["saved_show"], "relationship": {
 				"start": {"trust": 30, "preference": 30, "respect": 30, "familiarity": 0, "affinity": 35, "wariness": 45},
-				"events": [{"source": "node", "approach": "pity", "change": {"trust": -5, "preference": -6, "respect": -8, "affinity": -4, "wariness": 8}}]}},
+				"events": [{"source": "node", "approach": "pity", "change": {"trust": -5, "preference": -6, "respect": -8, "affinity": -4, "wariness": 8}, "setback": true}]}},
 		},
-		"story": {"read": [], "choices": {}, "skipped": []},
+		"story": {"read": {}, "choices": {}, "skipped": []}, "prep_day": 4,
 	}, "存檔欄位")
 	session.commit_week(session.state.plan)
 	body = SaveCodec.encode(session, 0, "")
@@ -112,7 +113,7 @@ func test_restored_reports_stay_isolated_from_the_ledger() -> void:
 
 ## 每一項都從合法存檔改壞一處。
 func _event(change: Dictionary) -> Dictionary:
-	return {"source": "a", "approach": "listen", "change": change}
+	return {"source": "a", "approach": "listen", "change": change, "setback": false}
 
 
 func test_rejects_illegal_content() -> void:
@@ -216,7 +217,12 @@ func test_rejects_illegal_content() -> void:
 		["標記型別", func(b: Dictionary) -> void: b["scouting"]["yuan"]["marks"] = [1.0], "marks"],
 		["沒見過就交談", func(b: Dictionary) -> void: b["scouting"]["yuan"]["marks"] = ["talked"], "先前的步驟"],
 		["已簽約卻沒試演", func(b: Dictionary) -> void: b["scouting"]["mu"]["marks"] = ["met", "talked"], "試演"],
-		["拜訪次數為負", func(b: Dictionary) -> void: b["scouting"]["yuan"]["revisits"] = -1.0, "revisits"],
+		["拜訪日期在未來", func(b: Dictionary) -> void: b["scouting"]["yuan"]["visits"] = [2.0], "yuan 的 visits 有不正確的日期"],
+		["拜訪日期重複", func(b: Dictionary) -> void: b["scouting"]["yuan"]["visits"] = [1.0, 1.0], "yuan 的 visits 有不正確的日期"],
+		["拜訪日期型別", func(b: Dictionary) -> void: b["scouting"]["yuan"]["visits"] = 1.0, "visits 必須是清單"],
+		["準備期日期為 0", func(b: Dictionary) -> void: b["prep_day"] = 0.0, "prep_day"],
+		["缺少準備期日期", func(b: Dictionary) -> void: b.erase("prep_day"), "缺少欄位 prep_day"],
+		["在未來讀過台詞", func(b: Dictionary) -> void: b["story"]["read"] = {"a": 2.0}, "a 必須是 1 到 1"],
 		["情報重複", func(b: Dictionary) -> void: b["scouting"]["yuan"]["facts"] = ["a", "a"], "facts 重複"],
 		["關係型別", func(b: Dictionary) -> void: b["scouting"]["yuan"]["relationship"] = [], "relationship"],
 		["關係缺少起點", func(b: Dictionary) -> void: b["scouting"]["yuan"]["relationship"].erase("start"), "缺少欄位 start"],
@@ -226,12 +232,12 @@ func test_rejects_illegal_content() -> void:
 		["事件缺欄位", func(b: Dictionary) -> void: b["scouting"]["yuan"]["relationship"]["events"] = [{"source": "a"}], "缺少欄位 approach"],
 		["事件重複", func(b: Dictionary) -> void: b["scouting"]["yuan"]["relationship"]["events"] = [_event({}), _event({})], "事件重複"],
 		["事件有未知數值", func(b: Dictionary) -> void: b["scouting"]["yuan"]["relationship"]["events"] = [_event({"love": 1.0})], "未知數值"],
+		["事件的失望標示型別", func(b: Dictionary) -> void: b["scouting"]["yuan"]["relationship"]["events"] = [{"source": "a", "approach": "listen", "change": {}, "setback": 1.0}], "內容不正確"],
 		["事件超過上限", func(b: Dictionary) -> void: b["scouting"]["yuan"]["relationship"]["events"] = [_event({"trust": 71.0})], "超出範圍"],
 		["事件低於下限", func(b: Dictionary) -> void: b["scouting"]["yuan"]["relationship"]["events"] = [_event({"trust": -31.0})], "超出範圍"],
 		["未知的揭露能力", func(b: Dictionary) -> void: b["scouting"]["yuan"]["revealed"] = ["dance"], "dance"],
 		["劇情紀錄型別", func(b: Dictionary) -> void: b["story"] = [], "story"],
-		["已讀型別", func(b: Dictionary) -> void: b["story"]["read"] = {}, "read"],
-		["已讀重複", func(b: Dictionary) -> void: b["story"]["read"] = ["a", "a"], "重複"],
+		["已讀型別", func(b: Dictionary) -> void: b["story"]["read"] = [], "read"],
 		["選擇型別", func(b: Dictionary) -> void: b["story"]["choices"] = [], "choices"],
 		["選擇內容型別", func(b: Dictionary) -> void: b["story"]["choices"] = {"a": 1.0}, "choices"],
 		["紀錄疲勞跳號", func(b: Dictionary) -> void: b["ledger"][5]["fatigue_before"] = 77.0, "帳本"],
