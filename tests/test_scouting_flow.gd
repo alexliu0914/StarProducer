@@ -330,6 +330,15 @@ func test_every_choice_is_reachable_by_keyboard() -> void:
 	check_eq(_session(shell).state.story.choices.get("mu_first_ask", ""), "money", "選中最後一個")
 
 
+func test_the_tools_are_reachable_by_keyboard() -> void:
+	var shell: AppShell = await _open()
+	_gallery.show("07i-skip-read")
+	await tree.process_frame
+	for step: Array in [[KEY_UP, "HistoryButton"], [KEY_LEFT, "SkipButton"], [KEY_RIGHT, "HistoryButton"]]:
+		_type(step[0])
+		check(_button(shell, step[1]).has_focus(), "可以到 %s" % step[1])
+
+
 func _click(at: Vector2) -> void:
 	for pressed: bool in [true, false]:
 		var event: InputEventMouseButton = InputEventMouseButton.new()

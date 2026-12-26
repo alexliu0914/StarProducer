@@ -168,6 +168,22 @@ func test_every_line_can_be_reached() -> void:
 	check_eq(missing, [] as Array[String], "走不到的台詞")
 
 
+## 成為對手後，不會忘記曾經為玩家好好唱過或演過。
+func test_rivals_remember_having_performed_for_you() -> void:
+	for sample: Array in [["mu", "mu_studio_end", "mu_rival_unheard"], ["yuan", "yuan_matinee_end", "yuan_rival_unseen"]]:
+		var id: String = sample[0]
+		var other: String = "yuan" if id == "mu" else "mu"
+		for performed: bool in [false, true]:
+			var session: GameSession = GameSession.new_game(_content.catalog, 1)
+			session.state.candidates[id].add(CandidateState.Mark.MET)
+			if performed:
+				session.state.story.read[sample[1]] = 1
+			Scout.sign(session, other)
+			var journey: Playthrough = Playthrough.new(_content.story, session, id, Playthrough.by_score(1))
+			journey.play(Story.TALK)
+			check_eq(sample[2] in journey.seen(), not performed, "%s 表演過：%s" % [id, performed])
+
+
 ## 還沒聽到的事不會先出現在新人筆記。
 func test_notes_only_contain_what_was_learned() -> void:
 	for id: String in IDS:

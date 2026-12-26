@@ -29,8 +29,10 @@ func _setup() -> void:
 	%SkipButton.pressed.connect(_skip)
 	%HistoryButton.pressed.connect(func() -> void: modal.show_history(context.history))
 	%AdvanceButton.grab_focus(true)
-	# 一般台詞時，按上可以到「紀錄」。
+	# 一般台詞時，按上可以到「紀錄」，再按左到「快轉」。
 	%AdvanceButton.focus_neighbor_top = %AdvanceButton.get_path_to(%HistoryButton)
+	%HistoryButton.focus_neighbor_left = %HistoryButton.get_path_to(%SkipButton)
+	%SkipButton.focus_neighbor_right = %SkipButton.get_path_to(%HistoryButton)
 	modal.closed.connect(_focus_choices)
 	_values = {
 		"age": session.catalog.artists[artist_id].age,

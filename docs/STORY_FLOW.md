@@ -278,7 +278,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  mu_rumor_open1["你到的時候，她還沒有開始唱。吉…<br/>⋯<br/>是你講的嗎？"]
+  mu_rumor_open1["你走過去的時候，她沒有在唱。吉…<br/>⋯<br/>是你講的嗎？"]
   mu_rumor_open1 -->|"不是我。信不信，由妳決定。"| mu_rumor_deny1
   mu_rumor_open1 -->|"他說妳就信？那我算什麼？"| mu_rumor_hurt1
   mu_rumor_open1 -->|"他還說了什麼？先講給我聽。"| mu_rumor_more1

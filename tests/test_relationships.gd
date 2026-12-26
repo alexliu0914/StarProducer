@@ -292,9 +292,12 @@ func test_repeated_repairs_wear_out() -> void:
 		route.append("apologize")
 		restored.append(_after("mu", route).value("trust") - hurt)
 	check_eq(restored, [5, 4, 2, 0], "第 1 到第 4 次道歉補回的信任")
-	var twice: RelationshipState = _after("mu", ["treat_backup", "apologize", "praise_vague", "apologize"])
-	var once: RelationshipState = _after("mu", ["treat_backup", "apologize", "praise_vague"])
-	check(twice.value("trust") - once.value("trust") <= 1, "小失望的道歉不能補回先前的大損失")
+	var route_before: Array = ["treat_backup", "apologize", "pry"]
+	var before: RelationshipState = _after("mu", route_before)
+	var after: RelationshipState = _after("mu", route_before + ["apologize"])
+	var lost: int = _after("mu", ["treat_backup", "apologize"]).value("trust") - before.value("trust")
+	check(_history(before).has_setback and lost > 0, "第二次失望比第一次小")
+	check(after.value("trust") - before.value("trust") < lost, "第二次道歉不能補回先前已經道歉過的損失")
 
 
 ## 對誰都客氣，不能取代了解對方。以搜尋找出兩人都適用的最佳攻略，仍要輸給各自的最佳攻略。
