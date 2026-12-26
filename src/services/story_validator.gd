@@ -36,6 +36,8 @@ var _catalog: Catalog
 ## 節點 ID 對應它的選項 ID。
 var _nodes: Dictionary[String, Array] = {}
 var _scenes: Dictionary[String, Dictionary] = {}
+## 節點 ID 對應它所在的場景。
+var _scene_of: Dictionary[String, Dictionary] = {}
 
 
 ## 回傳所有錯誤，空陣列代表通過。
@@ -63,6 +65,8 @@ func _check_root(content: Variant) -> void:
 	for scene: Dictionary in _scenes.values():
 		_check_scene(scene)
 	if _errors.is_empty():
+		for scene: Dictionary in _scenes.values():
+			_check_remembered(scene)
 		_check_scene_chains()
 		_check_actions()
 
@@ -93,6 +97,7 @@ func _collect(scene: Variant) -> bool:
 					return false
 				options.append(choice["id"])
 		_nodes[node["id"]] = options
+		_scene_of[node["id"]] = scene
 	return true
 
 
@@ -113,8 +118,6 @@ func _check_scene(scene: Dictionary) -> void:
 	var order: Array = scene["nodes"].map(func(node: Dictionary) -> String: return node["id"])
 	for index: int in order.size():
 		_check_node(scene["nodes"][index], index, order, scene)
-	if _errors.is_empty():
-		_check_open_branches(scene["nodes"], order)
 
 
 func _check_node(node: Dictionary, index: int, order: Array, scene: Dictionary) -> void:
@@ -198,56 +201,20 @@ func _check_breach(node: Dictionary, label: String) -> void:
 				_errors.append("%s：違反承諾之前必須以 did 確認承諾過" % label)
 
 
-## 選項沒有 act 時可以重選，玩家能走遍每一條分支，因此選項與分支裡都不可放影響關係或情報的效果。
-func _check_open_branches(nodes: Array, order: Array) -> void:
-	for index: int in nodes.size():
-		var choices: Array = nodes[index].get("choices", [])
-		if choices.is_empty() or choices.any(func(choice: Dictionary) -> bool: return _count_acts(choice) > 0):
-			continue
-		if choices.any(_remembers):
-			_errors.append("%s：可以重選的選項不可使用 learn" % nodes[index]["id"])
-		var branches: Array = choices.map(func(choice: Dictionary) -> Array: return _reachable(nodes, order, _next_of(choice, nodes[index], index, order)))
-		for branch: Array in branches:
-			for id: String in branch:
-				var is_shared: bool = branches.all(func(other: Array) -> bool: return id in other)
-				if not is_shared and _has_memory(nodes[order.find(id)]):
-					_errors.append("%s：在可以重選的分支裡不可使用 act 或 learn" % id)
+## 會留下記憶的場景若以可以重選的選擇為條件，玩家改變選擇就能把每種結果都拿一遍。
+func _check_remembered(scene: Dictionary) -> void:
+	if not _is_remembered(scene):
+		return
+	for record: Dictionary in [scene] + scene["nodes"]:
+		for condition: Dictionary in record.get("when", []):
+			if condition["type"] == "chose" and not _is_remembered(_scene_of[condition["node"]]):
+				_errors.append("%s：會留下記憶的場景不可用可重選的 %s 當條件" % [record["id"], condition["node"]])
 
 
-## 從一個節點出發可以走到的所有節點。跳轉只能往後，因此一定會結束。
-func _reachable(nodes: Array, order: Array, start: String) -> Array[String]:
-	var result: Array[String] = []
-	var pending: Array[String] = [start]
-	while not pending.is_empty():
-		var id: String = pending.pop_back()
-		var index: int = order.find(id)
-		if index < 0 or id in result:
-			continue
-		result.append(id)
-		var node: Dictionary = nodes[index]
-		pending.append(_next_of(node, node, index, order))
-		for choice: Dictionary in node.get("choices", []):
-			pending.append(_next_of(choice, node, index, order))
-	return result
-
-
-## 與 Story.from_data 相同：省略 next 時，選項沿用節點，節點接到下一個。
-func _next_of(record: Dictionary, node: Dictionary, index: int, order: Array) -> String:
-	if record.has("exit"):
-		return Story.END
-	if record.has("next"):
-		return record["next"]
-	if node.has("next"):
-		return node["next"]
-	return order[index + 1] if index + 1 < order.size() else Story.END
-
-
-func _has_memory(node: Dictionary) -> bool:
-	return ([node] + node.get("choices", [])).any(_remembers)
-
-
-func _remembers(record: Dictionary) -> bool:
-	return record.get("effects", []).any(func(effect: Dictionary) -> bool: return effect["type"] in ["act", "learn"])
+func _is_remembered(scene: Dictionary) -> bool:
+	return scene["nodes"].any(func(node: Dictionary) -> bool:
+		return ([node] + node.get("choices", [])).any(func(record: Dictionary) -> bool:
+			return record.get("effects", []).any(func(effect: Dictionary) -> bool: return effect["type"] in ["act", "learn"])))
 
 
 func _count_acts(record: Dictionary) -> int:

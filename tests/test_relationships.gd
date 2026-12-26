@@ -467,19 +467,50 @@ func test_the_session_refuses_to_rewrite_a_decided_choice() -> void:
 	check_eq(session.state.story.choices[step.id], step.options[0].id, "保留第一次的選擇")
 
 
-## 選擇之後，前面被略過的節點可能符合條件了，重來時也不可補播。
-func test_nodes_skipped_the_first_time_stay_skipped() -> void:
-	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DRAFT))
-	var hidden: Dictionary = data["scenes"][0]["nodes"][2]
-	hidden["when"] = [{"type": "setback", "artist": "mu"}]
-	hidden["effects"] = [{"type": "learn", "artist": "mu", "fact": "family_worry"}]
-	var story: Story = Story.from_data(data)
-	var session: GameSession = _new_game()
-	var first: Array[String] = _walk(story, session, "mu", ["money", "price"], "mu_first_wrap1")
-	check(not hidden["id"] in first, "第一次不符合條件")
-	check(session.meets(story.scenes["mu_first"].steps[2].when), "選擇之後符合條件")
-	check_eq(_walk(story, session, "mu", [], "mu_first_wrap1"), first, "重來時仍然略過")
-	check(session.state.candidates["mu"].facts.is_empty(), "沒有多拿情報")
+## 不論劇情怎麼寫，離開再重來都只會重演當時的路線。
+## 在草稿隨機放入條件與效果，並移除部分選項的做法，再隨機中斷與重選。
+func test_replays_always_repeat_the_first_route() -> void:
+	var source: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DRAFT))
+	var rng: SeededRng = SeededRng.new(11)
+	var conditions: Array[Dictionary] = [
+		{"type": "setback", "artist": "mu"}, {"type": "repaired", "artist": "mu"}, {"type": "did", "artist": "mu", "approach": "ask_income"},
+		{"type": "relation", "artist": "mu", "axis": "trust", "at_least": 25}, {"type": "fact", "artist": "mu", "fact": "cafe_job"},
+		{"type": "chose", "node": "mu_first_ask", "option": "money"}, {"type": "chose", "node": "mu_first_ask", "option": "song"},
+	]
+	var facts: Array = _people.persons["mu"].facts.keys()
+	var changed: int = 0
+	for attempt: int in 150:
+		var data: Dictionary = source.duplicate(true)
+		for node: Dictionary in data["scenes"][0]["nodes"]:
+			node.erase("once")
+			if rng.roll(0, 3) == 0:
+				node["when"] = [conditions[rng.roll(0, conditions.size() - 1)].merged({"is": rng.roll(0, 1) == 0})]
+			if rng.roll(0, 3) == 0:
+				node.get_or_add("effects", []).append({"type": "learn", "artist": "mu", "fact": facts[rng.roll(0, facts.size() - 1)]})
+			for choice: Dictionary in node.get("choices", []):
+				if rng.roll(0, 1) == 0:
+					choice.erase("effects")
+		var scene: Story.Scene = Story.from_data(data).scenes["mu_first"]
+		var session: GameSession = _new_game()
+		var longest: Array[String] = []
+		for visit: int in 6:
+			var player: StoryPlayer = StoryPlayer.new(null, session, scene)
+			var seen: Array[String] = []
+			var stop: int = rng.roll(1, 40)
+			while player.step and seen.size() < stop:
+				seen.append(player.step.id)
+				if player.is_waiting_for_choice():
+					player.choose(player.step.options[rng.roll(0, player.step.options.size() - 1)].id)
+				else:
+					player.advance()
+			var shared: int = mini(seen.size(), longest.size())
+			if seen.slice(0, shared) != longest.slice(0, shared):
+				check(false, "第 %d 組第 %d 次走了不同路線：%s，原本 %s" % [attempt, visit, seen, longest])
+				return
+			if seen.size() > longest.size():
+				longest = seen
+				changed += 1
+	check(changed > 200, "有 %d 次走得比先前更遠，重來後也確實能往下走" % changed)
 
 
 ## 劇情改版後，當時的選項已不存在：重新詢問，但不重複計算好感。

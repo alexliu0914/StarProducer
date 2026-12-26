@@ -70,17 +70,26 @@ func _leave(next: String, next_exit: String) -> void:
 		_begin(_story.scenes[scene.next_scene])
 
 
-## 進入節點。條件不符、只顯示一次且已讀過，或當時略過時，直接前往它的下一個節點。
+## 進入節點。需要略過時，直接前往它的下一個節點。
 func _enter(index: int) -> void:
 	step = scene.steps[index]
-	if not _session.meets(step.when) or (step.once and _session.state.story.read.has(step.id)) or _was_skipped(index):
+	if _is_skipped(index):
 		_leave(step.next, step.exit)
 		return
 	_session.read_step(step)
 
 
-## 重看到一半的場景時，後面的選擇可能已改變這個節點的條件。
-## 劇情只能往後走，因此後面已經決定、這裡卻沒讀過，代表當時略過了它，不可補播並多拿效果。
-func _was_skipped(index: int) -> bool:
-	return not step.when.is_empty() and not _session.state.story.read.has(step.id) \
-		and scene.steps.slice(index + 1).any(func(later: Story.Step) -> bool: return _session.decided_option(later) != null)
+## 會留下記憶的場景只發生一次，之後都照當時的樣子重演：讀過的照播，當時略過的仍然略過。
+## 否則離開再重來時，條件或選擇的改變會讓玩家把每條路線的效果都拿一遍。
+func _is_skipped(index: int) -> bool:
+	var read: Dictionary[String, bool] = _session.state.story.read
+	var was_read: bool = read.has(step.id)
+	if step.once and was_read:
+		return true
+	if scene.is_remembered:
+		if was_read:
+			return false
+		# 劇情只能往後走，後面讀過而這裡沒讀過，代表當時略過了它。
+		if scene.steps.slice(index + 1).any(func(later: Story.Step) -> bool: return read.has(later.id)):
+			return true
+	return not _session.meets(step.when)

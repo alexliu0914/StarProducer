@@ -81,9 +81,7 @@ func test_rejects_illegal_story() -> void:
 		["同一個選項有兩次 act", func(d: Dictionary) -> void: _act(_node(d, "mu_talk_ask")["choices"][0]); _act(_node(d, "mu_talk_ask")["choices"][0]), "只能有一次 act"],
 		["沒承諾過就違反承諾", func(d: Dictionary) -> void: _node(d, "mu_talk_own")["effects"] = [{"type": "act", "artist": "mu", "approach": "break_promise"}], "必須以 did 確認承諾過"],
 		["選項違反沒有過的承諾", func(d: Dictionary) -> void: _node(d, "mu_talk_ask")["choices"][0]["effects"] = [{"type": "act", "artist": "mu", "approach": "break_promise"}], "必須以 did 確認承諾過"],
-		["可重選的分支給情報", func(d: Dictionary) -> void: _node(d, "mu_talk_own")["effects"] = [{"type": "learn", "artist": "mu", "fact": "cafe_job"}], "在可以重選的分支裡"],
-		["可重選的分支影響關係", func(d: Dictionary) -> void: _act(_node(d, "mu_talk_crowd")), "在可以重選的分支裡"],
-		["可重選的選項給情報", func(d: Dictionary) -> void: _node(d, "mu_talk_ask")["choices"][0]["effects"] = [{"type": "learn", "artist": "mu", "fact": "cafe_job"}], "可以重選的選項不可使用 learn"],
+		["記憶場景以可重選的選擇為條件", func(d: Dictionary) -> void: _node(d, "mu_dream_wish")["effects"].append({"type": "learn", "artist": "mu", "fact": "own_name"}); _node(d, "mu_dream_keep")["when"] = [{"type": "chose", "node": "mu_talk_ask", "option": "crowd"}], "可重選的 mu_talk_ask"],
 		["有選項卻只顯示一次", func(d: Dictionary) -> void: _node(d, "mu_talk_ask")["once"] = true, "不可設定 once"],
 		["選項太多", func(d: Dictionary) -> void: _node(d, "mu_talk_ask")["choices"] = range(5).map(func(i: int) -> Dictionary: return {"id": "o%d" % i, "label": "x"}), "choices"],
 		["揭露不存在的能力", func(d: Dictionary) -> void: _node(d, "mu_talk_own")["effects"] = [{"type": "reveal", "artist": "mu", "ability": "cap_sing"}], "不存在的能力"],
@@ -259,17 +257,6 @@ func test_texts_never_leak_numbers_or_caps() -> void:
 	for artist: Catalog.Artist in _content.catalog.artists.values():
 		for value: int in artist.abilities.values() + artist.caps.values():
 			check(not texts.contains(str(value)), "文字寫死了 %d" % value)
-
-
-## 所有分支都會經過的節點可以放效果，影響關係的選擇之後也可以。
-func test_effects_are_allowed_where_they_cannot_be_farmed() -> void:
-	var shared: Dictionary = _data()
-	_node(shared, "mu_talk_age")["effects"] = [{"type": "learn", "artist": "mu", "fact": "cafe_job"}]
-	check_eq(StoryValidator.validate(shared, _content.catalog), PackedStringArray(), "分支會合之後")
-	var decided: Dictionary = _data()
-	_act(_node(decided, "mu_talk_ask")["choices"][0])
-	_node(decided, "mu_talk_own")["effects"] = [{"type": "learn", "artist": "mu", "fact": "cafe_job"}]
-	check_eq(StoryValidator.validate(decided, _content.catalog), PackedStringArray(), "不能重選的分支")
 
 
 ## 不影響關係的選擇可以改變主意，例如考慮過後再談簽約。

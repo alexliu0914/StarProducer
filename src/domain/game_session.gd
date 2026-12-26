@@ -131,7 +131,7 @@ func choose(step: Story.Step, option: Story.Option) -> void:
 
 ## 影響關係的節點先前已決定的選項。還沒決定，或該選項已從劇情移除時為 null。
 func decided_option(step: Story.Step) -> Story.Option:
-	if step.is_final():
+	if step.is_final:
 		for option: Story.Option in step.options:
 			if state.story.choices.get(step.id, "") == option.id:
 				return option

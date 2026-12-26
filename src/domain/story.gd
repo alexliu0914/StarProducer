@@ -92,11 +92,8 @@ class Step extends RefCounted:
 	var once: bool
 	var next: String
 	var exit: String
-
-	## 任何選項會影響關係時，第一次的選擇就是最後決定。
-	func is_final() -> bool:
-		return options.any(func(option: Option) -> bool:
-			return option.effects.any(func(effect: Effect) -> bool: return effect.type == EffectType.ACT))
+	## 位於會留下記憶的場景時為真：第一次的選擇就是最後決定。
+	var is_final: bool
 
 
 class Scene extends RefCounted:
@@ -107,6 +104,8 @@ class Scene extends RefCounted:
 	var steps: Array[Step] = []
 	## 正常結束後接續的場景。
 	var next_scene: String
+	## 場景中有任何影響關係或情報的效果。重看時完整重演當時的路線，見 StoryPlayer。
+	var is_remembered: bool
 
 
 var scenes: Dictionary[String, Scene] = {}
@@ -131,6 +130,9 @@ static func from_data(data: Dictionary) -> Story:
 				if not option.next and not option.exit:
 					option.next = step.next
 			scene.steps.append(step)
+			scene.is_remembered = scene.is_remembered or _leaves_memory(step)
+		for step: Step in scene.steps:
+			step.is_final = scene.is_remembered
 		story.scenes[scene.id] = scene
 	return story
 
@@ -141,6 +143,13 @@ func scene_for(session: GameSession, artist_id: String, action: String) -> Scene
 		if scene.artist == artist_id and scene.action == action and session.meets(scene.when):
 			return scene
 	return null
+
+
+static func _leaves_memory(step: Step) -> bool:
+	var effects: Array[Effect] = step.effects.duplicate()
+	for option: Option in step.options:
+		effects.append_array(option.effects)
+	return effects.any(func(effect: Effect) -> bool: return effect.type in [EffectType.ACT, EffectType.LEARN])
 
 
 static func _step(record: Dictionary) -> Step:
