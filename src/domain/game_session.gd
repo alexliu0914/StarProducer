@@ -119,6 +119,11 @@ func read_step(step: Story.Step) -> void:
 			explored.emit()
 
 
+## 記住這個節點當時被略過，之後條件成立也不補播。
+func skip_step(step: Story.Step) -> void:
+	state.story.skipped[step.id] = true
+
+
 ## 記錄選擇。重複選擇時以最近一次為準，效果都可以安全地重複執行。
 ## 影響關係的選擇只有第一次算數，否則重看劇情就能改寫說過的話。
 func choose(step: Story.Step, option: Story.Option) -> void:

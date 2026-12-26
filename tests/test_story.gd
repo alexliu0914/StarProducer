@@ -82,6 +82,9 @@ func test_rejects_illegal_story() -> void:
 		["沒承諾過就違反承諾", func(d: Dictionary) -> void: _node(d, "mu_talk_own")["effects"] = [{"type": "act", "artist": "mu", "approach": "break_promise"}], "必須以 did 確認承諾過"],
 		["選項違反沒有過的承諾", func(d: Dictionary) -> void: _node(d, "mu_talk_ask")["choices"][0]["effects"] = [{"type": "act", "artist": "mu", "approach": "break_promise"}], "必須以 did 確認承諾過"],
 		["記憶場景以可重選的選擇為條件", func(d: Dictionary) -> void: _node(d, "mu_dream_wish")["effects"].append({"type": "learn", "artist": "mu", "fact": "own_name"}); _node(d, "mu_dream_keep")["when"] = [{"type": "chose", "node": "mu_talk_ask", "option": "crowd"}], "可重選的 mu_talk_ask"],
+		["記憶場景有可以反悔的簽約", func(d: Dictionary) -> void: _act(_node(d, "mu_invite_wait")), "可以反悔的問題請放在接續的一般場景"],
+		["記憶場景有一條路線拿不到標記", func(d: Dictionary) -> void: _act(_node(d, "mu_dream_ask")["choices"][0]); _node(d, "mu_dream_ask")["choices"][1]["next"] = "end", "exit 與 mark 必須相同"],
+		["記憶場景的標記有條件", func(d: Dictionary) -> void: _act(_node(d, "mu_dream_ask")["choices"][0]); _node(d, "mu_dream_wish")["when"] = [{"type": "setback", "artist": "mu"}], "exit 與 mark 必須相同"],
 		["有選項卻只顯示一次", func(d: Dictionary) -> void: _node(d, "mu_talk_ask")["once"] = true, "不可設定 once"],
 		["選項太多", func(d: Dictionary) -> void: _node(d, "mu_talk_ask")["choices"] = range(5).map(func(i: int) -> Dictionary: return {"id": "o%d" % i, "label": "x"}), "choices"],
 		["揭露不存在的能力", func(d: Dictionary) -> void: _node(d, "mu_talk_own")["effects"] = [{"type": "reveal", "artist": "mu", "ability": "cap_sing"}], "不存在的能力"],
@@ -269,3 +272,25 @@ func test_ordinary_choices_can_be_made_again() -> void:
 	check(player.is_waiting_for_choice(), "再次邀請時重新詢問")
 	player.choose("contract")
 	check_eq([player.exit, session.state.story.choices["mu_invite_ask"]], ["contract", "contract"], "可以改成簽約")
+
+
+## 想讓提案影響關係、簽約又能反悔時，把提案寫成會留下記憶的場景，再接續一般場景。
+func test_a_remembered_pitch_can_lead_into_a_contract_question() -> void:
+	var data: Dictionary = _data()
+	for index: int in data["scenes"].size():
+		var scene: Dictionary = data["scenes"][index]
+		if scene["id"] == "mu_invite":
+			var pitch: Dictionary = {"id": "mu_pitch", "speaker": "mu", "expression": "neutral", "text": "……你先說說看。", "effects": [{"type": "act", "artist": "mu", "approach": "clear_plan"}]}
+			data["scenes"].insert(index, {"id": "mu_offer", "artist": "mu", "action": "invite", "when": scene["when"], "next_scene": "mu_invite", "nodes": [pitch]})
+			scene["action"] = "chained"
+			break
+	check_eq(StoryValidator.validate(data, _content.catalog), PackedStringArray(), "拆成兩個場景可以載入")
+	var story: Story = Story.from_data(data)
+	var session: GameSession = _session()
+	Scout.audition(story, session, "mu")
+	Scout.play(story, session, "mu", Story.INVITE, ["later"])
+	var player: StoryPlayer = StoryPlayer.new(story, session, story.scene_for(session, "mu", Story.INVITE))
+	player.skip()
+	player.choose("contract")
+	check_eq(player.exit, "contract", "考慮過後仍可簽約")
+	check_eq(session.state.candidates["mu"].relationship.events.size(), 1, "提案只算一次")

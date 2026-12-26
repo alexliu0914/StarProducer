@@ -6,10 +6,13 @@ extends RefCounted
 var read: Dictionary[String, bool] = {}
 ## 有選項的節點對應最近一次選擇的選項 ID。
 var choices: Dictionary[String, String] = {}
+## 會留下記憶的場景中，當時因條件不符而略過的節點 ID。重看時仍然略過。
+var skipped: Dictionary[String, bool] = {}
 
 
 func copy() -> StoryProgress:
 	var other: StoryProgress = StoryProgress.new()
 	other.read = read.duplicate()
 	other.choices = choices.duplicate()
+	other.skipped = skipped.duplicate()
 	return other

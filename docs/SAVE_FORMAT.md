@@ -24,7 +24,7 @@
 |`ledger`|陣列|全部結算紀錄，依週次與格子排列|
 |`rival_id`|文字|加入競爭公司的新人。簽約前為空字串。第 2 版新增|
 |`scouting`|物件|每位新人一筆，含 `marks` 與 `revealed`。第 2 版新增。第 3 版加入 `revisits`、`facts`、`relationship`|
-|`story`|物件|`read` 為讀過的節點，`choices` 為各節點最近一次的選擇，影響關係的節點則為第一次。第 2 版新增|
+|`story`|物件|`read` 為讀過的節點，`choices` 為各節點最近一次的選擇，會留下記憶的場景則為第一次。`skipped` 為這類場景當時略過的節點，第 3 版新增。第 2 版新增|
 
 ```json
 "rival_id":"yuan",
@@ -32,7 +32,7 @@
                   "relationship":{"start":{"trust":25,"preference":30,"respect":35,"familiarity":0,"affinity":30,"wariness":60},
                                   "events":[{"source":"mu_first_ask","approach":"quiet_watch","change":{"trust":7,"wariness":-7}}]}},
             "yuan":{ ... }},
-"story":{"read":["mu_meet_crowd"],"choices":{"mu_dream_ask":"keep"}}
+"story":{"read":["mu_meet_crowd"],"choices":{"mu_dream_ask":"keep"},"skipped":[]}
 ```
 `marks` 為 `met`、`observed`、`talked`、`auditioned`。可簽約、已簽約與已入敵方由其他欄位推導，不另外記錄。
 
@@ -65,7 +65,7 @@ Godot 的 JSON 解析器把所有數字讀成浮點數，超過 9007199254740991
 |---|---|---|
 |1|P1.2|首個格式|
 |2|P1.3C|新增 `rival_id`、`scouting`、`story`|
-|3|P1.3E-1|`scouting` 的每位新人新增 `revisits`、`facts`、`relationship`|
+|3|P1.3E-1|`scouting` 的每位新人新增 `revisits`、`facts`、`relationship`，`story` 新增 `skipped`|
 ### 第 1 版升級到第 2 版
 讀檔時在記憶體中補上三個欄位，其他內容原封不動。下次存檔才寫成新版，舊檔成為備份。
 |舊存檔|補上的內容|
@@ -78,7 +78,7 @@ Godot 的 JSON 解析器把所有數字讀成浮點數，超過 9007199254740991
 |欄位|補上的內容|
 |---|---|
 |`revisits`|0|
-|`facts`|空白|
+|`facts`、`story.skipped`|空白|
 |`relationship`|兩人各自的起點，熟悉度依進度增加：見面 5、觀察 5、交談 10、試演 10。沒有事件|
 
 步驟寫在 `SaveMigrations`，使用當時的固定資料，不讀取目前的遊戲內容，發布後不再修改。

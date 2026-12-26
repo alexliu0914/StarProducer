@@ -493,7 +493,13 @@ func test_replays_always_repeat_the_first_route() -> void:
 		var scene: Story.Scene = Story.from_data(data).scenes["mu_first"]
 		var session: GameSession = _new_game()
 		var longest: Array[String] = []
+		var finished: bool = false
 		for visit: int in 6:
+			# 每次離開之後，其他地方發生的事都可能改變條件。
+			if rng.roll(0, 1) == 0:
+				RelationshipRules.act(_people, "mu", session.state.candidates["mu"].relationship, _people.approaches.keys()[rng.roll(0, _people.approaches.size() - 1)], "outside_%d" % visit)
+			if rng.roll(0, 1) == 0:
+				session.state.candidates["mu"].facts["cafe_job"] = true
 			var player: StoryPlayer = StoryPlayer.new(null, session, scene)
 			var seen: Array[String] = []
 			var stop: int = rng.roll(1, 40)
@@ -507,10 +513,34 @@ func test_replays_always_repeat_the_first_route() -> void:
 			if seen.slice(0, shared) != longest.slice(0, shared):
 				check(false, "第 %d 組第 %d 次走了不同路線：%s，原本 %s" % [attempt, visit, seen, longest])
 				return
+			if finished and seen.size() > longest.size():
+				check(false, "第 %d 組已經走完，重看卻多了 %s" % [attempt, seen.slice(longest.size())])
+				return
+			finished = finished or player.step == null
 			if seen.size() > longest.size():
 				longest = seen
 				changed += 1
 	check(changed > 200, "有 %d 次走得比先前更遠，重來後也確實能往下走" % changed)
+
+
+## 停在兩種說法的第一種時離開，回來時條件已改變，也不可再看到另一種。
+func test_leaving_between_alternatives_does_not_show_both() -> void:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DRAFT))
+	var again: Array = [{"type": "revisits", "artist": "mu", "at_least": 1}]
+	var first: Array = [{"type": "revisits", "artist": "mu", "at_least": 1, "is": false}]
+	data["scenes"][0]["nodes"][0].merge({"when": first, "effects": [{"type": "act", "artist": "mu", "approach": "give_space"}]})
+	data["scenes"][0]["nodes"][1].merge({"when": again, "effects": [{"type": "learn", "artist": "mu", "fact": "cafe_job"}]})
+	var scene: Story.Scene = Story.from_data(data).scenes["mu_first"]
+	var session: GameSession = _new_game()
+	session.state.candidates["mu"].add(CandidateState.Mark.MET)
+	check_eq(StoryPlayer.new(null, session, scene).step.id, "mu_first_open1", "第一種說法")
+	session.visit("mu")
+	var player: StoryPlayer = StoryPlayer.new(null, session, scene)
+	player.advance()
+	check_eq(player.step.id, "mu_first_open3", "另一種說法仍然略過")
+	check(session.state.candidates["mu"].facts.is_empty(), "沒有多拿情報")
+	var restored: GameSession = SaveCodec.decode(JSON.parse_string(JSON.stringify(SaveCodec.encode(session, 1, "0"))), _catalog).session
+	check_eq(restored.state.story.skipped.keys(), ["mu_first_open2"], "存檔記得略過的節點")
 
 
 ## 劇情改版後，當時的選項已不存在：重新詢問，但不重複計算好感。

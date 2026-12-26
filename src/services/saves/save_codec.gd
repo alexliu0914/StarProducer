@@ -76,7 +76,7 @@ static func encode(session: GameSession, saved_at: int, game_version: String) ->
 		"ledger": ledger,
 		"rival_id": state.rival_id,
 		"scouting": scouting,
-		"story": {"read": state.story.read.keys(), "choices": state.story.choices.duplicate()},
+		"story": {"read": state.story.read.keys(), "choices": state.story.choices.duplicate(), "skipped": state.story.skipped.keys()},
 	}
 
 
@@ -242,9 +242,11 @@ func _read_rival(value: Variant, state: GameState) -> void:
 func _read_story(value: Variant, state: GameState) -> void:
 	if not _check(value is Dictionary, "story 必須是物件"):
 		return
-	_check_fields(value, ["read", "choices"] as Array[String], "story ")
+	_check_fields(value, ["read", "choices", "skipped"] as Array[String], "story ")
 	for id: String in _texts(value.get("read"), "read"):
 		state.story.read[id] = true
+	for id: String in _texts(value.get("skipped"), "skipped"):
+		state.story.skipped[id] = true
 	if not _check(value.get("choices") is Dictionary, "choices 必須是物件"):
 		return
 	var choices: Dictionary = value["choices"]

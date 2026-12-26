@@ -130,6 +130,7 @@ func test_reads_the_recorded_schema_2_file() -> void:
 	for id: String in written["scouting"]:
 		for field: String in ["revisits", "facts", "relationship"]:
 			written["scouting"][id].erase(field)
+	written["story"].erase("skipped")
 	check_eq(written, body, "除了第 3 版新增的欄位，重新寫出的內容完全相同")
 
 
@@ -156,6 +157,7 @@ func test_damaged_schema_2_content_is_refused() -> void:
 	for broken: Callable in [
 		func(body: Dictionary) -> void: body["scouting"] = [],
 		func(body: Dictionary) -> void: body["scouting"].erase("mu"),
+		func(body: Dictionary) -> void: body["story"] = [],
 		func(body: Dictionary) -> void: body["scouting"]["mu"]["marks"] = 1.0,
 		func(body: Dictionary) -> void: body["scouting"]["mu"]["marks"] = [[]],
 	]:

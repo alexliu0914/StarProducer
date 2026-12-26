@@ -67,8 +67,9 @@ static func _add_scouting(body: Dictionary) -> Dictionary:
 ## 第 2 版沒有關係數值。從起點開始，並依已完成的探索補上熟悉度，標記、揭露與劇情紀錄都不變。
 static func _add_relationships(body: Dictionary) -> Dictionary:
 	var scouting: Variant = body.get("scouting")
-	if not scouting is Dictionary:
+	if not scouting is Dictionary or not body.get("story") is Dictionary:
 		return {}
+	body["story"]["skipped"] = []
 	for id: String in SCHEMA_2_START:
 		var record: Variant = scouting.get(id)
 		if not record is Dictionary or not record.get("marks") is Array:

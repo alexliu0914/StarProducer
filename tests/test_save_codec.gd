@@ -55,7 +55,7 @@ func test_saved_layout_uses_stable_text_ids() -> void:
 				"start": {"trust": 30, "preference": 30, "respect": 30, "familiarity": 0, "affinity": 35, "wariness": 45},
 				"events": [{"source": "node", "approach": "pity", "change": {"trust": -5, "preference": -6, "respect": -8, "affinity": -4, "wariness": 8}}]}},
 		},
-		"story": {"read": [], "choices": {}},
+		"story": {"read": [], "choices": {}, "skipped": []},
 	}, "存檔欄位")
 	session.commit_week(session.state.plan)
 	body = SaveCodec.encode(session, 0, "")

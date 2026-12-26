@@ -201,7 +201,7 @@ func _check_breach(node: Dictionary, label: String) -> void:
 				_errors.append("%s：違反承諾之前必須以 did 確認承諾過" % label)
 
 
-## 會留下記憶的場景若以可以重選的選擇為條件，玩家改變選擇就能把每種結果都拿一遍。
+## 會留下記憶的場景只發生一次，因此不可依賴之後還能改變的事，也不可讓某條路線從此走不下去。
 func _check_remembered(scene: Dictionary) -> void:
 	if not _is_remembered(scene):
 		return
@@ -209,6 +209,40 @@ func _check_remembered(scene: Dictionary) -> void:
 		for condition: Dictionary in record.get("when", []):
 			if condition["type"] == "chose" and not _is_remembered(_scene_of[condition["node"]]):
 				_errors.append("%s：會留下記憶的場景不可用可重選的 %s 當條件" % [record["id"], condition["node"]])
+	var outcomes: Array[String] = _outcomes(scene["nodes"])
+	if outcomes.size() > 1:
+		_errors.append("%s：會留下記憶的場景，每條路線的 exit 與 mark 必須相同，實際有 %s。可以反悔的問題請放在接續的一般場景" % [scene["id"], "、".join(outcomes)])
+
+
+## 場景所有可能的結果，每一種為離開的畫面加上得到的標記。跳轉只能往後，因此由後往前推算。
+func _outcomes(nodes: Array) -> Array[String]:
+	var order: Array = nodes.map(func(node: Dictionary) -> String: return node["id"])
+	var results: Array[Dictionary] = []
+	results.resize(nodes.size())
+	for index: int in range(nodes.size() - 1, -1, -1):
+		var node: Dictionary = nodes[index]
+		var after: Callable = func(record: Dictionary) -> Array:
+			var source: Dictionary = record if record.has("next") or record.has("exit") else node
+			if source.has("exit"):
+				return [[source["exit"], []]]
+			var target: int = order.find(source["next"]) if source.has("next") else index + 1
+			return results[target].values() if target >= 0 and target < nodes.size() else [["", []]]
+		var found: Dictionary = {}
+		for record: Dictionary in node.get("choices", [node]):
+			for outcome: Array in after.call(record):
+				var marks: Array = outcome[1].duplicate()
+				for effect: Dictionary in node.get("effects", []) + (record.get("effects", []) if record != node else []):
+					if effect["type"] == "mark" and not effect["artist"] + "." + effect["mark"] in marks:
+						marks.append(effect["artist"] + "." + effect["mark"])
+				marks.sort()
+				found[str([outcome[0], marks])] = [outcome[0], marks]
+		if node.has("when") or node.has("once"):
+			for outcome: Array in after.call(node):
+				found[str(outcome)] = outcome
+		results[index] = found
+	var texts: Array[String] = []
+	texts.assign(results[0].keys())
+	return texts
 
 
 func _is_remembered(scene: Dictionary) -> bool:

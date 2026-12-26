@@ -73,23 +73,43 @@ func _leave(next: String, next_exit: String) -> void:
 ## 進入節點。需要略過時，直接前往它的下一個節點。
 func _enter(index: int) -> void:
 	step = scene.steps[index]
-	if _is_skipped(index):
+	if _is_skipped(step):
+		_remember_skip(step)
 		_leave(step.next, step.exit)
 		return
 	_session.read_step(step)
+	if step.options.is_empty():
+		_decide_following(step)
 
 
 ## 會留下記憶的場景只發生一次，之後都照當時的樣子重演：讀過的照播，當時略過的仍然略過。
 ## 否則離開再重來時，條件或選擇的改變會讓玩家把每條路線的效果都拿一遍。
-func _is_skipped(index: int) -> bool:
-	var read: Dictionary[String, bool] = _session.state.story.read
-	var was_read: bool = read.has(step.id)
-	if step.once and was_read:
+func _is_skipped(candidate: Story.Step) -> bool:
+	var progress: StoryProgress = _session.state.story
+	var was_read: bool = progress.read.has(candidate.id)
+	if candidate.once and was_read:
 		return true
-	if scene.is_remembered:
-		if was_read:
-			return false
-		# 劇情只能往後走，後面讀過而這裡沒讀過，代表當時略過了它。
-		if scene.steps.slice(index + 1).any(func(later: Story.Step) -> bool: return read.has(later.id)):
-			return true
-	return not _session.meets(step.when)
+	if scene.is_remembered and (was_read or progress.skipped.has(candidate.id)):
+		return not was_read
+	return not _session.meets(candidate.when)
+
+
+## 顯示一句時，就決定後面接著要略過哪些。玩家在這裡離開再回來，不會因為情況改變而多看到另一種說法。
+func _decide_following(shown: Story.Step) -> void:
+	var following: Story.Step = _find(shown.next)
+	while scene.is_remembered and following and not _session.state.story.read.has(following.id) and _is_skipped(following):
+		_remember_skip(following)
+		following = _find(following.next)
+
+
+func _remember_skip(skipped: Story.Step) -> void:
+	if scene.is_remembered and not _session.state.story.read.has(skipped.id):
+		_session.skip_step(skipped)
+
+
+## 場景結束或前往其他畫面時為 null。
+func _find(id: String) -> Story.Step:
+	for candidate: Story.Step in scene.steps:
+		if candidate.id == id:
+			return candidate
+	return null
