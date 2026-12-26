@@ -21,8 +21,8 @@ const REQUIRES: Dictionary[Mark, Mark] = {
 var marks: Dictionary[Mark, bool] = {}
 ## 已揭露的能力。數值一律由 Catalog 或已簽約的藝人取得。
 var revealed: Dictionary[String, bool] = {}
-## 由地圖前往他所在地點的次數。
-var visits: int = 0
+## 認識之後，再次由地圖前往他所在地點的次數。
+var revisits: int = 0
 ## 已得知的情報 ID，文字在人格資料。
 var facts: Dictionary[String, bool] = {}
 var relationship: RelationshipState = RelationshipState.new()
@@ -43,7 +43,7 @@ func copy() -> CandidateState:
 	var other: CandidateState = CandidateState.new()
 	other.marks = marks.duplicate()
 	other.revealed = revealed.duplicate()
-	other.visits = visits
+	other.revisits = revisits
 	other.facts = facts.duplicate()
 	other.relationship = relationship.copy()
 	return other

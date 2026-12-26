@@ -7,8 +7,9 @@ var screen: GameScreen
 
 ## 還沒告知玩家的自動存檔失敗。
 var _save_problem: SaveResult = null
-## 探索時每個選擇都會存檔。提醒過一次後，成功前不再重複打斷。
-var _warned_exploring: bool = false
+## 探索時每個選擇都會存檔。同一局的同一個問題提醒過後，成功前不再重複打斷。
+var _warned_session: GameSession = null
+var _warned_status: SaveResult.Status
 
 ## 由舊到新的畫面，最後一筆為目前畫面。每筆含 route 與 params。
 var _history: Array[Dictionary] = []
@@ -100,14 +101,15 @@ func _show_current() -> void:
 
 ## 自動存檔失敗不會中斷遊戲，但必須讓玩家知道並能重試。換場途中先記下，到新畫面再提醒。
 func _on_autosaved(result: SaveResult) -> void:
-	var exploring: bool = context.service.is_exploring()
+	var playing: GameSession = context.service.session
 	if result.status == SaveResult.Status.SAVED:
-		_warned_exploring = false
+		_warned_session = null
 		_save_problem = null
 		return
-	if exploring and _warned_exploring:
+	if context.service.is_exploring() and _warned_session == playing and _warned_status == result.status:
 		return
-	_warned_exploring = exploring
+	_warned_session = playing
+	_warned_status = result.status
 	_save_problem = result
 	_report_save_problem.call_deferred()
 
@@ -121,6 +123,6 @@ func _report_save_problem() -> void:
 
 
 func _retry_autosave() -> void:
-	_warned_exploring = false
+	_warned_session = null
 	if context.service.autosave().status == SaveResult.Status.SAVED:
 		screen.modal.notice("存好了", "進度已自動保存。")

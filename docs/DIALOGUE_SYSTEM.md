@@ -57,9 +57,10 @@
 |`did`|`artist`、`approach`|曾對他用過這種做法|
 |`order`|`artist`、`first`、`then`|兩種做法都發生過，而且 `first` 比較早|
 |`setback`|`artist`|讓他失望過，還沒有修復|
+|`repaired`|`artist`|讓他失望過，已經道歉修復|
 |`relation`|`artist`、`axis`、`at_least`|關係數值達到門檻|
 |`fact`|`artist`、`fact`|玩家已知道這項情報|
-|`visits`|`artist`、`at_least`|探索期間前往他所在地點的次數|
+|`revisits`|`artist`、`at_least`|認識之後，再次由地圖前往他所在地點的次數|
 
 每個條件都可加上 `"is": false` 反轉。
 |效果|欄位|結果|
@@ -69,7 +70,7 @@
 |`act`|`artist`、`approach`|對他使用一種做法，結果由人格資料決定，見 [RELATIONSHIP_SYSTEM](RELATIONSHIP_SYSTEM.md)。每個節點最多一次|
 |`learn`|`artist`、`fact`|得知一項情報|
 
-選項帶有 `act` 時，第一次的選擇就是最後決定。
+選項帶有 `act` 時，第一次的選擇就是最後決定。重看這個節點不再顯示選項，直接沿著當時的路線走。選項已從劇情移除時才會重新詢問。
 
 效果都可以安全地重複執行，也無法改變金錢、能力與週次。需要新效果時，在 `Story`、`StoryValidator`、`GameSession._apply` 與測試一起加入。
 ## 紀錄

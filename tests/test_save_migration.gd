@@ -128,7 +128,7 @@ func test_reads_the_recorded_schema_2_file() -> void:
 	check(state.story.read.size() > 20 and state.story.choices.size() >= 3, "樣本包含劇情進度")
 	var written: Dictionary = JSON.parse_string(JSON.stringify(SaveCodec.encode(result.session, result.saved_at, result.game_version)))
 	for id: String in written["scouting"]:
-		for field: String in ["visits", "facts", "relationship"]:
+		for field: String in ["revisits", "facts", "relationship"]:
 			written["scouting"][id].erase(field)
 	check_eq(written, body, "除了第 3 版新增的欄位，重新寫出的內容完全相同")
 
@@ -148,7 +148,7 @@ func test_schema_2_exploration_is_kept() -> void:
 	var known: RelationshipState = session.state.candidates["mu"].relationship
 	check_eq(People.AXES.map(known.value), [25, 30, 35, 30, 30, 60], "江沐禾由起點開始，熟悉度依進度補上")
 	check_eq(People.AXES.map(session.state.candidates["yuan"].relationship.value), [30, 30, 30, 5, 35, 45], "許知遠只見過一面")
-	check_eq([session.state.candidates["mu"].visits, session.state.candidates["mu"].facts.size()], [1, 0], "拜訪與情報")
+	check_eq([session.state.candidates["mu"].revisits, session.state.candidates["mu"].facts.size()], [0, 0], "再訪與情報")
 	check(session.share_ceiling("mu") != People.REFUSED, "舊進度不會變成無法簽約")
 
 
@@ -173,8 +173,8 @@ func test_reads_the_recorded_schema_3_file() -> void:
 	check_eq(result.status, LOADED, "；".join(result.errors))
 	var body: Dictionary = SaveEnvelope.unpack(bytes, 3).body
 	var mu: CandidateState = result.session.state.candidates["mu"]
-	check_eq([mu.visits, mu.facts.keys(), mu.relationship.events.map(func(event: RelationshipState.Event) -> String: return event.approach)],
-		[2, ["scam_fee"], ["push_sign", "joke", "apologize"]], "拜訪、情報與事件順序")
+	check_eq([mu.revisits, mu.facts.keys(), mu.relationship.events.map(func(event: RelationshipState.Event) -> String: return event.approach)],
+		[1, ["scam_fee"], ["push_sign", "joke", "apologize"]], "拜訪、情報與事件順序")
 	check_eq(result.session.state.candidates["yuan"].facts.keys(), ["three_months"], "許知遠的情報")
 	check(result.session.can_sign("mu"), "可以接著簽約")
 	check_eq(JSON.parse_string(JSON.stringify(SaveCodec.encode(result.session, result.saved_at, result.game_version))), body, "重新寫出的內容完全相同")

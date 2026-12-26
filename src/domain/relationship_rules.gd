@@ -16,19 +16,38 @@ static func act(people: People, artist_id: String, state: RelationshipState, app
 	var event: RelationshipState.Event = RelationshipState.Event.new()
 	event.source = source
 	event.approach = approach
-	var reaction: People.Reaction = _reaction(people, artist_id, state, approach)
-	var percent: int = people.repeat_percent[mini(state.count(approach), people.repeat_percent.size() - 1)]
+	var past: History = history(people, state)
+	var repairing: bool = past.has_setback and people.has_tag(approach, People.REPAIR)
+	var repeated: int = past.repairs if repairing else state.count(approach)
+	var percent: int = people.repeat_percent[mini(repeated, people.repeat_percent.size() - 1)]
+	var reaction: People.Reaction = _reaction(people, artist_id, state, approach, past)
 	for axis: String in reaction.change:
 		var change: int = reaction.change[axis]
-		# 重複同一招會越來越沒用，但造成的傷害不會打折。
-		if (change < 0) == (axis == People.WARINESS):
-			@warning_ignore("integer_division")
-			change = change * percent / 100
 		var before: int = state.value(axis)
+		if _is_gain(axis, change):
+			# 重複同一招會越來越沒用，但造成的傷害不會打折。
+			@warning_ignore("integer_division")
+			var gain: int = absi(change) * percent / 100
+			if repairing:
+				@warning_ignore("integer_division")
+				gain = mini(gain, past.losses.get(axis, 0) * people.repair_percent / 100)
+			else:
+				gain = _taper(gain, before if axis == People.WARINESS else People.AXIS_MAX - before, people.taper_room)
+			change = gain * signi(change)
 		change = clampi(before + change, 0, People.AXIS_MAX) - before
 		if change != 0:
 			event.change[axis] = change
 	state.events.append(event)
+
+
+## 越接近頂點越難再進步。有進步時至少為 1。
+static func _taper(gain: int, room: int, taper_room: int) -> int:
+	@warning_ignore("integer_division")
+	return (gain * mini(room, taper_room) + taper_room - 1) / taper_room
+
+
+static func _is_gain(axis: String, change: int) -> bool:
+	return change < 0 if axis == People.WARINESS else change > 0
 
 
 ## 合約評價，0 到 100。加權後無條件捨去小數。
@@ -49,21 +68,39 @@ static func share_ceiling(people: People, contract_score: int) -> int:
 	return People.REFUSED
 
 
-## 是否有還沒修復的失望：信任下降之後，沒有再道歉。
-static func has_setback(people: People, state: RelationshipState) -> bool:
-	for index: int in range(state.events.size() - 1, -1, -1):
-		var event: RelationshipState.Event = state.events[index]
+## 失望與修復的經過，由事件依序推導。
+class History extends RefCounted:
+	## 信任下降之後還沒有道歉。
+	var has_setback: bool = false
+	## 真正修復過失望的次數。沒做錯事時的道歉不算。
+	var repairs: int = 0
+	## 上次修復之後，各項數值失去的總量。
+	var losses: Dictionary[String, int] = {}
+
+	func is_repaired() -> bool:
+		return repairs > 0 and not has_setback
+
+
+static func history(people: People, state: RelationshipState) -> History:
+	var result: History = History.new()
+	for event: RelationshipState.Event in state.events:
 		if people.has_tag(event.approach, People.REPAIR):
-			return false
+			if result.has_setback:
+				result.repairs += 1
+				result.has_setback = false
+				result.losses.clear()
+			continue
 		if event.change.get("trust", 0) < 0:
-			return true
-	return false
+			result.has_setback = true
+		for axis: String in event.change:
+			if not _is_gain(axis, event.change[axis]):
+				result.losses[axis] = result.losses.get(axis, 0) + absi(event.change[axis])
+	return result
 
 
-static func _reaction(people: People, artist_id: String, state: RelationshipState, approach: String) -> People.Reaction:
+static func _reaction(people: People, artist_id: String, state: RelationshipState, approach: String, past: History) -> People.Reaction:
 	for reaction: People.Reaction in people.persons[artist_id].reactions[approach]:
-		if reaction.after.all(state.did) and not reaction.unless.any(state.did) \
-				and (not reaction.setback or has_setback(people, state)):
+		if reaction.after.all(state.did) and not reaction.unless.any(state.did) and (not reaction.setback or past.has_setback):
 			return reaction
 	# PeopleValidator 保證最後一種反應沒有條件。
 	return People.Reaction.new()

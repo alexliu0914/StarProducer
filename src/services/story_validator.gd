@@ -16,9 +16,10 @@ const CONDITION_FIELDS: Dictionary[String, Array] = {
 	"did": ["artist", "approach"],
 	"order": ["artist", "first", "then"],
 	"setback": ["artist"],
+	"repaired": ["artist"],
 	"relation": ["artist", "axis", "at_least"],
 	"fact": ["artist", "fact"],
-	"visits": ["artist", "at_least"],
+	"revisits": ["artist", "at_least"],
 }
 const EFFECT_FIELDS: Dictionary[String, Array] = {
 	"mark": ["artist", "mark"],
@@ -147,6 +148,9 @@ func _check_node(node: Dictionary, index: int, order: Array, scene: Dictionary) 
 			_errors.append("%s：label 不支援代換文字" % choice_label)
 		_check_effects(choice, choice_label)
 		_check_target(choice, index, order, choice_label)
+	# 前面的檢查都通過時，欄位才一定齊全。
+	if _errors.is_empty():
+		_check_breach(node, label)
 
 
 ## 只能往後跳，因此任何路線都不會循環。
@@ -176,6 +180,18 @@ func _check_effects(record: Dictionary, label: String) -> void:
 	for effect: Dictionary in _typed_list(record, "effects", EFFECT_FIELDS, [], label):
 		if effect.has("ability") and (not effect["ability"] is String or not effect["ability"] in Catalog.ABILITIES):
 			_errors.append("%s：不存在的能力 %s" % [label, effect["ability"]])
+
+
+## 沒有承諾過就不可能違反承諾，因此這種節點必須以「曾經承諾」為條件。
+func _check_breach(node: Dictionary, label: String) -> void:
+	var promised: Array[String] = []
+	for condition: Dictionary in node.get("when", []):
+		if condition["type"] == "did" and condition.get("is", true) and _catalog.people.has_tag(condition["approach"], People.PROMISE):
+			promised.append(condition["artist"])
+	for record: Dictionary in [node] + node.get("choices", []):
+		for effect: Dictionary in record.get("effects", []):
+			if effect["type"] == "act" and _catalog.people.has_tag(effect["approach"], People.BREACH) and not effect["artist"] in promised:
+				_errors.append("%s：違反承諾之前必須以 did 確認承諾過" % label)
 
 
 func _count_acts(record: Dictionary) -> int:

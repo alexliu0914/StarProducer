@@ -6,11 +6,11 @@ const DRAFT: String = "res://docs/drafts/p1-3e-meetings.json"
 const GOOD_ROUTES: Dictionary[String, Array] = {
 	"mu": [
 		["quiet_watch", "ask_work", "listen", "ask_story", "respect_choice", "creative_freedom", "offer_credit", "honest_small"],
-		["ask_work", "give_space", "respect_choice", "recall_detail", "clear_plan", "share_cost", "expert_analysis", "honest_small", "joke", "creative_freedom"],
+		["ask_work", "give_space", "respect_choice", "recall_detail", "listen", "offer_credit", "honest_small", "share_cost"],
 	],
 	"yuan": [
-		["ask_work", "expert_analysis", "direct_critique", "clear_plan", "fair_chance", "ask_story", "joke", "respect_choice"],
-		["clear_plan", "respect_choice", "listen", "offer_credit", "share_cost", "quiet_watch", "recall_detail", "ask_income", "ask_work", "joke"],
+		["ask_work", "expert_analysis", "direct_critique", "clear_plan", "fair_chance", "ask_income", "joke", "demand_audition"],
+		["clear_plan", "offer_credit", "share_cost", "ask_work", "ask_income", "fair_chance", "expert_analysis", "direct_critique"],
 	],
 }
 
@@ -66,7 +66,7 @@ func test_each_person_has_their_own_taste() -> void:
 	for sample: Array in [
 		["creative_freedom", 1, 1], ["quiet_watch", 1, 1], ["expert_analysis", 1, 1], ["joke", 1, 1],
 		["honest_small", 1, 1], ["respect_choice", 1, 1], ["direct_critique", -1, 1], ["stress_income", -1, 1],
-		["promise_fame", -1, -1], ["ask_income", -1, -1], ["pity", -1, -1], ["treat_backup", -1, -1],
+		["promise_fame", -1, -1], ["ask_income", -1, -1], ["pity", -1, -1], ["treat_backup", -1, -1], ["praise_vague", -1, -1],
 	]:
 		check_eq(signi(_effect("mu", sample[0])), sample[1], "江沐禾對 %s" % sample[0])
 		check_eq(signi(_effect("yuan", sample[0])), sample[2], "許知遠對 %s" % sample[0])
@@ -84,6 +84,11 @@ func test_the_same_words_work_differently_in_another_order() -> void:
 		check(_effect(sample[0], sample[1], sample[2]) > 0, "%s 在 %s 之後 %s 可以接受" % [sample[0], sample[2], sample[1]])
 	check(_effect("mu", "joke") > 0 and _effect("mu", "joke", ["push_sign"]) < 0, "急著簽約之後開玩笑會弄巧成拙")
 	check(_effect("mu", "joke", ["push_sign", "apologize"]) > 0, "道歉之後又可以開玩笑")
+	for before: Array in [["praise_looks", "apologize", "push_sign"], ["honest_small", "push_sign"]]:
+		check(_effect("mu", "joke", before) < 0, "先前的好表現不會讓 %s 之後的玩笑變好笑" % [before])
+	check(_effect("yuan", "joke", ["ask_story", "pity"]) < 0, "剛被同情時開玩笑")
+	check(_effect("mu", "joke", ["listen", "respect_choice", "push_sign"]) > 0, "邀約被接受時可以開玩笑")
+	check(_effect("yuan", "ask_story", ["listen"]) > _effect("yuan", "ask_story", ["pity"]), "先聽他說，比先同情再追問好")
 	var first: RelationshipState = _after("mu", ["listen", "ask_story"])
 	var second: RelationshipState = _after("mu", ["ask_story", "listen"])
 	check(RelationshipRules.score(_people, first) > RelationshipRules.score(_people, second), "先聽再問，比先問再聽好")
@@ -128,20 +133,54 @@ func test_repeating_the_same_trick_stops_working() -> void:
 	check_eq(hurt.events.map(func(event: RelationshipState.Event) -> int: return event.change["trust"]), [-5, -5, -5], "傷害不打折")
 
 
+## 越熟越難再加分，因此長路線不會輕易滿分。進步時至少加 1，傷害則不受影響。
+func test_gains_shrink_near_the_top() -> void:
+	for sample: Array in [[40, 9], [50, 9], [60, 8], [75, 5], [90, 2], [99, 1], [100, 0]]:
+		var state: RelationshipState = _state_with(sample[0], 100 - sample[0])
+		RelationshipRules.act(_people, "mu", state, "listen", "node")
+		check_eq(state.value("trust") - sample[0], sample[1], "信任 %d 時" % sample[0])
+	var hurt: RelationshipState = _state_with(90, 10)
+	RelationshipRules.act(_people, "mu", hurt, "brush_off", "node")
+	check_eq(hurt.value("trust"), 83, "接近頂點時傷害不變")
+
+
+func _history(state: RelationshipState) -> RelationshipRules.History:
+	return RelationshipRules.history(_people, state)
+
+
 func test_setback_can_be_repaired() -> void:
 	for artist_id: String in ["mu", "yuan"]:
 		var state: RelationshipState = _after(artist_id, ["respect_choice"])
-		check(not RelationshipRules.has_setback(_people, state), "%s 沒有失望" % artist_id)
+		check(not _history(state).has_setback and not _history(state).is_repaired(), "%s 沒有失望" % artist_id)
+		RelationshipRules.act(_people, artist_id, state, "apologize", "nothing_wrong")
+		check(not _history(state).is_repaired(), "%s 沒做錯事時道歉，不算修復過" % artist_id)
 		RelationshipRules.act(_people, artist_id, state, "brush_off", "bad")
 		RelationshipRules.act(_people, artist_id, state, "listen", "later")
-		check(RelationshipRules.has_setback(_people, state), "%s 不會因為下一句好話就忘記" % artist_id)
+		check(_history(state).has_setback, "%s 不會因為下一句好話就忘記" % artist_id)
 		var before: int = state.value("trust")
 		RelationshipRules.act(_people, artist_id, state, "apologize", "sorry")
-		check(state.value("trust") > before and not RelationshipRules.has_setback(_people, state), "%s 接受道歉" % artist_id)
+		check(state.value("trust") >= before + 4, "%s 接受道歉，先前多餘的道歉不影響效果" % artist_id)
+		check(_history(state).is_repaired(), "%s 已修復" % artist_id)
 		RelationshipRules.act(_people, artist_id, state, "brush_off", "again")
-		check(RelationshipRules.has_setback(_people, state), "%s 再次失望" % artist_id)
-	check(_effect("mu", "apologize") < _effect("mu", "apologize", ["brush_off"]) / 5.0, "沒做錯事時道歉幾乎沒有效果")
-	check(_effect("mu", "brush_off") + _effect("mu", "apologize", ["brush_off"]) < _effect("mu", "listen"), "先傷害再道歉，不會比好好相處划算")
+		check(_history(state).has_setback and not _history(state).is_repaired(), "%s 再次失望" % artist_id)
+
+
+## 每一種會讓人失望的做法，加上道歉後，任何一項都不會比原本更好。
+func test_hurting_then_apologising_never_pays() -> void:
+	for artist_id: String in ["mu", "yuan"]:
+		var offences: int = 0
+		for approach: String in _people.approaches:
+			var hurt: RelationshipState = _after(artist_id, [approach])
+			if not _history(hurt).has_setback:
+				continue
+			offences += 1
+			var start: RelationshipState = _after(artist_id, [])
+			var repaired: RelationshipState = _after(artist_id, [approach, "apologize"])
+			for axis: String in People.AXES:
+				var change: int = repaired.value(axis) - start.value(axis)
+				check(change >= 0 if axis == People.WARINESS else change <= 0, "%s 對 %s 道歉後 %s 變好 %d" % [artist_id, approach, axis, change])
+			check(RelationshipRules.score(_people, repaired) >= RelationshipRules.score(_people, hurt), "%s 對 %s 道歉有幫助" % [artist_id, approach])
+		check(offences >= 10, "%s 檢查了 %d 種" % [artist_id, offences])
 
 
 ## 用手算的數字固定公式，權重、方向或捨去方式改變都會失敗。
@@ -185,14 +224,55 @@ func test_low_middle_and_high_results_are_all_reachable() -> void:
 		check_eq(RelationshipRules.share_ceiling(_people, RelationshipRules.score(_people, _after(route[0], route.slice(1)))), People.REFUSED, "%s 拒絕簽約" % route[0])
 
 
+## 對誰都客氣，不能取代了解對方。以搜尋找出兩人都適用的最佳攻略，仍要輸給各自的最佳攻略。
+func test_one_polite_script_does_not_fit_everyone() -> void:
+	var polite: Array = ["ask_work", "listen", "expert_analysis", "ask_story", "recall_detail", "respect_choice", "clear_plan", "offer_credit", "share_cost"]
+	for artist_id: String in ["mu", "yuan"]:
+		var score: int = RelationshipRules.score(_people, _after(artist_id, polite))
+		check(RelationshipRules.share_ceiling(_people, score) <= 45, "%s 對九句客氣話的評價 %d" % [artist_id, score])
+	var both: Array[int] = _best_scores(["mu", "yuan"])
+	for index: int in 2:
+		var own: int = _best_scores([["mu", "yuan"][index]])[0]
+		check(own - both[index] >= 4, "%s 專屬 %d，通用 %d" % [["mu", "yuan"][index], own, both[index]])
+
+
+## 八步之內的最佳結果，每一步保留表現最好的幾條路線，以最差的那位為準。
+func _best_scores(artists: Array) -> Array[int]:
+	var routes: Array = [artists.map(func(id: String) -> RelationshipState: return RelationshipRules.begin(_people.persons[id]))]
+	for step: int in 8:
+		var next: Dictionary[String, Array] = {}
+		for route: Array in routes:
+			for approach: String in _people.approaches:
+				var states: Array = []
+				var totals: Array = []
+				for index: int in artists.size():
+					var state: RelationshipState = (route[index] as RelationshipState).copy()
+					RelationshipRules.act(_people, artists[index], state, approach, "step_%d" % step)
+					states.append(state)
+					totals.append(_total(state))
+				next[str([totals, states[0].count(approach)])] = [totals.min(), states]
+		var ranked: Array = next.values()
+		ranked.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+		routes = ranked.slice(0, 12).map(func(entry: Array) -> Array: return entry[1])
+	var result: Array[int] = []
+	result.assign(routes[0].map(func(state: RelationshipState) -> int: return RelationshipRules.score(_people, state)))
+	return result
+
+
+func _total(state: RelationshipState) -> int:
+	return People.AXES.reduce(func(total: int, axis: String) -> int:
+		return total + _people.weights[axis] * (100 - state.value(axis) if axis == People.WARINESS else state.value(axis)), 0)
+
+
 func test_copies_do_not_affect_each_other() -> void:
 	var session: GameSession = GameSession.new_game(_catalog, 42)
 	var original: CandidateState = session.state.candidates["mu"]
 	var copy: CandidateState = session.state.copy().candidates["mu"]
 	RelationshipRules.act(_people, "mu", copy.relationship, "listen", "node")
 	copy.facts["cafe_job"] = true
-	copy.visits = 3
-	check_eq([original.relationship.events.size(), original.facts.size(), original.visits], [0, 0, 0], "原本的紀錄不變")
+	copy.revisits = 3
+	check_eq(session.state.candidates["mu"].copy().revisits + copy.copy().revisits, 3, "複製次數")
+	check_eq([original.relationship.events.size(), original.facts.size(), original.revisits], [0, 0, 0], "原本的紀錄不變")
 	check(session.state.copy().candidates["mu"].relationship.start == original.relationship.start, "起點一併複製")
 
 
@@ -211,6 +291,10 @@ func test_rejects_illegal_people() -> void:
 		["分成過高", func(d: Dictionary) -> void: d["share_bands"][0]["company_share"] = 65.0, "company_share"],
 		["分成過低", func(d: Dictionary) -> void: d["share_bands"][7]["company_share"] = 20.0, "倍數"],
 		["做法重複", func(d: Dictionary) -> void: d["approaches"].append(d["approaches"][0]), "做法重複"],
+		["修復比例", func(d: Dictionary) -> void: d["repair_percent"] = 101.0, "repair_percent"],
+		["遞減距離", func(d: Dictionary) -> void: d["taper_room"] = 0.0, "taper_room"],
+		["得罪人還有好處", func(d: Dictionary) -> void: person.call(d)["reactions"]["brush_off"][0]["change"]["affinity"] = 1.0, "不可變好"],
+		["得罪人還降低戒心", func(d: Dictionary) -> void: person.call(d)["reactions"]["brush_off"][0]["change"]["wariness"] = -1.0, "不可變好"],
 		["未知分類", func(d: Dictionary) -> void: d["approaches"][0]["tags"] = ["magic"], "不存在的分類"],
 		["未知新人", func(d: Dictionary) -> void: person.call(d)["artist"] = "nobody", "不存在的新人"],
 		["少一位新人", func(d: Dictionary) -> void: d["people"].pop_back(), "yuan 沒有人格資料"],
@@ -275,11 +359,10 @@ func test_draft_return_visit_remembers_the_first_meeting() -> void:
 		var visited: Dictionary[String, bool] = {}
 		for route: StoryWalker.Route in StoryWalker.routes(story, _new_game, artist_id, Story.MEET):
 			var session: GameSession = route.session
-			session.visit(artist_id)
-			check_eq(story.scene_for(session, artist_id, Story.TALK).id, "%s_talk" % artist_id, "同一次拜訪不會突然說「又來了」")
+			check_eq(story.scene_for(session, artist_id, Story.TALK).id, "%s_talk" % artist_id, "同一次拜訪不會突然說「又是你」")
 			session.visit(artist_id)
 			var scene: Story.Scene = story.scene_for(session, artist_id, Story.TALK)
-			check_eq(scene.id, "%s_again" % artist_id, "第二次拜訪")
+			check_eq(scene.id, "%s_again" % artist_id, "再次拜訪")
 			var seen: Array[String] = Scout.play(story, session, artist_id, Story.TALK)
 			for id: String in seen:
 				visited[id] = true
@@ -289,23 +372,47 @@ func test_draft_return_visit_remembers_the_first_meeting() -> void:
 			check(visited.has(step.id), "走得到 %s" % step.id)
 
 
+## 走一段相遇，走到指定節點就中途離開。
+func _walk(story: Story, session: GameSession, artist_id: String, picks: Array, stop: String = "") -> Array[String]:
+	var seen: Array[String] = []
+	var player: StoryPlayer = StoryPlayer.new(story, session, story.scenes["%s_first" % artist_id])
+	while player.step and player.step.id != stop:
+		seen.append(player.step.id)
+		if player.is_waiting_for_choice():
+			player.choose(picks.pop_front())
+		else:
+			player.advance()
+	return seen
+
+
+## 中途退出再重來、換一條路線走，或重看已完成的相遇，都不能多拿任何效果。
 func test_a_relationship_choice_cannot_be_rewritten() -> void:
 	var story: Story = _draft()
+	for artist_id: String in ["mu", "yuan"]:
+		for first: StoryWalker.Route in StoryWalker.routes(story, _new_game, artist_id, Story.MEET):
+			var session: GameSession = _new_game()
+			_walk(story, session, artist_id, first.picks.duplicate(), "%s_first_wrap1" % artist_id)
+			check(not session.knows(artist_id, CandidateState.Mark.MET), "還沒認識就離開")
+			var candidate: CandidateState = session.state.candidates[artist_id]
+			var before: Array = [candidate.relationship.events.size(), _values(candidate.relationship), candidate.facts.duplicate(), session.state.story.choices.duplicate()]
+			for attempt: Array in [["money", "price"], ["stay", "slow"], ["differ", "keep"], []]:
+				var seen: Array[String] = _walk(story, session, artist_id, attempt)
+				check_eq(seen, first.seen, "%s 重來時沿著原本的路線" % [first.picks])
+			check_eq([candidate.relationship.events.size(), _values(candidate.relationship), candidate.facts, session.state.story.choices], before, "%s 沒有多拿任何效果" % [first.picks])
+
+
+## 劇情改版後，當時的選項已不存在：重新詢問，但不重複計算好感。
+func test_a_removed_option_is_asked_again() -> void:
+	var story: Story = _draft()
 	var session: GameSession = _new_game()
-	var scene: Story.Scene = story.scenes["mu_first"]
-	Scout.play(story, session, "mu", Story.MEET, ["song", "wait"])
-	var choices: Dictionary = session.state.story.choices.duplicate()
-	for picks: Array in [["money", "price"], ["stay", "slow"], ["song", "part"]]:
-		var player: StoryPlayer = StoryPlayer.new(story, session, scene)
-		while player.step:
-			if player.is_waiting_for_choice():
-				player.choose(picks.pop_front())
-			else:
-				player.advance()
-	check_eq(session.state.story.choices.get("mu_first_ask"), "song", "記得第一次說的話")
-	check_eq(session.state.story.choices.get("mu_first_song_ask"), choices["mu_first_song_ask"], "後續選擇也一樣")
-	var relationship: RelationshipState = session.state.candidates["mu"].relationship
-	check_eq(relationship.events.filter(func(event: RelationshipState.Event) -> bool: return event.source in ["mu_first_ask", "mu_first_song_ask"]).size(), 2, "每個選擇只算一次")
+	session.state.story.choices["mu_first_ask"] = "removed_option"
+	RelationshipRules.act(_people, "mu", session.state.candidates["mu"].relationship, "listen", "mu_first_ask")
+	var player: StoryPlayer = StoryPlayer.new(story, session, story.scenes["mu_first"])
+	player.skip()
+	check(player.is_waiting_for_choice() and player.step.id == "mu_first_ask", "重新詢問")
+	player.choose("song")
+	check_eq(session.state.story.choices["mu_first_ask"], "song", "記下新的選擇")
+	check_eq(session.state.candidates["mu"].relationship.events.size(), 1, "同一個節點不再計算")
 
 
 func test_story_conditions_read_the_relationship() -> void:
@@ -329,23 +436,29 @@ func test_story_conditions_read_the_relationship() -> void:
 	check(not holds.call({"type": "relation", "axis": "trust", "at_least": trust + 1}), "差一點")
 	check(not holds.call({"type": "setback"}), "沒有失望")
 	RelationshipRules.act(_people, "mu", relationship, "promise_fame", "c")
-	check(holds.call({"type": "setback"}), "失望")
+	check(holds.call({"type": "setback"}) and not holds.call({"type": "repaired"}), "失望")
+	RelationshipRules.act(_people, "mu", relationship, "apologize", "d")
+	check(holds.call({"type": "repaired"}) and not holds.call({"type": "setback"}), "已修復")
 	check(not holds.call({"type": "fact", "fact": "cafe_job"}), "還不知道")
 	session.state.candidates["mu"].facts["cafe_job"] = true
 	check(holds.call({"type": "fact", "fact": "cafe_job"}), "已知道")
-	check(not holds.call({"type": "visits", "at_least": 1}), "沒去過")
 	session.visit("mu")
-	check(holds.call({"type": "visits", "at_least": 1}) and not holds.call({"type": "visits", "at_least": 2}), "去過一次")
+	check(not holds.call({"type": "revisits", "at_least": 1}), "認識之前不算再次拜訪")
+	session.state.candidates["mu"].add(CandidateState.Mark.MET)
+	session.visit("mu")
+	check(holds.call({"type": "revisits", "at_least": 1}) and not holds.call({"type": "revisits", "at_least": 2}), "去過一次")
 
 
 func test_visits_only_count_while_exploring() -> void:
 	var session: GameSession = _new_game()
+	session.state.candidates["mu"].add(CandidateState.Mark.MET)
 	var score: int = session.contract_score("mu")
 	for count: int in 10:
 		session.visit("mu")
 	session.visit("nobody")
-	check_eq([session.state.candidates["mu"].visits, session.state.candidates["yuan"].visits], [10, 0], "各自計算")
+	check_eq([session.state.candidates["mu"].revisits, session.state.candidates["yuan"].revisits], [10, 0], "各自計算")
 	check_eq(session.contract_score("mu"), score, "一直來回不會增加好感")
+	session.state.candidates["yuan"].add(CandidateState.Mark.MET)
 	Scout.sign(session, "mu")
 	session.visit("yuan")
-	check_eq(session.state.candidates["yuan"].visits, 0, "簽約後不再計算")
+	check_eq(session.state.candidates["yuan"].revisits, 0, "簽約後不再計算")

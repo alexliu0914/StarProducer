@@ -13,9 +13,10 @@ def describe(condition: dict) -> str:
     text = {
         "chose": lambda: f"選過「{LABELS[condition['node'], condition['option']]}」",
         "setback": lambda: "有未修復的失望",
+        "repaired": lambda: "失望過，已經修復",
         "did": lambda: f"做過「{APPROACHES[condition['approach']]}」",
         "read": lambda: "讀過先前的場景",
-        "visits": lambda: f"第 {condition['at_least']} 次拜訪起",
+        "revisits": lambda: f"認識後第 {condition['at_least']} 次再訪起",
         "mark": lambda: f"已達成 {condition['mark']}",
     }[kind]()
     return text if condition.get("is", True) else f"不是「{text}」"

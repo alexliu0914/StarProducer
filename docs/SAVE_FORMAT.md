@@ -23,12 +23,12 @@
 |`plan`|物件|`"0"`～`"20"` 對應動作 ID，未列出為休息。週報與結束階段保留已執行的行程|
 |`ledger`|陣列|全部結算紀錄，依週次與格子排列|
 |`rival_id`|文字|加入競爭公司的新人。簽約前為空字串。第 2 版新增|
-|`scouting`|物件|每位新人一筆，含 `marks` 與 `revealed`。第 2 版新增。第 3 版加入 `visits`、`facts`、`relationship`|
-|`story`|物件|`read` 為讀過的節點，`choices` 為各節點最近一次的選擇。第 2 版新增|
+|`scouting`|物件|每位新人一筆，含 `marks` 與 `revealed`。第 2 版新增。第 3 版加入 `revisits`、`facts`、`relationship`|
+|`story`|物件|`read` 為讀過的節點，`choices` 為各節點最近一次的選擇，影響關係的節點則為第一次。第 2 版新增|
 
 ```json
 "rival_id":"yuan",
-"scouting":{"mu":{"marks":["met","observed","talked","auditioned"],"revealed":["sing"],"visits":2,"facts":["cafe_job"],
+"scouting":{"mu":{"marks":["met","observed","talked","auditioned"],"revealed":["sing"],"revisits":1,"facts":["cafe_job"],
                   "relationship":{"start":{"trust":25,"preference":30,"respect":35,"familiarity":0,"affinity":30,"wariness":60},
                                   "events":[{"source":"mu_first_ask","approach":"quiet_watch","change":{"trust":7,"wariness":-7}}]}},
             "yuan":{ ... }},
@@ -65,7 +65,7 @@ Godot 的 JSON 解析器把所有數字讀成浮點數，超過 9007199254740991
 |---|---|---|
 |1|P1.2|首個格式|
 |2|P1.3C|新增 `rival_id`、`scouting`、`story`|
-|3|P1.3E-1|`scouting` 的每位新人新增 `visits`、`facts`、`relationship`|
+|3|P1.3E-1|`scouting` 的每位新人新增 `revisits`、`facts`、`relationship`|
 ### 第 1 版升級到第 2 版
 讀檔時在記憶體中補上三個欄位，其他內容原封不動。下次存檔才寫成新版，舊檔成為備份。
 |舊存檔|補上的內容|
@@ -77,7 +77,7 @@ Godot 的 JSON 解析器把所有數字讀成浮點數，超過 9007199254740991
 標記、揭露的能力、已讀與選擇都不變，因此完成過試演的玩家不必重做，已簽約的玩家也不必重新簽約。
 |欄位|補上的內容|
 |---|---|
-|`visits`|見過面為 1，否則為 0|
+|`revisits`|0|
 |`facts`|空白|
 |`relationship`|兩人各自的起點，熟悉度依進度增加：見面 5、觀察 5、交談 10、試演 10。沒有事件|
 

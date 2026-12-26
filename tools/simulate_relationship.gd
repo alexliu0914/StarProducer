@@ -26,4 +26,4 @@ func _print_row(people: People, state: RelationshipState, label: String) -> void
 	var score: int = RelationshipRules.score(people, state)
 	var values: Array = People.AXES.map(func(axis: String) -> String: return "%s %d" % [axis, state.value(axis)])
 	print("評價 %d，公司上限 %d%%%s｜%s｜%s" % [score, RelationshipRules.share_ceiling(people, score),
-		"，有未修復的失望" if RelationshipRules.has_setback(people, state) else "", "，".join(values), label])
+		"，有未修復的失望" if RelationshipRules.history(people, state).has_setback else "", "，".join(values), label])

@@ -98,7 +98,8 @@ func _offer(step: Story.Step) -> void:
 	for child: Node in %Choices.get_children():
 		%Choices.remove_child(child)
 		child.queue_free()
-	for option: Story.Option in step.options:
+	var choosing: bool = _player.is_waiting_for_choice()
+	for option: Story.Option in step.options if choosing else [] as Array[Story.Option]:
 		var button: Button = Button.new()
 		button.name = "Choice_%s" % option.id
 		button.theme_type_variation = "ChoiceButton"
@@ -107,7 +108,6 @@ func _offer(step: Story.Step) -> void:
 		button.text = option.label
 		button.pressed.connect(_choose.bind(option.id))
 		%Choices.add_child(button)
-	var choosing: bool = not step.options.is_empty()
 	%Choices.add_theme_constant_override("separation", CHOICE_GAP if step.options.size() < 4 else TIGHT_CHOICE_GAP)
 	%Choices.visible = choosing
 	%SkipButton.visible = not choosing

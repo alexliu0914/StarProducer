@@ -229,9 +229,8 @@ func test_reads_the_recorded_schema_1_file() -> void:
 	expected.state.candidates["mu"].add(CandidateState.Mark.OBSERVED)
 	expected.state.candidates["mu"].revealed["sing"] = true
 	expected.state.candidates["yuan"].add(CandidateState.Mark.MET)
-	# 依序升級到第 3 版時補上的拜訪次數與熟悉度。
+	# 依序升級到第 3 版時補上的熟悉度。
 	for id: String in ["mu", "yuan"]:
-		expected.state.candidates[id].visits = 1
 		expected.state.candidates[id].relationship.start["familiarity"] = {"mu": 30, "yuan": 5}[id]
 	check_same(result.session, expected, "內容")
 	check_eq(result.game_version, "0.0.1", "遊戲版本")

@@ -467,13 +467,13 @@ func test_travelling_from_the_map_counts_as_a_visit() -> void:
 	_press(shell, "TalkButton")
 	_read(shell)
 	var mu: CandidateState = _session(shell).state.candidates["mu"]
-	check_eq(mu.visits, 1, "第一次拜訪")
+	check_eq(mu.revisits, 0, "第一次見面")
 	await _back(shell)
 	_travel(shell, "mu")
-	check_eq([mu.visits, _session(shell).state.candidates["yuan"].visits], [2, 0], "第二次拜訪")
+	check_eq([mu.revisits, _session(shell).state.candidates["yuan"].revisits], [1, 0], "再次拜訪")
 	check(not shell.context.service.is_exploration_saved(), "還沒寫入")
 	shell.propagate_notification(Node.NOTIFICATION_APPLICATION_PAUSED)
-	check_eq(_stored(EXPLORE).state.candidates["mu"].visits, 2, "切到背景時補存")
+	check_eq(_stored(EXPLORE).state.candidates["mu"].revisits, 1, "切到背景時補存")
 
 
 ## 切到背景或關閉視窗時，把沒有觸發存檔的閱讀進度也寫入。
@@ -525,6 +525,59 @@ func test_exploration_save_failure_is_reported_once() -> void:
 	check(_stored(EXPLORE).knows("mu", CandidateState.Mark.TALKED), "進度已寫入")
 
 
+## 換了一局，或失敗原因改變時要再提醒。
+func test_exploration_save_failure_is_reported_again_for_another_game() -> void:
+	var files: SwitchableFiles = SwitchableFiles.new()
+	var shell: AppShell = await _open(files)
+	files.broken = true
+	for count: int in 2:
+		_new_game(shell)
+		_travel(shell, "mu")
+		_read(shell)
+		await tree.process_frame
+		check(shell.screen.modal.is_open() and _texts(shell.screen.modal).contains("自動存檔失敗"), "第 %d 局都會提醒" % (count + 1))
+		_press(shell, "NoticeCloseButton")
+		if count == 0:
+			shell.open(Routes.TITLE, {}, true)
+	# 換成較新版本寫入的檔案，失敗原因由無法寫入變成不可覆寫。
+	var file: FileAccess = FileAccess.open(_gallery.store.path(EXPLORE), FileAccess.WRITE)
+	file.store_string("{\"schema\":%d," % (SaveMigrations.CURRENT_SCHEMA + 1))
+	file.close()
+	_press(shell, "TalkButton")
+	_read(shell)
+	await tree.process_frame
+	check(shell.screen.modal.is_open(), "原因改變時再次說明")
+
+
+func test_deleting_the_exploration_save_warns_before_leaving() -> void:
+	var shell: AppShell = await _open()
+	_new_game(shell)
+	_travel(shell, "mu")
+	_read(shell)
+	shell.open(Routes.SAVES)
+	_press(shell, "DeleteTab")
+	(shell.screen.get_node("%%Tickets/Ticket%d" % EXPLORE) as Button).pressed.emit()
+	_press(shell, "NoticeConfirmButton")
+	shell.open(Routes.OFFICE, {}, true)
+	await _back(shell)
+	check(_texts(shell.screen.modal).contains("還沒存檔的進度會消失"), "不可說已經保存：%s" % _texts(shell.screen.modal))
+
+
+func test_loading_an_older_exploration_warns_about_the_current_one() -> void:
+	var shell: AppShell = await _open()
+	_new_game(shell)
+	shell.context.service.save_game(THREE)
+	_travel(shell, "yuan")
+	_read(shell)
+	shell.open(Routes.SAVES)
+	_press(shell, "LoadTab")
+	(shell.screen.get_node("%%Tickets/Ticket%d" % THREE) as Button).pressed.emit()
+	check(_texts(shell.screen.modal).contains("還有另一份進度，繼續探索後會被取代"), "先提醒：%s" % _texts(shell.screen.modal))
+	_press(shell, "NoticeCloseButton")
+	(shell.screen.get_node("%%Tickets/Ticket%d" % EXPLORE) as Button).pressed.emit()
+	check(not _texts(shell.screen.modal).contains("另一份進度"), "讀取探索欄位本身不必提醒")
+
+
 func test_new_game_warns_about_both_automatic_saves() -> void:
 	var shell: AppShell = await _open()
 	_gallery.show("05-riverside")
@@ -551,6 +604,46 @@ func test_automatic_saves_cannot_be_written_by_hand() -> void:
 		check((shell.screen.get_node("%%Tickets/Ticket%d" % slot) as Button).disabled, "存檔時不可選")
 	_press(shell, "LoadTab")
 	check(not (shell.screen.get_node("%%Tickets/Ticket%d" % EXPLORE) as Button).disabled, "讀檔時可以選")
+
+
+## 相遇途中按返回再重來：說過的話不再詢問，也不能改走另一條路線。
+func test_leaving_the_meeting_does_not_reopen_the_choice() -> void:
+	var shell: AppShell = await _open()
+	var context: UiContext = shell.context
+	var errors: PackedStringArray = []
+	context.content.story = StoryWalker.load_draft("res://docs/drafts/p1-3e-meetings.json", context.service.catalog, errors)
+	_new_game(shell)
+	_travel(shell, "mu")
+	_press(shell, "SkipButton")
+	check_eq(shell.screen.get_node("%Choices").get_child_count(), 4, "第一次有四個選項")
+	_choose(shell, "song")
+	await _back(shell)
+	var events: int = _session(shell).state.candidates["mu"].relationship.events.size()
+	_travel(shell, "mu")
+	while (shell.screen as DialogueScreen)._player.step.id != "mu_first_ask":
+		shell.screen.advance()
+	check(not shell.screen.get_node("%Choices").visible and shell.screen.get_node("%SkipButton").visible, "不再顯示選項，可以略過")
+	_press(shell, "SkipButton")
+	check_eq((shell.screen as DialogueScreen)._player.step.id, "mu_first_song_ask", "沿著原本的路線，停在還沒回答的問題")
+	check_eq(_session(shell).state.candidates["mu"].relationship.events.size(), events, "沒有多拿效果")
+
+
+## 關係數值不可顯示。只改變數值、其他完全相同時，每個畫面的文字都必須一樣。
+func test_relationship_values_never_reach_the_screen() -> void:
+	var shell: AppShell = await _open()
+	var people: People = shell.context.service.catalog.people
+	for screen_name: String in ScreenGallery.NAMES:
+		# 存檔時間會隨執行時刻改變，與關係無關。
+		if screen_name.begins_with("14"):
+			continue
+		var seen: Array[String] = []
+		for value: int in [37, 83]:
+			for person: People.Person in people.persons.values():
+				for axis: String in People.AXES:
+					person.initial[axis] = value
+			_gallery.show(screen_name)
+			seen.append(_texts(shell.screen))
+		check(seen[0] and seen[0] == seen[1], "%s 的文字受到關係數值影響" % screen_name)
 
 
 func test_starting_over_forgets_the_previous_exploration() -> void:

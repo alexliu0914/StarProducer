@@ -48,7 +48,7 @@ static func encode(session: GameSession, saved_at: int, game_version: String) ->
 		scouting[id] = {
 			"marks": state.candidates[id].marks.keys().map(func(mark: CandidateState.Mark) -> String: return CandidateState.MARK_IDS[mark]),
 			"revealed": state.candidates[id].revealed.keys(),
-			"visits": state.candidates[id].visits,
+			"revisits": state.candidates[id].revisits,
 			"facts": state.candidates[id].facts.keys(),
 			"relationship": _encode_relationship(state.candidates[id].relationship),
 		}
@@ -178,7 +178,7 @@ func _read_scouting(value: Variant, state: GameState) -> void:
 		var record: Variant = value.get(id)
 		if _error or not _check(record is Dictionary, "scouting 的 %s 必須是物件" % id):
 			return
-		_check_fields(record, ["marks", "revealed", "visits", "facts", "relationship"] as Array[String], "scouting 的 %s" % id)
+		_check_fields(record, ["marks", "revealed", "revisits", "facts", "relationship"] as Array[String], "scouting 的 %s" % id)
 		var candidate: CandidateState = CandidateState.new()
 		for mark: String in _texts(record.get("marks"), "marks", CandidateState.MARK_IDS.values()):
 			candidate.marks[CandidateState.MARK_IDS.find_key(mark)] = true
@@ -187,7 +187,7 @@ func _read_scouting(value: Variant, state: GameState) -> void:
 				"%s 的 %s 缺少先前的步驟" % [id, CandidateState.MARK_IDS[mark]])
 		for ability: String in _texts(record.get("revealed"), "revealed", Catalog.ABILITIES):
 			candidate.revealed[ability] = true
-		candidate.visits = _int(record, "visits", 0, MAX_INT)
+		candidate.revisits = _int(record, "revisits", 0, MAX_INT)
 		for fact: String in _texts(record.get("facts"), "facts"):
 			candidate.facts[fact] = true
 		_read_relationship(record.get("relationship"), candidate.relationship, id)

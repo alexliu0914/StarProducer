@@ -35,7 +35,7 @@ func test_samples_cover_every_phase_and_reason() -> void:
 func test_saved_layout_uses_stable_text_ids() -> void:
 	var session: GameSession = new_session()
 	var yuan: CandidateState = session.state.candidates["yuan"]
-	yuan.visits = 2
+	yuan.revisits = 2
 	yuan.facts["saved_show"] = true
 	RelationshipRules.act(session.catalog.people, "yuan", yuan.relationship, "pity", "node")
 	session.set_slot(0, "shift")
@@ -49,11 +49,11 @@ func test_saved_layout_uses_stable_text_ids() -> void:
 		"plan": {"0": "shift", "20": "vocal"}, "ledger": [],
 		"rival_id": "yuan",
 		"scouting": {
-			"mu": {"marks": ["met", "talked", "auditioned"], "revealed": [], "visits": 0, "facts": [], "relationship": {
+			"mu": {"marks": ["met", "talked", "auditioned"], "revealed": [], "revisits": 0, "facts": [], "relationship": {
 				"start": {"trust": 25, "preference": 30, "respect": 35, "familiarity": 0, "affinity": 30, "wariness": 60}, "events": []}},
-			"yuan": {"marks": [], "revealed": [], "visits": 2, "facts": ["saved_show"], "relationship": {
+			"yuan": {"marks": [], "revealed": [], "revisits": 2, "facts": ["saved_show"], "relationship": {
 				"start": {"trust": 30, "preference": 30, "respect": 30, "familiarity": 0, "affinity": 35, "wariness": 45},
-				"events": [{"source": "node", "approach": "pity", "change": {"trust": -5, "preference": -6, "respect": -8, "familiarity": 3, "affinity": -4, "wariness": 8}}]}},
+				"events": [{"source": "node", "approach": "pity", "change": {"trust": -5, "preference": -6, "respect": -8, "affinity": -4, "wariness": 8}}]}},
 		},
 		"story": {"read": [], "choices": {}},
 	}, "存檔欄位")
@@ -216,7 +216,7 @@ func test_rejects_illegal_content() -> void:
 		["標記型別", func(b: Dictionary) -> void: b["scouting"]["yuan"]["marks"] = [1.0], "marks"],
 		["沒見過就交談", func(b: Dictionary) -> void: b["scouting"]["yuan"]["marks"] = ["talked"], "先前的步驟"],
 		["已簽約卻沒試演", func(b: Dictionary) -> void: b["scouting"]["mu"]["marks"] = ["met", "talked"], "試演"],
-		["拜訪次數為負", func(b: Dictionary) -> void: b["scouting"]["yuan"]["visits"] = -1.0, "visits"],
+		["拜訪次數為負", func(b: Dictionary) -> void: b["scouting"]["yuan"]["revisits"] = -1.0, "revisits"],
 		["情報重複", func(b: Dictionary) -> void: b["scouting"]["yuan"]["facts"] = ["a", "a"], "facts 重複"],
 		["關係型別", func(b: Dictionary) -> void: b["scouting"]["yuan"]["relationship"] = [], "relationship"],
 		["關係缺少起點", func(b: Dictionary) -> void: b["scouting"]["yuan"]["relationship"].erase("start"), "缺少欄位 start"],

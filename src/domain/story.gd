@@ -2,7 +2,7 @@ class_name Story
 extends RefCounted
 ## 型別化的劇情。只接受已通過 StoryValidator 的資料，格式見 docs/DIALOGUE_SYSTEM.md。
 
-enum ConditionType { MARK, CHOSE, READ, SIGNED, RIVAL, DID, ORDER, SETBACK, RELATION, FACT, VISITS }
+enum ConditionType { MARK, CHOSE, READ, SIGNED, RIVAL, DID, ORDER, SETBACK, REPAIRED, RELATION, FACT, REVISITS }
 enum EffectType { MARK, REVEAL, ACT, LEARN }
 
 const CONDITION_IDS: Dictionary[String, ConditionType] = {
@@ -14,9 +14,10 @@ const CONDITION_IDS: Dictionary[String, ConditionType] = {
 	"did": ConditionType.DID,
 	"order": ConditionType.ORDER,
 	"setback": ConditionType.SETBACK,
+	"repaired": ConditionType.REPAIRED,
 	"relation": ConditionType.RELATION,
 	"fact": ConditionType.FACT,
-	"visits": ConditionType.VISITS,
+	"revisits": ConditionType.REVISITS,
 }
 const EFFECT_IDS: Dictionary[String, EffectType] = {
 	"mark": EffectType.MARK,

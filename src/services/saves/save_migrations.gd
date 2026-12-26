@@ -76,7 +76,7 @@ static func _add_relationships(body: Dictionary) -> Dictionary:
 		var start: Dictionary = SCHEMA_2_START[id].duplicate()
 		for mark: Variant in record["marks"]:
 			start["familiarity"] += SCHEMA_2_FAMILIARITY.get(str(mark), 0)
-		record["visits"] = 1 if "met" in record["marks"] else 0
+		record["revisits"] = 0
 		record["facts"] = []
 		record["relationship"] = {"start": start, "events": []}
 	return body

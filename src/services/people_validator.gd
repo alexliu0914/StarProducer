@@ -3,7 +3,7 @@ extends RefCounted
 ## 檢查 data/people.json：權重、分成門檻、做法清單，以及每位新人的人格是否完整。
 
 const VERSION: int = 1
-const ROOT_FIELDS: Array[String] = ["version", "score_weights", "repeat_percent", "share_bands", "approaches", "people"]
+const ROOT_FIELDS: Array[String] = ["version", "score_weights", "repeat_percent", "taper_room", "repair_percent", "share_bands", "approaches", "people"]
 const PERSON_FIELDS: Array[String] = ["artist", "initial", "profile", "facts", "reactions"]
 const REACTION_FIELDS: Array[String] = ["after", "unless", "setback", "change"]
 ## 單次互動的最大變化，避免一句話就決定整段關係。
@@ -34,6 +34,8 @@ func _check_root(content: Variant, artists: Array[String]) -> void:
 			total += int(weight)
 		_check(total == 100, "score_weights 的總和必須是 100，實際 %d" % total)
 	_check_repeat(root["repeat_percent"])
+	_check_int(root["taper_room"], 1, People.AXIS_MAX, "taper_room")
+	_check_int(root["repair_percent"], 0, 100, "repair_percent")
 	_check_bands(root["share_bands"])
 	_check_approaches(root["approaches"])
 	var found: Array[String] = []
@@ -111,7 +113,8 @@ func _check_reactions(value: Variant, label: String) -> void:
 		var reaction: Variant = reactions[index]
 		if not _has_fields(reaction, ["change"], REACTION_FIELDS, label):
 			continue
-		_check_axes(reaction["change"], -MAX_CHANGE, MAX_CHANGE, false, "%s 的 change" % label)
+		if _check_axes(reaction["change"], -MAX_CHANGE, MAX_CHANGE, false, "%s 的 change" % label):
+			_check_offence(reaction["change"], label)
 		for field: String in ["after", "unless"]:
 			if reaction.has(field):
 				for approach: Variant in _list(reaction[field], "%s 的 %s" % [label, field]):
@@ -120,6 +123,14 @@ func _check_reactions(value: Variant, label: String) -> void:
 		# 沒有條件的反應之後永遠用不到，而最後一項必須沒有條件，才保證一定有反應。
 		var conditional: bool = (reaction as Dictionary).size() > 1
 		_check(conditional == (index < reactions.size() - 1), "%s：只有最後一種反應不可有條件" % label)
+
+
+## 讓人失望的反應不可同時帶來任何好處，否則得罪人會變成一種攻略。
+func _check_offence(change: Dictionary, label: String) -> void:
+	if change.get("trust", 0) >= 0:
+		return
+	for axis: String in change:
+		_check(change[axis] > 0 if axis == People.WARINESS else change[axis] < 0, "%s：信任下降時 %s 不可變好" % [label, axis])
 
 
 ## complete 為真時，六項都必須填寫。

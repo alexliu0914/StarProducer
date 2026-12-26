@@ -8,10 +8,11 @@ const WARINESS: String = "wariness"
 const AXIS_MAX: int = 100
 ## 分成為 0 代表暫時拒絕簽約。
 const REFUSED: int = 0
-## 做法的分類。promise 為承諾，repair 為道歉等修復行為。
+## 做法的分類。promise 為承諾，breach 為違反承諾，repair 為道歉等修復行為。
 const PROMISE: String = "promise"
+const BREACH: String = "breach"
 const REPAIR: String = "repair"
-const TAGS: Array[String] = [PROMISE, REPAIR]
+const TAGS: Array[String] = [PROMISE, BREACH, REPAIR]
 ## 每位人物都要填寫的設定。
 const PROFILE_FIELDS: Array[String] = [
 	"traits", "speech", "background", "pressure", "dream", "likes", "dislikes", "priorities",
@@ -49,6 +50,10 @@ class Person extends RefCounted:
 var weights: Dictionary[String, int] = {}
 ## 同一種做法第 N 次使用時，正面效果保留的百分比。超出清單後沿用最後一項。
 var repeat_percent: Array[int] = []
+## 離滿分（戒心為離零）不到這個距離時，正面效果開始遞減。
+var taper_room: int
+## 修復最多補回失去的百分之幾。
+var repair_percent: int
 ## 依 score 由高到低。
 var bands: Array[Band] = []
 ## 做法 ID 對應給開發者看的名稱。
@@ -62,6 +67,8 @@ static func from_data(data: Dictionary) -> People:
 	var people: People = People.new()
 	people.weights = _numbers(data["score_weights"])
 	people.repeat_percent.assign((data["repeat_percent"] as Array).map(func(value: float) -> int: return int(value)))
+	people.taper_room = data["taper_room"]
+	people.repair_percent = data["repair_percent"]
 	for record: Dictionary in data["share_bands"]:
 		var band: Band = Band.new()
 		band.score = record["score"]

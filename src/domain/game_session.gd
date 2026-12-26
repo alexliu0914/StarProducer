@@ -89,10 +89,10 @@ func known_ability(artist_id: String, ability: String) -> int:
 	return UNKNOWN
 
 
-## 由地圖前往新人所在的地點。只在探索期間計數，次數本身不會增加任何好感。
+## 由地圖前往新人所在的地點。認識之後才算再次拜訪，只在探索期間計數，次數本身不會增加任何好感。
 func visit(artist_id: String) -> void:
-	if state.phase == GameState.Phase.SCOUTING and state.candidates.has(artist_id):
-		state.candidates[artist_id].visits += 1
+	if state.phase == GameState.Phase.SCOUTING and knows(artist_id, CandidateState.Mark.MET):
+		state.candidates[artist_id].revisits += 1
 
 
 ## 合約評價，0 到 100。不可顯示給玩家。
@@ -122,11 +122,20 @@ func read_step(step: Story.Step) -> void:
 ## 記錄選擇。重複選擇時以最近一次為準，效果都可以安全地重複執行。
 ## 影響關係的選擇只有第一次算數，否則重看劇情就能改寫說過的話。
 func choose(step: Story.Step, option: Story.Option) -> void:
-	if step.is_final() and state.story.choices.has(step.id):
+	if decided_option(step):
 		return
 	state.story.choices[step.id] = option.id
 	_apply(option.effects, step.id)
 	explored.emit()
+
+
+## 影響關係的節點先前已決定的選項。還沒決定，或該選項已從劇情移除時為 null。
+func decided_option(step: Story.Step) -> Story.Option:
+	if step.is_final():
+		for option: Story.Option in step.options:
+			if state.story.choices.get(step.id, "") == option.id:
+				return option
+	return null
 
 
 func _holds(condition: Story.Condition) -> bool:
@@ -148,13 +157,15 @@ func _holds(condition: Story.Condition) -> bool:
 			var then: int = _relationship(condition).first_index(condition.then)
 			return first >= 0 and first < then
 		Story.ConditionType.SETBACK:
-			return RelationshipRules.has_setback(catalog.people, _relationship(condition))
+			return RelationshipRules.history(catalog.people, _relationship(condition)).has_setback
+		Story.ConditionType.REPAIRED:
+			return RelationshipRules.history(catalog.people, _relationship(condition)).is_repaired()
 		Story.ConditionType.RELATION:
 			return _relationship(condition).value(condition.axis) >= condition.at_least
 		Story.ConditionType.FACT:
 			return state.candidates[condition.target].facts.has(condition.fact)
-		Story.ConditionType.VISITS:
-			return state.candidates[condition.target].visits >= condition.at_least
+		Story.ConditionType.REVISITS:
+			return state.candidates[condition.target].revisits >= condition.at_least
 	return false
 
 

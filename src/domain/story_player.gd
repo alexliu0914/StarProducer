@@ -18,13 +18,19 @@ func _init(story: Story, session: GameSession, first: Story.Scene) -> void:
 	_begin(first)
 
 
+## 重看已經決定的關係選擇時不再詢問，直接沿著當時的路線走。
 func is_waiting_for_choice() -> bool:
-	return step != null and not step.options.is_empty()
+	return step != null and not step.options.is_empty() and _session.decided_option(step) == null
 
 
-## 有選項的節點必須用 choose。
+## 等待選擇的節點必須用 choose。
 func advance() -> void:
-	if step and not is_waiting_for_choice():
+	if step == null or is_waiting_for_choice():
+		return
+	var decided: Story.Option = _session.decided_option(step)
+	if decided:
+		_leave(decided.next, decided.exit)
+	else:
 		_leave(step.next, step.exit)
 
 

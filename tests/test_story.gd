@@ -75,10 +75,12 @@ func test_rejects_illegal_story() -> void:
 		["未知情報", func(d: Dictionary) -> void: _node(d, "mu_talk_own")["effects"] = [{"type": "learn", "artist": "mu", "fact": "saved_show"}], "不存在的情報 saved_show"],
 		["未知關係數值", func(d: Dictionary) -> void: d["scenes"][0]["when"] = [{"type": "relation", "artist": "mu", "axis": "love", "at_least": 1}], "不存在的關係數值"],
 		["門檻超出範圍", func(d: Dictionary) -> void: d["scenes"][0]["when"] = [{"type": "relation", "artist": "mu", "axis": "trust", "at_least": 101}], "at_least"],
-		["門檻不是數字", func(d: Dictionary) -> void: d["scenes"][0]["when"] = [{"type": "visits", "artist": "mu", "at_least": "2"}], "at_least"],
+		["門檻不是數字", func(d: Dictionary) -> void: d["scenes"][0]["when"] = [{"type": "revisits", "artist": "mu", "at_least": "2"}], "at_least"],
 		["順序指向未知做法", func(d: Dictionary) -> void: d["scenes"][0]["when"] = [{"type": "order", "artist": "mu", "first": "listen", "then": "dance"}], "不存在的做法 dance"],
 		["節點與選項都有 act", func(d: Dictionary) -> void: _act(_node(d, "mu_talk_ask")); _act(_node(d, "mu_talk_ask")["choices"][0]), "只能有一次 act"],
 		["同一個選項有兩次 act", func(d: Dictionary) -> void: _act(_node(d, "mu_talk_ask")["choices"][0]); _act(_node(d, "mu_talk_ask")["choices"][0]), "只能有一次 act"],
+		["沒承諾過就違反承諾", func(d: Dictionary) -> void: _node(d, "mu_talk_own")["effects"] = [{"type": "act", "artist": "mu", "approach": "break_promise"}], "必須以 did 確認承諾過"],
+		["選項違反沒有過的承諾", func(d: Dictionary) -> void: _node(d, "mu_talk_ask")["choices"][0]["effects"] = [{"type": "act", "artist": "mu", "approach": "break_promise"}], "必須以 did 確認承諾過"],
 		["選項太多", func(d: Dictionary) -> void: _node(d, "mu_talk_ask")["choices"] = range(5).map(func(i: int) -> Dictionary: return {"id": "o%d" % i, "label": "x"}), "choices"],
 		["揭露不存在的能力", func(d: Dictionary) -> void: _node(d, "mu_talk_own")["effects"] = [{"type": "reveal", "artist": "mu", "ability": "cap_sing"}], "不存在的能力"],
 	]
