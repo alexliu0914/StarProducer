@@ -269,3 +269,15 @@ func test_effects_are_allowed_where_they_cannot_be_farmed() -> void:
 	_act(_node(decided, "mu_talk_ask")["choices"][0])
 	_node(decided, "mu_talk_own")["effects"] = [{"type": "learn", "artist": "mu", "fact": "cafe_job"}]
 	check_eq(StoryValidator.validate(decided, _content.catalog), PackedStringArray(), "不能重選的分支")
+
+
+## 不影響關係的選擇可以改變主意，例如考慮過後再談簽約。
+func test_ordinary_choices_can_be_made_again() -> void:
+	var session: GameSession = _session()
+	Scout.audition(_story, session, "mu")
+	Scout.play(_story, session, "mu", Story.INVITE, ["later"])
+	var player: StoryPlayer = StoryPlayer.new(_story, session, _story.scene_for(session, "mu", Story.INVITE))
+	player.skip()
+	check(player.is_waiting_for_choice(), "再次邀請時重新詢問")
+	player.choose("contract")
+	check_eq([player.exit, session.state.story.choices["mu_invite_ask"]], ["contract", "contract"], "可以改成簽約")

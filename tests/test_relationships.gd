@@ -444,6 +444,27 @@ func test_a_relationship_choice_cannot_be_rewritten() -> void:
 			check_eq([candidate.relationship.events.size(), _values(candidate.relationship), candidate.facts, session.state.story.choices], before, "%s 沒有多拿任何效果" % [first.picks])
 
 
+func test_choices_teach_facts() -> void:
+	var story: Story = _draft()
+	for sample: Array in [["mu", ["money", "same"], ["cafe_job"]], ["mu", ["stay", "slow"], []], ["yuan", ["hard", "why"], ["saved_show"]]]:
+		var session: GameSession = _new_game()
+		Scout.play(story, session, sample[0], Story.MEET, sample[1].duplicate())
+		check_eq(session.state.candidates[sample[0]].facts.keys(), sample[2], "%s 得知的情報" % [sample[1]])
+
+
+## 規則層也不接受改寫，不只是畫面不再詢問。
+func test_the_session_refuses_to_rewrite_a_decided_choice() -> void:
+	var story: Story = _draft()
+	var session: GameSession = _new_game()
+	var step: Story.Step = null
+	for candidate: Story.Step in story.scenes["mu_first"].steps:
+		if candidate.id == "mu_first_ask":
+			step = candidate
+	session.choose(step, step.options[0])
+	session.choose(step, step.options[3])
+	check_eq(session.state.story.choices[step.id], step.options[0].id, "保留第一次的選擇")
+
+
 ## 選擇之後，前面被略過的節點可能符合條件了，重來時也不可補播。
 func test_nodes_skipped_the_first_time_stay_skipped() -> void:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DRAFT))
