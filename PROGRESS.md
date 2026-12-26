@@ -34,7 +34,8 @@ tools/check_mutations.py   # 需要 Python 3 與 JDK
 |匯出後的檔案能開啟所有畫面|PASS|雲端匯出後逐一開啟，37 項素材都能載入|
 |Debug APK 建置、固定金鑰簽章、無網路權限|PASS（雲端本機）|53 MB，使用 Ubuntu 的 apksigner|
 |測試有效性|PASS|`tools/check_mutations.py` 新增 30 處 UI 改動，全部抓到|
-|S23 Ultra 實機的觸控、返回鍵、瀏海與效能|未驗證|沒有實機|
+|實機的觸控、返回鍵、瀏海、螢幕翻轉、流暢度、飛航模式、存讀檔、背景恢復、覆蓋安裝|PASS（使用者回報）|使用者於 2026-12-26 以 P1.3A 的 APK（`5993992`）實機確認全部正常，沒有量測數據|
+|`5993992` 之後的修正在實機的表現|未驗證|恢復來源提示與換場期間的按鍵攔截，尚未在實機重測|
 ### 畫面
 `docs/images/p1-3a/`，全部由遊戲實際渲染，使用軟體繪圖。
 * [16:9 總覽](docs/images/p1-3a/overview-16x9.png)、[20:9 總覽](docs/images/p1-3a/overview-20x9.png)
@@ -75,7 +76,7 @@ tools/check_mutations.py   # 需要 Python 3 與 JDK
 |程序強制終止 48 次，已確認的進度都在|PASS（僅 Linux）|`tools/test_save_kill.sh`|
 |磁碟空間不足時保留原存檔與備份|PASS（僅 Linux）|以 400 KB 的暫存磁碟手動測試|
 |測試有效性|PASS|`tools/check_mutations.py` 改壞 88 處，全部抓到|
-|Android 實機的存讀檔與背景恢復|未驗證|沒有實機|
+|Android 實機的存讀檔與背景恢復|PASS（使用者回報）|P1.3A 時實機確認|
 |斷電後的恢復|未驗證|無法在雲端重現|
 ### 長期存檔
 雲端 Linux 主機的中位數，不是手機數據。每週六份打工、兩堂課。
@@ -123,7 +124,7 @@ tools/check_mutations.py   # 需要 Python 3 與 JDK
 |無效金鑰不破壞既有金鑰|PASS|`tools/test_debug_keystore.sh`，修正前有 8 種無效金鑰會覆蓋既有金鑰，無效 Base64 會留下暫存檔|
 |1560 週歷史下預覽一週|約 0.5 ms，修正前 5.2 ms|雲端 headless 中位數，非手機數據|
 |固定金鑰的兩次 APK 建置憑證相同|PASS（雲端本機）|以 Ubuntu 的 apksigner 驗證，未設定時憑證不同|
-|Actions 使用固定金鑰、實機覆蓋安裝|未驗證|需先設定 GitHub Secret，且沒有實機|
+|Actions 使用固定金鑰、實機覆蓋安裝|PASS|P1.3A 時由 [Actions](https://github.com/alexliu0914/StarProducer/actions/runs/51901832096) 以固定金鑰建置，覆蓋安裝由使用者實機確認|
 ### 畫面
 沒有新增畫面。標題的「開始遊戲」仍顯示開發中，介面從 P1.3 開始接上。
 ### 限制
@@ -154,9 +155,9 @@ ANDROID_HOME=<SDK 路徑> tools/build_android.sh
 |Windows 測試版建置|PASS|[Actions](https://github.com/alexliu0914/StarProducer/actions/runs/51819182962)|
 |Windows 啟動|PASS（僅 headless）|同上，Windows Server 2025 主機|
 |Debug APK 建置、簽章、無網路權限|PASS|[Actions](https://github.com/alexliu0914/StarProducer/actions/runs/51819183070)|
-|手動按鈕觸發建置|未驗證|GitHub 要求流程檔先進入 main。上述建置以暫時的分支觸發執行，該設定已移除|
+|手動觸發建置|PASS|P1.3A 時以 workflow_dispatch 完成，見 [Actions](https://github.com/alexliu0914/StarProducer/actions/runs/51901832096)|
 |Windows 實機畫面、全螢幕|未驗證|沒有 Windows 桌面環境|
-|Android 實機啟動、觸控、返回鍵、安全區、飛航模式|未驗證|沒有實機或模擬器|
+|Android 實機啟動、觸控、返回鍵、安全區、飛航模式|PASS（使用者回報）|P1.3A 時實機確認|
 ### 畫面
 `docs/images/` 內有標題、開發中提示、設定與大字模式。以 Xvfb 軟體繪圖擷取，非手機截圖。
 ### 限制

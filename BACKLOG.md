@@ -18,10 +18,10 @@
 ## 待企劃確認
 * 正式套件名稱。目前為 `com.starproducer.game`，上架後不能更改。
 ## 待專案擁有者操作
-* 設定 GitHub Secret `ANDROID_DEBUG_KEYSTORE_BASE64`，步驟見 [BUILD](docs/BUILD.md)。
+* 已完成：GitHub Secret `ANDROID_DEBUG_KEYSTORE_BASE64`，P1.3A 的 Actions 建置已使用固定金鑰。
 ## 驗證缺口
-* Android 實機：冷啟動、飛航模式、觸控、返回鍵、瀏海安全區。
-* 存檔：Android 實機的讀寫、強制關閉與空間不足，以及斷電後的恢復。
+* Android 實機：冷啟動時間與幀率的量測數據。操作、瀏海、翻轉與飛航模式已在 P1.3A 由使用者確認。
+* 存檔：Android 實機的強制關閉與空間不足，以及斷電後的恢復。一般存讀檔已在 P1.3A 由使用者確認。
 * Windows 實機：視窗、全螢幕與字體顯示。
 ## 後續
 * 延長 `final_week` 或調整開局數值前，先決定舊存檔如何升級，見 [SAVE_FORMAT](docs/SAVE_FORMAT.md)。
