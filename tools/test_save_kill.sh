@@ -23,7 +23,14 @@ lane() { # 編號
 		timeout 60 "${worker[@]}" check >"$WORK/check-$1.log" 2>&1 || status=$?
 		grep -vE '^(Godot Engine.*)?$' "$WORK/check-$1.log" || true
 		[[ $status -eq 0 ]] || { echo "失敗：已確認的進度遺失"; return 1; }
+		# 腳本錯誤不會讓 Godot 結束，必須另外檢查，否則從未存檔也會被當成通過。
+		if grep -qE '^(SCRIPT |USER )?ERROR:' "$WORK/write-$1.log" "$WORK/check-$1.log"; then
+			echo "失敗：Godot 回報錯誤"
+			cat "$WORK/write-$1.log" "$WORK/check-$1.log"
+			return 1
+		fi
 	done
+	grep -qE '^已確認第 ([2-9]|[1-9][0-9]+) 週' "$WORK/check-$1.log" || { echo "失敗：整組都沒有確認過任何進度"; return 1; }
 }
 
 import_project

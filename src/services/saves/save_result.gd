@@ -1,6 +1,6 @@
 class_name SaveResult
 extends RefCounted
-## 存檔結果。只有 SAVED 代表新進度已寫入，其他結果都保留原有存檔。
+## 存檔結果。只有 SAVED 保證新進度已寫入，其他結果都保留原有進度。
 
 enum Status {
 	SAVED,

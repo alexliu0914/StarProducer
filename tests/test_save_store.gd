@@ -236,16 +236,38 @@ func test_illegal_state_is_not_written() -> void:
 	check_eq(DirAccess.get_files_at(directory).size(), 1, "沒有殘留暫存檔")
 
 
-func test_unreadable_file_is_not_treated_as_damaged() -> void:
-	store.save(ONE, session_at(2))
-	store.save(ONE, session_at(3))
-	var before: PackedByteArray = read_bytes(store.path(ONE))
-	var locked: FaultyFiles = FaultyFiles.new(FaultyFiles.Mode.ERROR, 1)
-	var result: LoadResult = SaveStore.new(directory, locked).load_slot(ONE, catalog())
-	check_eq(result.status, RECOVERED, "讀不到時改用備份")
-	locked = FaultyFiles.new(FaultyFiles.Mode.ERROR, 1)
-	check_eq(SaveStore.new(directory, locked).save(ONE, session_at(4)).status, SaveResult.Status.PROTECTED, "讀不到時不覆寫")
-	check_eq(read_bytes(store.path(ONE)), before, "正式檔不變")
+## 暫時被鎖住的檔案可能是最新進度。若改讀舊備份，之後的存檔會把它擠掉。
+func test_unreadable_file_is_never_replaced_by_an_older_one() -> void:
+	var newest: PackedByteArray = _bytes_at(3)
+	var older: PackedByteArray = _bytes_at(2)
+	# [說明, 檔案配置, 讀不到的是第幾次讀取]
+	var layouts: Array[Array] = [
+		["正式檔", {"": newest, SaveStore.BACKUP: older}, 1],
+		["只剩完整的新檔", {SaveStore.TEMPORARY: newest}, 1],
+		["新檔與備份", {SaveStore.TEMPORARY: newest, SaveStore.BACKUP: older}, 1],
+		["正式檔損壞時的備份", {"": GARBAGE.to_utf8_buffer(), SaveStore.BACKUP: newest}, 2],
+	]
+	for layout: Array in layouts:
+		_arrange(layout[1])
+		var before: Dictionary = _all_files()
+		var locked: FaultyFiles = FaultyFiles.new(FaultyFiles.Mode.ERROR, layout[2])
+		var result: LoadResult = SaveStore.new(directory, locked).load_slot(ONE, _content)
+		check_eq(result.status, LoadResult.Status.UNREADABLE, "讀不到%s" % layout[0])
+		check(result.session == null, "%s：不提供較舊的進度" % layout[0])
+		locked = FaultyFiles.new(FaultyFiles.Mode.ERROR, layout[2])
+		check_eq(SaveStore.new(directory, locked).save(ONE, session_at(4)).status, SaveResult.Status.PROTECTED, "%s：不覆寫" % layout[0])
+		check_eq(_all_files(), before, "%s：檔案不變" % layout[0])
+		check_eq(_week(), 3, "%s：解除鎖定後可讀" % layout[0])
+
+
+func test_corrupt_schema_number_is_damage_not_a_newer_save() -> void:
+	for digit: String in ["0", "3", "5", "9"]:
+		var bytes: PackedByteArray = _bytes_at(3)
+		bytes[10] = digit.unicode_at(0)
+		_arrange({"": bytes, SaveStore.BACKUP: _bytes_at(2)})
+		var result: LoadResult = store.load_slot(ONE, _content)
+		check_eq(result.status, RECOVERED, "版本號被改成 %s" % digit)
+		check_eq(result.source, LoadResult.Source.BACKUP, "版本號被改成 %s" % digit)
 
 
 ## 在每一種檔案配置下，讓每一次檔案操作各失敗一次。
@@ -324,11 +346,32 @@ func test_failed_save_restores_both_previous_files() -> void:
 	check(fail_at > 8, "涵蓋 %d 個步驟" % fail_at)
 
 
+func test_failed_save_puts_a_damaged_file_back() -> void:
+	for layout: Dictionary in [{"": GARBAGE.to_utf8_buffer()}, {"": GARBAGE.to_utf8_buffer(), SaveStore.BACKUP: _bytes_at(2)}]:
+		var fail_at: int = 1
+		while true:
+			_arrange(layout)
+			var before: Dictionary = _all_files()
+			var files: FaultyFiles = FaultyFiles.new(FaultyFiles.Mode.ERROR, fail_at)
+			if SaveStore.new(directory, files).save(ONE, session_at(3)).status == SAVED:
+				break
+			check_eq(_all_files(), before, "第 %d 步失敗後檔案回到原樣" % fail_at)
+			fail_at += 1
+		check(fail_at > 4, "涵蓋 %d 個步驟" % fail_at)
+
+
 func test_delete_interrupted_midway_never_revives_an_older_save() -> void:
 	for fail_at: int in range(1, 8):
 		_arrange({"": _bytes_at(3), SaveStore.BACKUP: _bytes_at(2), SaveStore.PREVIOUS: _bytes_at(1)})
 		SaveStore.new(directory, FaultyFiles.new(FaultyFiles.Mode.CRASH, fail_at)).delete(ONE)
 		check(_week() in [0, 3], "第 %d 步中斷後不會出現舊進度" % fail_at)
+
+
+func _all_files() -> Dictionary:
+	var contents: Dictionary = {}
+	for file: String in DirAccess.get_files_at(directory):
+		contents[file] = read_bytes(directory.path_join(file))
+	return contents
 
 
 func _arrange(layout: Dictionary) -> void:

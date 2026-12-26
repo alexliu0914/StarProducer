@@ -131,7 +131,7 @@ func _read_roster(value: Variant, state: GameState) -> void:
 	if not _check(record is Dictionary, "roster 的藝人必須是物件"):
 		return
 	var id: Variant = record.get("id")
-	if not _check(id is String and _catalog.artists.has(id), "未知藝人 %s" % id):
+	if not _check(id is String and _catalog.artists.has(id), "未知藝人 %s" % [id]):
 		return
 	var fields: Array[String] = ["id", "fatigue"]
 	fields.append_array(Catalog.ABILITIES)
@@ -149,7 +149,8 @@ func _read_plan(value: Variant, state: GameState) -> void:
 	if not _check(value is Dictionary, "plan 必須是物件"):
 		return
 	for key: Variant in value:
-		var slot: int = str(key).to_int()
+		# 過長的數字會讓引擎報錯，因此先看長度。
+		var slot: int = str(key).to_int() if str(key).length() <= 2 else LedgerEntry.NO_SLOT
 		var action_id: Variant = value[key]
 		if not _check(str(slot) == key and WeekPlan.has_slot(slot), "plan 的格子 %s 不正確" % key) \
 				or not _check(action_id is String, "plan 第 %s 格必須是文字" % key) \
@@ -187,6 +188,9 @@ func _read_ledger(value: Variant, state: GameState) -> void:
 		page.make_read_only()
 		state.ledger[week] = page
 		expected.debt_weeks = expected.debt_weeks + 1 if expected.cash < 0 else 0
+		if week < settled and expected.debt_weeks > _catalog.debt_grace_weeks:
+			_check(false, "第 %d 週已破產，不應有之後的帳本" % week)
+			return
 	_check(expected.cash == state.cash, "現金 %d 與帳本 %d 不符" % [state.cash, expected.cash])
 	_check(expected.debt_weeks == state.debt_weeks, "debt_weeks 與帳本不符")
 	_check(expected.artist.abilities == state.artist.abilities, "藝人能力與帳本不符")
@@ -248,6 +252,8 @@ func _check_entry(entry: LedgerEntry, expected: GameState) -> void:
 				_check(false, "reason 不適用於行程")
 		_check(entry.fatigue_before == artist.fatigue, "疲勞與前一筆不連續")
 		artist.fatigue = entry.fatigue_after
+		if _catalog.actions.has(entry.action_id):
+			_check(entry.stat == _catalog.actions[entry.action_id].stat, "訓練的能力與動作不同")
 	if not entry.stat:
 		_check(entry.ability_before == 0 and entry.ability_after == 0, "沒有訓練卻有能力變化")
 	elif _check(artist.abilities.has(entry.stat), "未知能力"):
@@ -301,7 +307,8 @@ func _id(record: Dictionary, field: String, ids: Dictionary) -> int:
 	var value: Variant = record.get(field)
 	var key: Variant = ids.find_key(value) if value is String else null
 	if key == null:
-		_check(false, "%s 的值 %s 不正確" % [field, value])
+		# 不是文字時不附上內容，它可能是很大的物件。
+		_check(false, "%s 的值 %s 不正確" % [field, value if value is String else type_string(typeof(value))])
 		return 0
 	return key
 

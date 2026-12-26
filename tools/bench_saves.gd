@@ -8,25 +8,33 @@ const WEEKS: Array[int] = [4, 52, 520, 1560]
 const SAMPLES: int = 5
 
 
+## 任何一次存檔或讀檔失敗，量到的時間就沒有意義。
+var _failed: bool = false
+
+
 func _initialize() -> void:
-	var failed: bool = false
 	var store: SaveStore = SaveStore.new(DIRECTORY)
 	print("週數｜大小 KB｜首次存檔 ms｜後續存檔 ms｜讀檔 ms｜內容一致")
 	for weeks: int in WEEKS:
 		store.delete(SaveStore.Slot.AUTO)
 		var session: GameSession = _play(weeks)
-		var first: float = _time(func() -> void: store.save(SaveStore.Slot.AUTO, session), 1)
-		var later: float = _time(func() -> void: store.save(SaveStore.Slot.AUTO, session), SAMPLES)
-		var reading: float = _time(func() -> void: store.load_slot(SaveStore.Slot.AUTO, session.catalog), SAMPLES)
+		var saving: Callable = func() -> bool:
+			return store.save(SaveStore.Slot.AUTO, session).status == SaveResult.Status.SAVED
+		var loading: Callable = func() -> bool:
+			return store.load_slot(SaveStore.Slot.AUTO, session.catalog).status == LoadResult.Status.LOADED
+		var first: float = _time(saving, 1)
+		var later: float = _time(saving, SAMPLES)
+		var reading: float = _time(loading, SAMPLES)
 		var loaded: LoadResult = store.load_slot(SaveStore.Slot.AUTO, session.catalog)
 		var same: bool = loaded.status == LoadResult.Status.LOADED \
 			and SaveCodec.encode(loaded.session, 0, "") == SaveCodec.encode(session, 0, "")
-		failed = failed or not same
+		_failed = _failed or not same
 		var size: int = FileAccess.get_file_as_bytes(store.path(SaveStore.Slot.AUTO)).size()
 		print("%d｜%d｜%.1f｜%.1f｜%.1f｜%s" % [weeks, size / 1024, first, later, reading, same])
 	store.delete(SaveStore.Slot.AUTO)
 	DirAccess.remove_absolute(DIRECTORY)
-	quit(1 if failed else 0)
+	print("失敗" if _failed else "全部成功")
+	quit(1 if _failed else 0)
 
 
 ## 每週打工與上課，直到完成指定週數。
@@ -45,13 +53,14 @@ func _play(weeks: int) -> GameSession:
 	return session
 
 
-## 執行數次並回傳中位數，單位毫秒。
+## 執行數次並回傳中位數，單位毫秒。job 回傳是否成功。
 func _time(job: Callable, samples: int) -> float:
 	var times: Array[int] = []
 	for sample: int in samples:
 		var start: int = Time.get_ticks_usec()
-		job.call()
+		var succeeded: bool = job.call()
 		times.append(Time.get_ticks_usec() - start)
+		_failed = _failed or not succeeded
 	times.sort()
 	@warning_ignore("integer_division")
 	return times[samples / 2] / 1000.0

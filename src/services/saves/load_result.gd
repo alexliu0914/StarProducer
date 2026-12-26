@@ -6,8 +6,8 @@ enum Status {
 	LOADED,
 	RECOVERED, ## 正式檔不可用，改由 source 指出的檔案讀出，原因在 errors
 	EMPTY, ## 沒有存檔
-	DAMAGED, ## 所有檔案都損壞
-	UNREADABLE, ## 檔案存在但系統無法讀取，例如被其他程式鎖住
+	DAMAGED, ## 檔案損壞，且沒有可用的備份
+	UNREADABLE, ## 檔案存在但系統無法讀取，例如暫時被其他程式鎖住。稍後再試
 	NEWER_SCHEMA, ## 由較新版本的遊戲建立
 	INCOMPATIBLE_CATALOG, ## 遊戲內容版本不同
 	MIGRATION_FAILED, ## 舊格式無法升級

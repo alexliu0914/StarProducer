@@ -30,7 +30,7 @@ const SOURCES: Dictionary[String, LoadResult.Source] = {
 	BACKUP: LoadResult.Source.BACKUP,
 	PREVIOUS: LoadResult.Source.BACKUP,
 }
-## 這些檔案可能有效，只是目前無法使用，因此不可覆寫。
+## 這些檔案可能有效，只是目前無法使用。不可覆寫，讀檔時也不可改用更舊的進度。
 const PROTECTED: Array[LoadResult.Status] = [
 	LoadResult.Status.UNREADABLE,
 	LoadResult.Status.NEWER_SCHEMA,
@@ -78,14 +78,12 @@ func load_slot(slot: Slot, catalog: Catalog) -> LoadResult:
 			LoadResult.Status.EMPTY:
 				if suffix == MAIN:
 					problems.append("找不到正式存檔")
-			LoadResult.Status.DAMAGED, LoadResult.Status.UNREADABLE:
+			LoadResult.Status.DAMAGED:
 				# 沒寫完的新檔屬正常中斷，不代表存檔損壞。
 				if suffix != TEMPORARY:
 					problems.append_array(result.errors)
-					if worst != LoadResult.Status.UNREADABLE:
-						worst = result.status
+					worst = result.status
 			_:
-				# 不可默默改用較舊的進度。
 				return result
 	var failure: LoadResult = LoadResult.new()
 	failure.status = worst
@@ -108,7 +106,7 @@ func save(slot: Slot, session: GameSession) -> SaveResult:
 	var bytes: PackedByteArray = SaveEnvelope.pack(SaveMigrations.CURRENT_SCHEMA, body)
 	var temporary: String = path(slot, TEMPORARY)
 	var failure: SaveResult = _write_verified(temporary, bytes, session.catalog)
-	if failure == null and _replace(slot, statuses[MAIN]) != OK:
+	if failure == null and _promote(slot, statuses[MAIN]) != OK:
 		failure = SaveResult.new(SaveResult.Status.IO_ERROR, "無法替換正式存檔")
 	if failure == null:
 		_remove_if_exists(path(slot, PREVIOUS))
@@ -176,9 +174,7 @@ func _parse(bytes: PackedByteArray, catalog: Catalog, name: String) -> LoadResul
 ## 把上次中斷的替換流程做完，讓槽內回到只有正式檔與備份的狀態，並更新 statuses。
 func _finish_interrupted_save(slot: Slot, statuses: Dictionary[String, LoadResult.Status]) -> Error:
 	if statuses[MAIN] != LoadResult.Status.LOADED and statuses[TEMPORARY] == LoadResult.Status.LOADED:
-		var error: Error = _set_damaged_aside(slot, statuses[MAIN])
-		if error == OK:
-			error = _files.rename(path(slot, TEMPORARY), path(slot))
+		var error: Error = _promote(slot, statuses[MAIN])
 		if error != OK:
 			return error
 		statuses[MAIN] = LoadResult.Status.LOADED
@@ -204,17 +200,19 @@ func _write_verified(file: String, bytes: PackedByteArray, catalog: Catalog) -> 
 	return null
 
 
-## 依序改名，任何一步失敗就倒序還原。
-func _replace(slot: Slot, main_status: LoadResult.Status) -> Error:
+## 把已驗證的新檔換成正式檔。任何一步失敗就倒序還原。
+func _promote(slot: Slot, main_status: LoadResult.Status) -> Error:
 	var moves: Array[Array] = []
-	if main_status == LoadResult.Status.LOADED:
-		if _files.exists(path(slot, BACKUP)):
-			moves.append([path(slot, BACKUP), path(slot, PREVIOUS)])
-		moves.append([path(slot), path(slot, BACKUP)])
-	else:
-		var error: Error = _set_damaged_aside(slot, main_status)
-		if error != OK:
-			return error
+	match main_status:
+		LoadResult.Status.LOADED:
+			if _files.exists(path(slot, BACKUP)):
+				moves.append([path(slot, BACKUP), path(slot, PREVIOUS)])
+			moves.append([path(slot), path(slot, BACKUP)])
+		LoadResult.Status.DAMAGED:
+			var error: Error = _remove_if_exists(path(slot, DAMAGED))
+			if error != OK:
+				return error
+			moves.append([path(slot), path(slot, DAMAGED)])
 	moves.append([path(slot, TEMPORARY), path(slot)])
 	for index: int in moves.size():
 		var error: Error = _files.rename(moves[index][0], moves[index][1])
@@ -230,13 +228,6 @@ func _undo(moves: Array[Array]) -> void:
 	for move: Array in moves:
 		if _files.rename(move[1], move[0]) != OK:
 			return
-
-
-func _set_damaged_aside(slot: Slot, main_status: LoadResult.Status) -> Error:
-	if main_status != LoadResult.Status.DAMAGED:
-		return OK
-	var error: Error = _remove_if_exists(path(slot, DAMAGED))
-	return error if error != OK else _files.rename(path(slot), path(slot, DAMAGED))
 
 
 func _remove_if_exists(file: String) -> Error:

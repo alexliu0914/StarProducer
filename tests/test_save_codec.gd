@@ -112,12 +112,14 @@ func test_rejects_illegal_content() -> void:
 		["存檔時間為負", func(b: Dictionary) -> void: b["saved_at"] = -1.0, "saved_at"],
 		["遊戲版本型別", func(b: Dictionary) -> void: b["game_version"] = 1.0, "game_version"],
 		["種子為數字", func(b: Dictionary) -> void: b["seed"] = 42.0, "亂數"],
+		["種子超長", func(b: Dictionary) -> void: b["seed"] = "9".repeat(26), "亂數"],
 		["亂數狀態超過 64 位元", func(b: Dictionary) -> void: b["rng_state"] = "9223372036854775808", "亂數"],
 		["第 0 週", func(b: Dictionary) -> void: b["week"] = 0.0, "week"],
 		["超過最後一週", func(b: Dictionary) -> void: b["week"] = 5.0, "week"],
 		["週次比帳本多", func(b: Dictionary) -> void: b["week"] = 4.0, "帳本"],
 		["週次比帳本少", func(b: Dictionary) -> void: b["week"] = 2.0, "帳本"],
 		["未知階段", func(b: Dictionary) -> void: b["phase"] = "sleeping", "phase"],
+		["階段為多層陣列", func(b: Dictionary) -> void: b["phase"] = JSON.parse_string("[".repeat(150) + "]".repeat(150)), "phase"],
 		["階段為數字", func(b: Dictionary) -> void: b["phase"] = 1.0, "phase"],
 		["尚未到期卻結束", func(b: Dictionary) -> void:
 			b["phase"] = "finished"
@@ -129,6 +131,8 @@ func test_rejects_illegal_content() -> void:
 		["沒有藝人", func(b: Dictionary) -> void: b["roster"] = [], "roster"],
 		["兩位藝人", func(b: Dictionary) -> void: b["roster"].append(b["roster"][0]), "roster"],
 		["未知藝人", func(b: Dictionary) -> void: b["roster"][0]["id"] = "nobody", "未知藝人 nobody"],
+		["藝人 ID 為空陣列", func(b: Dictionary) -> void: b["roster"][0]["id"] = [], "未知藝人"],
+		["藝人 ID 為陣列", func(b: Dictionary) -> void: b["roster"][0]["id"] = [1.0, 2.0], "未知藝人"],
 		["藝人缺欄位", func(b: Dictionary) -> void: b["roster"][0].erase("act"), "缺少欄位 act"],
 		["能力超過上限", func(b: Dictionary) -> void: b["roster"][0]["sing"] = 901.0, "sing"],
 		["能力為負", func(b: Dictionary) -> void: b["roster"][0]["sing"] = -1.0, "sing"],
@@ -140,6 +144,7 @@ func test_rejects_illegal_content() -> void:
 		["未知行程", func(b: Dictionary) -> void: b["plan"]["1"] = "fly", "未知行程 fly"],
 		["行程動作型別", func(b: Dictionary) -> void: b["plan"]["1"] = 5.0, "plan"],
 		["格子超出範圍", func(b: Dictionary) -> void: b["plan"]["21"] = "vocal", "plan"],
+		["格子超長", func(b: Dictionary) -> void: b["plan"]["9".repeat(26)] = "vocal", "plan"],
 		["格子不是數字", func(b: Dictionary) -> void: b["plan"]["x"] = "vocal", "plan"],
 		["格子寫法重複", func(b: Dictionary) -> void: b["plan"]["00"] = "vocal", "plan"],
 		["事件專用行程", func(b: Dictionary) -> void: b["plan"]["1"] = "joint", "plan"],
@@ -174,6 +179,10 @@ func test_rejects_illegal_content() -> void:
 		["紀錄能力跳號", func(b: Dictionary) -> void: b["ledger"][1]["ability_before"] = 1.0, "帳本"],
 		["紀錄能力倒退", func(b: Dictionary) -> void: b["ledger"][1]["ability_after"] = 1.0, "帳本"],
 		["紀錄未知能力", func(b: Dictionary) -> void: b["ledger"][1]["stat"] = "dance", "帳本"],
+		["休息卻有訓練", func(b: Dictionary) -> void:
+			b["ledger"][2]["stat"] = "sing"
+			b["ledger"][2]["ability_before"] = 332.0
+			b["ledger"][2]["ability_after"] = 332.0, "訓練"],
 		["紀錄疲勞跳號", func(b: Dictionary) -> void: b["ledger"][5]["fatigue_before"] = 77.0, "帳本"],
 	]
 	for sample: Array in cases:
@@ -183,6 +192,33 @@ func test_rejects_illegal_content() -> void:
 		check_eq(result.status, LoadResult.Status.DAMAGED, sample[0])
 		check(result.session == null, "%s：不提供遊戲" % sample[0])
 		check("；".join(result.errors).contains(sample[2]), "%s：應提到「%s」，實際「%s」" % [sample[0], sample[2], "；".join(result.errors)])
+
+
+func test_rejects_malformed_artist_before_signing() -> void:
+	for artist: Dictionary in [{"id": []}, {"id": [1.0, 2.0], "junk": 1.0}, {"id": null}, {}]:
+		var body: Dictionary = body_of(GameSession.new_game(catalog(), 42))
+		body["roster"] = [artist]
+		var result: LoadResult = _decode(body)
+		check_eq(result.status, LoadResult.Status.DAMAGED, "探索階段的名單 %s" % artist)
+		check("；".join(result.errors).contains("未知藝人"), "說明原因")
+
+
+func test_rejects_a_game_that_continued_after_bankruptcy() -> void:
+	# 放寬救援期，做出「連續負債兩週後才還清」的帳本。
+	var generous: Catalog = catalog(5000)
+	generous.debt_grace_weeks = 5
+	var session: GameSession = new_session(generous)
+	rest_one_week(session)
+	rest_one_week(session)
+	check_eq(session.state.debt_weeks, 2, "連續負債兩週")
+	generous.actions["shift"].gross = 200000
+	session.set_slot(0, "shift")
+	session.commit_week(session.state.plan)
+	check_eq(session.state.debt_weeks, 0, "第 3 週已還清")
+	check_eq(_decode(body_of(session), generous).status, LOADED, "放寬救援期時合法")
+	var result: LoadResult = _decode(body_of(session), catalog(5000))
+	check_eq(result.status, LoadResult.Status.DAMAGED, "正式規則下第 2 週就已結束")
+	check("；".join(result.errors).contains("破產"), "說明原因")
 
 
 func test_rejects_a_report_whose_plan_was_not_executed() -> void:

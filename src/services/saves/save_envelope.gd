@@ -13,9 +13,9 @@ var body: Dictionary
 
 
 static func pack(schema_version: int, content: Dictionary) -> PackedByteArray:
-	var prefix: String = _prefix(schema_version)
-	var rest: String = JSON.stringify(content).substr(1)
-	return (prefix + _checksum_field((prefix + rest).sha256_text()) + rest).to_utf8_buffer()
+	var rest: PackedByteArray = JSON.stringify(content).substr(1).to_utf8_buffer()
+	var header: String = _prefix(schema_version) + "\"checksum\":\"%s\"," % _checksum(schema_version, rest)
+	return header.to_ascii_buffer() + rest
 
 
 static func unpack(bytes: PackedByteArray, supported_schema: int) -> SaveEnvelope:
@@ -25,25 +25,24 @@ static func unpack(bytes: PackedByteArray, supported_schema: int) -> SaveEnvelop
 
 
 func _read(bytes: PackedByteArray, supported_schema: int) -> void:
-	var header: String = bytes.slice(0, HEADER_LENGTH).get_string_from_ascii()
-	var found: RegExMatch = RegEx.create_from_string("^\\{\"schema\":(\\d{1,9}),").search(header)
-	if found == null:
+	var header: RegExMatch = RegEx.create_from_string("^\\{\"schema\":(\\d{1,9}),(?:\"checksum\":\"([0-9a-f]{64})\",)?") \
+		.search(bytes.slice(0, HEADER_LENGTH).get_string_from_ascii())
+	if header == null:
 		error = "檔頭不正確"
 		return
-	schema = found.get_string(1).to_int()
-	# 新版的校驗方式可能不同，因此先看版本再驗證內容。
+	schema = header.get_string(1).to_int()
+	var checksum: String = header.get_string(2)
+	var rest: PackedByteArray = bytes.slice(header.get_end())
 	if schema > supported_schema:
+		# 新版的校驗方式可能不同，因此不驗證內容。但若換成支援的版本號就完全吻合，代表損壞的是版本號本身。
+		for supported: int in supported_schema + 1:
+			if checksum == _checksum(supported, rest):
+				error = "檔頭的版本號損壞"
+				return
 		status = LoadResult.Status.NEWER_SCHEMA
 		error = "存檔格式 %d 較新，目前只支援到 %d" % [schema, supported_schema]
 		return
-
-	var prefix: PackedByteArray = _prefix(schema).to_ascii_buffer()
-	var rest: PackedByteArray = bytes.slice(prefix.size() + _checksum_field("0".repeat(64)).length())
-	var hashing: HashingContext = HashingContext.new()
-	hashing.start(HashingContext.HASH_SHA256)
-	hashing.update(prefix + rest)
-	var expected: String = _prefix(schema) + _checksum_field(hashing.finish().hex_encode())
-	if not header.begins_with(expected):
+	if checksum != _checksum(schema, rest):
 		error = "校驗碼不符"
 		return
 	var json: JSON = JSON.new()
@@ -54,9 +53,12 @@ func _read(bytes: PackedByteArray, supported_schema: int) -> void:
 	status = LoadResult.Status.LOADED
 
 
+static func _checksum(schema_version: int, rest: PackedByteArray) -> String:
+	var hashing: HashingContext = HashingContext.new()
+	hashing.start(HashingContext.HASH_SHA256)
+	hashing.update(_prefix(schema_version).to_ascii_buffer() + rest)
+	return hashing.finish().hex_encode()
+
+
 static func _prefix(schema_version: int) -> String:
 	return "{\"schema\":%d," % schema_version
-
-
-static func _checksum_field(checksum: String) -> String:
-	return "\"checksum\":\"%s\"," % checksum

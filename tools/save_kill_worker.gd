@@ -61,7 +61,9 @@ func _check(catalog: Catalog) -> void:
 	if FileAccess.file_exists(ACKNOWLEDGED):
 		acknowledged = FileAccess.get_file_as_string(ACKNOWLEDGED).to_int()
 	var store: SaveStore = SaveStore.new()
-	var files: PackedStringArray = DirAccess.get_files_at(SaveStore.DEFAULT_DIRECTORY)
+	var files: PackedStringArray = []
+	if DirAccess.dir_exists_absolute(SaveStore.DEFAULT_DIRECTORY):
+		files = DirAccess.get_files_at(SaveStore.DEFAULT_DIRECTORY)
 	var result: LoadResult = store.load_slot(SLOT, catalog)
 	var week: int = result.session.state.week if result.session else 0
 	print("已確認第 %d 週，讀到第 %d 週，%s，%s，檔案 %s" % [
