@@ -128,6 +128,7 @@ MUTATIONS = [
     (CONTRACT, "func _finish() -> void:\n", "func _finish() -> void:\n\tcontext.service.session.sign_artist(_artist.id)\n"),
     (SHELL, "\tscreen.accepts_back = false\n", ""),
     (SHELL, "\t_changing = true\n", ""),
+    (SHELL, "\t\tget_viewport().set_input_as_handled()", "\t\tpass"),
     (TITLE, "\tcontext.service.close_game()\n", ""),
     (DIALOGUE, "\t\t\t%AdvanceButton.grab_focus(true)\n", ""),
     (SCREEN, "\tif modal.is_open():\n\t\tmodal.close()\n\telse:\n\t\t_on_back()", "\t_on_back()"),

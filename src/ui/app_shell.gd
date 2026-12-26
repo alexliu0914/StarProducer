@@ -7,7 +7,7 @@ var screen: GameScreen
 
 ## 由舊到新的畫面，最後一筆為目前畫面。每筆含 route 與 params。
 var _history: Array[Dictionary] = []
-## 換場途中不接受新的換頁。幕只能擋住觸控，鍵盤與手把由這裡擋下。
+## 換場途中不接受新的換頁，也不接受任何操作。
 var _changing: bool = false
 
 @onready var curtain: Curtain = %Curtain
@@ -20,6 +20,12 @@ func _ready() -> void:
 	_history = [{"route": Routes.TITLE, "params": {}}]
 	_show_current()
 	screen.modal.apply_settings()
+
+
+## 幕只能擋住觸控。鍵盤與手把在這裡攔下，否則連按確認鍵會操作到幕後的新畫面，例如覆蓋存檔。
+func _input(event: InputEvent) -> void:
+	if _changing and not event is InputEventMouse and not event is InputEventScreenTouch and not event is InputEventScreenDrag:
+		get_viewport().set_input_as_handled()
 
 
 func current_route() -> StringName:
@@ -48,7 +54,6 @@ func back() -> void:
 func _change_screen() -> void:
 	_changing = true
 	screen.accepts_back = false
-	screen.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
 	await curtain.play(_show_current)
 	_changing = false
 	screen.accepts_back = true

@@ -140,18 +140,50 @@ func test_repeated_confirm_key_changes_screen_only_once() -> void:
 	_gallery.show("03-office")
 	shell.curtain.instant = false
 	for attempt: int in 4:
-		for pressed: bool in [true, false]:
-			var event: InputEventKey = InputEventKey.new()
-			event.keycode = KEY_ENTER
-			event.physical_keycode = KEY_ENTER
-			event.pressed = pressed
-			_viewport.push_input(event)
+		_push_confirm()
 		await tree.process_frame
 	await tree.create_timer(Curtain.DURATION * 2 + 0.3).timeout
 	check_eq(shell.current_route(), Routes.CITY_MAP, "只進到地圖")
 	shell.curtain.instant = true
 	shell.screen.go_back()
 	check_eq(shell.current_route(), Routes.OFFICE, "返回一次就回到工作室")
+
+
+## 新畫面在幕拉開前就有預設焦點，此時的確認鍵不可生效。
+func test_confirm_key_is_ignored_until_the_new_screen_is_revealed() -> void:
+	var shell: AppShell = await _open()
+	_gallery.show("03-office")
+	var files: Dictionary = _saved_files()
+	shell.curtain.instant = false
+	shell.open(Routes.PROLOGUE, {}, true)
+	await _mash_confirm_while_changing(shell)
+	check_eq(shell.current_route(), Routes.PROLOGUE, "停在開場")
+	check(shell.screen.get_node("%PageLabel").text.begins_with("1／"), "沒有跳過劇情，實際 %s" % shell.screen.get_node("%PageLabel").text)
+	shell.open(Routes.SAVES, {"saving": true}, true)
+	await _mash_confirm_while_changing(shell)
+	check(not shell.screen.modal.is_open(), "沒有開啟覆蓋存檔的視窗")
+	check_eq(_saved_files(), files, "沒有覆蓋存檔")
+	_push_confirm()
+	check(shell.screen.modal.is_open(), "幕拉開後確認鍵恢復作用")
+
+
+## 換場期間每一格都按一次確認鍵，到幕拉開為止。
+func _mash_confirm_while_changing(shell: AppShell) -> void:
+	var presses: int = 0
+	while shell.curtain.mouse_filter == Control.MOUSE_FILTER_STOP:
+		_push_confirm()
+		presses += 1
+		await tree.process_frame
+	check(presses > 5, "換場期間按了 %d 次" % presses)
+
+
+func _push_confirm() -> void:
+	for pressed: bool in [true, false]:
+		var event: InputEventKey = InputEventKey.new()
+		event.keycode = KEY_ENTER
+		event.physical_keycode = KEY_ENTER
+		event.pressed = pressed
+		_viewport.push_input(event)
 
 
 func test_every_screen_can_be_operated_without_touch() -> void:

@@ -12,6 +12,7 @@
 設計見 [UI_DESIGN](docs/UI_DESIGN.md)、[SCREEN_FLOW](docs/SCREEN_FLOW.md)、[ART_DIRECTION](docs/ART_DIRECTION.md) 與 [ASSET_MANIFEST](docs/ASSET_MANIFEST.md)。
 ### 審查後的修正
 * ISSUE-003：恢復的存檔原本一律標示為備份，並說明「可能比你記得的早」。但中斷的存檔通常是最新進度。現在票根與確認視窗依實際來源顯示「從備份恢復」或「中斷存檔恢復」。
+* 換場期間完全不接受鍵盤與手把。原本連按確認鍵會操作到幕後的新畫面，可能跳過劇情或覆蓋存檔。
 ### 原型範圍
 開場、地點、對話與人物介紹使用原型文字。簽約只有畫面，不呼叫簽約指令，也不存檔。每個畫面上方都標示「畫面原型・占位美術」。
 ### 重現指令
@@ -24,7 +25,7 @@ tools/check_mutations.py   # 需要 Python 3 與 JDK
 ### 驗收結果
 |項目|狀態|證據|
 |---|---|---|
-|啟動、資料驗證、136 項測試、18 項金鑰測試|PASS|雲端 `tools/verify.sh`。P1.2 以前的 92 項全部保留，只把標題畫面測試改用獨立的存檔目錄|
+|啟動、資料驗證、137 項測試、18 項金鑰測試|PASS|雲端 `tools/verify.sh`。P1.2 以前的 92 項全部保留，只把標題畫面測試改用獨立的存檔目錄|
 |由標題操作到簽約確認，兩位新人|PASS|`test_screen_flow.gd`，並確認遊戲狀態與存檔檔案都沒有改變|
 |五種解析度、大字模式、兩側瀏海|PASS|`test_screen_layout.gd`，18 個畫面狀態，檢查觸控大小、重疊、截斷、臉部與背景比例|
 |沒有任何圖片，或只交付部分正式圖|PASS|`test_screen_flow.gd`、`test_art_assets.gd`|
@@ -32,7 +33,7 @@ tools/check_mutations.py   # 需要 Python 3 與 JDK
 |恢復來源的票根、確認、取消與讀取|PASS|`test_saves_screen.gd`，使用真實的損壞與中斷檔案配置|
 |匯出後的檔案能開啟所有畫面|PASS|雲端匯出後逐一開啟，37 項素材都能載入|
 |Debug APK 建置、固定金鑰簽章、無網路權限|PASS（雲端本機）|53 MB，使用 Ubuntu 的 apksigner|
-|測試有效性|PASS|`tools/check_mutations.py` 新增 29 處 UI 改動，全部抓到|
+|測試有效性|PASS|`tools/check_mutations.py` 新增 30 處 UI 改動，全部抓到|
 |S23 Ultra 實機的觸控、返回鍵、瀏海與效能|未驗證|沒有實機|
 ### 畫面
 `docs/images/p1-3a/`，全部由遊戲實際渲染，使用軟體繪圖。
