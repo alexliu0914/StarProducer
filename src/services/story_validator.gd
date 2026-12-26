@@ -13,20 +13,31 @@ const CONDITION_FIELDS: Dictionary[String, Array] = {
 	"read": ["node"],
 	"signed": ["artist"],
 	"rival": ["artist"],
+	"did": ["artist", "approach"],
+	"order": ["artist", "first", "then"],
+	"setback": ["artist"],
+	"repaired": ["artist"],
+	"relation": ["artist", "axis", "at_least"],
+	"fact": ["artist", "fact"],
+	"revisits": ["artist", "at_least"],
 }
 const EFFECT_FIELDS: Dictionary[String, Array] = {
 	"mark": ["artist", "mark"],
 	"reveal": ["artist", "ability"],
+	"act": ["artist", "approach"],
+	"learn": ["artist", "fact"],
 }
 ## 台詞中可用的代換文字。
 const PLACEHOLDERS: Array[String] = ["age", "sing", "act", "rival", "other"]
-const MAX_CHOICES: int = 3
+const MAX_CHOICES: int = 4
 
 var _errors: PackedStringArray = []
 var _catalog: Catalog
 ## 節點 ID 對應它的選項 ID。
 var _nodes: Dictionary[String, Array] = {}
 var _scenes: Dictionary[String, Dictionary] = {}
+## 節點 ID 對應它所在的場景。
+var _scene_of: Dictionary[String, Dictionary] = {}
 
 
 ## 回傳所有錯誤，空陣列代表通過。
@@ -54,6 +65,8 @@ func _check_root(content: Variant) -> void:
 	for scene: Dictionary in _scenes.values():
 		_check_scene(scene)
 	if _errors.is_empty():
+		for scene: Dictionary in _scenes.values():
+			_check_remembered(scene)
 		_check_scene_chains()
 		_check_actions()
 
@@ -84,6 +97,7 @@ func _collect(scene: Variant) -> bool:
 					return false
 				options.append(choice["id"])
 		_nodes[node["id"]] = options
+		_scene_of[node["id"]] = scene
 	return true
 
 
@@ -109,8 +123,8 @@ func _check_scene(scene: Dictionary) -> void:
 func _check_node(node: Dictionary, index: int, order: Array, scene: Dictionary) -> void:
 	var label: String = node["id"]
 	_unknown(node, NODE_FIELDS, label)
-	if not node.get("speaker") is String or not node["speaker"] in [Story.NARRATOR, str(scene.get("artist"))]:
-		_errors.append("%s：speaker 必須是 %s 或場景的新人" % [label, Story.NARRATOR])
+	if not node.get("speaker") is String or not node["speaker"] in [Story.NARRATOR, Story.PLAYER, str(scene.get("artist"))]:
+		_errors.append("%s：speaker 必須是 %s、%s 或場景的新人" % [label, Story.NARRATOR, Story.PLAYER])
 	if not node.get("expression") is String or not node["expression"] in Story.EXPRESSIONS:
 		_errors.append("%s：不支援的 expression %s" % [label, node.get("expression")])
 	if not _is_text(node.get("text")):
@@ -119,6 +133,8 @@ func _check_node(node: Dictionary, index: int, order: Array, scene: Dictionary) 
 		for found: RegExMatch in RegEx.create_from_string("\\{([^}]*)\\}").search_all(node["text"]):
 			if not found.get_string(1) in PLACEHOLDERS:
 				_errors.append("%s：未知的代換文字 {%s}" % [label, found.get_string(1)])
+	if node.has("choices") and node.has("once"):
+		_errors.append("%s：有選項的節點不可設定 once，重看時會走錯路線" % label)
 	if node.has("choices") and node.has("exit"):
 		_errors.append("%s：有選項的節點不可設定 exit，請寫在選項上" % label)
 	if node.has("once") and not node["once"] is bool:
@@ -126,6 +142,10 @@ func _check_node(node: Dictionary, index: int, order: Array, scene: Dictionary) 
 	_check_conditions(node, label)
 	_check_effects(node, label)
 	_check_target(node, index, order, label)
+	var acts: Array = [_count_acts(node)] + node.get("choices", []).map(_count_acts)
+	# 關係變化以節點為單位只計算一次，因此第二個會默默失效。
+	if acts.any(func(count: int) -> bool: return count > 1) or (acts[0] > 0 and acts.slice(1).any(func(count: int) -> bool: return count > 0)):
+		_errors.append("%s：同一個節點只能有一次 act" % label)
 	for choice: Dictionary in node.get("choices", []):
 		var choice_label: String = "%s.%s" % [label, choice["id"]]
 		_unknown(choice, CHOICE_FIELDS, choice_label)
@@ -135,6 +155,9 @@ func _check_node(node: Dictionary, index: int, order: Array, scene: Dictionary) 
 			_errors.append("%s：label 不支援代換文字" % choice_label)
 		_check_effects(choice, choice_label)
 		_check_target(choice, index, order, choice_label)
+	# 前面的檢查都通過時，欄位才一定齊全。
+	if _errors.is_empty():
+		_check_breach(node, label)
 
 
 ## 只能往後跳，因此任何路線都不會循環。
@@ -166,6 +189,74 @@ func _check_effects(record: Dictionary, label: String) -> void:
 			_errors.append("%s：不存在的能力 %s" % [label, effect["ability"]])
 
 
+## 沒有承諾過就不可能違反承諾，因此這種節點必須以「曾經承諾」為條件。
+func _check_breach(node: Dictionary, label: String) -> void:
+	var promised: Array[String] = []
+	for condition: Dictionary in node.get("when", []):
+		if condition["type"] == "did" and condition.get("is", true) and _catalog.people.has_tag(condition["approach"], People.PROMISE):
+			promised.append(condition["artist"])
+	for record: Dictionary in [node] + node.get("choices", []):
+		for effect: Dictionary in record.get("effects", []):
+			if effect["type"] == "act" and _catalog.people.has_tag(effect["approach"], People.BREACH) and not effect["artist"] in promised:
+				_errors.append("%s：違反承諾之前必須以 did 確認承諾過" % label)
+
+
+## 會留下記憶的場景只發生一次，因此不可依賴之後還能改變的事，也不可讓某條路線從此走不下去。
+func _check_remembered(scene: Dictionary) -> void:
+	if not _is_remembered(scene):
+		return
+	for record: Dictionary in [scene] + scene["nodes"]:
+		for condition: Dictionary in record.get("when", []):
+			if condition["type"] == "chose" and not _is_remembered(_scene_of[condition["node"]]):
+				_errors.append("%s：會留下記憶的場景不可用可重選的 %s 當條件" % [record["id"], condition["node"]])
+	var outcomes: Array[String] = _outcomes(scene["nodes"])
+	if outcomes.size() > 1:
+		_errors.append("%s：會留下記憶的場景，每條路線的 exit 與 mark 必須相同，實際有 %s。可以反悔的問題請放在接續的一般場景" % [scene["id"], "、".join(outcomes)])
+
+
+## 場景所有可能的結果，每一種為離開的畫面加上得到的標記。跳轉只能往後，因此由後往前推算。
+func _outcomes(nodes: Array) -> Array[String]:
+	var order: Array = nodes.map(func(node: Dictionary) -> String: return node["id"])
+	var results: Array[Dictionary] = []
+	results.resize(nodes.size())
+	for index: int in range(nodes.size() - 1, -1, -1):
+		var node: Dictionary = nodes[index]
+		var after: Callable = func(record: Dictionary) -> Array:
+			var source: Dictionary = record if record.has("next") or record.has("exit") else node
+			if source.has("exit"):
+				return [[source["exit"], []]]
+			var target: int = order.find(source["next"]) if source.has("next") else index + 1
+			return results[target].values() if target >= 0 and target < nodes.size() else [["", []]]
+		var found: Dictionary = {}
+		for record: Dictionary in node.get("choices", [node]):
+			for outcome: Array in after.call(record):
+				var marks: Array = outcome[1].duplicate()
+				for effect: Dictionary in node.get("effects", []) + (record.get("effects", []) if record != node else []):
+					if effect["type"] == "mark" and not effect["artist"] + "." + effect["mark"] in marks:
+						marks.append(effect["artist"] + "." + effect["mark"])
+				marks.sort()
+				found[str([outcome[0], marks])] = [outcome[0], marks]
+		if node.has("when") or node.has("once"):
+			for outcome: Array in after.call(node):
+				found[str(outcome)] = outcome
+		results[index] = found
+	var texts: Array[String] = []
+	texts.assign(results[0].keys())
+	return texts
+
+
+func _is_remembered(scene: Dictionary) -> bool:
+	return scene["nodes"].any(func(node: Dictionary) -> bool:
+		return ([node] + node.get("choices", [])).any(func(record: Dictionary) -> bool:
+			return record.get("effects", []).any(func(effect: Dictionary) -> bool: return effect["type"] in ["act", "learn"])))
+
+
+func _count_acts(record: Dictionary) -> int:
+	var effects: Variant = record.get("effects")
+	return (effects as Array).filter(func(effect: Variant) -> bool:
+		return effect is Dictionary and effect.get("type") is String and effect["type"] == "act").size() if effects is Array else 0
+
+
 ## 取出條件或效果，並檢查類型在白名單內、欄位完整、藝人與標記存在。
 func _typed_list(record: Dictionary, field: String, kinds: Dictionary[String, Array], optional: Array, label: String) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
@@ -187,8 +278,25 @@ func _typed_list(record: Dictionary, field: String, kinds: Dictionary[String, Ar
 			_check_artist(item, label)
 		if "mark" in required and (not item["mark"] is String or not item["mark"] in CandidateState.MARK_IDS.values()):
 			_errors.append("%s：不存在的標記 %s" % [label, item["mark"]])
+		_check_people_fields(item, label)
 		result.append(item)
 	return result
+
+
+## 做法、數值與情報必須存在於人格資料。
+func _check_people_fields(item: Dictionary, label: String) -> void:
+	for field: String in ["approach", "first", "then"]:
+		if item.has(field) and (not item[field] is String or not _catalog.people.approaches.has(item[field])):
+			_errors.append("%s：不存在的做法 %s" % [label, item[field]])
+	if item.has("axis") and (not item["axis"] is String or not item["axis"] in People.AXES):
+		_errors.append("%s：不存在的關係數值 %s" % [label, item["axis"]])
+	if item.has("fact") and (not item["fact"] is String or not item["artist"] is String \
+			or not _catalog.people.persons.has(item["artist"]) or not _catalog.people.persons[item["artist"]].facts.has(item["fact"])):
+		_errors.append("%s：不存在的情報 %s" % [label, item["fact"]])
+	if item.has("at_least"):
+		var value: Variant = item["at_least"]
+		if not (value is int or value is float) or value != floorf(value) or value < 1 or value > People.AXIS_MAX:
+			_errors.append("%s：at_least 必須是 1 到 %d 的整數" % [label, People.AXIS_MAX])
 
 
 func _check_scene_chains() -> void:

@@ -8,7 +8,7 @@ tools/verify.sh
 |---|---|
 |匯入|全新 checkout 可匯入資源，腳本無編譯錯誤|
 |啟動|headless 開啟標題畫面 30 影格並印出「啟動完成」|
-|資料驗證|`data/opening.json` 與 `data/story.json` 通過，重複 ID 的樣本必須被拒|
+|資料驗證|`data/opening.json`、`data/people.json` 與 `data/story.json` 通過，重複 ID 的樣本必須被拒|
 |美術需求文件|`docs/ASSET_MANIFEST.md` 與 `data/art_manifest.json` 一致|
 |測試|`tests/test_*.gd` 全數通過，刻意失敗的樣本必須回傳非零|
 |測試金鑰|`tools/test_debug_keystore.sh`，18 種情境。需要 JDK，CI 缺少時視為失敗，本機缺少時標示未驗證|
@@ -35,11 +35,12 @@ $GODOT --headless --path . --script res://tools/bench_saves.gd  # 4、52、520�
 ```
 `tests/support/faulty_files.gd` 可在指定的檔案操作注入錯誤。修改存檔流程時，`test_save_store.gd` 會讓每一步各失敗一次。
 
-`tests/fixtures/saves/schema_1*.json` 與 `schema_2.json` 由當時發布的程式寫出，是正式格式的樣本，不可重新產生來讓測試通過。`schema_0_test_only.json` 只用來測試升級流程，從未發布。
+`tests/fixtures/saves/schema_1*.json` 與 `schema_2.json` 由當時發布的程式寫出，是正式格式的樣本，不可重新產生來讓測試通過。`schema_3.json` 在第 3 版發布給玩家後適用同一條規則。`schema_0_test_only.json` 只用來測試升級流程，從未發布。
 ## 探索與劇情
 |檔案|確認內容|
 |---|---|
 |`test_scouting.gd`|探索順序、揭露、試演的一次性、簽約資格與對手歸屬，不經畫面|
+|`test_relationships.gd`|人格資料檢查、不同人物與順序的反應、遞減、失望與修復、評價公式與門檻、通用攻略不可取代了解對方、劇情草稿的所有路線|
 |`test_story.gd`|劇情資料檢查，走過所有選項組合，每個節點都能出現，略過與逐句閱讀結果相同|
 |`test_save_migration.gd`|第 1 版五種階段的存檔升級後，現金、能力、行程與帳本完全保留|
 |`test_scouting_flow.gd`|以按鈕操作走完兩條路線、比較、婉拒、返回、重複簽約、自動存檔失敗與重試、各階段存讀檔|

@@ -1,0 +1,105 @@
+class_name People
+extends RefCounted
+## 型別化的人格與關係規則。只接受已通過 PeopleValidator 的資料，格式見 docs/RELATIONSHIP_SYSTEM.md。
+
+## 六項關係數值，範圍都是 0 到 100。wariness 越低越好，其餘越高越好。
+const AXES: Array[String] = ["trust", "preference", "respect", "familiarity", "affinity", "wariness"]
+const WARINESS: String = "wariness"
+const AXIS_MAX: int = 100
+## 分成為 0 代表暫時拒絕簽約。
+const REFUSED: int = 0
+## 做法的分類。promise 為承諾，breach 為違反承諾，repair 為道歉等修復行為。
+const PROMISE: String = "promise"
+const BREACH: String = "breach"
+const REPAIR: String = "repair"
+const TAGS: Array[String] = [PROMISE, BREACH, REPAIR]
+## 每位人物都要填寫的設定。
+const PROFILE_FIELDS: Array[String] = [
+	"traits", "speech", "background", "pressure", "dream", "likes", "dislikes", "priorities",
+	"doubts", "bottom_lines", "trust_triggers", "wary_triggers", "contract",
+]
+
+
+## 評價達到 score 時，願意接受的公司分成上限。
+class Band extends RefCounted:
+	var score: int
+	var company_share: int
+
+
+## 對一種做法的反應。同一種做法可以有多種反應，使用第一個符合的。
+class Reaction extends RefCounted:
+	## 必須全部發生過的做法。
+	var after: Array[String] = []
+	## 為真時，必須有還沒修復的失望。
+	var setback: bool
+	var change: Dictionary[String, int] = {}
+
+
+class Person extends RefCounted:
+	var initial: Dictionary[String, int] = {}
+	## PROFILE_FIELDS 對應的文字清單。
+	var profile: Dictionary[String, Array] = {}
+	## 玩家可以得知的情報，ID 對應筆記文字。
+	var facts: Dictionary[String, String] = {}
+	var reactions: Dictionary[String, Array] = {}
+
+
+## 各項數值佔評價的百分比，總和為 100。
+var weights: Dictionary[String, int] = {}
+## 同一種做法第 N 次使用時，正面效果保留的百分比。超出清單後沿用最後一項。
+var repeat_percent: Array[int] = []
+## 離滿分（戒心為離零）不到這個距離時，正面效果開始遞減。
+var taper_room: int
+## 修復最多補回失去的百分之幾。
+var repair_percent: int
+## 依 score 由高到低。
+var bands: Array[Band] = []
+## 做法 ID 對應給開發者看的名稱。
+var approaches: Dictionary[String, String] = {}
+## 做法 ID 對應分類。
+var tags: Dictionary[String, Array] = {}
+var persons: Dictionary[String, Person] = {}
+
+
+static func from_data(data: Dictionary) -> People:
+	var people: People = People.new()
+	people.weights = _numbers(data["score_weights"])
+	people.repeat_percent.assign((data["repeat_percent"] as Array).map(func(value: float) -> int: return int(value)))
+	people.taper_room = data["taper_room"]
+	people.repair_percent = data["repair_percent"]
+	for record: Dictionary in data["share_bands"]:
+		var band: Band = Band.new()
+		band.score = record["score"]
+		band.company_share = record["company_share"]
+		people.bands.append(band)
+	for record: Dictionary in data["approaches"]:
+		people.approaches[record["id"]] = record["label"]
+		people.tags[record["id"]] = record.get("tags", [])
+	for record: Dictionary in data["people"]:
+		var person: Person = Person.new()
+		person.initial = _numbers(record["initial"])
+		person.profile.assign(record["profile"])
+		for fact: Dictionary in record["facts"]:
+			person.facts[fact["id"]] = fact["text"]
+		for approach: String in record["reactions"]:
+			var reactions: Array[Reaction] = []
+			for item: Dictionary in record["reactions"][approach]:
+				var reaction: Reaction = Reaction.new()
+				reaction.after.assign(item.get("after", []))
+				reaction.setback = item.get("setback", false)
+				reaction.change = _numbers(item["change"])
+				reactions.append(reaction)
+			person.reactions[approach] = reactions
+		people.persons[record["artist"]] = person
+	return people
+
+
+func has_tag(approach: String, tag: String) -> bool:
+	return tag in tags.get(approach, [])
+
+
+static func _numbers(record: Dictionary) -> Dictionary[String, int]:
+	var result: Dictionary[String, int] = {}
+	for key: String in record:
+		result[key] = int(record[key])
+	return result

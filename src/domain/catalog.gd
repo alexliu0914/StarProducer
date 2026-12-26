@@ -42,6 +42,8 @@ var exhausted_fatigue: int
 var tired_fatigue: int
 var artists: Dictionary[String, Artist] = {}
 var actions: Dictionary[String, Action] = {}
+## 人格與關係規則，由 ContentLoader 填入。
+var people: People
 
 
 static func from_data(data: Dictionary) -> Catalog:

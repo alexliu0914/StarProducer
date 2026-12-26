@@ -48,6 +48,9 @@ static func encode(session: GameSession, saved_at: int, game_version: String) ->
 		scouting[id] = {
 			"marks": state.candidates[id].marks.keys().map(func(mark: CandidateState.Mark) -> String: return CandidateState.MARK_IDS[mark]),
 			"revealed": state.candidates[id].revealed.keys(),
+			"revisits": state.candidates[id].revisits,
+			"facts": state.candidates[id].facts.keys(),
+			"relationship": _encode_relationship(state.candidates[id].relationship),
 		}
 	var plan: Dictionary[String, String] = {}
 	for slot: int in state.plan.slots:
@@ -73,7 +76,7 @@ static func encode(session: GameSession, saved_at: int, game_version: String) ->
 		"ledger": ledger,
 		"rival_id": state.rival_id,
 		"scouting": scouting,
-		"story": {"read": state.story.read.keys(), "choices": state.story.choices.duplicate()},
+		"story": {"read": state.story.read.keys(), "choices": state.story.choices.duplicate(), "skipped": state.story.skipped.keys()},
 	}
 
 
@@ -82,6 +85,14 @@ static func decode(body: Dictionary, catalog: Catalog) -> LoadResult:
 	var codec: SaveCodec = SaveCodec.new()
 	codec._catalog = catalog
 	return codec._decode(body)
+
+
+static func _encode_relationship(relationship: RelationshipState) -> Dictionary:
+	return {
+		"start": relationship.start.duplicate(),
+		"events": relationship.events.map(func(event: RelationshipState.Event) -> Dictionary:
+			return {"source": event.source, "approach": event.approach, "change": event.change.duplicate()}),
+	}
 
 
 static func _encode_entry(entry: LedgerEntry) -> Dictionary:
@@ -167,7 +178,7 @@ func _read_scouting(value: Variant, state: GameState) -> void:
 		var record: Variant = value.get(id)
 		if _error or not _check(record is Dictionary, "scouting 的 %s 必須是物件" % id):
 			return
-		_check_fields(record, ["marks", "revealed"] as Array[String], "scouting 的 %s" % id)
+		_check_fields(record, ["marks", "revealed", "revisits", "facts", "relationship"] as Array[String], "scouting 的 %s" % id)
 		var candidate: CandidateState = CandidateState.new()
 		for mark: String in _texts(record.get("marks"), "marks", CandidateState.MARK_IDS.values()):
 			candidate.marks[CandidateState.MARK_IDS.find_key(mark)] = true
@@ -176,9 +187,47 @@ func _read_scouting(value: Variant, state: GameState) -> void:
 				"%s 的 %s 缺少先前的步驟" % [id, CandidateState.MARK_IDS[mark]])
 		for ability: String in _texts(record.get("revealed"), "revealed", Catalog.ABILITIES):
 			candidate.revealed[ability] = true
+		candidate.revisits = _int(record, "revisits", 0, MAX_INT)
+		for fact: String in _texts(record.get("facts"), "facts"):
+			candidate.facts[fact] = true
+		_read_relationship(record.get("relationship"), candidate.relationship, id)
 		state.candidates[id] = candidate
 	if state.artist:
 		_check(state.candidates[state.artist.id].has(CandidateState.Mark.AUDITIONED), "已簽約的藝人沒有完成試演")
+
+
+## 數值由起點與事件推導，每一步都必須在範圍內。
+## 不檢查做法與情報是否仍存在，因此調整人格資料不會讓舊存檔失效。
+func _read_relationship(value: Variant, relationship: RelationshipState, id: String) -> void:
+	if not _check(value is Dictionary, "%s 的 relationship 必須是物件" % id):
+		return
+	_check_fields(value, ["start", "events"] as Array[String], "%s 的 relationship " % id)
+	if not _check(value.get("start") is Dictionary and value.get("events") is Array, "%s 的 start 或 events 不正確" % id):
+		return
+	_check_fields(value["start"], People.AXES, "%s 的 start " % id)
+	var values: Dictionary[String, int] = {}
+	for axis: String in People.AXES:
+		relationship.start[axis] = _int(value["start"], axis, 0, People.AXIS_MAX)
+		values[axis] = relationship.start[axis]
+	for record: Variant in value["events"]:
+		if _error or not _check(record is Dictionary, "%s 的事件必須是物件" % id):
+			return
+		_check_fields(record, ["source", "approach", "change"] as Array[String], "%s 的事件" % id)
+		if not _check(record.get("source") is String and record["source"] and record.get("approach") is String and record["approach"]
+				and record.get("change") is Dictionary, "%s 的事件內容不正確" % id):
+			return
+		if not _check(not relationship.has_event(record["source"]), "%s 的事件重複 %s" % [id, record["source"]]):
+			return
+		var event: RelationshipState.Event = RelationshipState.Event.new()
+		event.source = record["source"]
+		event.approach = record["approach"]
+		for axis: Variant in record["change"]:
+			if not _check(axis is String and axis in People.AXES, "%s 的事件有未知數值" % id):
+				return
+			event.change[axis] = _int(record["change"], axis, -People.AXIS_MAX, People.AXIS_MAX)
+			values[axis] += event.change[axis]
+			_check(values[axis] >= 0 and values[axis] <= People.AXIS_MAX, "%s 的 %s 超出範圍" % [id, axis])
+		relationship.events.append(event)
 
 
 func _read_rival(value: Variant, state: GameState) -> void:
@@ -193,9 +242,11 @@ func _read_rival(value: Variant, state: GameState) -> void:
 func _read_story(value: Variant, state: GameState) -> void:
 	if not _check(value is Dictionary, "story 必須是物件"):
 		return
-	_check_fields(value, ["read", "choices"] as Array[String], "story ")
+	_check_fields(value, ["read", "choices", "skipped"] as Array[String], "story ")
 	for id: String in _texts(value.get("read"), "read"):
 		state.story.read[id] = true
+	for id: String in _texts(value.get("skipped"), "skipped"):
+		state.story.skipped[id] = true
 	if not _check(value.get("choices") is Dictionary, "choices 必須是物件"):
 		return
 	var choices: Dictionary = value["choices"]

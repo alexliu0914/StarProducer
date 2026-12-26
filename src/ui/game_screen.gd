@@ -81,6 +81,7 @@ func replace_with(route: StringName, next_params: Dictionary = {}) -> void:
 func visit(location: World.Location) -> void:
 	var there: Dictionary = {"location": location.id}
 	var session: GameSession = context.service.session
+	session.visit(location.artist_id)
 	if session.state.phase == GameState.Phase.SCOUTING and not session.knows(location.artist_id, CandidateState.Mark.MET):
 		go_to(Routes.DIALOGUE, {"artist": location.artist_id, "action": Story.MEET, "then": there})
 	else:

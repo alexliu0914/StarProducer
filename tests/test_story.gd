@@ -27,6 +27,10 @@ func _node(data: Dictionary, id: String) -> Dictionary:
 	return {}
 
 
+func _act(record: Dictionary) -> void:
+	record.get_or_add("effects", []).append({"type": "act", "artist": "mu", "approach": "listen"})
+
+
 func test_released_story_is_valid() -> void:
 	check_eq(_content.errors, PackedStringArray(), "正式劇情")
 	check(_story != null and _story.scenes.size() >= 20, "場景數量")
@@ -67,6 +71,22 @@ func test_rejects_illegal_story() -> void:
 		["條件缺欄位", func(d: Dictionary) -> void: d["scenes"][0]["when"] = [{"type": "mark", "artist": "mu"}], "缺少必要欄位"],
 		["未知標記", func(d: Dictionary) -> void: d["scenes"][0]["when"] = [{"type": "mark", "artist": "mu", "mark": "married"}], "不存在的標記"],
 		["未知效果", func(d: Dictionary) -> void: _node(d, "mu_talk_own")["effects"] = [{"type": "add_cash", "value": 9999}], "不支援的類型"],
+		["未知做法", func(d: Dictionary) -> void: _node(d, "mu_talk_own")["effects"] = [{"type": "act", "artist": "mu", "approach": "dance"}], "不存在的做法 dance"],
+		["未知情報", func(d: Dictionary) -> void: _node(d, "mu_talk_own")["effects"] = [{"type": "learn", "artist": "mu", "fact": "saved_show"}], "不存在的情報 saved_show"],
+		["未知關係數值", func(d: Dictionary) -> void: d["scenes"][0]["when"] = [{"type": "relation", "artist": "mu", "axis": "love", "at_least": 1}], "不存在的關係數值"],
+		["門檻超出範圍", func(d: Dictionary) -> void: d["scenes"][0]["when"] = [{"type": "relation", "artist": "mu", "axis": "trust", "at_least": 101}], "at_least"],
+		["門檻不是數字", func(d: Dictionary) -> void: d["scenes"][0]["when"] = [{"type": "revisits", "artist": "mu", "at_least": "2"}], "at_least"],
+		["順序指向未知做法", func(d: Dictionary) -> void: d["scenes"][0]["when"] = [{"type": "order", "artist": "mu", "first": "listen", "then": "dance"}], "不存在的做法 dance"],
+		["節點與選項都有 act", func(d: Dictionary) -> void: _act(_node(d, "mu_talk_ask")); _act(_node(d, "mu_talk_ask")["choices"][0]), "只能有一次 act"],
+		["同一個選項有兩次 act", func(d: Dictionary) -> void: _act(_node(d, "mu_talk_ask")["choices"][0]); _act(_node(d, "mu_talk_ask")["choices"][0]), "只能有一次 act"],
+		["沒承諾過就違反承諾", func(d: Dictionary) -> void: _node(d, "mu_talk_own")["effects"] = [{"type": "act", "artist": "mu", "approach": "break_promise"}], "必須以 did 確認承諾過"],
+		["選項違反沒有過的承諾", func(d: Dictionary) -> void: _node(d, "mu_talk_ask")["choices"][0]["effects"] = [{"type": "act", "artist": "mu", "approach": "break_promise"}], "必須以 did 確認承諾過"],
+		["記憶場景以可重選的選擇為條件", func(d: Dictionary) -> void: _node(d, "mu_dream_wish")["effects"].append({"type": "learn", "artist": "mu", "fact": "own_name"}); _node(d, "mu_dream_keep")["when"] = [{"type": "chose", "node": "mu_talk_ask", "option": "crowd"}], "可重選的 mu_talk_ask"],
+		["記憶場景有可以反悔的簽約", func(d: Dictionary) -> void: _act(_node(d, "mu_invite_wait")), "可以反悔的問題請放在接續的一般場景"],
+		["記憶場景有一條路線拿不到標記", func(d: Dictionary) -> void: _act(_node(d, "mu_dream_ask")["choices"][0]); _node(d, "mu_dream_ask")["choices"][1]["next"] = "end", "exit 與 mark 必須相同"],
+		["記憶場景的標記有條件", func(d: Dictionary) -> void: _act(_node(d, "mu_dream_ask")["choices"][0]); _node(d, "mu_dream_wish")["when"] = [{"type": "setback", "artist": "mu"}], "exit 與 mark 必須相同"],
+		["有選項卻只顯示一次", func(d: Dictionary) -> void: _node(d, "mu_talk_ask")["once"] = true, "不可設定 once"],
+		["選項太多", func(d: Dictionary) -> void: _node(d, "mu_talk_ask")["choices"] = range(5).map(func(i: int) -> Dictionary: return {"id": "o%d" % i, "label": "x"}), "choices"],
 		["揭露不存在的能力", func(d: Dictionary) -> void: _node(d, "mu_talk_own")["effects"] = [{"type": "reveal", "artist": "mu", "ability": "cap_sing"}], "不存在的能力"],
 	]
 	for sample: Array in cases:
@@ -240,3 +260,49 @@ func test_texts_never_leak_numbers_or_caps() -> void:
 	for artist: Catalog.Artist in _content.catalog.artists.values():
 		for value: int in artist.abilities.values() + artist.caps.values():
 			check(not texts.contains(str(value)), "文字寫死了 %d" % value)
+
+
+## 不影響關係的選擇可以改變主意，例如考慮過後再談簽約。
+func test_ordinary_choices_can_be_made_again() -> void:
+	var session: GameSession = _session()
+	Scout.audition(_story, session, "mu")
+	Scout.play(_story, session, "mu", Story.INVITE, ["later"])
+	var player: StoryPlayer = StoryPlayer.new(_story, session, _story.scene_for(session, "mu", Story.INVITE))
+	player.skip()
+	check(player.is_waiting_for_choice(), "再次邀請時重新詢問")
+	player.choose("contract")
+	check_eq([player.exit, session.state.story.choices["mu_invite_ask"]], ["contract", "contract"], "可以改成簽約")
+
+
+## 節點或選項上的 act 或 learn，任何一個都會讓整個場景只發生一次。
+func test_any_memory_effect_makes_the_scene_remembered() -> void:
+	check(_story.scenes.values().all(func(scene: Story.Scene) -> bool: return not scene.is_remembered), "目前的劇情都可以重選")
+	for effect: Dictionary in [{"type": "learn", "artist": "mu", "fact": "cafe_job"}, {"type": "act", "artist": "mu", "approach": "listen"}]:
+		for on_choice: bool in [false, true]:
+			var data: Dictionary = _data()
+			var ask: Dictionary = _node(data, "mu_talk_ask")
+			(ask["choices"][0] if on_choice else _node(data, "mu_talk_age"))["effects"] = [effect]
+			var scene: Story.Scene = Story.from_data(data).scenes["mu_talk"]
+			check(scene.is_remembered and scene.steps.all(func(step: Story.Step) -> bool: return step.is_final), "%s，寫在選項上：%s" % [effect["type"], on_choice])
+
+
+## 想讓提案影響關係、簽約又能反悔時，把提案寫成會留下記憶的場景，再接續一般場景。
+func test_a_remembered_pitch_can_lead_into_a_contract_question() -> void:
+	var data: Dictionary = _data()
+	for index: int in data["scenes"].size():
+		var scene: Dictionary = data["scenes"][index]
+		if scene["id"] == "mu_invite":
+			var pitch: Dictionary = {"id": "mu_pitch", "speaker": "mu", "expression": "neutral", "text": "……你先說說看。", "effects": [{"type": "act", "artist": "mu", "approach": "clear_plan"}]}
+			data["scenes"].insert(index, {"id": "mu_offer", "artist": "mu", "action": "invite", "when": scene["when"], "next_scene": "mu_invite", "nodes": [pitch]})
+			scene["action"] = "chained"
+			break
+	check_eq(StoryValidator.validate(data, _content.catalog), PackedStringArray(), "拆成兩個場景可以載入")
+	var story: Story = Story.from_data(data)
+	var session: GameSession = _session()
+	Scout.audition(story, session, "mu")
+	Scout.play(story, session, "mu", Story.INVITE, ["later"])
+	var player: StoryPlayer = StoryPlayer.new(story, session, story.scene_for(session, "mu", Story.INVITE))
+	player.skip()
+	player.choose("contract")
+	check_eq(player.exit, "contract", "考慮過後仍可簽約")
+	check_eq(session.state.candidates["mu"].relationship.events.size(), 1, "提案只算一次")

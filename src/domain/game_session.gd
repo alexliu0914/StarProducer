@@ -38,6 +38,7 @@ static func new_game(game_catalog: Catalog, seed_value: int) -> GameSession:
 	initial.cash = game_catalog.starting_cash
 	for id: String in game_catalog.artists:
 		initial.candidates[id] = CandidateState.new()
+		initial.candidates[id].relationship = RelationshipRules.begin(game_catalog.people.persons[id])
 	return GameSession.new(game_catalog, initial, SeededRng.new(seed_value))
 
 
@@ -88,25 +89,60 @@ func known_ability(artist_id: String, ability: String) -> int:
 	return UNKNOWN
 
 
+## 由地圖前往新人所在的地點。認識之後才算再次拜訪，只在探索期間計數，次數本身不會增加任何好感。
+func visit(artist_id: String) -> void:
+	if state.phase == GameState.Phase.SCOUTING and knows(artist_id, CandidateState.Mark.MET):
+		state.candidates[artist_id].revisits += 1
+
+
+## 合約評價，0 到 100。不可顯示給玩家。
+func contract_score(artist_id: String) -> int:
+	return RelationshipRules.score(catalog.people, state.candidates[artist_id].relationship)
+
+
+## 這位新人目前願意接受的公司分成上限，People.REFUSED 代表暫時拒絕。不可顯示給玩家。
+func share_ceiling(artist_id: String) -> int:
+	return RelationshipRules.share_ceiling(catalog.people, contract_score(artist_id))
+
+
 ## 全部成立才算符合。沒有條件時一律符合。
 func meets(conditions: Array[Story.Condition]) -> bool:
 	return conditions.all(func(condition: Story.Condition) -> bool: return _holds(condition) == condition.expected)
 
 
 ## 記錄已讀。效果只在第一次讀到時執行，因此重看劇情不會重複獲得任何東西。
-func read_step(step: Story.Step) -> void:
-	if not state.story.read.has(step.id):
-		state.story.read[step.id] = true
-		_apply(step.effects)
-		if not step.effects.is_empty():
-			explored.emit()
+## 回傳是否有值得保存的進展。explored 由 StoryPlayer 在玩家的整個動作處理完後發出，自動存檔才不會只存到一半。
+func read_step(step: Story.Step) -> bool:
+	if state.story.read.has(step.id):
+		return false
+	state.story.read[step.id] = true
+	_apply(step.effects, step.id)
+	return not step.effects.is_empty()
+
+
+## 記住這個節點當時被略過，之後條件成立也不補播。
+func skip_step(step: Story.Step) -> void:
+	state.story.skipped[step.id] = true
 
 
 ## 記錄選擇。重複選擇時以最近一次為準，效果都可以安全地重複執行。
-func choose(step: Story.Step, option: Story.Option) -> void:
+## 影響關係的選擇只有第一次算數，否則重看劇情就能改寫說過的話。
+## 回傳值與 read_step 相同。
+func choose(step: Story.Step, option: Story.Option) -> bool:
+	if decided_option(step):
+		return false
 	state.story.choices[step.id] = option.id
-	_apply(option.effects)
-	explored.emit()
+	_apply(option.effects, step.id)
+	return true
+
+
+## 影響關係的節點先前已決定的選項。還沒決定，或該選項已從劇情移除時為 null。
+func decided_option(step: Story.Step) -> Story.Option:
+	if step.is_final:
+		for option: Story.Option in step.options:
+			if state.story.choices.get(step.id, "") == option.id:
+				return option
+	return null
 
 
 func _holds(condition: Story.Condition) -> bool:
@@ -121,17 +157,41 @@ func _holds(condition: Story.Condition) -> bool:
 			return is_signed(condition.target)
 		Story.ConditionType.RIVAL:
 			return is_rival(condition.target)
+		Story.ConditionType.DID:
+			return _relationship(condition).did(condition.approach)
+		Story.ConditionType.ORDER:
+			var first: int = _relationship(condition).first_index(condition.approach)
+			var then: int = _relationship(condition).first_index(condition.then)
+			return first >= 0 and first < then
+		Story.ConditionType.SETBACK:
+			return RelationshipRules.history(catalog.people, _relationship(condition)).has_setback
+		Story.ConditionType.REPAIRED:
+			return RelationshipRules.history(catalog.people, _relationship(condition)).is_repaired()
+		Story.ConditionType.RELATION:
+			return _relationship(condition).value(condition.axis) >= condition.at_least
+		Story.ConditionType.FACT:
+			return state.candidates[condition.target].facts.has(condition.fact)
+		Story.ConditionType.REVISITS:
+			return state.candidates[condition.target].revisits >= condition.at_least
 	return false
 
 
-## 劇情只能透過這些效果改變遊戲，不能動用金錢、能力或週次。
-func _apply(effects: Array[Story.Effect]) -> void:
+func _relationship(condition: Story.Condition) -> RelationshipState:
+	return state.candidates[condition.target].relationship
+
+
+## 劇情只能透過這些效果改變遊戲，不能動用金錢、能力或週次。source 為所在的節點。
+func _apply(effects: Array[Story.Effect], source: String) -> void:
 	for effect: Story.Effect in effects:
 		match effect.type:
 			Story.EffectType.MARK:
 				state.candidates[effect.artist].add(effect.mark)
 			Story.EffectType.REVEAL:
 				state.candidates[effect.artist].revealed[effect.ability] = true
+			Story.EffectType.ACT:
+				RelationshipRules.act(catalog.people, effect.artist, state.candidates[effect.artist].relationship, effect.approach, source)
+			Story.EffectType.LEARN:
+				state.candidates[effect.artist].facts[effect.fact] = true
 
 
 ## 填入目前這週的排程。填入休息等同清空該格。

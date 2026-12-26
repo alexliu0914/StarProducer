@@ -3,6 +3,7 @@ extends RefCounted
 ## 讀取靜態內容。errors 不為空時 catalog 或 story 為 null。
 
 const OPENING_PATH: String = "res://data/opening.json"
+const PEOPLE_PATH: String = "res://data/people.json"
 const STORY_PATH: String = "res://data/story.json"
 
 var catalog: Catalog
@@ -24,8 +25,17 @@ static func load_catalog(path: String = OPENING_PATH) -> ContentLoader:
 	if result.errors.is_empty():
 		result.errors = ContentValidator.validate(data)
 	if result.errors.is_empty():
-		result.catalog = Catalog.from_data(data)
+		result._load_people(Catalog.from_data(data))
 	return result
+
+
+func _load_people(loaded: Catalog) -> void:
+	var data: Variant = _read(PEOPLE_PATH)
+	if errors.is_empty():
+		errors = PeopleValidator.validate(data, loaded.artists.keys())
+	if errors.is_empty():
+		loaded.people = People.from_data(data)
+		catalog = loaded
 
 
 func _load_story(path: String) -> void:

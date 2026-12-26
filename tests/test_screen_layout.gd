@@ -96,6 +96,41 @@ func test_every_story_line_fits_with_large_text_and_cutouts() -> void:
 	check(lines > 150, "檢查了 %d 句" % lines)
 
 
+## 新版相遇劇情有四個選項與玩家的台詞，在最擠的情況下也要放得下。
+func test_four_choices_fit_with_large_text_and_cutouts() -> void:
+	var insets: Vector4 = Vector4(56, 0, 56, 0)
+	SafeFrame.simulated_insets = insets
+	_viewport = SubViewport.new()
+	_viewport.size = _canvas(BASE, UiTokens.LARGE_TEXT_SCALE)
+	tree.root.add_child(_viewport)
+	_gallery = ScreenGallery.create(_viewport)
+	var context: UiContext = _gallery.shell.context
+	var errors: PackedStringArray = []
+	context.content.story = StoryWalker.load_draft("res://docs/drafts/p1-3e-meetings.json", context.service.catalog, errors)
+	var checked: Dictionary[String, bool] = {}
+	for id: String in ["mu", "yuan"]:
+		for route: StoryWalker.Route in StoryWalker.routes(context.content.story, func() -> GameSession: return GameSession.new_game(context.service.catalog, 1), id, Story.MEET):
+			context.service.start_new_game(42)
+			_gallery.shell.open(Routes.DIALOGUE, {"artist": id, "action": Story.MEET}, true)
+			var screen: DialogueScreen = _gallery.shell.screen
+			var picks: Array[String] = route.picks.duplicate()
+			while screen._player.step:
+				if screen._typing.is_running():
+					screen.advance()
+				var speaker: String = screen._player.step.speaker
+				check_eq(screen.get_node("%NameLabel").text == "你", speaker == Story.PLAYER, "%s 的名牌" % screen._player.step.id)
+				if not checked.has(screen._player.step.id):
+					checked[screen._player.step.id] = true
+					await tree.process_frame
+					_where = screen._player.step.id
+					_check_screen(_viewport.size, insets)
+				if screen._player.is_waiting_for_choice():
+					screen._choose(picks.pop_front())
+				else:
+					screen.advance()
+	check(checked.size() > 80, "檢查了 %d 句" % checked.size())
+
+
 func test_extreme_values_still_fit() -> void:
 	_viewport = SubViewport.new()
 	_viewport.size = _canvas(Vector2(1280, 720), UiTokens.LARGE_TEXT_SCALE)

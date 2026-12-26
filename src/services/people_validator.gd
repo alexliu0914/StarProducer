@@ -1,0 +1,172 @@
+class_name PeopleValidator
+extends RefCounted
+## 檢查 data/people.json：權重、分成門檻、做法清單，以及每位新人的人格是否完整。
+
+const VERSION: int = 1
+const ROOT_FIELDS: Array[String] = ["version", "score_weights", "repeat_percent", "taper_room", "repair_percent", "share_bands", "approaches", "people"]
+const PERSON_FIELDS: Array[String] = ["artist", "initial", "profile", "facts", "reactions"]
+const REACTION_FIELDS: Array[String] = ["after", "setback", "change"]
+## 單次互動的最大變化，避免一句話就決定整段關係。
+const MAX_CHANGE: int = 30
+const SHARE_STEP: int = 5
+const SHARE_MIN: int = 25
+const SHARE_MAX: int = 60
+
+var _errors: PackedStringArray = []
+var _approaches: Array[String] = []
+
+
+## 回傳所有錯誤，空陣列代表通過。artists 為 opening.json 的新人 ID。
+static func validate(content: Variant, artists: Array[String]) -> PackedStringArray:
+	var validator: PeopleValidator = PeopleValidator.new()
+	validator._check_root(content, artists)
+	return validator._errors
+
+
+func _check_root(content: Variant, artists: Array[String]) -> void:
+	if not _has_fields(content, ROOT_FIELDS, [], "people 根節點"):
+		return
+	var root: Dictionary = content
+	_check_int(root["version"], VERSION, VERSION, "version")
+	if _check_axes(root["score_weights"], 0, 100, true, "score_weights"):
+		var total: int = 0
+		for weight: float in root["score_weights"].values():
+			total += int(weight)
+		_check(total == 100, "score_weights 的總和必須是 100，實際 %d" % total)
+	_check_repeat(root["repeat_percent"])
+	_check_int(root["taper_room"], 1, People.AXIS_MAX, "taper_room")
+	_check_int(root["repair_percent"], 0, 100, "repair_percent")
+	_check_bands(root["share_bands"])
+	_check_approaches(root["approaches"])
+	var found: Array[String] = []
+	for person: Variant in _list(root["people"], "people"):
+		if _has_fields(person, PERSON_FIELDS, [], "people"):
+			_check(person["artist"] is String and person["artist"] in artists, "不存在的新人 %s" % str(person["artist"]))
+			_check(not str(person["artist"]) in found, "%s 的人格重複" % str(person["artist"]))
+			found.append(str(person["artist"]))
+			_check_person(person)
+	for artist: String in artists:
+		_check(artist in found, "%s 沒有人格資料" % artist)
+
+
+## 效果只能越來越弱，否則重複同一招會更划算。
+func _check_repeat(value: Variant) -> void:
+	var previous: int = 100
+	for percent: Variant in _list(value, "repeat_percent"):
+		if _check_int(percent, 0, 100, "repeat_percent"):
+			_check(int(percent) <= previous, "repeat_percent 必須由大到小")
+			previous = int(percent)
+
+
+## 必須由高到低並包含 0 分，任何評價才都有結果。
+func _check_bands(value: Variant) -> void:
+	var score: int = People.AXIS_MAX + 1
+	var share: int = SHARE_MAX + 1
+	for band: Variant in _list(value, "share_bands"):
+		if not _has_fields(band, ["score", "company_share"], [], "share_bands") \
+				or not _check_int(band["score"], 0, People.AXIS_MAX, "share_bands 的 score") \
+				or not _check_int(band["company_share"], 0, SHARE_MAX, "share_bands 的 company_share"):
+			return
+		var next: int = int(band["company_share"])
+		_check(int(band["score"]) < score and next < share, "share_bands 必須由高到低")
+		_check(next == People.REFUSED or (next >= SHARE_MIN and next % SHARE_STEP == 0),
+			"分成 %d 必須是 0，或 %d 到 %d 之間 %d 的倍數" % [next, SHARE_MIN, SHARE_MAX, SHARE_STEP])
+		score = int(band["score"])
+		share = next
+	_check(score == 0, "share_bands 最後一項的 score 必須是 0")
+
+
+func _check_approaches(value: Variant) -> void:
+	for approach: Variant in _list(value, "approaches"):
+		if not _has_fields(approach, ["id", "label"], ["tags"], "approaches"):
+			continue
+		if not _check(_is_text(approach["id"]) and _is_text(approach["label"]), "approaches 的 id 與 label 必須是文字"):
+			continue
+		_check(not approach["id"] in _approaches, "做法重複 %s" % approach["id"])
+		_approaches.append(approach["id"])
+		if approach.has("tags"):
+			for tag: Variant in _list(approach["tags"], "%s 的 tags" % approach["id"]):
+				_check(tag is String and tag in People.TAGS, "%s：不存在的分類 %s" % [approach["id"], tag])
+
+
+func _check_person(person: Dictionary) -> void:
+	var label: String = str(person["artist"])
+	_check_axes(person["initial"], 0, People.AXIS_MAX, true, "%s 的 initial" % label)
+	if _has_fields(person["profile"], People.PROFILE_FIELDS, [], "%s 的 profile" % label):
+		for field: String in People.PROFILE_FIELDS:
+			for text: Variant in _list(person["profile"][field], "%s 的 %s" % [label, field]):
+				_check(_is_text(text), "%s 的 %s 必須是文字" % [label, field])
+	var facts: Array[String] = []
+	for fact: Variant in _list(person["facts"], "%s 的 facts" % label):
+		if _has_fields(fact, ["id", "text"], [], "%s 的 facts" % label) \
+				and _check(_is_text(fact["id"]) and _is_text(fact["text"]), "%s 的情報必須是文字" % label):
+			_check(not fact["id"] in facts, "%s 的情報重複 %s" % [label, fact["id"]])
+			facts.append(fact["id"])
+	if _has_fields(person["reactions"], _approaches, [], "%s 的 reactions" % label):
+		for approach: String in _approaches:
+			_check_reactions(person["reactions"][approach], "%s 對 %s" % [label, approach])
+
+
+func _check_reactions(value: Variant, label: String) -> void:
+	var reactions: Array = _list(value, label)
+	for index: int in reactions.size():
+		var reaction: Variant = reactions[index]
+		if not _has_fields(reaction, ["change"], REACTION_FIELDS, label):
+			continue
+		if _check_axes(reaction["change"], -MAX_CHANGE, MAX_CHANGE, false, "%s 的 change" % label):
+			_check_offence(reaction["change"], label)
+		if reaction.has("after"):
+			for approach: Variant in _list(reaction["after"], "%s 的 after" % label):
+				_check(approach is String and approach in _approaches, "%s：不存在的做法 %s" % [label, approach])
+		_check(not reaction.has("setback") or reaction["setback"] is bool, "%s：setback 必須是布林值" % label)
+		# 沒有條件的反應之後永遠用不到，而最後一項必須沒有條件，才保證一定有反應。
+		var conditional: bool = (reaction as Dictionary).size() > 1
+		_check(conditional == (index < reactions.size() - 1), "%s：只有最後一種反應不可有條件" % label)
+
+
+## 讓人失望的反應不可同時帶來任何好處，否則得罪人會變成一種攻略。
+func _check_offence(change: Dictionary, label: String) -> void:
+	if change.get("trust", 0) >= 0:
+		return
+	for axis: String in change:
+		_check(change[axis] > 0 if axis == People.WARINESS else change[axis] < 0, "%s：信任下降時 %s 不可變好" % [label, axis])
+
+
+## complete 為真時，六項都必須填寫。
+func _check_axes(value: Variant, minimum: int, maximum: int, complete: bool, label: String) -> bool:
+	if not _has_fields(value, People.AXES if complete else [], People.AXES, label):
+		return false
+	var valid: bool = true
+	for axis: String in value:
+		valid = _check_int(value[axis], minimum, maximum, "%s 的 %s" % [label, axis]) and valid
+	return valid
+
+
+func _has_fields(value: Variant, required: Array, optional: Array, label: String) -> bool:
+	if not _check(value is Dictionary, "%s 必須是物件" % label):
+		return false
+	var valid: bool = true
+	for field: String in required:
+		valid = _check((value as Dictionary).has(field), "%s 缺少 %s" % [label, field]) and valid
+	for field: Variant in value:
+		valid = _check(field in required or field in optional, "%s 有未知欄位 %s" % [label, field]) and valid
+	return valid
+
+
+func _list(value: Variant, label: String) -> Array:
+	return value if _check(value is Array and not (value as Array).is_empty(), "%s 必須是非空清單" % label) else []
+
+
+func _check_int(value: Variant, minimum: int, maximum: int, label: String) -> bool:
+	return _check((value is int or value is float) and value == floorf(value) and value >= minimum and value <= maximum,
+		"%s 必須是 %d 到 %d 的整數" % [label, minimum, maximum])
+
+
+func _is_text(value: Variant) -> bool:
+	return value is String and not (value as String).strip_edges().is_empty()
+
+
+func _check(condition: bool, message: String) -> bool:
+	if not condition:
+		_errors.append(message)
+	return condition
