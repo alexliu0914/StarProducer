@@ -1,0 +1,48 @@
+name: Build Windows
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .toolchain/godot-*
+          key: godot-windows-${{ hashFiles('tools/versions.env', 'tools/common.sh', 'tools/install_godot.sh') }}
+      - name: 安裝 Godot 與 Windows 匯出範本
+        run: tools/install_godot.sh windows
+      - name: 驗證專案
+        run: tools/verify.sh
+      - name: 建置 Windows 測試版
+        run: tools/build_windows.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: StarProducer-windows-debug-${{ github.sha }}
+          path: build/windows/
+          if-no-files-found: error
+          retention-days: 14
+
+  smoke:
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: StarProducer-windows-debug-${{ github.sha }}
+          path: game
+      - name: 在 Windows 上啟動測試版
+        shell: bash
+        run: |
+          timeout 120 ./game/StarProducer.console.exe --headless --quit-after 30 | tee boot.log
+          grep -q "啟動完成" boot.log
+          ! grep -E '^(SCRIPT |USER )?ERROR:' boot.log
