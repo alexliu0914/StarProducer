@@ -131,7 +131,7 @@ func _read_roster(value: Variant, state: GameState) -> void:
 	if not _check(record is Dictionary, "roster 的藝人必須是物件"):
 		return
 	var id: Variant = record.get("id")
-	if not _check(id is String and _catalog.artists.has(id), "未知藝人 %s" % [id]):
+	if not _check(id is String and _catalog.artists.has(id), "未知藝人 %s" % _describe(id)):
 		return
 	var fields: Array[String] = ["id", "fatigue"]
 	fields.append_array(Catalog.ABILITIES)
@@ -247,7 +247,7 @@ func _check_entry(entry: LedgerEntry, expected: GameState) -> void:
 			LedgerEntry.Reason.PLANNED:
 				_check(entry.action_id == entry.planned_id, "執行的動作與排程不同")
 			LedgerEntry.Reason.EXHAUSTED, LedgerEntry.Reason.NO_CASH:
-				_check(entry.action_id == Catalog.REST, "被迫休息的動作不正確")
+				_check(entry.action_id == Catalog.REST and entry.planned_id != Catalog.REST, "被迫休息的動作不正確")
 			_:
 				_check(false, "reason 不適用於行程")
 		_check(entry.fatigue_before == artist.fatigue, "疲勞與前一筆不連續")
@@ -307,10 +307,14 @@ func _id(record: Dictionary, field: String, ids: Dictionary) -> int:
 	var value: Variant = record.get(field)
 	var key: Variant = ids.find_key(value) if value is String else null
 	if key == null:
-		# 不是文字時不附上內容，它可能是很大的物件。
-		_check(false, "%s 的值 %s 不正確" % [field, value if value is String else type_string(typeof(value))])
+		_check(false, "%s 的值 %s 不正確" % [field, _describe(value)])
 		return 0
 	return key
+
+
+## 錯誤訊息中的內容。不是文字時只寫型別，它可能是很大的物件。
+func _describe(value: Variant) -> String:
+	return value if value is String else type_string(typeof(value))
 
 
 func _check(condition: bool, message: String) -> bool:

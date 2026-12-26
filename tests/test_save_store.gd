@@ -82,6 +82,7 @@ func test_damaged_main_file_recovers_from_backup() -> void:
 		"尾端多出資料": good + "x".to_utf8_buffer(),
 		"改動一個字元": flipped,
 		"非 UTF-8 內容": PackedByteArray([255, 254, 0, 1]),
+		"版本號多出零": good.get_string_from_utf8().replace("\"schema\":1,", "\"schema\":01,").to_utf8_buffer(),
 		"整檔為零": PackedByteArray([0, 0, 0, 0, 0, 0, 0, 0]),
 	}
 	for label: String in damaged:

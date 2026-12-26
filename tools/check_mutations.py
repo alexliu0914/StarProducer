@@ -76,7 +76,7 @@ MUTATIONS = [
     (CODEC, "state.plan.action_at(entry.slot) == entry.planned_id", "true"),
     (CODEC, "state.week == _catalog.final_week or session.is_bankrupt()", "true"),
     (CODEC, "str(slot) == key and ", ""),
-    (CODEC, "\"未知藝人 %s\" % [id]", "\"未知藝人 %s\" % id"),
+    (CODEC, " and entry.planned_id != Catalog.REST", ""),
     (CODEC, "if week < settled and expected.debt_weeks > _catalog.debt_grace_weeks:", "if false:"),
     (CODEC, "entry.stat == _catalog.actions[entry.action_id].stat", "true"),
     (CODEC, "record.has_all(fields) and record.size() == fields.size()", "record.has_all(fields)"),

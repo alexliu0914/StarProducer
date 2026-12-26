@@ -112,6 +112,7 @@ func test_rejects_illegal_content() -> void:
 		["存檔時間為負", func(b: Dictionary) -> void: b["saved_at"] = -1.0, "saved_at"],
 		["遊戲版本型別", func(b: Dictionary) -> void: b["game_version"] = 1.0, "game_version"],
 		["種子為數字", func(b: Dictionary) -> void: b["seed"] = 42.0, "亂數"],
+		["種子 20 位數", func(b: Dictionary) -> void: b["seed"] = "9".repeat(20), "亂數"],
 		["種子超長", func(b: Dictionary) -> void: b["seed"] = "9".repeat(26), "亂數"],
 		["亂數狀態超過 64 位元", func(b: Dictionary) -> void: b["rng_state"] = "9223372036854775808", "亂數"],
 		["第 0 週", func(b: Dictionary) -> void: b["week"] = 0.0, "week"],
@@ -133,6 +134,7 @@ func test_rejects_illegal_content() -> void:
 		["未知藝人", func(b: Dictionary) -> void: b["roster"][0]["id"] = "nobody", "未知藝人 nobody"],
 		["藝人 ID 為空陣列", func(b: Dictionary) -> void: b["roster"][0]["id"] = [], "未知藝人"],
 		["藝人 ID 為陣列", func(b: Dictionary) -> void: b["roster"][0]["id"] = [1.0, 2.0], "未知藝人"],
+		["藝人 ID 為多層陣列", func(b: Dictionary) -> void: b["roster"][0]["id"] = JSON.parse_string("[".repeat(150) + "]".repeat(150)), "未知藝人"],
 		["藝人缺欄位", func(b: Dictionary) -> void: b["roster"][0].erase("act"), "缺少欄位 act"],
 		["能力超過上限", func(b: Dictionary) -> void: b["roster"][0]["sing"] = 901.0, "sing"],
 		["能力為負", func(b: Dictionary) -> void: b["roster"][0]["sing"] = -1.0, "sing"],
@@ -179,6 +181,7 @@ func test_rejects_illegal_content() -> void:
 		["紀錄能力跳號", func(b: Dictionary) -> void: b["ledger"][1]["ability_before"] = 1.0, "帳本"],
 		["紀錄能力倒退", func(b: Dictionary) -> void: b["ledger"][1]["ability_after"] = 1.0, "帳本"],
 		["紀錄未知能力", func(b: Dictionary) -> void: b["ledger"][1]["stat"] = "dance", "帳本"],
+		["主動休息寫成被迫休息", func(b: Dictionary) -> void: b["ledger"][2]["reason"] = "no_cash", "休息"],
 		["休息卻有訓練", func(b: Dictionary) -> void:
 			b["ledger"][2]["stat"] = "sing"
 			b["ledger"][2]["ability_before"] = 332.0

@@ -25,7 +25,7 @@ static func unpack(bytes: PackedByteArray, supported_schema: int) -> SaveEnvelop
 
 
 func _read(bytes: PackedByteArray, supported_schema: int) -> void:
-	var header: RegExMatch = RegEx.create_from_string("^\\{\"schema\":(\\d{1,9}),(?:\"checksum\":\"([0-9a-f]{64})\",)?") \
+	var header: RegExMatch = RegEx.create_from_string("^\\{\"schema\":(0|[1-9]\\d{0,8}),(?:\"checksum\":\"([0-9a-f]{64})\",)?") \
 		.search(bytes.slice(0, HEADER_LENGTH).get_string_from_ascii())
 	if header == null:
 		error = "檔頭不正確"
