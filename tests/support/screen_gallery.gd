@@ -283,7 +283,7 @@ func _play_until(artist_id: String, scene_id: String) -> void:
 	var session: GameSession = shell.context.service.session
 	var journey: Playthrough = Playthrough.new(story, session, artist_id, Playthrough.by_score(1))
 	journey.play(Story.MEET)
-	while true:
+	for day: int in Playthrough.MAX_DAYS:
 		journey.play(Story.OBSERVE)
 		session.end_day()
 		session.visit(artist_id)
@@ -311,7 +311,9 @@ func sign_quietly(artist_id: String) -> void:
 func _read_until(artist_id: String, action: String, step_id: String, picks: Array = []) -> void:
 	shell.open(Routes.DIALOGUE, {"artist": artist_id, "action": action})
 	var screen: DialogueScreen = shell.screen
-	while screen._player.step.id != step_id:
+	for guard: int in 400:
+		if screen._player.step == null or screen._player.step.id == step_id:
+			break
 		if screen._player.is_waiting_for_choice():
 			screen._choose(picks.pop_front() if not picks.is_empty() else screen._player.options()[0].id)
 		else:

@@ -343,7 +343,6 @@ MUTATIONS = [
     (DAY_WORDS, "if days >= entry[0]", "if days > entry[0]"),
     (DAY_WORDS, "ago(session.days_since_read(found.get_string(1)))", "ago(0)"),
     (STORY, "and not _is_waiting_for_tomorrow(session, scene)", ""),
-    (STORY, "other != scene and other.is_daily", "other.is_daily"),
     (STORY, "other.is_daily and other.artist == scene.artist", "other.is_daily"),
     (STORY, "\ttomorrow.end_day()\n", ""),
     (PLAYER, "return _session.meets(option.when)", "return true"),
@@ -440,7 +439,7 @@ FOCUSED = {
     PIN: "test_screen_layout",
     MAP_SCENE: "test_screen_layout",
     DIALOGUE_SCENE: "test_screen_layout",
-    **dict.fromkeys([SHELL, SCREEN, TITLE, PROFILE, DIALOGUE, CONTRACT, LOCATION, READ_LOG, HISTORY], "test_scouting_flow,test_screen_flow"),
+    **dict.fromkeys([SHELL, SCREEN, TITLE, PROFILE, DIALOGUE, CONTRACT, LOCATION, READ_LOG, HISTORY], "test_scouting_flow,test_screen_flow,test_reading_aids"),
 }
 
 

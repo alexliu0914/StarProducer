@@ -653,6 +653,10 @@ func test_days_are_spoken_naturally() -> void:
 	for sample: Array in [[0, "剛才"], [1, "昨天"], [2, "前天"], [3, "前幾天"], [6, "前幾天"], [7, "上次"], [90, "上次"], [-1, "剛才"]]:
 		check_eq(DayWords.ago(sample[0]), sample[1], "%d 天前" % sample[0])
 	var session: GameSession = _new_game()
+	session.state.prep_day = 9
+	session.state.story.read.assign({"near": 8, "far": 1})
+	check_eq(DayWords.fill("{ago:far}說過，{ago:near}又說。{rival}", session), "上次說過，昨天又說。{rival}", "依各自的日期代換")
+	session = _new_game()
 	check_eq(session.days_since_visit("mu"), -1, "第一次見面")
 	session.visit("mu")
 	check_eq(session.days_since_visit("mu"), -1, "今天不算上次")

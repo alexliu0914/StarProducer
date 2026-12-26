@@ -29,14 +29,14 @@ godot --headless --script res://tools/story_routes.gd -- docs/STORY_ROUTES.md
 ### 驗收結果
 |項目|狀態|證據|
 |---|---|---|
-|啟動、資料與劇情驗證、劇本文件一致、278 項測試、18 項金鑰測試|PASS|雲端 `tools/verify.sh`|
+|啟動、資料與劇情驗證、劇本文件一致、285 項測試、18 項金鑰測試|PASS|雲端 `tools/verify.sh`|
 |高、中、低關係路線|PASS|`test_full_story.gd`。用心相處 60%、普通相處 45%、一再冒犯會被暫時拒絕|
 |每句台詞都走得到、每天最多一段、等待與重複沒有好處|PASS|同上|
 |中途離開一定能接著看完，不會遺失隱藏故事|PASS|同上，兩人各 60 次隨機離開|
 |準備期日期與存檔|PASS|`test_scouting_flow.gd`、`test_save_codec.gd`、`test_save_migration.gd`。第 1、2 版存檔接續新劇情，不必重做試演|
 |回顧不改變遊戲狀態、快轉停在沒讀過的台詞或選擇|PASS|`test_scouting_flow.gd`|
 |大字模式加瀏海時，全部台詞與選項放得下|PASS|`test_screen_layout.gd` 逐句檢查|
-|測試有效性|待填|`tools/check_mutations.py`|
+|測試有效性|PASS|`tools/check_mutations.py`，受影響的規則、存檔與畫面共 289 項全部抓到。過程中找到 13 處測試缺口或無上限的測試迴圈，都已補上並重新確認|
 |獨立審查|PASS，屬實的問題都已處理|共三輪：規則與存檔、介面、劇本、規格，最後一輪以真實輸入事件由標題玩到簽約。Codex 的意見已修正並結案|
 |首次體驗 8 到 15 分鐘|推估|單一角色單次約 2,000 到 3,300 字加上選項，以每分鐘約 350 字估算為 7 到 12 分鐘。需玩家試玩確認|
 |Android 實機|未驗證|需使用者以 APK 確認|

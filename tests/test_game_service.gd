@@ -325,6 +325,28 @@ func test_a_choice_that_failed_to_save_is_retried() -> void:
 	check_eq(store.load_slot(EXPLORE, catalog()).session.state.story.choices, service.session.state.story.choices, "選擇已寫入")
 
 
+## 換日前先存今天的進度，換日後再存一次。換日失敗沒存到時，之後會補存。
+func test_ending_a_day_saves_before_and_after() -> void:
+	var files: BrokenAutoFiles = BrokenAutoFiles.new()
+	files.target = "explore.json"
+	store = SaveStore.new(directory, files)
+	var service: GameService = _service()
+	service.start_new_game(42)
+	service.session.visit("mu")
+	var days: Array[int] = []
+	service.autosaved.connect(func(result: SaveResult) -> void:
+		if result.status == SaveResult.Status.SAVED:
+			days.append(store.load_slot(EXPLORE, catalog()).session.state.prep_day))
+	service.end_day()
+	check_eq(days, [1, 2] as Array[int], "換日前與換日後")
+	files.broken = true
+	service.end_day()
+	files.broken = false
+	check(service.has_unsaved_exploration(), "只有日期不同，也還沒寫入")
+	service.flush_exploration()
+	check_eq(store.load_slot(EXPLORE, catalog()).session.state.prep_day, 3, "補存")
+
+
 ## 一般場景可以改選。兩條路線都讀過之後，改變的只有選擇，仍要補存。
 func test_changing_only_a_choice_is_still_unsaved() -> void:
 	var files: BrokenAutoFiles = BrokenAutoFiles.new()

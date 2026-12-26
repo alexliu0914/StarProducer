@@ -225,10 +225,10 @@ func _chain(scene: Scene) -> Array[Scene]:
 	return result
 
 
-## 今天已經和這位新人有過另一段新的相處，包含接續的部分。
+## 今天已經和這位新人有過一段新的相處，包含接續的部分。沒看完的由 _is_unfinished 接續，不會走到這裡。
 func _is_waiting_for_tomorrow(session: GameSession, scene: Scene) -> bool:
 	return scene.is_daily and scenes.values().any(func(other: Scene) -> bool:
-		return other != scene and other.is_daily and other.artist == scene.artist and _was_played_today(session, other))
+		return other.is_daily and other.artist == scene.artist and _was_played_today(session, other))
 
 
 func _was_played_today(session: GameSession, scene: Scene) -> bool:

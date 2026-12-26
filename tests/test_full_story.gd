@@ -243,6 +243,23 @@ func test_leaving_midway_never_loses_a_chapter() -> void:
 			check(left > 0, "%s 第 %d 次有離開過" % [id, route])
 
 
+## 簽約前沒看完的段落，不會在簽約後接著播放。
+func test_signing_drops_an_unfinished_chapter() -> void:
+	for id: String in IDS:
+		var session: GameSession = GameSession.new_game(_content.catalog, 1)
+		var journey: Playthrough = Playthrough.new(_content.story, session, id, Playthrough.by_score(1))
+		journey.play(Story.MEET)
+		session.end_day()
+		journey.play(Story.TALK)
+		journey.play(Story.AUDITION)
+		session.end_day()
+		session.end_day()
+		var chapter: Story.Scene = _content.story.scene_for(session, id, Story.TALK)
+		check(chapter.is_daily and not _walk_until(session, chapter, SeededRng.new(1), 2), "%s 看到一半" % id)
+		session.sign_artist(id)
+		check_eq(_content.story.scene_for(session, id, Story.TALK).id, "%s_partner" % id, "%s 簽約後的對話" % id)
+
+
 ## 最多走 limit 句。回傳是否走完。
 func _walk_until(session: GameSession, scene: Story.Scene, rng: SeededRng, limit: int) -> bool:
 	var player: StoryPlayer = StoryPlayer.new(_content.story, session, scene)

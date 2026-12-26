@@ -87,6 +87,15 @@ func _read(shell: AppShell, picks: Array = []) -> void:
 	check(false, "對話沒有結束")
 
 
+## 有上限，內容出錯時測試會失敗而不是卡住。
+func _advance_until(shell: AppShell, reached: Callable) -> void:
+	for guard: int in 200:
+		if reached.call():
+			return
+		_press(shell, "AdvanceButton")
+	check(false, "走不到指定的地方")
+
+
 func _choose(shell: AppShell, option: String) -> void:
 	var choices: Node = shell.screen.get_node("%Choices")
 	(shell.screen as DialogueScreen)._settle_until = 0
@@ -273,8 +282,7 @@ func test_choices_open_only_after_the_whole_line() -> void:
 	_gallery.show("07d-meet-mu")
 	shell.open(Routes.DIALOGUE, {"artist": "mu", "action": Story.MEET})
 	var screen: DialogueScreen = shell.screen
-	while screen._player.step.id != "mu_first_ask":
-		_press(shell, "AdvanceButton")
+	_advance_until(shell, func() -> bool: return screen._player.step.id == "mu_first_ask")
 	check(screen._typing.is_running() and not screen.get_node("%Choices").visible, "還在出現時沒有選項")
 	check(screen.get_node("%AdvanceButton").has_focus(), "確認鍵只會顯示整句")
 	_press(shell, "AdvanceButton")
@@ -292,8 +300,7 @@ func test_double_taps_never_pick_an_option() -> void:
 		shell.open(Routes.DIALOGUE, {"artist": "mu", "action": Story.MEET}, true)
 		var screen: DialogueScreen = shell.screen
 		# 停在還要再點一下才會出現選項的地方。
-		while screen._player.step.id != ("mu_first_ask" if speed == 1 else "mu_first_open4"):
-			_press(shell, "AdvanceButton")
+		_advance_until(shell, func() -> bool: return screen._player.step.id == ("mu_first_ask" if speed == 1 else "mu_first_open4"))
 		_press(shell, "AdvanceButton")
 		await tree.process_frame
 		check(screen.get_node("%Choices").visible, "選項已出現")
@@ -406,7 +413,9 @@ func test_guests_have_names_and_the_absent_are_not_shown() -> void:
 	check(shell.context.history.lines.any(func(line: DialogueHistory.Line) -> bool: return line.speaker == "知遠的媽媽"), "紀錄中有說話者")
 	var screen: DialogueScreen = shell.screen
 	_choose(shell, "point")
-	while screen._player.step.id != "yuan_matinee_back":
+	for guard: int in 60:
+		if screen._player.step.id == "yuan_matinee_back":
+			break
 		if screen.get_node("%Choices").visible:
 			_choose(shell, "")
 		else:
@@ -455,6 +464,28 @@ func test_only_the_player_ends_the_day() -> void:
 	_press(shell, "EndDayButton")
 	_press(shell, "NoticeConfirmButton")
 	check_eq(_stored(EXPLORE).state.prep_day, 3, "工作室也可以結束今天")
+
+
+## 簽約後不能再結束準備期，也不會接著播放簽約前沒看完的段落。
+func test_signing_ends_the_preparation_period() -> void:
+	var shell: AppShell = await _open()
+	_gallery.show("03-office")
+	check(_button(shell, "EndDayButton").visible and not _button(shell, "ScheduleButton").visible, "準備期")
+	_gallery.show("13-office-mu")
+	check(not _button(shell, "EndDayButton").visible and _button(shell, "ScheduleButton").visible, "簽約後換成行程")
+
+
+## 筆記不可列出還沒得知的事，也不可暗示還有多少。
+func test_notes_do_not_reveal_unknown_facts() -> void:
+	var shell: AppShell = await _open()
+	for screen_name: String in ["08-profile-mu-unknown", "08c-profile-mu-auditioned", "08d-profile-yuan-auditioned", "08e-candidates-partial", "08f-candidates-ready"]:
+		_gallery.show(screen_name)
+		var shown: String = _texts(shell.screen)
+		for id: String in PLACES:
+			var texts: Dictionary[String, String] = _session(shell).catalog.people.persons[id].facts
+			for fact: String in texts:
+				if not _session(shell).state.candidates[id].facts.has(fact):
+					check(not shown.contains(texts[fact]), "%s 不應出現「%s」" % [screen_name, texts[fact]])
 
 
 ## 該聊的都聊完之後，不會要玩家繼續空等。
@@ -701,8 +732,7 @@ func test_exploration_survives_a_sudden_exit() -> void:
 	_read(shell)
 	await _next_day(shell, "mu")
 	_press(shell, "TalkButton")
-	while not shell.screen.get_node("%Choices").visible:
-		_press(shell, "AdvanceButton")
+	_advance_until(shell, func() -> bool: return shell.screen.get_node("%Choices").visible)
 	_choose(shell, "rookie")
 	var expected: GameSession = _session(shell)
 	var formal: String = FileAccess.get_md5(_gallery.store.path(AUTO))
@@ -922,18 +952,15 @@ func test_leaving_the_meeting_does_not_reopen_the_choice() -> void:
 	context.content.story = StoryWalker.load_draft(Stories.MEETINGS, context.service.catalog, errors)
 	_new_game(shell)
 	_travel(shell, "mu")
-	while not shell.screen.get_node("%Choices").visible:
-		_press(shell, "AdvanceButton")
+	_advance_until(shell, func() -> bool: return shell.screen.get_node("%Choices").visible)
 	check_eq(shell.screen.get_node("%Choices").get_child_count(), 4, "第一次有四個選項")
 	_choose(shell, "song")
 	await _back(shell)
 	var events: int = _session(shell).state.candidates["mu"].relationship.events.size()
 	_travel(shell, "mu")
-	while (shell.screen as DialogueScreen)._player.step.id != "mu_first_ask":
-		shell.screen.advance()
+	_advance_until(shell, func() -> bool: return (shell.screen as DialogueScreen)._player.step.id == "mu_first_ask")
 	check(not shell.screen.get_node("%Choices").visible and shell.screen.get_node("%SkipButton").visible, "不再顯示選項，可以略過")
-	while not shell.screen.get_node("%Choices").visible:
-		_press(shell, "AdvanceButton")
+	_advance_until(shell, func() -> bool: return shell.screen.get_node("%Choices").visible)
 	check_eq((shell.screen as DialogueScreen)._player.step.id, "mu_first_song_ask", "沿著原本的路線，停在還沒回答的問題")
 	check_eq(_session(shell).state.candidates["mu"].relationship.events.size(), events, "沒有多拿效果")
 
