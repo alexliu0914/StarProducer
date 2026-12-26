@@ -256,8 +256,13 @@ func test_new_game_warning_uses_the_interrupted_progress() -> void:
 	var shell: AppShell = await _open("01-title")
 	_gallery.arrange_interrupted_save(AUTO)
 	_press(shell, "StartButton")
-	check(shell.screen.get_node("%NoticeBody").text.contains("自動存檔裡有第 3 週的進度"), "以中斷存檔的進度提醒")
+	check(shell.screen.get_node("%NoticeBody").text.contains("自動存檔裡有第 3 週的進度（中斷存檔恢復）"), "以中斷存檔的進度提醒")
 	check(not shell.screen.get_node("%NoticeBody").text.contains("備份"), "不稱為備份")
+	_press(shell, "NoticeCloseButton")
+	_gallery.store.save(AUTO, shell.context.service.inspect(ONE).session)
+	_gallery.arrange_backup_recovery(AUTO)
+	_press(shell, "StartButton")
+	check(shell.screen.get_node("%NoticeBody").text.contains("自動存檔裡有第 3 週的進度（從備份恢復）"), "標明來自備份")
 
 
 func test_title_offers_loading_only_when_a_save_exists() -> void:

@@ -53,7 +53,10 @@ func _autosave_warning() -> Array[String]:
 		LoadResult.Status.EMPTY, LoadResult.Status.DAMAGED:
 			return []
 		LoadResult.Status.LOADED, LoadResult.Status.RECOVERED:
-			return ["自動存檔會被取代", "自動存檔裡有第 %d 週的進度，新遊戲簽下藝人後就會被取代。想保留的話，請先讀取，再另存一份。" % existing.session.state.week]
+			var origin: String = ""
+			if existing.status == LoadResult.Status.RECOVERED:
+				origin = "（%s）" % SaveTicket.RECOVERY_NAMES[existing.source]
+			return ["自動存檔會被取代", "自動存檔裡有第 %d 週的進度%s，新遊戲簽下藝人後就會被取代。想保留的話，請先讀取，再另存一份。" % [existing.session.state.week, origin]]
 	return ["新遊戲無法自動存檔", "自動存檔的欄位裡有目前讀不出來的檔案，不會被覆蓋。請先到「讀取存檔」查看。"]
 
 
