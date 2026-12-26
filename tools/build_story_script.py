@@ -15,7 +15,7 @@ def describe(condition: dict) -> str:
         "setback": lambda: "有未修復的失望",
         "repaired": lambda: "失望過，已經修復",
         "did": lambda: f"做過「{APPROACHES[condition['approach']]}」",
-        "read": lambda: "讀過先前的場景",
+        "read": lambda: f"讀過 {condition['node']}",
         "revisits": lambda: f"認識後第 {condition['at_least']} 次再訪起",
         "mark": lambda: f"已達成 {condition['mark']}",
     }[kind]()

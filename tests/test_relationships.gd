@@ -224,6 +224,49 @@ func test_low_middle_and_high_results_are_all_reachable() -> void:
 		check_eq(RelationshipRules.share_ceiling(_people, RelationshipRules.score(_people, _after(route[0], route.slice(1)))), People.REFUSED, "%s 拒絕簽約" % route[0])
 
 
+## 在任何相處過程中插入一次得罪與之後的道歉，都不會讓任何一項比沒有得罪時更好。
+func test_an_offence_never_helps_wherever_it_happens() -> void:
+	var rng: SeededRng = SeededRng.new(7)
+	for artist_id: String in ["mu", "yuan"]:
+		var offences: Array = _people.approaches.keys().filter(func(id: String) -> bool: return _history(_after(artist_id, [id])).has_setback)
+		var others: Array = _people.approaches.keys().filter(func(id: String) -> bool: return not id in offences and not _people.has_tag(id, People.REPAIR))
+		var compared: int = 0
+		for attempt: int in 400:
+			var calm: Array = []
+			for step: int in rng.roll(3, 12):
+				calm.append(others[rng.roll(0, others.size() - 1)])
+			var stormy: Array = calm.duplicate()
+			var at: int = rng.roll(0, stormy.size())
+			stormy.insert(at, offences[rng.roll(0, offences.size() - 1)])
+			# 有些話在對的時機會被接受，例如先聽過她的想法再邀約，那就不是得罪。
+			if not _history(_after(artist_id, stormy.slice(0, at + 1))).has_setback:
+				continue
+			stormy.insert(rng.roll(at + 1, stormy.size()), "apologize")
+			var better: Array = People.AXES.filter(func(axis: String) -> bool:
+				var change: int = _after(artist_id, stormy).value(axis) - _after(artist_id, calm).value(axis)
+				return change < 0 if axis == People.WARINESS else change > 0)
+			compared += 1
+			if not better.is_empty():
+				check(false, "%s 因為得罪而受益 %s：%s" % [artist_id, better, stormy])
+				break
+		check(compared > 250, "%s 比較了 %d 次" % [artist_id, compared])
+
+
+## 真正的道歉也會越來越沒用，而且只補回最近一次的損失。
+func test_repeated_repairs_wear_out() -> void:
+	var restored: Array = []
+	var route: Array = []
+	for count: int in 4:
+		route.append("brush_off")
+		var hurt: int = _after("mu", route).value("trust")
+		route.append("apologize")
+		restored.append(_after("mu", route).value("trust") - hurt)
+	check_eq(restored, [5, 4, 2, 0], "第 1 到第 4 次道歉補回的信任")
+	var twice: RelationshipState = _after("mu", ["treat_backup", "apologize", "praise_vague", "apologize"])
+	var once: RelationshipState = _after("mu", ["treat_backup", "apologize", "praise_vague"])
+	check(twice.value("trust") - once.value("trust") <= 1, "小失望的道歉不能補回先前的大損失")
+
+
 ## 對誰都客氣，不能取代了解對方。以搜尋找出兩人都適用的最佳攻略，仍要輸給各自的最佳攻略。
 func test_one_polite_script_does_not_fit_everyone() -> void:
 	var polite: Array = ["ask_work", "listen", "expert_analysis", "ask_story", "recall_detail", "respect_choice", "clear_plan", "offer_credit", "share_cost"]
@@ -399,6 +442,21 @@ func test_a_relationship_choice_cannot_be_rewritten() -> void:
 				var seen: Array[String] = _walk(story, session, artist_id, attempt)
 				check_eq(seen, first.seen, "%s 重來時沿著原本的路線" % [first.picks])
 			check_eq([candidate.relationship.events.size(), _values(candidate.relationship), candidate.facts, session.state.story.choices], before, "%s 沒有多拿任何效果" % [first.picks])
+
+
+## 選擇之後，前面被略過的節點可能符合條件了，重來時也不可補播。
+func test_nodes_skipped_the_first_time_stay_skipped() -> void:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DRAFT))
+	var hidden: Dictionary = data["scenes"][0]["nodes"][2]
+	hidden["when"] = [{"type": "setback", "artist": "mu"}]
+	hidden["effects"] = [{"type": "learn", "artist": "mu", "fact": "family_worry"}]
+	var story: Story = Story.from_data(data)
+	var session: GameSession = _new_game()
+	var first: Array[String] = _walk(story, session, "mu", ["money", "price"], "mu_first_wrap1")
+	check(not hidden["id"] in first, "第一次不符合條件")
+	check(session.meets(story.scenes["mu_first"].steps[2].when), "選擇之後符合條件")
+	check_eq(_walk(story, session, "mu", [], "mu_first_wrap1"), first, "重來時仍然略過")
+	check(session.state.candidates["mu"].facts.is_empty(), "沒有多拿情報")
 
 
 ## 劇情改版後，當時的選項已不存在：重新詢問，但不重複計算好感。

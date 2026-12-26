@@ -70,10 +70,17 @@ func _leave(next: String, next_exit: String) -> void:
 		_begin(_story.scenes[scene.next_scene])
 
 
-## 進入節點。條件不符，或只顯示一次且已讀過時，直接前往它的下一個節點。
+## 進入節點。條件不符、只顯示一次且已讀過，或當時略過時，直接前往它的下一個節點。
 func _enter(index: int) -> void:
 	step = scene.steps[index]
-	if not _session.meets(step.when) or (step.once and _session.state.story.read.has(step.id)):
+	if not _session.meets(step.when) or (step.once and _session.state.story.read.has(step.id)) or _was_skipped(index):
 		_leave(step.next, step.exit)
 		return
 	_session.read_step(step)
+
+
+## 重看到一半的場景時，後面的選擇可能已改變這個節點的條件。
+## 劇情只能往後走，因此後面已經決定、這裡卻沒讀過，代表當時略過了它，不可補播並多拿效果。
+func _was_skipped(index: int) -> bool:
+	return not step.when.is_empty() and not _session.state.story.read.has(step.id) \
+		and scene.steps.slice(index + 1).any(func(later: Story.Step) -> bool: return _session.decided_option(later) != null)

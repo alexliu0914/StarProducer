@@ -32,7 +32,9 @@ static func act(people: People, artist_id: String, state: RelationshipState, app
 				@warning_ignore("integer_division")
 				gain = mini(gain, past.losses.get(axis, 0) * people.repair_percent / 100)
 			else:
-				gain = _taper(gain, before if axis == People.WARINESS else People.AXIS_MAX - before, people.taper_room)
+				# 失望還沒修復時，以沒有受傷的數值計算，否則受傷反而更容易加分。
+				var room: int = before if axis == People.WARINESS else People.AXIS_MAX - before
+				gain = _taper(gain, maxi(0, room - past.losses.get(axis, 0)), people.taper_room)
 			change = gain * signi(change)
 		change = clampi(before + change, 0, People.AXIS_MAX) - before
 		if change != 0:
@@ -40,7 +42,7 @@ static func act(people: People, artist_id: String, state: RelationshipState, app
 	state.events.append(event)
 
 
-## 越接近頂點越難再進步。有進步時至少為 1。
+## 越接近頂點越難再進步，離頂點還有距離時至少為 1。
 static func _taper(gain: int, room: int, taper_room: int) -> int:
 	@warning_ignore("integer_division")
 	return (gain * mini(room, taper_room) + taper_room - 1) / taper_room
@@ -74,7 +76,7 @@ class History extends RefCounted:
 	var has_setback: bool = false
 	## 真正修復過失望的次數。沒做錯事時的道歉不算。
 	var repairs: int = 0
-	## 上次修復之後，各項數值失去的總量。
+	## 上次修復之後，讓人失望的事造成的各項損失。
 	var losses: Dictionary[String, int] = {}
 
 	func is_repaired() -> bool:
@@ -90,17 +92,17 @@ static func history(people: People, state: RelationshipState) -> History:
 				result.has_setback = false
 				result.losses.clear()
 			continue
-		if event.change.get("trust", 0) < 0:
-			result.has_setback = true
+		if event.change.get("trust", 0) >= 0:
+			continue
+		result.has_setback = true
 		for axis: String in event.change:
-			if not _is_gain(axis, event.change[axis]):
-				result.losses[axis] = result.losses.get(axis, 0) + absi(event.change[axis])
+			result.losses[axis] = result.losses.get(axis, 0) + absi(event.change[axis])
 	return result
 
 
 static func _reaction(people: People, artist_id: String, state: RelationshipState, approach: String, past: History) -> People.Reaction:
 	for reaction: People.Reaction in people.persons[artist_id].reactions[approach]:
-		if reaction.after.all(state.did) and not reaction.unless.any(state.did) and (not reaction.setback or past.has_setback):
+		if reaction.after.all(state.did) and (not reaction.setback or past.has_setback):
 			return reaction
 	# PeopleValidator 保證最後一種反應沒有條件。
 	return People.Reaction.new()

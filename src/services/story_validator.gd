@@ -113,6 +113,8 @@ func _check_scene(scene: Dictionary) -> void:
 	var order: Array = scene["nodes"].map(func(node: Dictionary) -> String: return node["id"])
 	for index: int in order.size():
 		_check_node(scene["nodes"][index], index, order, scene)
+	if _errors.is_empty():
+		_check_open_branches(scene["nodes"], order)
 
 
 func _check_node(node: Dictionary, index: int, order: Array, scene: Dictionary) -> void:
@@ -128,6 +130,8 @@ func _check_node(node: Dictionary, index: int, order: Array, scene: Dictionary) 
 		for found: RegExMatch in RegEx.create_from_string("\\{([^}]*)\\}").search_all(node["text"]):
 			if not found.get_string(1) in PLACEHOLDERS:
 				_errors.append("%s：未知的代換文字 {%s}" % [label, found.get_string(1)])
+	if node.has("choices") and node.has("once"):
+		_errors.append("%s：有選項的節點不可設定 once，重看時會走錯路線" % label)
 	if node.has("choices") and node.has("exit"):
 		_errors.append("%s：有選項的節點不可設定 exit，請寫在選項上" % label)
 	if node.has("once") and not node["once"] is bool:
@@ -192,6 +196,53 @@ func _check_breach(node: Dictionary, label: String) -> void:
 		for effect: Dictionary in record.get("effects", []):
 			if effect["type"] == "act" and _catalog.people.has_tag(effect["approach"], People.BREACH) and not effect["artist"] in promised:
 				_errors.append("%s：違反承諾之前必須以 did 確認承諾過" % label)
+
+
+## 選項沒有 act 時可以重選，玩家能走遍每一條分支，因此分支裡不可放影響關係或情報的效果。
+func _check_open_branches(nodes: Array, order: Array) -> void:
+	for index: int in nodes.size():
+		var choices: Array = nodes[index].get("choices", [])
+		if choices.is_empty() or choices.any(func(choice: Dictionary) -> bool: return _count_acts(choice) > 0):
+			continue
+		var branches: Array = choices.map(func(choice: Dictionary) -> Array: return _reachable(nodes, order, _next_of(choice, nodes[index], index, order)))
+		for branch: Array in branches:
+			for id: String in branch:
+				var is_shared: bool = branches.all(func(other: Array) -> bool: return id in other)
+				if not is_shared and _has_memory(nodes[order.find(id)]):
+					_errors.append("%s：在可以重選的分支裡不可使用 act 或 learn" % id)
+
+
+## 從一個節點出發可以走到的所有節點。跳轉只能往後，因此一定會結束。
+func _reachable(nodes: Array, order: Array, start: String) -> Array[String]:
+	var result: Array[String] = []
+	var pending: Array[String] = [start]
+	while not pending.is_empty():
+		var id: String = pending.pop_back()
+		var index: int = order.find(id)
+		if index < 0 or id in result:
+			continue
+		result.append(id)
+		var node: Dictionary = nodes[index]
+		pending.append(_next_of(node, node, index, order))
+		for choice: Dictionary in node.get("choices", []):
+			pending.append(_next_of(choice, node, index, order))
+	return result
+
+
+## 與 Story.from_data 相同：省略 next 時，選項沿用節點，節點接到下一個。
+func _next_of(record: Dictionary, node: Dictionary, index: int, order: Array) -> String:
+	if record.has("exit"):
+		return Story.END
+	if record.has("next"):
+		return record["next"]
+	if node.has("next"):
+		return node["next"]
+	return order[index + 1] if index + 1 < order.size() else Story.END
+
+
+func _has_memory(node: Dictionary) -> bool:
+	return ([node] + node.get("choices", [])).any(func(record: Dictionary) -> bool:
+		return record.get("effects", []).any(func(effect: Dictionary) -> bool: return effect["type"] in ["act", "learn"]))
 
 
 func _count_acts(record: Dictionary) -> int:

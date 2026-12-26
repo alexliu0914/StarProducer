@@ -5,7 +5,7 @@ extends RefCounted
 const VERSION: int = 1
 const ROOT_FIELDS: Array[String] = ["version", "score_weights", "repeat_percent", "taper_room", "repair_percent", "share_bands", "approaches", "people"]
 const PERSON_FIELDS: Array[String] = ["artist", "initial", "profile", "facts", "reactions"]
-const REACTION_FIELDS: Array[String] = ["after", "unless", "setback", "change"]
+const REACTION_FIELDS: Array[String] = ["after", "setback", "change"]
 ## 單次互動的最大變化，避免一句話就決定整段關係。
 const MAX_CHANGE: int = 30
 const SHARE_STEP: int = 5
@@ -115,10 +115,9 @@ func _check_reactions(value: Variant, label: String) -> void:
 			continue
 		if _check_axes(reaction["change"], -MAX_CHANGE, MAX_CHANGE, false, "%s 的 change" % label):
 			_check_offence(reaction["change"], label)
-		for field: String in ["after", "unless"]:
-			if reaction.has(field):
-				for approach: Variant in _list(reaction[field], "%s 的 %s" % [label, field]):
-					_check(approach is String and approach in _approaches, "%s：不存在的做法 %s" % [label, approach])
+		if reaction.has("after"):
+			for approach: Variant in _list(reaction["after"], "%s 的 after" % label):
+				_check(approach is String and approach in _approaches, "%s：不存在的做法 %s" % [label, approach])
 		_check(not reaction.has("setback") or reaction["setback"] is bool, "%s：setback 必須是布林值" % label)
 		# 沒有條件的反應之後永遠用不到，而最後一項必須沒有條件，才保證一定有反應。
 		var conditional: bool = (reaction as Dictionary).size() > 1

@@ -30,8 +30,6 @@ class Band extends RefCounted:
 class Reaction extends RefCounted:
 	## 必須全部發生過的做法。
 	var after: Array[String] = []
-	## 不可發生過的做法。
-	var unless: Array[String] = []
 	## 為真時，必須有還沒修復的失望。
 	var setback: bool
 	var change: Dictionary[String, int] = {}
@@ -88,7 +86,6 @@ static func from_data(data: Dictionary) -> People:
 			for item: Dictionary in record["reactions"][approach]:
 				var reaction: Reaction = Reaction.new()
 				reaction.after.assign(item.get("after", []))
-				reaction.unless.assign(item.get("unless", []))
 				reaction.setback = item.get("setback", false)
 				reaction.change = _numbers(item["change"])
 				reactions.append(reaction)
