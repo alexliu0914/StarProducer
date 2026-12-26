@@ -46,17 +46,17 @@ func _week(slot: SaveStore.Slot) -> int:
 
 func test_shows_what_each_slot_contains() -> void:
 	var shell: AppShell = await _open("10-saves")
-	check_eq(_text(shell, AUTO), "第 2 週 江沐禾　64,000 元", "自動槽")
-	check_eq(_text(shell, ONE), "第 3 週 許知遠　68,000 元", "壹")
+	check_eq(_text(shell, AUTO), "第 2 週 江沐禾 64,000 元", "自動槽")
+	check_eq(_text(shell, ONE), "第 3 週 許知遠 68,000 元", "壹")
 	check(_text(shell, TWO).begins_with("存檔損壞"), "貳")
-	check(_text(shell, THREE).begins_with("空的存檔槽"), "參")
+	check(_text(shell, THREE).begins_with("空白欄位"), "參")
 
 
 func test_saves_to_an_empty_slot() -> void:
 	var shell: AppShell = await _open("10-saves")
 	_ticket(shell, THREE).pressed.emit()
 	check_eq(shell.screen.get_node("%NoticeTitle").text, "存好了", "提示")
-	check(_text(shell, THREE).begins_with("第 1 週　尋找新人"), "畫面更新")
+	check(_text(shell, THREE).begins_with("第 1 週 尚未簽約"), "畫面更新")
 	check_eq(_week(THREE), 1, "寫入檔案")
 
 
@@ -69,6 +69,13 @@ func test_overwriting_needs_confirmation() -> void:
 	_ticket(shell, ONE).pressed.emit()
 	_press(shell, "NoticeConfirmButton")
 	check_eq(_week(ONE), 1, "確認後才覆蓋")
+
+
+func test_overwriting_a_damaged_slot_does_not_promise_a_backup() -> void:
+	var shell: AppShell = await _open("10-saves")
+	_ticket(shell, TWO).pressed.emit()
+	check(shell.screen.get_node("%NoticeBody").text.contains("已經損壞"), "說明存檔已損壞")
+	check(not shell.screen.get_node("%NoticeBody").text.contains("備份"), "不承諾保留備份")
 
 
 func test_autosave_slot_cannot_be_written_by_hand() -> void:
@@ -98,12 +105,17 @@ func test_recovered_save_is_explained_before_continuing() -> void:
 	broken.store_string("broken")
 	broken.close()
 	_press(shell, "LoadTab")
-	check(_ticket(shell, ONE).get_node("%TimeLabel").text.contains("由備份恢復"), "票根標示")
+	check(_ticket(shell, ONE).get_node("%TimeLabel").text.contains("備份"), "票根標示")
+	var playing: GameSession = shell.context.service.session
+	_ticket(shell, ONE).pressed.emit()
+	check_eq(shell.screen.get_node("%NoticeTitle").text, "改用備份？", "先說明")
+	check(shell.screen.get_node("%NoticeBody").text.contains("第 3 週"), "備份是壹原本的進度")
+	_press(shell, "NoticeCloseButton")
+	check(shell.context.service.session == playing, "取消後目前遊戲不變")
 	_ticket(shell, ONE).pressed.emit()
 	_press(shell, "NoticeConfirmButton")
-	check_eq(shell.screen.get_node("%NoticeTitle").text, "已由備份恢復", "先說明")
-	_press(shell, "NoticeConfirmButton")
 	check_eq(shell.current_route(), Routes.OFFICE, "確認後進入")
+	check_eq(shell.context.service.session.state.week, 3, "讀到備份")
 
 
 func test_newer_save_is_protected_until_deleted() -> void:
@@ -120,7 +132,7 @@ func test_newer_save_is_protected_until_deleted() -> void:
 	_press(shell, "DeleteTab")
 	_ticket(shell, THREE).pressed.emit()
 	_press(shell, "NoticeConfirmButton")
-	check(_text(shell, THREE).begins_with("空的存檔槽"), "刪除後清空")
+	check(_text(shell, THREE).begins_with("空白欄位"), "刪除後清空")
 
 
 func test_deleting_needs_confirmation() -> void:
@@ -140,6 +152,7 @@ func test_new_game_warns_when_an_autosave_would_be_replaced() -> void:
 	var shell: AppShell = await _open("01-title")
 	_press(shell, "StartButton")
 	check(shell.screen.get_node("%NoticeBody").text.contains("自動存檔裡有第 2 週的進度"), "告知會取代的進度")
+	check_eq(shell.screen.get_node("%NoticeTitle").text, "自動存檔會被取代", "標題就說明後果")
 	_press(shell, "NoticeCloseButton")
 	check_eq(shell.current_route(), Routes.TITLE, "取消後留在標題")
 	_gallery.store.delete(AUTO)

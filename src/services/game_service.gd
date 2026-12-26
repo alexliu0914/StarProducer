@@ -6,7 +6,7 @@ extends RefCounted
 signal autosaved(result: SaveResult)
 
 var catalog: Catalog
-## 開局或讀檔成功前為 null。
+## 開局或讀檔成功前，以及結束遊戲後為 null。
 var session: GameSession
 
 var _store: SaveStore
@@ -19,6 +19,13 @@ func _init(game_catalog: Catalog, store: SaveStore = SaveStore.new()) -> void:
 
 func start_new_game(seed_value: int) -> void:
 	_use(GameSession.new_game(catalog, seed_value))
+
+
+## 結束目前遊戲，未存檔的進度不保留。
+func close_game() -> void:
+	if session:
+		session.progressed.disconnect(autosave)
+	session = null
 
 
 func save_game(slot: SaveStore.Slot) -> SaveResult:
@@ -52,7 +59,6 @@ func autosave() -> SaveResult:
 
 
 func _use(next: GameSession) -> void:
-	if session:
-		session.progressed.disconnect(autosave)
+	close_game()
 	session = next
 	session.progressed.connect(autosave)

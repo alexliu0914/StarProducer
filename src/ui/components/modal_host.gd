@@ -123,7 +123,7 @@ func _build_settings(parent: Control) -> void:
 		toggle.theme_type_variation = "PanelButton"
 	var done: Button = _button(rows, "SettingsCloseButton", close)
 	done.theme_type_variation = "PrimaryButton"
-	done.text = "關閉"
+	done.text = "完成"
 
 
 func _panel(parent: Control, panel_name: String) -> PanelContainer:

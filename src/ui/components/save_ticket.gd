@@ -2,19 +2,19 @@ class_name SaveTicket
 extends Button
 ## 一個存檔槽，畫成票根。左側是槽名，右側是進度。
 
-const TEAR: float = 112.0
-## 排程是最常見的階段，不另外標示。
-const PHASE_NAMES: Dictionary[GameState.Phase, String] = {
-	GameState.Phase.SCOUTING: "　尋找新人",
+const TEAR: float = 104.0
+## 附在資金後面的說明。安排行程是最常見的階段，不另外標示。
+const PHASE_NOTES: Dictionary[GameState.Phase, String] = {
+	GameState.Phase.SCOUTING: "",
 	GameState.Phase.PLANNING: "",
-	GameState.Phase.REPORT: "　週報",
-	GameState.Phase.FINISHED: "　結束",
+	GameState.Phase.REPORT: " 週報",
+	GameState.Phase.FINISHED: " 結束",
 }
 ## 沒有可顯示的進度時，標題與說明。
 const STATUS_TEXTS: Dictionary[LoadResult.Status, Array] = {
-	LoadResult.Status.EMPTY: ["空的存檔槽", ""],
-	LoadResult.Status.DAMAGED: ["存檔損壞", "正式檔與備份都無法讀取。"],
-	LoadResult.Status.UNREADABLE: ["暫時無法讀取", "檔案可能正被使用，請稍後再試。"],
+	LoadResult.Status.EMPTY: ["空白欄位", ""],
+	LoadResult.Status.DAMAGED: ["存檔損壞", "存檔和備份都讀不出來。"],
+	LoadResult.Status.UNREADABLE: ["暫時無法讀取", "請稍後再試一次。"],
 	LoadResult.Status.NEWER_SCHEMA: ["較新的存檔", "請先更新遊戲。"],
 	LoadResult.Status.INCOMPATIBLE_CATALOG: ["版本不同的存檔", "這個版本無法讀取。"],
 	LoadResult.Status.MIGRATION_FAILED: ["無法升級的存檔", "原檔已保留。"],
@@ -33,17 +33,17 @@ func show_slot(library: ArtLibrary, catalog: Catalog, slot_name: String, result:
 	%SlotLabel.text = slot_name
 	var state: GameState = result.session.state if result.session else null
 	_portrait.visible = state != null and state.artist != null
+	# 沒有頭像時，讓文字離撕線遠一點。
+	%Gap.visible = not _portrait.visible
 	if state == null:
 		%HeadlineLabel.text = STATUS_TEXTS[result.status][0]
 		%DetailLabel.text = STATUS_TEXTS[result.status][1]
 		%TimeLabel.text = ""
 	else:
 		_portrait.setup(library, state.artist.id if state.artist else "")
-		%HeadlineLabel.text = "第 %d 週%s" % [state.week, PHASE_NAMES[state.phase]]
-		%DetailLabel.text = "%s　%s 元" % [catalog.artists[state.artist.id].name if state.artist else "尚未簽約", UiTokens.money(state.cash)]
-		%TimeLabel.text = _local_time(result.saved_at)
-		if result.status == LoadResult.Status.RECOVERED:
-			%TimeLabel.text += "　由備份恢復"
+		%HeadlineLabel.text = "第 %d 週 %s" % [state.week, catalog.artists[state.artist.id].name if state.artist else "尚未簽約"]
+		%DetailLabel.text = "%s 元%s" % [UiTokens.money(state.cash), PHASE_NOTES[state.phase]]
+		%TimeLabel.text = ("備份 " if result.status == LoadResult.Status.RECOVERED else "") + _local_time(result.saved_at)
 	%DetailLabel.visible = not %DetailLabel.text.is_empty()
 	%TimeLabel.visible = not %TimeLabel.text.is_empty()
 	queue_redraw()
@@ -56,7 +56,7 @@ static func _local_time(unix_time: int) -> String:
 
 
 func _draw() -> void:
-	var active: bool = has_focus() or is_hovered()
+	var active: bool = has_focus(true) or is_hovered()
 	var paper: Color = UiTokens.PAPER_SHADE.lerp(UiTokens.INK, 0.35) if disabled else UiTokens.PAPER
 	if button_pressed:
 		paper = UiTokens.PAPER_SHADE

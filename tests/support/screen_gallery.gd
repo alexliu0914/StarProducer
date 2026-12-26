@@ -21,6 +21,7 @@ const NAMES: Dictionary[String, String] = {
 	"09-contract": "簽約確認",
 	"09b-contract-confirm": "簽約確認視窗",
 	"10-saves": "存檔與讀檔",
+	"10b-load-problems": "讀檔（各種狀態）",
 }
 
 var shell: AppShell
@@ -83,6 +84,9 @@ func show(screen_name: String) -> void:
 			shell.screen.get_node("%SignButton").pressed.emit()
 		"10-saves":
 			shell.open(Routes.SAVES, {"saving": true})
+		"10b-load-problems":
+			shell.open(Routes.SAVES)
+			_show_problem_tickets()
 
 
 func close() -> void:
@@ -105,7 +109,23 @@ func _open_dialogue(params: Dictionary, clicks: int) -> void:
 		shell.screen.advance()
 
 
-## 四個槽分別為進行中、另一位藝人、損壞與空白。
+## 同時顯示備份恢復、暫時無法讀取、版本不同，以及大金額的進度。
+func _show_problem_tickets() -> void:
+	var catalog: Catalog = shell.context.content.catalog
+	var recovered: LoadResult = store.load_slot(SaveStore.Slot.AUTO, catalog)
+	recovered.status = LoadResult.Status.RECOVERED
+	var rich: LoadResult = store.load_slot(SaveStore.Slot.MANUAL_1, catalog)
+	rich.session.state.week = 520
+	rich.session.state.cash = 123456789
+	rich.session.state.phase = GameState.Phase.REPORT
+	var results: Array[LoadResult] = [recovered, rich,
+		LoadResult.failed(LoadResult.Status.UNREADABLE, ""), LoadResult.failed(LoadResult.Status.INCOMPATIBLE_CATALOG, "")]
+	for slot: SaveStore.Slot in SaveStore.Slot.values():
+		var ticket: SaveTicket = shell.screen.get_node("%%Tickets/Ticket%d" % slot)
+		ticket.show_slot(shell.context.art, catalog, SavesScreen.SLOT_NAMES[slot], results[slot])
+
+
+## 依序為進行中、另一位藝人、損壞與空白。
 func _write_sample_saves() -> void:
 	var catalog: Catalog = ContentLoader.load_catalog().catalog
 	for sample: Array in [[SaveStore.Slot.AUTO, "mu", 2], [SaveStore.Slot.MANUAL_1, "yuan", 3]]:

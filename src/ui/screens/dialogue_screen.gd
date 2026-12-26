@@ -17,6 +17,7 @@ func _setup() -> void:
 	%NameLabel.text = context.content.catalog.artists[location.artist_id].name
 	%AdvanceButton.pressed.connect(advance)
 	%SkipButton.pressed.connect(_skip)
+	%AdvanceButton.grab_focus(true)
 	_steps = location.dialogue.duplicate()
 	_next()
 
@@ -66,18 +67,24 @@ func _offer(labels: Array[String], on_pick: Callable) -> void:
 		button.text = labels[index]
 		button.pressed.connect(func() -> void:
 			%Choices.hide()
-			%ContinueLabel.show()
+			_hint_continue(true)
+			%AdvanceButton.grab_focus(true)
 			on_pick.call(index))
 		%Choices.add_child(button)
 	%Choices.show()
-	%ContinueLabel.hide()
+	_hint_continue(false)
 	%SkipButton.visible = not _steps.is_empty()
 	(%Choices.get_child(0) as Button).grab_focus(true)
 
 
+## 只改透明度，保留位置，台詞才不會跟著跳動。
+func _hint_continue(shown: bool) -> void:
+	%ContinueLabel.modulate.a = 1.0 if shown else 0.0
+
+
 func _finish() -> void:
 	context.prototype.talked[location.id] = true
-	_offer(["查看人物資料", "先到別處看看"], func(index: int) -> void:
+	_offer(["查看人物資料", "先聊到這裡"], func(index: int) -> void:
 		if index == 0:
 			go_to(Routes.PROFILE, params)
 		else:

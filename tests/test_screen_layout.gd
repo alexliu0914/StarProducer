@@ -97,7 +97,10 @@ func _check_screen(canvas: Vector2, insets: Vector4) -> void:
 	_check_overlaps(buttons, labels)
 	_check_overlaps(labels, labels)
 	if not screen.modal.is_open():
-		_check_faces(screen, buttons + labels)
+		var papers: Array[Control] = []
+		papers.assign(screen.find_children("*", "", true, false).filter(func(node: Node) -> bool:
+			return (node is ContractPaper or node is PanelContainer) and (node as Control).is_visible_in_tree()))
+		_check_faces(screen, buttons + labels + papers)
 	_check_backgrounds(screen, canvas)
 
 
@@ -108,6 +111,7 @@ func _collect(node: Node, buttons: Array[Control], labels: Array[Control]) -> vo
 	if node is Button and node.name != "AdvanceButton":
 		buttons.append(node)
 		_check_button_text(node)
+		_check_labels_inside(node)
 		return
 	if node is Label and (node as Label).text:
 		labels.append(node)
@@ -119,7 +123,20 @@ func _check_button_text(button: Button) -> void:
 	check(button.size.x >= button.get_minimum_size().x, "%s：按鈕「%s」文字放不下" % [_where, button.text])
 
 
+## 票根與地圖標記由按鈕內的文字組成，同樣不可超出或截斷。
+func _check_labels_inside(button: Button) -> void:
+	for node: Node in button.find_children("*", "Label", true, false):
+		var label: Label = node
+		if label.is_visible_in_tree() and label.text:
+			check(button.get_global_rect().grow(TOLERANCE).encloses(label.get_global_rect()), "%s：「%s」超出按鈕" % [_where, label.text])
+			_check_text(label)
+
+
 func _check_text(label: Label) -> void:
+	if label.autowrap_mode == TextServer.AUTOWRAP_OFF:
+		# 有省略號設定時，最小寬度不會反映文字長度，因此直接量測。
+		var width: float = label.get_theme_font("font").get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
+		check(width <= label.size.x + TOLERANCE, "%s：文字「%s」需要 %d，只有 %d" % [_where, label.text, width, label.size.x])
 	check(label.get_visible_line_count() == label.get_line_count(), "%s：文字「%s」有幾行沒顯示" % [_where, label.text.left(12)])
 	check(label.size.x + TOLERANCE >= label.get_minimum_size().x, "%s：文字「%s」太寬" % [_where, label.text.left(12)])
 

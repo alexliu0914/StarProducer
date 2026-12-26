@@ -1,6 +1,48 @@
 # 進度
-## P1.2 存檔、讀檔與自動備份，2026-12-26，待審查
-分支 `claude/p1-2-save-system`，由含 P1.1 的 `main` 建立。
+## P1.3A UI 架構、美術規格與畫面原型，2026-12-26，待審查
+分支 `claude/p1-3a-ui-prototype`，由含 P1.2 的 `main` 建立。
+### 完成範圍
+* 設計系統：顏色、字級、按鈕樣式與共用元件，主題由規格產生。
+* 十個可互動畫面，由標題操作到簽約確認。換場效果、彈窗與 Android 返回鍵共用同一套處理。
+* 存檔、讀檔與刪除畫面，使用 P1.2 的 `GameService`。新遊戲會取代自動存檔時先告知玩家。
+* 美術載入：正式素材、占位圖、程式繪製三層備援。放入正式素材不需要改程式。
+* 37 項美術需求清單，表情可獨立更換，服裝可擴充。
+* 原創占位圖，不是正式美術定案。
+
+設計見 [UI_DESIGN](docs/UI_DESIGN.md)、[SCREEN_FLOW](docs/SCREEN_FLOW.md)、[ART_DIRECTION](docs/ART_DIRECTION.md) 與 [ASSET_MANIFEST](docs/ASSET_MANIFEST.md)。
+### 原型範圍
+開場、地點、對話與人物介紹使用原型文字。簽約只有畫面，不呼叫簽約指令，也不存檔。每個畫面上方都標示「畫面原型・占位美術」。
+### 重現指令
+```bash
+tools/install_godot.sh
+tools/verify.sh
+tools/capture_all.sh       # 重新產生截圖，需要 Xvfb
+tools/check_mutations.py   # 需要 Python 3 與 JDK
+```
+### 驗收結果
+|項目|狀態|證據|
+|---|---|---|
+|啟動、資料驗證、130 項測試、18 項金鑰測試|PASS|雲端 `tools/verify.sh`。P1.2 以前的 92 項全部保留，只把標題畫面測試改用獨立的存檔目錄|
+|由標題操作到簽約確認，兩位新人|PASS|`test_screen_flow.gd`，並確認遊戲狀態與存檔檔案都沒有改變|
+|五種解析度、大字模式、兩側瀏海|PASS|`test_screen_layout.gd`，16 個畫面狀態，檢查觸控大小、重疊、截斷、臉部與背景比例|
+|沒有任何圖片，或只交付部分正式圖|PASS|`test_screen_flow.gd`、`test_art_assets.gd`|
+|只用鍵盤或手把操作、連按確認鍵|PASS|`test_screen_flow.gd`|
+|匯出後的檔案能開啟所有畫面|PASS|雲端匯出後逐一開啟，37 項素材都能載入|
+|Debug APK 建置、固定金鑰簽章、無網路權限|PASS（雲端本機）|53 MB，使用 Ubuntu 的 apksigner|
+|測試有效性|PASS|`tools/check_mutations.py` 新增 25 處 UI 改動，全部抓到|
+|S23 Ultra 實機的觸控、返回鍵、瀏海與效能|未驗證|沒有實機|
+### 畫面
+`docs/images/p1-3a/`，全部由遊戲實際渲染，使用軟體繪圖。
+* [16:9 總覽](docs/images/p1-3a/overview-16x9.png)、[20:9 總覽](docs/images/p1-3a/overview-20x9.png)
+* `16x9/`、`20x9/` 為每個畫面的單張截圖，`s23-ultra-large-text/` 為 3088×1440、大字模式與模擬前鏡頭。
+### 限制
+* 人物資料直接顯示能力，尚未做試演揭露的流程。
+* 沒有聲音，也沒有人物動態。
+* 截圖使用軟體繪圖，顏色與手機可能略有差異。
+### 下一步
+等待視覺與技術審查。之後的順序見 [BACKLOG.md](BACKLOG.md)。
+## P1.2 存檔、讀檔與自動備份，2026-12-26，審查通過，已合併
+分支 `claude/p1-2-save-system`，PR #4，合併提交 `0c9d54a`。
 ### 完成範圍
 * 三個手動槽、一個自動槽，各保留一份備份。版本化 JSON，含校驗碼。
 * 安全替換：寫入暫存檔、重讀驗證、不覆蓋任何既有檔案的改名順序，失敗時還原。
@@ -45,8 +87,6 @@ tools/check_mutations.py   # 需要 Python 3 與 JDK
 * 斷電時最近一次存檔可能遺失，會改用備份。Godot 沒有強制寫入儲存裝置的函式，因此不保證斷電安全。
 * 存檔在主執行緒執行，多年存檔在手機上可能明顯停頓。
 * 只有一個自動槽，新遊戲會取代前一局的自動存檔。
-### 下一步
-P1.3 探索、角色介紹、簽約。順序見 [BACKLOG.md](BACKLOG.md)。
 ## P1.1 遊戲核心、養成公式、時間系統，2026-12-26，審查通過，已合併
 分支 `claude/admiring-euler-k3xkfc`，PR #3，合併提交 `943da28`。
 ### 完成範圍

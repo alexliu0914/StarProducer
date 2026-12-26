@@ -2,13 +2,6 @@ class_name TitleScreen
 extends GameScreen
 ## 標題畫面：新遊戲、讀檔、設定與離開。
 
-## 供測試在加入場景前替換設定檔。
-var settings: SettingsStore:
-	get:
-		return context.settings
-	set(value):
-		context = UiContext.new(SaveStore.new(), value)
-
 
 func _setup() -> void:
 	var version: String = ProjectSettings.get_setting("application/config/version")
@@ -24,6 +17,7 @@ func _setup() -> void:
 		%LoadButton.disabled = true
 		modal.notice("資料異常", "遊戲資料未通過檢查，請重新安裝。")
 		return
+	context.service.close_game()
 	%LoadButton.disabled = SaveStore.Slot.values().all(_is_empty)
 	print("StarProducer %s 啟動完成" % version)
 
@@ -43,22 +37,24 @@ func _is_empty(slot: SaveStore.Slot) -> bool:
 
 
 func _ask_to_start() -> void:
-	var body: String = "這是畫面原型，可以從開場走到簽約確認。正式簽約與每週行程會在之後的版本開放。"
-	var warning: String = _autosave_warning()
-	if warning:
-		body += "\n\n" + warning
-	modal.confirm("開發中", body, "開始新遊戲", _start, "返回")
+	var prototype: String = "這是畫面原型，可以從開場走到簽約確認。正式簽約與每週行程會在之後的版本開放。"
+	var warning: Array[String] = _autosave_warning()
+	if warning.is_empty():
+		modal.confirm("開發中", prototype, "開始新遊戲", _start, "返回")
+	else:
+		modal.confirm(warning[0], warning[1] + "\n\n" + prototype, "開始新遊戲", _start, "返回")
 
 
 ## 自動存檔只有一份，新遊戲簽約後就會取代它，因此先告知玩家。
-func _autosave_warning() -> String:
+## 回傳標題與說明，不需要提醒時為空。
+func _autosave_warning() -> Array[String]:
 	var existing: LoadResult = context.service.inspect(SaveStore.Slot.AUTO)
 	match existing.status:
 		LoadResult.Status.EMPTY, LoadResult.Status.DAMAGED:
-			return ""
+			return []
 		LoadResult.Status.LOADED, LoadResult.Status.RECOVERED:
-			return "自動存檔裡有第 %d 週的進度。新遊戲簽下藝人後會取代它，想保留的話，請先讀取並存到手動存檔槽。" % existing.session.state.week
-	return "自動存檔槽裡有目前無法讀取的存檔，新遊戲將無法自動存檔。請先到「讀取存檔」查看。"
+			return ["自動存檔會被取代", "自動存檔裡有第 %d 週的進度，新遊戲簽下藝人後就會被取代。想保留的話，請先讀取，再另存一份。" % existing.session.state.week]
+	return ["新遊戲無法自動存檔", "自動存檔的欄位裡有目前讀不出來的檔案，不會被覆蓋。請先到「讀取存檔」查看。"]
 
 
 func _start() -> void:

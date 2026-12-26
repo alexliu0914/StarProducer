@@ -10,7 +10,7 @@ func _setup() -> void:
 	var state: GameState = context.state()
 	var artist: ArtistState = state.artist if state else null
 	if artist:
-		%HeadlineLabel.text = "%s 在練習室等你" % context.content.catalog.artists[artist.id].name
+		%HeadlineLabel.text = "%s在練習室等你" % context.content.catalog.artists[artist.id].name
 		%HintLabel.text = "行程安排會在之後的版本開放。"
 	else:
 		%HeadlineLabel.text = "還沒有簽下任何人"

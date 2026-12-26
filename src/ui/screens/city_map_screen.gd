@@ -18,6 +18,7 @@ func _setup() -> void:
 	_place_pins()
 	%TravelButton.pressed.connect(_travel)
 	%TravelButton.disabled = true
+	(%Pins.get_child(-1) as MapPin).grab_focus(true)
 	%PlaceLabel.text = "今晚去哪裡？"
 	%DescriptionLabel.text = "點選地圖上的標記，看看那裡正在發生什麼。"
 

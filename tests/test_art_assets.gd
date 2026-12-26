@@ -4,7 +4,7 @@ extends TestCase
 const FIXTURE_ROOT: String = "res://tests/fixtures/art"
 const MISSING_ROOT: String = "res://no_such_folder"
 const DOCUMENTED: Array[String] = [
-	"id", "category", "file", "placeholder", "usage", "size", "min_size", "safe_area", "ui_occlusion", "stance", "gaze", "priority", "note",
+	"id", "category", "file", "usage", "size", "min_size", "safe_area", "ui_occlusion", "stance", "gaze", "priority", "note",
 ]
 
 
@@ -21,6 +21,9 @@ func test_every_asset_is_documented_and_has_a_matching_placeholder() -> void:
 			check(record.has(field), "%s 缺少 %s" % [record["id"], field])
 		check(not files.has(record["file"]), "%s 檔名重複" % record["id"])
 		files[record["file"]] = true
+		if not record.has("placeholder"):
+			check(library.has_official(record["id"]), "%s 沒有占位圖時必須有正式素材" % record["id"])
+			continue
 		var texture: Texture2D = load(library.assets[record["id"]].placeholder)
 		check(texture != null, "%s 沒有占位圖" % record["id"])
 		var spec: Vector2 = library.assets[record["id"]].size
@@ -71,10 +74,52 @@ func test_unknown_outfit_or_expression_falls_back() -> void:
 	var library: ArtLibrary = ArtLibrary.new()
 	check_eq(library.character_layers("mu", "default", "smile"),
 		["char_mu_default_body", "char_mu_default_face_smile"] as Array[String], "指定表情")
-	check_eq(library.character_layers("mu", "stage", "smile"),
+	check_eq(library.character_layers("mu", "no_such_outfit", "smile"),
 		["char_mu_default_body", "char_mu_default_face_smile"] as Array[String], "沒有的服裝改用預設")
 	check_eq(library.character_layers("mu", "default", "crying"),
 		["char_mu_default_body", "char_mu_default_face_neutral"] as Array[String], "沒有的表情改用平靜")
+
+
+## 先交付全身圖與部分表情時，不可把占位圖的五官疊到正式立繪上。
+func test_placeholder_faces_never_cover_an_official_body() -> void:
+	var library: ArtLibrary = ArtLibrary.new(FIXTURE_ROOT)
+	check(library.has_official("char_mu_default_body") and library.has_official("char_mu_default_face_neutral"), "樣本只有全身圖與平靜表情")
+	for expression: String in ["neutral", "smile", "determined"]:
+		check_eq(library.character_layers("mu", "default", expression),
+			["char_mu_default_body", "char_mu_default_face_neutral"] as Array[String], "%s 改用正式的平靜表情" % expression)
+	check_eq(library.character_layers("yuan", "default", "smile"),
+		["char_yuan_default_body", "char_yuan_default_face_smile"] as Array[String], "全為占位圖時照常疊放")
+
+
+func test_png_deliveries_are_accepted_like_webp() -> void:
+	var library: ArtLibrary = ArtLibrary.new(FIXTURE_ROOT)
+	check_eq(library.assets["char_mu_default_face_neutral"].file.get_extension(), "webp", "清單寫的是 webp")
+	check_eq(library.texture("char_mu_default_face_neutral").get_size(), Vector2(64, 96), "實際交付 png 也能使用")
+
+
+## 檔名打錯時遊戲會默默使用占位圖，因此在這裡擋下。
+func test_every_delivered_file_belongs_to_the_manifest() -> void:
+	var library: ArtLibrary = ArtLibrary.new()
+	var known: Dictionary[String, bool] = {}
+	for asset: ArtAsset in library.assets.values():
+		known[asset.file.get_basename()] = true
+	for extension: String in ["webp", "png", "jpg", "jpeg", "svg"]:
+		for path: String in _files(ArtLibrary.OFFICIAL_ROOT, extension):
+			check(known.has(path.get_basename()), "%s 不在清單內，請檢查檔名" % path)
+	check(not known.is_empty(), "清單有內容")
+
+
+func test_background_safe_areas_are_visible_on_every_screen() -> void:
+	for record: Dictionary in _records():
+		if record["category"] != "background":
+			continue
+		var image: Vector2 = Vector2(record["size"][0], record["size"][1])
+		var safe: Rect2 = Rect2(record["safe_area"][0], record["safe_area"][1], record["safe_area"][2], record["safe_area"][3])
+		var focus: Vector2 = Vector2(record["focus"][0], record["focus"][1])
+		for view: Vector2 in [Vector2(1280, 720), Vector2(1600, 720)]:
+			var shown: Rect2 = ArtView.cover(image, view, focus)
+			var area: Rect2 = Rect2(shown.position + safe.position * shown.size, safe.size * shown.size)
+			check(Rect2(Vector2.ZERO, view).grow(1.0).encloses(area), "%s 的安全區在 %s 被裁掉" % [record["id"], view])
 
 
 func test_backgrounds_cover_every_screen_without_stretching() -> void:

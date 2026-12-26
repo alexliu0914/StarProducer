@@ -40,7 +40,7 @@ func point_at(target: Vector2) -> void:
 
 func _draw() -> void:
 	var center: Vector2 = Vector2(PIN_SIZE.x * 0.5, 54 + RADIUS)
-	var active: bool = button_pressed or is_hovered() or has_focus()
+	var active: bool = button_pressed or is_hovered() or has_focus(true)
 	var color: Color = accent.lightened(0.25) if active else accent
 	draw_circle(Vector2(center.x, PIN_SIZE.y), 9, Color(UiTokens.INK, 0.55), true, -1, true)
 	if active:

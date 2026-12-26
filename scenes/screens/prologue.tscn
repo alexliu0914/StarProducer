@@ -96,9 +96,20 @@ vertical_alignment = 2
 custom_minimum_size = Vector2(0, 130)
 theme_override_constants/line_spacing = 10
 
-[node name="PageLabel" type="Label" parent="SafeArea/Rows"]
+[node name="Footer" type="HBoxContainer" parent="SafeArea/Rows"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 72)
+mouse_filter = 2
+
+[node name="PageLabel" type="Label" parent="SafeArea/Rows/Footer"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"CaptionLabel"
-custom_minimum_size = Vector2(0, 112)
-vertical_alignment = 1
+size_flags_horizontal = 3
+size_flags_vertical = 8
+
+[node name="HintLabel" type="Label" parent="SafeArea/Rows/Footer"]
+layout_mode = 2
+theme_type_variation = &"CaptionLabel"
+text = "點一下繼續"
+size_flags_vertical = 8

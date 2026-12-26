@@ -20,7 +20,7 @@ const CATEGORIES: Dictionary[String, Dictionary] = {
 		"alpha": "是",
 		"display": "地點畫面全身約 500 高，對話與資料卡臉部約 180～195 高（以 720 高的畫布計）。S23 Ultra 上全身圖放大到約 2700 像素高",
 		"anchor": "Pivot 為雙腳底部中點。對話與資料卡改以臉部中心定位",
-		"format": "WebP 無損或 PNG，含透明背景",
+		"format": "WebP 無損，含透明背景。也接受同名的 .png",
 		"import": "Compress Mode：Lossless。Mipmaps：開啟。Fix Alpha Border：開啟",
 	},
 	"character_face": {
@@ -28,7 +28,7 @@ const CATEGORIES: Dictionary[String, Dictionary] = {
 		"alpha": "是",
 		"display": "與全身立繪相同，直接疊在上方",
 		"anchor": "與全身立繪相同，不另外定位",
-		"format": "WebP 無損或 PNG，含透明背景",
+		"format": "WebP 無損，含透明背景。也接受同名的 .png",
 		"import": "Compress Mode：Lossless。Mipmaps：開啟。Fix Alpha Border：開啟",
 	},
 	"portrait": {
@@ -57,6 +57,7 @@ const INTRO: String = """# 美術素材需求清單
 
 * 解析度可以高於或低於建議值，但**寬高比必須相同**，且不低於最低解析度。
 * 所有比例座標以圖片左上角為 (0, 0)、右下角為 (1, 1)。
+* 副檔名可用 `.webp` 或 `.png`，檔名其餘部分必須與下表完全相同。檔名不在清單內時，`tools/verify.sh` 會失敗。
 * 圖片中不可有文字、商標、簽名或浮水印。文字全部由程式顯示。
 * 匯入設定已寫入專案預設，放入檔案後會自動套用，表中列出供核對。
 """

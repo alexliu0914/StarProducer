@@ -16,14 +16,14 @@ func _setup() -> void:
 	_character.show_character(location.artist_id)
 	_background.resized.connect(_place_character)
 	_place_character()
-	for entry: Array in [[%ObserveButton, "icon_eye"], [%TalkButton, "icon_talk"], [%ProfileButton, "icon_artist"]]:
+	var met: bool = context.prototype.talked.has(location.id)
+	for entry: Array in [[%ObserveButton, "icon_eye"], [%TalkButton, "icon_talk"], [%ProfileButton, "icon_artist" if met else "icon_lock"]]:
 		(entry[0] as Button).icon = context.art.texture(entry[1])
 	%ObserveButton.pressed.connect(_observe)
 	%TalkButton.pressed.connect(go_to.bind(Routes.DIALOGUE, params))
 	%ProfileButton.pressed.connect(go_to.bind(Routes.PROFILE, params))
-	var met: bool = context.prototype.talked.has(location.id)
 	%ProfileButton.disabled = not met
-	%ProfileButton.text = "人物資料" if met else "先聊過再說"
+	%ProfileButton.text = "人物資料" if met else "聊過後看資料"
 	%NarrationLabel.text = location.description
 	%TalkButton.grab_focus(true)
 

@@ -14,6 +14,7 @@ func _setup() -> void:
 		_pages.append(page.format({"cash": UiTokens.money(catalog.starting_cash), "rent": UiTokens.money(catalog.rent)}))
 	%AdvanceButton.pressed.connect(advance)
 	%SkipButton.pressed.connect(_finish)
+	%AdvanceButton.grab_focus(true)
 	_show_page()
 
 
@@ -27,7 +28,7 @@ func advance() -> void:
 
 func _show_page() -> void:
 	%StoryLabel.text = _pages[_page]
-	%PageLabel.text = "%d／%d　點一下繼續" % [_page + 1, _pages.size()]
+	%PageLabel.text = "%d／%d" % [_page + 1, _pages.size()]
 	if _fade:
 		_fade.kill()
 	_fade = create_tween()

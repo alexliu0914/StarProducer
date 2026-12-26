@@ -15,8 +15,7 @@ func _setup() -> void:
 	%PartyLabel.text = "立約人　%s" % _artist.name
 	%CompanyShare.text = "%d%%" % catalog.share_percent
 	%ArtistShare.text = "%d%%" % (100 - catalog.share_percent)
-	%TermsLabel.text = "課程費與每週 %s 元的租金由公司負擔。" % UiTokens.money(catalog.rent)
-	%RivalLabel.text = "另一位會加入對手「%s」。" % context.story.rival
+	%TermsLabel.text = "課程費與每週租金由公司負擔。"
 	%ThinkButton.pressed.connect(go_back)
 	%SignButton.icon = context.art.texture("icon_sign")
 	%SignButton.pressed.connect(_ask)
@@ -24,7 +23,12 @@ func _setup() -> void:
 
 
 func _ask() -> void:
-	modal.confirm("和%s簽約？" % _artist.name, "簽約後不能更換人選。", "確認簽約", _finish, "再想一下")
+	var others: Array[String] = []
+	for artist: Catalog.Artist in context.content.catalog.artists.values():
+		if artist != _artist:
+			others.append(artist.name)
+	modal.confirm("和%s簽約？" % _artist.name,
+		"簽約後不能更換人選。\n%s會加入對手「%s」。" % ["、".join(others), context.story.rival], "確認簽約", _finish, "再想一下")
 
 
 func _finish() -> void:

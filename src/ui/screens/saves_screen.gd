@@ -13,13 +13,13 @@ const SLOT_NAMES: Dictionary[SaveStore.Slot, String] = {
 }
 ## 招牌文字與說明。
 const MODE_TEXTS: Dictionary[Mode, Array] = {
-	Mode.SAVE: ["存檔", "選一個槽保存目前進度。自動存檔由遊戲寫入。"],
+	Mode.SAVE: ["存檔", "選一個欄位存下目前進度。自動存檔會自己更新。"],
 	Mode.LOAD: ["讀取存檔", "選擇要繼續的進度。"],
 	Mode.DELETE: ["刪除存檔", "選擇要刪除的存檔，備份也會一起刪除。"],
 }
 const SAVE_PROBLEMS: Dictionary[SaveResult.Status, String] = {
 	SaveResult.Status.NO_GAME: "目前沒有進行中的遊戲。",
-	SaveResult.Status.PROTECTED: "這個槽裡有目前無法讀取的存檔。為了不毀掉它，請換一個槽，或先刪除。",
+	SaveResult.Status.PROTECTED: "這個欄位裡有目前讀不出來的存檔。為了不毀掉它，請換一個欄位，或先刪除。",
 	SaveResult.Status.INVALID_STATE: "目前的遊戲狀態無法存檔，原有存檔沒有改變。",
 	SaveResult.Status.IO_ERROR: "寫入失敗，可能是空間不足。原有存檔沒有改變。",
 }
@@ -70,20 +70,24 @@ func refresh() -> void:
 				_tickets[slot].disabled = result.session == null
 			Mode.DELETE:
 				_tickets[slot].disabled = result.status == LoadResult.Status.EMPTY
+	for ticket: SaveTicket in _tickets.values():
+		if not ticket.disabled:
+			ticket.grab_focus(true)
+			break
 
 
 func _pick(slot: SaveStore.Slot) -> void:
 	match mode:
 		Mode.SAVE:
-			if _results[slot].status == LoadResult.Status.EMPTY:
-				_save(slot)
-			else:
-				modal.confirm("覆蓋存檔？", "「%s」原本的進度會變成備份，再存一次後就會消失。" % SLOT_NAMES[slot], "覆蓋", _save.bind(slot))
+			match _results[slot].status:
+				LoadResult.Status.EMPTY:
+					_save(slot)
+				LoadResult.Status.DAMAGED:
+					modal.confirm("存到「%s」？" % SLOT_NAMES[slot], "這份存檔已經損壞，會換成目前的進度。", "存檔", _save.bind(slot))
+				_:
+					modal.confirm("覆蓋存檔？", "「%s」會換成目前的進度，\n舊進度只保留一份備份。" % SLOT_NAMES[slot], "覆蓋", _save.bind(slot))
 		Mode.LOAD:
-			if context.state():
-				modal.confirm("讀取這份存檔？", "目前還沒存檔的進度會消失。", "讀取", _load.bind(slot))
-			else:
-				_load(slot)
+			_ask_to_load(slot)
 		Mode.DELETE:
 			modal.confirm("刪除存檔？", "「%s」和它的備份都會刪除，無法復原。" % SLOT_NAMES[slot], "刪除", _delete.bind(slot), "取消", true)
 
@@ -97,6 +101,18 @@ func _save(slot: SaveStore.Slot) -> void:
 		modal.notice("沒有存檔", SAVE_PROBLEMS[result.status])
 
 
+## 讀檔前先說明會失去什麼，取消時目前遊戲完全不變。
+func _ask_to_load(slot: SaveStore.Slot) -> void:
+	var loss: String = "目前還沒存檔的進度會消失。" if context.state() else ""
+	if _results[slot].status == LoadResult.Status.RECOVERED:
+		modal.confirm("改用備份？", "最新的存檔無法使用。備份是第 %d 週的進度，可能比你記得的早。%s" % [_results[slot].session.state.week, loss],
+			"讀取備份", _load.bind(slot))
+	elif loss:
+		modal.confirm("讀取這份存檔？", loss, "讀取", _load.bind(slot))
+	else:
+		_load(slot)
+
+
 func _load(slot: SaveStore.Slot) -> void:
 	var result: LoadResult = context.service.load_game(slot)
 	if result.session == null:
@@ -104,11 +120,7 @@ func _load(slot: SaveStore.Slot) -> void:
 		modal.notice("無法讀取", SaveTicket.STATUS_TEXTS[result.status][0])
 		return
 	context.prototype = PrototypeState.new()
-	if result.status == LoadResult.Status.RECOVERED:
-		modal.confirm("已由備份恢復", "最新的存檔無法使用，這是第 %d 週的進度，可能比你記得的早。" % result.session.state.week,
-			"繼續遊戲", restart_at.bind(Routes.OFFICE), "留在這裡")
-	else:
-		restart_at(Routes.OFFICE)
+	restart_at(Routes.OFFICE)
 
 
 func _delete(slot: SaveStore.Slot) -> void:

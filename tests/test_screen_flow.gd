@@ -134,6 +134,45 @@ func test_back_is_ignored_while_changing_screens() -> void:
 	check_eq(shell.curtain.mouse_filter, Control.MOUSE_FILTER_IGNORE, "換場後恢復操作")
 
 
+## 用真正的按鍵事件連按。滑鼠由幕擋住，鍵盤與手把必須另外處理。
+func test_repeated_confirm_key_changes_screen_only_once() -> void:
+	var shell: AppShell = await _open()
+	_gallery.show("03-office")
+	shell.curtain.instant = false
+	for attempt: int in 4:
+		for pressed: bool in [true, false]:
+			var event: InputEventKey = InputEventKey.new()
+			event.keycode = KEY_ENTER
+			event.physical_keycode = KEY_ENTER
+			event.pressed = pressed
+			_viewport.push_input(event)
+		await tree.process_frame
+	await tree.create_timer(Curtain.DURATION * 2 + 0.3).timeout
+	check_eq(shell.current_route(), Routes.CITY_MAP, "只進到地圖")
+	shell.curtain.instant = true
+	shell.screen.go_back()
+	check_eq(shell.current_route(), Routes.OFFICE, "返回一次就回到工作室")
+
+
+func test_every_screen_can_be_operated_without_touch() -> void:
+	await _open()
+	for screen_name: String in ScreenGallery.NAMES:
+		_gallery.show(screen_name)
+		await tree.process_frame
+		check(_viewport.gui_get_focus_owner() != null, "%s 沒有可操作的焦點" % screen_name)
+
+
+func test_returning_to_the_title_ends_the_game() -> void:
+	var shell: AppShell = await _open()
+	_gallery.show("03-office")
+	shell.screen.go_back()
+	_press(shell, "NoticeConfirmButton")
+	check_eq(shell.current_route(), Routes.TITLE, "回到標題")
+	check(shell.context.state() == null, "如提示所說，未存檔的進度已結束")
+	_press(shell, "LoadButton")
+	check(not shell.screen.get_node("%SaveTab").visible, "沒有進行中的遊戲可存")
+
+
 func test_every_screen_opens_without_any_art() -> void:
 	_viewport = SubViewport.new()
 	_viewport.size = Vector2i(1600, 720)
