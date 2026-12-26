@@ -105,10 +105,10 @@ func test_recovered_save_is_explained_before_continuing() -> void:
 	broken.store_string("broken")
 	broken.close()
 	_press(shell, "LoadTab")
-	check(_ticket(shell, ONE).get_node("%TimeLabel").text.contains("備份"), "票根標示")
+	check(_source(shell, ONE).contains("備份"), "票根標示")
 	var playing: GameSession = shell.context.service.session
 	_ticket(shell, ONE).pressed.emit()
-	check_eq(shell.screen.get_node("%NoticeTitle").text, "改用備份？", "先說明")
+	check_eq(shell.screen.get_node("%NoticeTitle").text, "從備份恢復", "先說明")
 	check(shell.screen.get_node("%NoticeBody").text.contains("第 3 週"), "備份是壹原本的進度")
 	_press(shell, "NoticeCloseButton")
 	check(shell.context.service.session == playing, "取消後目前遊戲不變")
@@ -116,6 +116,98 @@ func test_recovered_save_is_explained_before_continuing() -> void:
 	_press(shell, "NoticeConfirmButton")
 	check_eq(shell.current_route(), Routes.OFFICE, "確認後進入")
 	check_eq(shell.context.service.session.state.week, 3, "讀到備份")
+
+
+## 備份是第 2 週。中斷的存檔裡，備份是第 2 週、已寫好的新檔是第 3 週。
+func test_tickets_name_the_recovery_source() -> void:
+	var shell: AppShell = await _open("10-saves")
+	_gallery.arrange_backup_recovery(TWO)
+	_gallery.arrange_interrupted_save(THREE)
+	_press(shell, "LoadTab")
+	check_eq(_source(shell, TWO), "從備份恢復", "備份來源")
+	check(_text(shell, TWO).begins_with("第 2 週"), "備份的進度")
+	check_eq(_source(shell, THREE), "中斷存檔恢復", "中斷來源")
+	check(_text(shell, THREE).begins_with("第 3 週"), "中斷存檔的進度")
+	check_eq(_source(shell, AUTO), "", "正常存檔不標示來源")
+	check(_ticket(shell, THREE).get_node("%TimeLabel").text.begins_with("20"), "仍顯示存檔時間")
+
+
+func test_backup_recovery_is_explained_and_can_be_cancelled() -> void:
+	var shell: AppShell = await _open("10-saves")
+	_gallery.arrange_backup_recovery(THREE)
+	await _check_recovery(shell, "從備份恢復", "正式存檔無法使用，\n找到第 2 週的有效備份，是否讀取？", 2)
+
+
+func test_interrupted_save_is_not_described_as_an_older_backup() -> void:
+	var shell: AppShell = await _open("10-saves")
+	_gallery.arrange_interrupted_save(THREE)
+	_press(shell, "LoadTab")
+	_ticket(shell, THREE).pressed.emit()
+	for wrong: String in ["備份", "比你記得的早", "無法使用"]:
+		check(not shell.screen.get_node("%NoticeBody").text.contains(wrong), "不可提到「%s」" % wrong)
+	_press(shell, "NoticeCloseButton")
+	await _check_recovery(shell, "中斷存檔恢復", "上次存檔時遊戲意外中斷，\n找到第 3 週的有效進度，是否恢復？", 3)
+
+
+## 存檔在寫入新檔後中斷，而正式檔也損壞時，來源仍是中斷的存檔。
+func test_interrupted_save_beats_a_damaged_main_file() -> void:
+	var shell: AppShell = await _open("10-saves")
+	_gallery.arrange_interrupted_save(THREE)
+	var broken: FileAccess = FileAccess.open(_gallery.store.path(THREE), FileAccess.WRITE)
+	broken.store_string("damaged")
+	broken.close()
+	_press(shell, "LoadTab")
+	check_eq(_source(shell, THREE), "中斷存檔恢復", "來源")
+	check(_text(shell, THREE).begins_with("第 3 週"), "進度")
+
+
+## 沒有進行中的遊戲時，同樣先說明來源，但不提未存檔的進度。
+func test_recovery_from_the_title_also_asks_first() -> void:
+	var shell: AppShell = await _open("01-title")
+	_gallery.arrange_interrupted_save(THREE)
+	_press(shell, "LoadButton")
+	_ticket(shell, THREE).pressed.emit()
+	check_eq(shell.screen.get_node("%NoticeTitle").text, "中斷存檔恢復", "先說明")
+	check(not shell.screen.get_node("%NoticeBody").text.contains("還沒存檔"), "沒有遊戲會消失")
+	check(shell.context.state() == null, "確認前不載入")
+	_press(shell, "NoticeConfirmButton")
+	check_eq(shell.context.state().week if shell.context.state() else 0, 3, "恢復中斷的進度")
+
+
+## 取消時遊戲與檔案都不變，確認後讀到指定週次。
+func _check_recovery(shell: AppShell, title: String, body: String, week: int) -> void:
+	_press(shell, "LoadTab")
+	var playing: GameSession = shell.context.service.session
+	var state: GameState = playing.state
+	var before: Dictionary = SaveCodec.encode(playing, 0, "")
+	var files: Dictionary = _files()
+	_ticket(shell, THREE).pressed.emit()
+	check_eq(shell.screen.get_node("%NoticeTitle").text, title, "視窗標題")
+	check(shell.screen.get_node("%NoticeBody").text.begins_with(body), "說明「%s」" % shell.screen.get_node("%NoticeBody").text)
+	check(shell.screen.get_node("%NoticeBody").text.contains("目前還沒存檔的進度會消失"), "保留未存檔警告")
+	_press(shell, "NoticeCloseButton")
+	check(shell.context.service.session == playing and playing.state == state, "取消後仍是原本的遊戲")
+	check_eq(SaveCodec.encode(playing, 0, ""), before, "取消後狀態不變")
+	check_eq(_files(), files, "取消後檔案不變")
+	check_eq(shell.current_route(), Routes.SAVES, "取消後留在存檔畫面")
+	_ticket(shell, THREE).pressed.emit()
+	_press(shell, "NoticeConfirmButton")
+	check_eq(shell.current_route(), Routes.OFFICE, "確認後進入遊戲")
+	check_eq(shell.context.state().week, week, "讀到的週次")
+	check_eq(_files(), files, "讀檔不改動檔案")
+	await tree.process_frame
+
+
+func _source(shell: AppShell, slot: SaveStore.Slot) -> String:
+	var label: Label = _ticket(shell, slot).get_node_or_null("%SourceLabel")
+	return label.text if label and label.is_visible_in_tree() else ""
+
+
+func _files() -> Dictionary:
+	var found: Dictionary = {}
+	for file: String in DirAccess.get_files_at(ScreenGallery.DIRECTORY):
+		found[file] = FileAccess.get_md5(ScreenGallery.DIRECTORY.path_join(file))
+	return found
 
 
 func test_newer_save_is_protected_until_deleted() -> void:
@@ -158,6 +250,14 @@ func test_new_game_warns_when_an_autosave_would_be_replaced() -> void:
 	_gallery.store.delete(AUTO)
 	_press(shell, "StartButton")
 	check(not shell.screen.get_node("%NoticeBody").text.contains("自動存檔"), "沒有自動存檔時不提醒")
+
+
+func test_new_game_warning_uses_the_interrupted_progress() -> void:
+	var shell: AppShell = await _open("01-title")
+	_gallery.arrange_interrupted_save(AUTO)
+	_press(shell, "StartButton")
+	check(shell.screen.get_node("%NoticeBody").text.contains("自動存檔裡有第 3 週的進度"), "以中斷存檔的進度提醒")
+	check(not shell.screen.get_node("%NoticeBody").text.contains("備份"), "不稱為備份")
 
 
 func test_title_offers_loading_only_when_a_save_exists() -> void:

@@ -22,6 +22,8 @@ const NAMES: Dictionary[String, String] = {
 	"09b-contract-confirm": "簽約確認視窗",
 	"10-saves": "存檔與讀檔",
 	"10b-load-problems": "讀檔（各種狀態）",
+	"10c-recover-backup": "從備份恢復",
+	"10d-recover-interrupted": "中斷存檔恢復",
 }
 
 var shell: AppShell
@@ -87,6 +89,12 @@ func show(screen_name: String) -> void:
 		"10b-load-problems":
 			shell.open(Routes.SAVES)
 			_show_problem_tickets()
+		"10c-recover-backup":
+			arrange_backup_recovery(SaveStore.Slot.MANUAL_3)
+			_ask_to_load(SaveStore.Slot.MANUAL_3)
+		"10d-recover-interrupted":
+			arrange_interrupted_save(SaveStore.Slot.MANUAL_3)
+			_ask_to_load(SaveStore.Slot.MANUAL_3)
 
 
 func close() -> void:
@@ -109,12 +117,47 @@ func _open_dialogue(params: Dictionary, clicks: int) -> void:
 		shell.screen.advance()
 
 
-## 同時顯示備份恢復、暫時無法讀取、版本不同，以及大金額的進度。
+## 正式檔損壞，備份停在第 2 週。
+func arrange_backup_recovery(slot: SaveStore.Slot) -> void:
+	var older: PackedByteArray = _sample(SaveStore.Slot.AUTO)
+	store.delete(slot)
+	_write(store.path(slot), "damaged".to_utf8_buffer())
+	_write(store.path(slot, SaveStore.BACKUP), older)
+
+
+## 存檔在最後一次改名前中斷：第 2 週已成為備份，第 3 週已完整寫入暫存檔。
+func arrange_interrupted_save(slot: SaveStore.Slot) -> void:
+	var older: PackedByteArray = _sample(SaveStore.Slot.AUTO)
+	var newer: PackedByteArray = _sample(SaveStore.Slot.MANUAL_1)
+	store.delete(slot)
+	_write(store.path(slot, SaveStore.BACKUP), older)
+	_write(store.path(slot, SaveStore.TEMPORARY), newer)
+
+
+func _ask_to_load(slot: SaveStore.Slot) -> void:
+	shell.open(Routes.SAVES)
+	shell.screen.get_node("%%Tickets/Ticket%d" % slot).pressed.emit()
+
+
+func _sample(slot: SaveStore.Slot) -> PackedByteArray:
+	return FileAccess.get_file_as_bytes(store.path(slot))
+
+
+func _write(path: String, bytes: PackedByteArray) -> void:
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	file.store_buffer(bytes)
+	file.close()
+
+
+## 同時顯示兩種恢復來源、暫時無法讀取、版本不同，以及大金額的進度。
 func _show_problem_tickets() -> void:
 	var catalog: Catalog = shell.context.content.catalog
 	var recovered: LoadResult = store.load_slot(SaveStore.Slot.AUTO, catalog)
 	recovered.status = LoadResult.Status.RECOVERED
+	recovered.source = LoadResult.Source.INTERRUPTED
 	var rich: LoadResult = store.load_slot(SaveStore.Slot.MANUAL_1, catalog)
+	rich.status = LoadResult.Status.RECOVERED
+	rich.source = LoadResult.Source.BACKUP
 	rich.session.state.week = 520
 	rich.session.state.cash = 123456789
 	rich.session.state.phase = GameState.Phase.REPORT

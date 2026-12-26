@@ -20,6 +20,17 @@ const STATUS_TEXTS: Dictionary[LoadResult.Status, Array] = {
 	LoadResult.Status.MIGRATION_FAILED: ["無法升級的存檔", "原檔已保留。"],
 }
 
+## RECOVERED 的來源。中斷的存檔可能是最新進度，不可稱為備份。
+const RECOVERY_NAMES: Dictionary[LoadResult.Source, String] = {
+	LoadResult.Source.BACKUP: "從備份恢復",
+	LoadResult.Source.INTERRUPTED: "中斷存檔恢復",
+}
+## 備份代表正式檔出了問題，用警示色。中斷的存檔已完整救回，用一般強調色。
+const RECOVERY_COLORS: Dictionary[LoadResult.Source, Color] = {
+	LoadResult.Source.BACKUP: UiTokens.DANGER,
+	LoadResult.Source.INTERRUPTED: UiTokens.DUSK,
+}
+
 @onready var _portrait: PortraitView = %Portrait
 
 
@@ -43,7 +54,11 @@ func show_slot(library: ArtLibrary, catalog: Catalog, slot_name: String, result:
 		_portrait.setup(library, state.artist.id if state.artist else "")
 		%HeadlineLabel.text = "第 %d 週 %s" % [state.week, catalog.artists[state.artist.id].name if state.artist else "尚未簽約"]
 		%DetailLabel.text = "%s 元%s" % [UiTokens.money(state.cash), PHASE_NOTES[state.phase]]
-		%TimeLabel.text = ("備份 " if result.status == LoadResult.Status.RECOVERED else "") + _local_time(result.saved_at)
+		%TimeLabel.text = _local_time(result.saved_at)
+	%SourceLabel.visible = result.status == LoadResult.Status.RECOVERED
+	if %SourceLabel.visible:
+		%SourceLabel.text = RECOVERY_NAMES[result.source]
+		%SourceLabel.add_theme_color_override("font_color", RECOVERY_COLORS[result.source])
 	%DetailLabel.visible = not %DetailLabel.text.is_empty()
 	%TimeLabel.visible = not %TimeLabel.text.is_empty()
 	queue_redraw()

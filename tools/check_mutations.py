@@ -35,6 +35,7 @@ ART = "src/ui/art/art_library.gd"
 ART_VIEW = "src/ui/art/art_view.gd"
 SAFE = "src/ui/components/safe_frame.gd"
 PIN = "src/ui/components/map_pin.gd"
+TICKET = "src/ui/components/save_ticket.gd"
 MAP_SCENE = "scenes/screens/city_map.tscn"
 DIALOGUE_SCENE = "scenes/screens/dialogue.tscn"
 
@@ -139,7 +140,11 @@ MUTATIONS = [
     (SAVES, "\t\t\t\tLoadResult.Status.EMPTY:\n\t\t\t\t\t_save(slot)", "\t\t\t\tLoadResult.Status.EMPTY, LoadResult.Status.LOADED:\n\t\t\t\t\t_save(slot)"),
     (SAVES, "\t\t\t\tLoadResult.Status.DAMAGED:\n", "\t\t\t\tLoadResult.Status.NEWER_SCHEMA:\n"),
     (SAVES, "_tickets[slot].disabled = slot == SaveStore.Slot.AUTO", "_tickets[slot].disabled = false"),
-    (SAVES, "\tif _results[slot].status == LoadResult.Status.RECOVERED:\n", "\tif false:\n"),
+    (SAVES, "\tif found.status == LoadResult.Status.RECOVERED:\n", "\tif false:\n"),
+    (SAVES, "RECOVERY_TEXTS[found.source][0]", "RECOVERY_TEXTS[LoadResult.Source.BACKUP][0]"),
+    (SAVES, "SaveTicket.RECOVERY_NAMES[found.source]", "SaveTicket.RECOVERY_NAMES[LoadResult.Source.BACKUP]"),
+    (SAVES, "\t\tif loss:\n", "\t\tif false:\n"),
+    (TICKET, "RECOVERY_NAMES[result.source]", "RECOVERY_NAMES[LoadResult.Source.BACKUP]"),
     # 美術載入與版面
     (ART, "return official if official else", "return"),
     (ART, " and (has_official(face) or not needs_official)", ""),
@@ -187,6 +192,7 @@ FOCUSED = {
     MIGRATIONS: "test_save_store",
     SERVICE: "test_game_service",
     SAVES: "test_saves_screen",
+    TICKET: "test_saves_screen",
     ART: "test_art_assets",
     ART_VIEW: "test_art_assets",
     SAFE: "test_screen_layout",

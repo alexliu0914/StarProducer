@@ -17,6 +17,11 @@ const MODE_TEXTS: Dictionary[Mode, Array] = {
 	Mode.LOAD: ["讀取存檔", "選擇要繼續的進度。"],
 	Mode.DELETE: ["刪除存檔", "選擇要刪除的存檔，備份也會一起刪除。"],
 }
+## 恢復前的說明與確認按鈕，依實際來源而不同。
+const RECOVERY_TEXTS: Dictionary[LoadResult.Source, Array] = {
+	LoadResult.Source.BACKUP: ["正式存檔無法使用，\n找到第 %d 週的有效備份，是否讀取？", "讀取備份"],
+	LoadResult.Source.INTERRUPTED: ["上次存檔時遊戲意外中斷，\n找到第 %d 週的有效進度，是否恢復？", "恢復進度"],
+}
 const SAVE_PROBLEMS: Dictionary[SaveResult.Status, String] = {
 	SaveResult.Status.NO_GAME: "目前沒有進行中的遊戲。",
 	SaveResult.Status.PROTECTED: "這個欄位裡有目前讀不出來的存檔。為了不毀掉它，請換一個欄位，或先刪除。",
@@ -104,9 +109,12 @@ func _save(slot: SaveStore.Slot) -> void:
 ## 讀檔前先說明會失去什麼，取消時目前遊戲完全不變。
 func _ask_to_load(slot: SaveStore.Slot) -> void:
 	var loss: String = "目前還沒存檔的進度會消失。" if context.state() else ""
-	if _results[slot].status == LoadResult.Status.RECOVERED:
-		modal.confirm("改用備份？", "最新的存檔無法使用。備份是第 %d 週的進度，可能比你記得的早。%s" % [_results[slot].session.state.week, loss],
-			"讀取備份", _load.bind(slot))
+	var found: LoadResult = _results[slot]
+	if found.status == LoadResult.Status.RECOVERED:
+		var body: String = RECOVERY_TEXTS[found.source][0] % found.session.state.week
+		if loss:
+			body += "\n\n" + loss
+		modal.confirm(SaveTicket.RECOVERY_NAMES[found.source], body, RECOVERY_TEXTS[found.source][1], _load.bind(slot))
 	elif loss:
 		modal.confirm("讀取這份存檔？", loss, "讀取", _load.bind(slot))
 	else:
