@@ -161,6 +161,21 @@ func test_interrupted_save_beats_a_damaged_main_file() -> void:
 	check(_text(shell, THREE).begins_with("第 3 週"), "進度")
 
 
+func test_recovering_an_exploration_names_the_preparation_day() -> void:
+	var shell: AppShell = await _open("03-office")
+	var service: GameService = shell.context.service
+	for day: int in 4:
+		service.end_day()
+	service.save_game(THREE)
+	service.save_game(THREE)
+	var file: FileAccess = FileAccess.open(_gallery.store.path(THREE), FileAccess.WRITE)
+	file.store_string("damaged")
+	file.close()
+	shell.open(Routes.SAVES)
+	_ticket(shell, THREE).pressed.emit()
+	check(shell.screen.get_node("%NoticeBody").text.contains("找到準備期 第 5 天的有效備份"), shell.screen.get_node("%NoticeBody").text)
+
+
 ## 沒有進行中的遊戲時，同樣先說明來源，但不提未存檔的進度。
 func test_recovery_from_the_title_also_asks_first() -> void:
 	var shell: AppShell = await _open("01-title")

@@ -14,9 +14,8 @@ static func ago(days: int) -> String:
 	return NOW
 
 
-## 代換台詞中的日期：{ago:節點} 為讀到那個節點至今，{last} 為上次拜訪這位新人至今。
-static func fill(text: String, session: GameSession, artist_id: String) -> String:
-	text = text.replace("{last}", ago(session.days_since_visit(artist_id)))
+## 把 {ago:節點} 換成讀到那個節點至今的說法。
+static func fill(text: String, session: GameSession) -> String:
 	for found: RegExMatch in RegEx.create_from_string("\\{ago:([^}]*)\\}").search_all(text):
 		text = text.replace(found.get_string(), ago(session.days_since_read(found.get_string(1))))
 	return text

@@ -49,5 +49,8 @@
  "yuan_signed": "簽約成功",
  "mu_repair_last": "不必再道歉",
  "yuan_repair_last": "不必再道歉",
- "mu_observe_rain": "觀察：雨天"
+ "mu_observe_rain": "觀察：雨天",
+ "mu_idle_rain": "閒聊：雨天",
+ "mu_idle_late": "閒聊：錄音之後",
+ "mu_observe_late": "觀察：錄音之後"
 }

@@ -149,6 +149,7 @@ func test_every_line_can_be_reached() -> void:
 				for day: int in 12:
 					session.end_day()
 					journey.play(Story.TALK)
+					journey.play(Story.TALK)
 			journey.run(route % 5 != 0, 1 if route % 4 else 8)
 			journey.play(Story.INVITE)
 			if session.can_sign(id):
@@ -245,14 +246,16 @@ func test_apologies_name_what_went_wrong() -> void:
 	for id: String in IDS:
 		var lines: Array = _content.story.scenes["%s_repair" % id].steps.filter(func(step: Story.Step) -> bool: return step.id.contains("_which_"))
 		var covered: Array = lines.map(func(step: Story.Step) -> String: return step.when[0].approach)
+		var person: People.Person = _content.catalog.people.persons[id]
 		for step: Story.Step in _all_steps():
 			for option: Story.Option in step.options:
 				for effect: Story.Effect in option.effects:
 					if effect.artist != id or effect.type != Story.EffectType.ACT:
 						continue
-					var trial: RelationshipState = RelationshipRules.begin(_content.catalog.people.persons[id])
-					RelationshipRules.act(_content.catalog.people, id, trial, effect.approach, "trial")
-					check(not trial.events[0].is_setback or effect.approach in covered, "%s 的 %s 沒有對應的道歉" % [step.id, effect.approach])
+					# 同一種做法在不同情況下反應不同，任何一種會讓他失望就要有對應的道歉。
+					var may_hurt: bool = person.reactions[effect.approach].any(func(reaction: People.Reaction) -> bool:
+						return reaction.change.get("trust", 0) <= -_content.catalog.people.setback_trust)
+					check(not may_hurt or effect.approach in covered, "%s 的 %s 沒有對應的道歉" % [step.id, effect.approach])
 
 
 ## 筆記的情報必須在劇情中說過或看過才會出現，兩人的媽媽與歌名都留到最後。

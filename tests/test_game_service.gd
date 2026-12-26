@@ -325,6 +325,30 @@ func test_a_choice_that_failed_to_save_is_retried() -> void:
 	check_eq(store.load_slot(EXPLORE, catalog()).session.state.story.choices, service.session.state.story.choices, "選擇已寫入")
 
 
+## 一般場景可以改選。兩條路線都讀過之後，改變的只有選擇，仍要補存。
+func test_changing_only_a_choice_is_still_unsaved() -> void:
+	var files: BrokenAutoFiles = BrokenAutoFiles.new()
+	files.target = "explore.json"
+	store = SaveStore.new(directory, files)
+	var service: GameService = _service()
+	service.start_new_game(42)
+	var story: Story = Stories.classic()
+	for action: String in [Story.MEET, Story.TALK, Story.AUDITION]:
+		_play(service, "mu", action)
+	for option: int in [0, 1, 0]:
+		files.broken = option == 0 and not service.session.state.story.choices.get("mu_audition_ask", "").is_empty() and service.is_exploration_saved()
+		var player: StoryPlayer = StoryPlayer.new(story, service.session, story.scene_for(service.session, "mu", Story.AUDITION))
+		player.skip()
+		player.choose(player.step.options[option].id)
+		player.skip()
+		files.broken = false
+		if option == 1:
+			service.flush_exploration()
+	check(service.has_unsaved_exploration(), "只有選擇不同，也還沒寫入")
+	service.flush_exploration()
+	check_eq(store.load_slot(EXPLORE, catalog()).session.state.story.choices, service.session.state.story.choices, "補存後選擇一致")
+
+
 ## 手動存檔後讀回同一局再簽約，探索槽裡同一局的舊進度也要清除。
 func test_signing_clears_the_same_game_loaded_from_another_slot() -> void:
 	var service: GameService = _service()

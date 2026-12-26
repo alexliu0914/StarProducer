@@ -7,7 +7,7 @@ extends GameScreen
 ## 選項的間距。四個選項在大字模式下要收緊才放得下，觸控高度不變。
 const CHOICE_GAP: int = 10
 const TIGHT_CHOICE_GAP: int = 2
-## 快轉停下後忽略點擊的時間。
+## 快轉停下或選項剛出現後，忽略點擊的時間。
 const SETTLE_MSEC: int = 350
 
 var artist_id: String
@@ -15,7 +15,7 @@ var artist_id: String
 var _player: StoryPlayer
 var _typing: Tween
 var _values: Dictionary = {}
-## 快轉停下後，在這個時刻之前的點擊視為連點快轉，不推進。
+## 快轉停下或選項剛出現時，在這個時刻之前的點擊視為連點，不推進也不選擇。
 var _settle_until: int = 0
 ## 目前這一句在這次顯示之前就讀過，可以快轉。
 var _was_read: bool = false
@@ -29,6 +29,9 @@ func _setup() -> void:
 	%SkipButton.pressed.connect(_skip)
 	%HistoryButton.pressed.connect(func() -> void: modal.show_history(context.history))
 	%AdvanceButton.grab_focus(true)
+	# 一般台詞時，按上可以到「紀錄」。
+	%AdvanceButton.focus_neighbor_top = %AdvanceButton.get_path_to(%HistoryButton)
+	modal.closed.connect(_focus_choices)
 	_values = {
 		"age": session.catalog.artists[artist_id].age,
 		"rival": context.world.rival,
@@ -128,7 +131,7 @@ func _text_of(step: Story.Step) -> String:
 	for ability: String in Catalog.ABILITIES:
 		var value: int = session.known_ability(artist_id, ability)
 		_values[ability] = StatMeter.HIDDEN_TEXT if value == GameSession.UNKNOWN else str(value)
-	return DayWords.fill(step.text, session, artist_id).format(_values)
+	return DayWords.fill(step.text, session).format(_values)
 
 
 func _say(text: String) -> void:
@@ -172,10 +175,11 @@ func _offer() -> void:
 		button.custom_minimum_size = Vector2(0, UiTokens.TOUCH)
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.text = option.label
-		button.pressed.connect(_choose.bind(option.id))
+		button.pressed.connect(_pick.bind(option.id))
 		%Choices.add_child(button)
 	%Choices.add_theme_constant_override("separation", CHOICE_GAP if options.size() < 4 else TIGHT_CHOICE_GAP)
 	%Choices.hide()
+	%AdvanceButton.focus_mode = Control.FOCUS_ALL
 	# 沒讀過的台詞不能快轉，因此直接不顯示。
 	%SkipButton.visible = _was_read and not _player.is_waiting_for_choice()
 	# 只改透明度，保留位置，台詞才不會跟著跳動。
@@ -188,9 +192,23 @@ func _offer() -> void:
 func _open_choices() -> void:
 	if not _player.is_waiting_for_choice():
 		return
+	_settle_until = Time.get_ticks_msec() + SETTLE_MSEC
 	%Choices.show()
+	# 全螢幕的按鈕會被當成每個方向最近的鄰居，方向鍵就到不了其他選項。
+	%AdvanceButton.focus_mode = Control.FOCUS_NONE
 	%ContinueLabel.modulate.a = 0.0
-	(%Choices.get_child(0) as Button).grab_focus(true)
+	_focus_choices()
+
+
+## 視窗開啟時不搶焦點，關閉後再取得。
+func _focus_choices() -> void:
+	if %Choices.visible and not modal.is_open():
+		(%Choices.get_child(0) as Button).grab_focus(true)
+
+
+func _pick(option_id: String) -> void:
+	if Time.get_ticks_msec() >= _settle_until:
+		_choose(option_id)
 
 
 func _choose(option_id: String) -> void:

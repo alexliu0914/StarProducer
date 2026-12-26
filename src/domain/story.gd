@@ -236,10 +236,10 @@ func _was_played_today(session: GameSession, scene: Scene) -> bool:
 		return part.steps.any(func(step: Step) -> bool: return session.days_since_read(step.id) == 0))
 
 
-## 交談是否有還沒聊過的內容。沒有條件的場景是平常的閒聊，隨時都可以重複。
+## 交談是否有還沒聊過的內容。每日一段以外的都是平常的閒聊，隨時可以重複。
 func has_news(session: GameSession, artist_id: String) -> bool:
 	var scene: Scene = scene_for(session, artist_id, TALK)
-	return scene != null and not scene.when.is_empty()
+	return scene != null and scene.is_daily
 
 
 ## 今天沒有新的內容，但是結束今天之後會有。

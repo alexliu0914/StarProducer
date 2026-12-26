@@ -199,6 +199,20 @@ func test_a_small_slip_is_not_a_betrayal() -> void:
 		check_eq(_history(_after(artist_id, ["pry"])).has_setback, true, "%s 追問私事會失望" % artist_id)
 
 
+## 信任見底時再得罪對方，仍然是一次失望。道歉之後也記得是哪一種話造成的。
+func test_the_last_offence_is_remembered() -> void:
+	var state: RelationshipState = _state_with(0, 100)
+	check_eq(state.last_setback(), "", "還沒有得罪過")
+	RelationshipRules.act(_people, "yuan", state, "pry", "first")
+	check(state.events[0].change.is_empty() and _history(state).has_setback, "無法再下降，仍算失望")
+	RelationshipRules.act(_people, "yuan", state, "treat_backup", "second")
+	RelationshipRules.act(_people, "yuan", state, "apologize", "sorry")
+	var session: GameSession = _new_game()
+	session.state.candidates["yuan"].relationship = state
+	for sample: Array in [["treat_backup", true], ["pry", false]]:
+		check_eq(session.meets(Story._conditions({"when": [{"type": "hurt_by", "artist": "yuan", "approach": sample[0]}]})), sample[1], "最近一次是 %s" % sample[0])
+
+
 ## 用手算的數字固定公式，權重、方向或捨去方式改變都會失敗。
 func test_contract_score_formula() -> void:
 	var state: RelationshipState = RelationshipState.new()

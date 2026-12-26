@@ -89,6 +89,7 @@ func _read(shell: AppShell, picks: Array = []) -> void:
 
 func _choose(shell: AppShell, option: String) -> void:
 	var choices: Node = shell.screen.get_node("%Choices")
+	(shell.screen as DialogueScreen)._settle_until = 0
 	(choices.get_node("Choice_" + option) if option else choices.get_child(0)).pressed.emit()
 
 
@@ -281,6 +282,64 @@ func test_choices_open_only_after_the_whole_line() -> void:
 	check(_session(shell).state.story.choices.is_empty(), "沒有誤選")
 
 
+## 「點一下看完整句，再點一下前進」是平常的節奏，第二下剛好落在選項上也不算選擇。
+func test_double_taps_never_pick_an_option() -> void:
+	var shell: AppShell = await _open()
+	for speed: int in [1, 3]:
+		_gallery.show("05-riverside")
+		shell.context.service.start_new_game(42)
+		shell.context.settings.text_speed = speed
+		shell.open(Routes.DIALOGUE, {"artist": "mu", "action": Story.MEET}, true)
+		var screen: DialogueScreen = shell.screen
+		# 停在還要再點一下才會出現選項的地方。
+		while screen._player.step.id != ("mu_first_ask" if speed == 1 else "mu_first_open4"):
+			_press(shell, "AdvanceButton")
+		_press(shell, "AdvanceButton")
+		await tree.process_frame
+		check(screen.get_node("%Choices").visible, "選項已出現")
+		var second: Button = screen.get_node("%Choices").get_child(1)
+		_click(second.get_global_rect().get_center())
+		_type(KEY_ENTER)
+		check(_session(shell).state.story.choices.is_empty(), "速度 %d：連點不會選擇" % speed)
+		while Time.get_ticks_msec() < screen._settle_until:
+			await tree.process_frame
+		_click(second.get_global_rect().get_center())
+		check_eq(_session(shell).state.story.choices.get("mu_first_ask", ""), "song", "速度 %d：之後可以選" % speed)
+
+
+## 只用方向鍵與確認鍵也能選到每個選項，看過紀錄之後也一樣。
+func test_every_choice_is_reachable_by_keyboard() -> void:
+	var shell: AppShell = await _open()
+	_gallery.show("07d-meet-mu")
+	await tree.process_frame
+	var screen: DialogueScreen = shell.screen
+	var choices: Node = screen.get_node("%Choices")
+	for round: int in 2:
+		check(choices.get_child(0).has_focus(), "從第一個選項開始")
+		for index: int in range(1, choices.get_child_count()):
+			_type(KEY_DOWN)
+			check(choices.get_child(index).has_focus(), "往下到第 %d 個" % (index + 1))
+		screen.modal.show_history(shell.context.history)
+		await tree.process_frame
+		_press(shell, "HistoryCloseButton")
+	for index: int in 3:
+		_type(KEY_DOWN)
+	while Time.get_ticks_msec() < screen._settle_until:
+		await tree.process_frame
+	_type(KEY_ENTER)
+	check_eq(_session(shell).state.story.choices.get("mu_first_ask", ""), "money", "選中最後一個")
+
+
+func _click(at: Vector2) -> void:
+	for pressed: bool in [true, false]:
+		var event: InputEventMouseButton = InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.position = at
+		event.global_position = at
+		event.pressed = pressed
+		_viewport.push_input(event)
+
+
 ## 視窗開啟時，焦點不會跑到後方，方向鍵可以捲動紀錄。
 func test_keyboard_stays_inside_an_open_window() -> void:
 	var shell: AppShell = await _open()
@@ -328,6 +387,22 @@ func test_history_shows_past_lines_without_changing_the_game() -> void:
 	shell.open(Routes.TITLE, {}, true)
 	_new_game(shell)
 	check(shell.context.history.lines.is_empty(), "新遊戲不保留上一局的紀錄")
+
+
+## 許知遠不在身邊時不顯示他的立繪，媽媽說話時有自己的名牌。
+func test_guests_have_names_and_the_absent_are_not_shown() -> void:
+	var shell: AppShell = await _open()
+	_gallery.show("07g-mother-yuan")
+	check(not shell.screen.get_node("%Character").visible, "他在後台")
+	check(shell.context.history.lines.any(func(line: DialogueHistory.Line) -> bool: return line.speaker == "知遠的媽媽"), "紀錄中有說話者")
+	var screen: DialogueScreen = shell.screen
+	_choose(shell, "point")
+	while screen._player.step.id != "yuan_matinee_back":
+		if screen.get_node("%Choices").visible:
+			_choose(shell, "")
+		else:
+			_press(shell, "AdvanceButton")
+	check(screen.get_node("%Character").visible, "散場後他回來了")
 
 
 func test_text_speed_can_be_changed() -> void:
@@ -697,7 +772,7 @@ func test_exploration_save_failure_is_reported_once() -> void:
 	_press(shell, "EndDayButton")
 	_press(shell, "NoticeConfirmButton")
 	check_eq(_session(shell).state.prep_day, 1, "存不進去時先不換日")
-	check(_texts(shell.screen.modal).contains("今天的進度沒有存好"), "說明原因")
+	check(_texts(shell.screen.modal).contains("今天的進度沒有自動存好"), "說明原因")
 	_press(shell, "NoticeConfirmButton")
 	check_eq([shell.current_route(), _session(shell).state.prep_day], [Routes.OFFICE, 2], "玩家仍可決定結束")
 	await tree.process_frame

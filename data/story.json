@@ -76,7 +76,7 @@
   {"id": "mu_rival_first", "artist": "mu", "action": "talk", "when": [{"type": "rival", "artist": "mu"}, {"type": "mark", "artist": "mu", "mark": "met", "is": false}], "nodes": [
    {"id": "mu_rival_first_hello1", "speaker": "mu", "expression": "surprised", "text": "……你好。你是唱片行樓上的經紀人吧？"},
    {"id": "mu_rival_first_hello2", "speaker": "mu", "expression": "neutral", "text": "我是江沐禾。現在是{rival}的人了。"},
-   {"id": "mu_rival_first_stage", "speaker": "mu", "expression": "determined", "text": "第一次見面，就是對手了。……下次在台上，我不會讓你的。", "effects": [{"type": "mark", "artist": "mu", "mark": "met"}]}
+   {"id": "mu_rival_first_stage", "speaker": "mu", "expression": "determined", "text": "還沒好好認識，就變成對手了。……下次在台上，我不會讓你的。", "effects": [{"type": "mark", "artist": "mu", "mark": "met"}]}
   ]},
   {"id": "mu_rival", "artist": "mu", "action": "talk", "when": [{"type": "rival", "artist": "mu"}], "nodes": [
    {"id": "mu_rival_hello", "speaker": "mu", "expression": "surprised", "text": "是你。……你簽到人的事，我聽說了。恭喜。"},
@@ -93,6 +93,9 @@
    {"id": "mu_partner_ready", "speaker": "mu", "expression": "neutral", "text": "行程排好再跟我說。我會準時到。"}
   ]},
   {"id": "mu_repair", "artist": "mu", "action": "talk", "daily": true, "when": [{"type": "setback", "artist": "mu"}, {"type": "read", "node": "mu_again_close"}, {"type": "read", "node": "mu_repair_end", "is": false}], "nodes": [
+   {"id": "mu_repair_almost_same", "speaker": "narrator", "expression": "neutral", "text": "你走近的時候，她差一點就笑了。像是想起哪一句話，又收了回去。", "when": [{"type": "chose", "node": "mu_first_money_ask", "option": "same"}]},
+   {"id": "mu_repair_almost_small", "speaker": "narrator", "expression": "neutral", "text": "你走近的時候，她差一點就笑了。像是想起哪一句話，又收了回去。", "when": [{"type": "chose", "node": "mu_first_scout_ask", "option": "small"}]},
+   {"id": "mu_repair_almost_later", "speaker": "narrator", "expression": "neutral", "text": "你走近的時候，她差一點就笑了。像是想起哪一句話，又收了回去。", "when": [{"type": "chose", "node": "mu_first_scout_ask", "option": "later"}]},
    {"id": "mu_repair_open", "speaker": "narrator", "expression": "neutral", "text": "她看到你，點了一下頭，繼續唱。沒有停，也沒有把背包挪開。", "choices": [{"id": "stay", "label": "站在最後面，把整場聽完。", "next": "mu_repair_stay1", "effects": [{"type": "act", "artist": "mu", "approach": "quiet_watch"}]}, {"id": "talk", "label": "等這首唱完，過去道歉。", "next": "mu_repair_talk1", "effects": [{"type": "act", "artist": "mu", "approach": "apologize"}]}, {"id": "gift", "label": "買一包新的弦，放進吉他盒。", "next": "mu_repair_gift1", "effects": [{"type": "act", "artist": "mu", "approach": "buy_favor"}]}]},
    {"id": "mu_repair_stay1", "speaker": "narrator", "expression": "neutral", "text": "你站了一個多小時。最後一首唱完，她才看向你。"},
    {"id": "mu_repair_stay_ask", "speaker": "mu", "expression": "neutral", "text": "你今天，一句話都沒有講。", "choices": [{"id": "sorry", "label": "我想講的是對不起，怕打斷妳。", "next": "mu_repair_stay_sorry1", "effects": [{"type": "act", "artist": "mu", "approach": "apologize"}]}, {"id": "quiet", "label": "今天只是來聽歌。", "next": "mu_repair_stay_quiet1", "effects": [{"type": "act", "artist": "mu", "approach": "give_space"}]}]},
@@ -109,6 +112,7 @@
    {"id": "mu_repair_which_promise_fame", "speaker": "player", "expression": "neutral", "text": "說妳一定會紅的那一句。", "when": [{"type": "hurt_by", "artist": "mu", "approach": "promise_fame"}]},
    {"id": "mu_repair_which_demand_audition", "speaker": "player", "expression": "neutral", "text": "像在考試的那一句。", "when": [{"type": "hurt_by", "artist": "mu", "approach": "demand_audition"}]},
    {"id": "mu_repair_which_push_sign", "speaker": "player", "expression": "neutral", "text": "急著叫妳簽約的那一句。", "when": [{"type": "hurt_by", "artist": "mu", "approach": "push_sign"}]},
+   {"id": "mu_repair_which_joke", "speaker": "player", "expression": "neutral", "text": "不該拿來開玩笑的那一句。", "when": [{"type": "hurt_by", "artist": "mu", "approach": "joke"}]},
    {"id": "mu_repair_that1", "speaker": "mu", "expression": "neutral", "text": "……嗯。就是那一句。", "next": "mu_repair_ending"},
    {"id": "mu_repair_gift1", "speaker": "narrator", "expression": "neutral", "text": "她把弦拿出來看了看，走過來，放回你手上。"},
    {"id": "mu_repair_gift2", "speaker": "mu", "expression": "neutral", "text": "弦我自己買得起。"},
@@ -136,7 +140,7 @@
    {"id": "mu_repair_late_end", "speaker": "narrator", "expression": "neutral", "text": "橋上的車燈一台接一台過去，在水面上拉得很長。"}
   ]},
   {"id": "mu_repair_last", "artist": "mu", "action": "talk", "daily": true, "when": [{"type": "setback", "artist": "mu"}, {"type": "read", "node": "mu_repair_late_end"}, {"type": "read", "node": "mu_repair_last_end", "is": false}], "nodes": [
-   {"id": "mu_repair_last_open", "speaker": "mu", "expression": "neutral", "text": "先說好。道歉我收過很多次了，今天不用。", "choices": [{"id": "do", "label": "好。那我用做的，妳慢慢看。", "next": "mu_repair_last_do1", "effects": [{"type": "act", "artist": "mu", "approach": "apologize"}]}, {"id": "still", "label": "可是我還是想說。對不起。", "next": "mu_repair_last_still1", "effects": [{"type": "act", "artist": "mu", "approach": "apologize"}]}]},
+   {"id": "mu_repair_last_open", "speaker": "mu", "expression": "neutral", "text": "先說好。今天不用道歉，也不用解釋。", "choices": [{"id": "do", "label": "好。那我用做的，妳慢慢看。", "next": "mu_repair_last_do1", "effects": [{"type": "act", "artist": "mu", "approach": "apologize"}]}, {"id": "still", "label": "可是我還是想說。對不起。", "next": "mu_repair_last_still1", "effects": [{"type": "act", "artist": "mu", "approach": "apologize"}]}]},
    {"id": "mu_repair_last_do1", "speaker": "mu", "expression": "neutral", "text": "嗯。我會看。"},
    {"id": "mu_repair_last_do2", "speaker": "mu", "expression": "neutral", "text": "我記性很好，你知道的。", "next": "mu_repair_last_end"},
    {"id": "mu_repair_last_still1", "speaker": "mu", "expression": "neutral", "text": "……好啦。收到了。"},
@@ -146,8 +150,8 @@
   {"id": "mu_again", "artist": "mu", "action": "talk", "daily": true, "when": [{"type": "read", "node": "mu_first_end"}, {"type": "read", "node": "mu_again_close", "is": false}], "nodes": [
    {"id": "mu_again_open", "speaker": "narrator", "expression": "neutral", "text": "她正在調音。看到你，手沒有停。"},
    {"id": "mu_again_long", "speaker": "mu", "expression": "neutral", "text": "好多天沒看到你。我還以為，你那天只是路過。", "when": [{"type": "away", "artist": "mu", "at_least": 3}]},
-   {"id": "mu_again_cold_relax", "speaker": "mu", "expression": "neutral", "text": "又是你。今天是來聽歌，還是來談事情？", "when": [{"type": "chose", "node": "mu_first_bento_ask", "option": "relax"}]},
-   {"id": "mu_again_cold_price", "speaker": "mu", "expression": "neutral", "text": "又是你。今天是來聽歌，還是來談事情？", "when": [{"type": "chose", "node": "mu_first_money_ask", "option": "price"}]},
+   {"id": "mu_again_cold_relax", "speaker": "mu", "expression": "neutral", "text": "是你啊。今天是來聽歌，還是來談事情？", "when": [{"type": "chose", "node": "mu_first_bento_ask", "option": "relax"}]},
+   {"id": "mu_again_cold_price", "speaker": "mu", "expression": "neutral", "text": "是你啊。今天是來聽歌，還是來談事情？", "when": [{"type": "chose", "node": "mu_first_money_ask", "option": "price"}]},
    {"id": "mu_again_part", "speaker": "mu", "expression": "neutral", "text": "末班車那段，我改了。車上的人哪裡都沒有要去，他只是不想下車。", "when": [{"type": "chose", "node": "mu_first_song_ask", "option": "part"}]},
    {"id": "mu_again_part2", "speaker": "mu", "expression": "smile", "text": "……這次念起來，比較不像在騙人了。", "when": [{"type": "chose", "node": "mu_first_song_ask", "option": "part"}]},
    {"id": "mu_again_wait", "speaker": "mu", "expression": "smile", "text": "歌寫完了。八成啦。你都不問，我反而有點想講。", "when": [{"type": "chose", "node": "mu_first_song_ask", "option": "wait"}]},
@@ -170,10 +174,10 @@
    {"id": "mu_again_end", "speaker": "narrator", "expression": "neutral", "text": "她撥了一下弦，確定音準了，才開始彈今天的第一首。"},
    {"id": "mu_again_song1", "speaker": "narrator", "expression": "neutral", "text": "第一首是翻唱。唱到一半，她朝你這邊看了一眼，又很快看回弦上。"},
    {"id": "mu_again_song2", "speaker": "mu", "expression": "neutral", "text": "……你不用拍手啦。人這麼少，聽起來很像在催我。"},
-   {"id": "mu_again_who1", "speaker": "mu", "expression": "neutral", "text": "對了，{last}忘了問你。你是做什麼的？", "when": [{"type": "chose", "node": "mu_first_ask", "option": "scout", "is": false}, {"type": "chose", "node": "mu_first_money_ask", "option": "price", "is": false}, {"type": "chose", "node": "mu_first_money_ask", "option": "same", "is": false}]},
+   {"id": "mu_again_who1", "speaker": "mu", "expression": "neutral", "text": "對了，{ago:mu_first_end}忘了問你。你是做什麼的？", "when": [{"type": "chose", "node": "mu_first_ask", "option": "scout", "is": false}, {"type": "chose", "node": "mu_first_money_ask", "option": "price", "is": false}, {"type": "chose", "node": "mu_first_money_ask", "option": "same", "is": false}]},
    {"id": "mu_again_who2", "speaker": "player", "expression": "neutral", "text": "開經紀公司的。剛開沒多久。", "when": [{"type": "chose", "node": "mu_first_ask", "option": "scout", "is": false}, {"type": "chose", "node": "mu_first_money_ask", "option": "price", "is": false}, {"type": "chose", "node": "mu_first_money_ask", "option": "same", "is": false}]},
    {"id": "mu_again_who3", "speaker": "mu", "expression": "surprised", "text": "喔……難怪你聽歌的時候，看起來像在上班。", "when": [{"type": "chose", "node": "mu_first_ask", "option": "scout", "is": false}, {"type": "chose", "node": "mu_first_money_ask", "option": "price", "is": false}, {"type": "chose", "node": "mu_first_money_ask", "option": "same", "is": false}]},
-   {"id": "mu_again_job", "speaker": "mu", "expression": "neutral", "text": "換我問你。你以前就是做這行的嗎？", "choices": [{"id": "errand", "label": "不是。以前幫別人跑腿，跑了六年。", "next": "mu_again_errand1", "effects": [{"type": "act", "artist": "mu", "approach": "open_up"}]}, {"id": "rookie", "label": "第一次當。我常常不知道自己在幹嘛。", "next": "mu_again_rookie1", "effects": [{"type": "act", "artist": "mu", "approach": "honest_small"}]}, {"id": "later", "label": "說來話長，先聊妳吧。", "next": "mu_again_later1", "effects": [{"type": "act", "artist": "mu", "approach": "dodge"}]}]},
+   {"id": "mu_again_job", "speaker": "mu", "expression": "neutral", "text": "換我問你。你以前就是做這行的嗎？", "choices": [{"id": "errand", "label": "不是。以前幫別人跑腿，跑了六年。", "next": "mu_again_errand1", "effects": [{"type": "act", "artist": "mu", "approach": "open_up"}]}, {"id": "rookie", "label": "不是，第一次做。我常常不知道自己在幹嘛。", "next": "mu_again_rookie1", "effects": [{"type": "act", "artist": "mu", "approach": "honest_small"}]}, {"id": "later", "label": "說來話長，先聊妳吧。", "next": "mu_again_later1", "effects": [{"type": "act", "artist": "mu", "approach": "dodge"}]}]},
    {"id": "mu_again_errand1", "speaker": "mu", "expression": "surprised", "text": "六年？那你應該很會買便當。"},
    {"id": "mu_again_errand2", "speaker": "player", "expression": "neutral", "text": "誰不吃香菜，我現在都還記得。"},
    {"id": "mu_again_errand3", "speaker": "mu", "expression": "smile", "text": "……好。這個我信。", "next": "mu_again_why"},
@@ -183,13 +187,13 @@
    {"id": "mu_again_later1", "speaker": "mu", "expression": "neutral", "text": "你問我的時候，我可沒有說來話長。"},
    {"id": "mu_again_later2", "speaker": "narrator", "expression": "neutral", "text": "她沒有生氣，只是低頭把弦又轉緊了一點。"},
    {"id": "mu_again_later3", "speaker": "mu", "expression": "neutral", "text": "沒關係。先欠著，你欠我一題。"},
-   {"id": "mu_again_why", "speaker": "mu", "expression": "neutral", "text": "那你晚上不回家，跑來這裡做什麼？", "choices": [{"id": "quiet", "label": "工作室太安靜了，我會一直算錢。", "next": "mu_again_quiet1", "effects": [{"type": "act", "artist": "mu", "approach": "open_up"}]}, {"id": "scout", "label": "我在找想簽的人。妳是其中一個。", "next": "mu_again_scout1", "effects": [{"type": "act", "artist": "mu", "approach": "clear_plan"}]}, {"id": "song", "label": "妳的歌還沒寫完，我想知道結局。", "when": [{"type": "fact", "artist": "mu", "fact": "unfinished_song"}], "next": "mu_again_ending1", "effects": [{"type": "act", "artist": "mu", "approach": "recall_detail"}]}]},
+   {"id": "mu_again_why", "speaker": "mu", "expression": "neutral", "text": "那你晚上不回家，跑來這裡做什麼？", "choices": [{"id": "quiet", "label": "工作室太安靜了，我會一直算錢。", "next": "mu_again_quiet1", "effects": [{"type": "act", "artist": "mu", "approach": "open_up"}]}, {"id": "scout", "label": "我在找想簽的人。妳是其中一個。", "next": "mu_again_scout1", "effects": [{"type": "act", "artist": "mu", "approach": "clear_plan"}]}, {"id": "song", "label": "妳那首歌還差一點，我想聽到最後。", "when": [{"type": "fact", "artist": "mu", "fact": "unfinished_song"}], "next": "mu_again_ending1", "effects": [{"type": "act", "artist": "mu", "approach": "recall_detail"}]}]},
    {"id": "mu_again_quiet1", "speaker": "mu", "expression": "neutral", "text": "我數零錢的時候也會這樣。越安靜，數出來越少。"},
-   {"id": "mu_again_quiet2", "speaker": "narrator", "expression": "neutral", "text": "她用腳把吉他盒往你這邊推了一點，給你當腳凳。", "next": "mu_again_kids"},
+   {"id": "mu_again_quiet2", "speaker": "narrator", "expression": "neutral", "text": "她把吉他盒往你這邊轉了一點，讓你看見裡面的零錢。", "next": "mu_again_kids"},
    {"id": "mu_again_scout1", "speaker": "mu", "expression": "neutral", "text": "其中一個啊。"},
    {"id": "mu_again_scout2", "speaker": "mu", "expression": "neutral", "text": "……至少你有講「其中」。大部分的人，講到這裡就會開始說謊了。", "next": "mu_again_kids"},
-   {"id": "mu_again_ending1", "speaker": "mu", "expression": "surprised", "text": "你還在想那個？"},
-   {"id": "mu_again_ending2", "speaker": "mu", "expression": "smile", "text": "結局我也不知道。等車上的人告訴我吧。"},
+   {"id": "mu_again_ending1", "speaker": "mu", "expression": "surprised", "text": "……你真的在等喔？"},
+   {"id": "mu_again_ending2", "speaker": "mu", "expression": "smile", "text": "最後一句還在換。等車上的人告訴我吧。"},
    {"id": "mu_again_kids", "speaker": "narrator", "expression": "neutral", "text": "遠處有媽媽喊小孩回家。她跟著轉過頭，看了一下，又轉回來。", "choices": [{"id": "family", "label": "妳家人知道妳在這裡唱嗎？", "next": "mu_again_family1", "effects": [{"type": "act", "artist": "mu", "approach": "ask_story"}]}, {"id": "dinner", "label": "妳晚餐吃了沒？", "next": "mu_again_dinner1", "effects": [{"type": "act", "artist": "mu", "approach": "care"}]}, {"id": "next", "label": "下一首要唱什麼？", "next": "mu_again_next1", "effects": [{"type": "act", "artist": "mu", "approach": "ask_work"}]}]},
    {"id": "mu_again_family1", "speaker": "mu", "expression": "neutral", "text": "知道啊。"},
    {"id": "mu_again_family2", "speaker": "narrator", "expression": "neutral", "text": "她回答得很快。快到後面什麼都沒有了。"},
@@ -241,7 +245,7 @@
   {"id": "mu_rumor", "artist": "mu", "action": "talk", "daily": true, "when": [{"type": "passed", "node": "mu_again_close", "at_least": 2}, {"type": "read", "node": "mu_rumor_end", "is": false}], "nodes": [
    {"id": "mu_rumor_open1", "speaker": "narrator", "expression": "neutral", "text": "你到的時候，她還沒有開始唱。吉他盒關著，她坐在上面。"},
    {"id": "mu_rumor_open2", "speaker": "mu", "expression": "neutral", "text": "你來得正好。有件事要問你。", "when": [{"type": "away", "artist": "mu", "at_least": 3, "is": false}]},
-   {"id": "mu_rumor_open2_long", "speaker": "mu", "expression": "neutral", "text": "你好幾天沒來。……剛好，我也想了好幾天，要怎麼問你。", "when": [{"type": "away", "artist": "mu", "at_least": 3}]},
+   {"id": "mu_rumor_open2_long", "speaker": "mu", "expression": "neutral", "text": "你好幾天沒來。……剛好，今天有件事，我只能問你。", "when": [{"type": "away", "artist": "mu", "at_least": 3}]},
    {"id": "mu_rumor_news1", "speaker": "mu", "expression": "neutral", "text": "{rival}的人下午來找我。他說，我的事你都跟他講了。"},
    {"id": "mu_rumor_water", "speaker": "mu", "expression": "troubled", "text": "他連我中餐只喝水都知道。這件事，我只跟你講過。", "when": [{"type": "fact", "artist": "mu", "fact": "cafe_job"}]},
    {"id": "mu_rumor_poor", "speaker": "mu", "expression": "troubled", "text": "他說，聽說我最近很缺錢，應該很好談。", "when": [{"type": "fact", "artist": "mu", "fact": "cafe_job", "is": false}]},
@@ -302,7 +306,7 @@
    {"id": "mu_studio_nice1", "speaker": "mu", "expression": "neutral", "text": "……就這樣？"},
    {"id": "mu_studio_nice2", "speaker": "player", "expression": "neutral", "text": "我還在想，怎麼講才不像在交作業。"},
    {"id": "mu_studio_nice3", "speaker": "mu", "expression": "smile", "text": "那你慢慢想。我先收線。", "next": "mu_studio_cookie1"},
-   {"id": "mu_studio_stop1", "speaker": "mu", "expression": "smile", "text": "你看，連你都會忘詞。"},
+   {"id": "mu_studio_stop1", "speaker": "mu", "expression": "smile", "text": "你看，聽歌的人也會忘東忘西。"},
    {"id": "mu_studio_cookie1", "speaker": "mu", "expression": "smile", "text": "欸，你這個抽屜裡面有餅乾。"},
    {"id": "mu_studio_cookie2", "speaker": "player", "expression": "neutral", "text": "那是樓下老闆寄放的。"},
    {"id": "mu_studio_cookie3", "speaker": "mu", "expression": "smile", "text": "現在是我寄放的。"},
@@ -376,7 +380,7 @@
    {"id": "mu_interview_yes1", "speaker": "mu", "expression": "neutral", "text": "嗯。我只是想知道，能不能說。", "next": "mu_interview_result"},
    {"id": "mu_interview_terms1", "speaker": "mu", "expression": "neutral", "text": "這個答案不好聽。"},
    {"id": "mu_interview_terms2", "speaker": "mu", "expression": "smile", "text": "可是我比較喜歡這種。", "next": "mu_interview_result"},
-   {"id": "mu_interview_never1", "speaker": "mu", "expression": "neutral", "text": "你看，你又替我決定了。"},
+   {"id": "mu_interview_never1", "speaker": "mu", "expression": "neutral", "text": "你看，這題你直接替我答了。"},
    {"id": "mu_interview_result", "speaker": "mu", "expression": "neutral", "text": "面試結束。結果我會再通知你。"},
    {"id": "mu_interview_end", "speaker": "narrator", "expression": "neutral", "text": "她走了兩步，又回頭。「……只有你一個人來面試啦。所以不要太緊張。」"}
   ]},
@@ -384,25 +388,35 @@
    {"id": "mu_shut_open1", "speaker": "narrator", "expression": "neutral", "text": "她在跟一個穿西裝的人說話。你走近的時候，那個人剛好離開。"},
    {"id": "mu_shut_open2", "speaker": "mu", "expression": "neutral", "text": "不是客人。是以前找過我的公司，來問我改變主意了沒。"},
    {"id": "mu_shut_ask", "speaker": "mu", "expression": "neutral", "text": "……你那個表情，是想問什麼？", "choices": [{"id": "what", "label": "改變什麼主意？", "next": "mu_shut_what1", "effects": [{"type": "act", "artist": "mu", "approach": "ask_story"}]}, {"id": "okay", "label": "妳還好嗎？", "next": "mu_shut_okay1", "effects": [{"type": "act", "artist": "mu", "approach": "care"}]}, {"id": "price", "label": "他們開多少？", "next": "mu_shut_price1", "effects": [{"type": "act", "artist": "mu", "approach": "ask_income"}]}]},
-   {"id": "mu_shut_what1", "speaker": "mu", "expression": "neutral", "text": "他們想改我的歌名。後面還有，不過今天不想講。", "next": "mu_shut_end"},
+   {"id": "mu_shut_what1", "speaker": "mu", "expression": "neutral", "text": "還是那首歌的名字，他們想改。後面還有，不過今天不想講。", "next": "mu_shut_end"},
    {"id": "mu_shut_okay1", "speaker": "mu", "expression": "neutral", "text": "還好。只是同一個問題聽第三次，有點累。"},
-   {"id": "mu_shut_okay2", "speaker": "mu", "expression": "neutral", "text": "他們想改我的歌名。……先講到這裡。", "next": "mu_shut_end"},
+   {"id": "mu_shut_okay2", "speaker": "mu", "expression": "neutral", "text": "就是想改我的歌名。每次都一樣。……先講到這裡。", "next": "mu_shut_end"},
    {"id": "mu_shut_price1", "speaker": "mu", "expression": "neutral", "text": "你們都是從數字開始問的欸。"},
-   {"id": "mu_shut_price2", "speaker": "mu", "expression": "neutral", "text": "他們想改我的歌名。數字我就不說了。"},
+   {"id": "mu_shut_price2", "speaker": "mu", "expression": "neutral", "text": "他們要的還是改歌名。數字我就不說了。"},
    {"id": "mu_shut_end", "speaker": "narrator", "expression": "neutral", "text": "她把那張名片對摺，再對摺，摺到不能再摺。", "effects": [{"type": "learn", "artist": "mu", "fact": "had_offer"}, {"type": "learn", "artist": "mu", "fact": "title_change"}]}
+  ]},
+  {"id": "mu_idle_rain", "artist": "mu", "action": "talk", "when": [{"type": "read", "node": "mu_offer_end"}, {"type": "passed", "node": "mu_offer_end", "at_least": 1, "is": false}], "nodes": [
+   {"id": "mu_idle_rain_bridge", "speaker": "narrator", "expression": "neutral", "text": "雨還沒停。你們躲在橋下，聽了一會兒雨聲。"}
+  ]},
+  {"id": "mu_idle_late", "artist": "mu", "action": "talk", "when": [{"type": "read", "node": "mu_studio_end"}, {"type": "passed", "node": "mu_studio_end", "at_least": 1, "is": false}], "nodes": [
+   {"id": "mu_idle_late_back", "speaker": "narrator", "expression": "neutral", "text": "她又繞回河堤，坐在平常唱歌的位置。旁邊沒有人，也沒有音箱。"},
+   {"id": "mu_idle_late_home", "speaker": "mu", "expression": "smile", "text": "……你怎麼也還沒回家。"}
   ]},
   {"id": "mu_idle", "artist": "mu", "action": "talk", "nodes": [
    {"id": "mu_idle_open", "speaker": "narrator", "expression": "neutral", "text": "她在休息。你在旁邊坐了一會兒，兩個人看著河。", "when": [{"type": "passed", "node": "mu_first_end", "at_least": 1}]},
    {"id": "mu_idle_stay", "speaker": "narrator", "expression": "neutral", "text": "她說要走，結果又在欄杆旁邊坐了下來。你們一起看了一會兒河。", "when": [{"type": "passed", "node": "mu_first_end", "at_least": 1, "is": false}]},
    {"id": "mu_idle_long", "speaker": "mu", "expression": "neutral", "text": "你好幾天沒來。……沒有，我只是剛好有在數。", "when": [{"type": "away", "artist": "mu", "at_least": 3}, {"type": "setback", "artist": "mu", "is": false}]},
    {"id": "mu_idle_cold", "speaker": "mu", "expression": "neutral", "text": "今天沒什麼要說的。你想聽，就聽吧。", "when": [{"type": "setback", "artist": "mu"}]},
-   {"id": "mu_idle_cookie", "speaker": "mu", "expression": "smile", "text": "你抽屜的餅乾還有嗎？……我只是問一下庫存。", "when": [{"type": "read", "node": "mu_studio_end"}, {"type": "setback", "artist": "mu", "is": false}]},
-   {"id": "mu_idle_bus", "speaker": "mu", "expression": "smile", "text": "剛剛那班車有等人喔。司機看到一個阿伯在跑。", "when": [{"type": "read", "node": "mu_stop_end"}, {"type": "setback", "artist": "mu", "is": false}]},
+   {"id": "mu_idle_cookie", "speaker": "mu", "expression": "smile", "text": "你抽屜的餅乾還有嗎？……我只是問一下庫存。", "when": [{"type": "passed", "node": "mu_studio_end", "at_least": 1}, {"type": "setback", "artist": "mu", "is": false}]},
+   {"id": "mu_idle_bus", "speaker": "mu", "expression": "smile", "text": "剛剛那班車有等人喔。司機看到一個阿伯在跑。", "when": [{"type": "passed", "node": "mu_stop_end", "at_least": 1}, {"type": "setback", "artist": "mu", "is": false}]},
    {"id": "mu_idle_wind", "speaker": "mu", "expression": "neutral", "text": "今天風比較小。適合發呆，不適合聊正事。", "when": [{"type": "setback", "artist": "mu", "is": false}]},
    {"id": "mu_idle_close", "speaker": "narrator", "expression": "neutral", "text": "對岸的燈一盞一盞亮著。你們誰都沒有急著走。"}
   ]},
   {"id": "mu_observe_rain", "artist": "mu", "action": "observe", "when": [{"type": "read", "node": "mu_offer_end"}, {"type": "passed", "node": "mu_offer_end", "at_least": 1, "is": false}], "nodes": [
    {"id": "mu_observe_rain_wipe", "speaker": "narrator", "expression": "neutral", "text": "雨小了一點，又變大。她坐在橋下擦吉他，擦得很慢，像在等什麼。"}
+  ]},
+  {"id": "mu_observe_late", "artist": "mu", "action": "observe", "when": [{"type": "read", "node": "mu_studio_end"}, {"type": "passed", "node": "mu_studio_end", "at_least": 1, "is": false}], "nodes": [
+   {"id": "mu_observe_late_hum", "speaker": "narrator", "expression": "neutral", "text": "她又繞回河堤。沒有開音箱，只是坐著，小聲哼剛才錄好的那一段。"}
   ]},
   {"id": "mu_observe", "artist": "mu", "action": "observe", "when": [{"type": "read", "node": "mu_observe_notebook", "is": false}], "nodes": [
    {"id": "mu_observe_back", "speaker": "narrator", "expression": "neutral", "text": "你以為她走了。經過橋下的時候，又聽到剛才那首歌，唱得很小聲。", "when": [{"type": "passed", "node": "mu_first_end", "at_least": 1, "is": false}]},
@@ -425,16 +439,16 @@
    {"id": "mu_audition_enjoy1", "speaker": "mu", "expression": "smile", "text": "好。那你不要一直點頭，會害我分心。", "next": "mu_audition_pick"},
    {"id": "mu_audition_far1", "speaker": "mu", "expression": "smile", "text": "你越坐越遠，我更在意了啦。回來。"},
    {"id": "mu_audition_pick", "speaker": "mu", "expression": "neutral", "text": "你想聽哪一種？", "choices": [{"id": "cover", "label": "一首大家都會的。", "next": "mu_audition_cover1"}, {"id": "original", "label": "妳自己寫的。", "next": "mu_audition_original1"}, {"id": "finished", "label": "寫完的那一首，從頭到尾。", "when": [{"type": "read", "node": "mu_studio_end"}], "next": "mu_audition_finished1"}]},
-   {"id": "mu_audition_cover1", "speaker": "narrator", "expression": "neutral", "text": "前奏一下，路過的人就停了。每個音都落在該在的地方。"},
+   {"id": "mu_audition_cover1", "speaker": "narrator", "expression": "neutral", "text": "前奏一下，橋上走路的人都慢了下來。每個音都落在該在的地方。"},
    {"id": "mu_audition_cover2", "speaker": "narrator", "expression": "neutral", "text": "第二段她換了和弦。同一首老歌，聽起來忽然像是她自己的。", "next": "mu_audition_end"},
    {"id": "mu_audition_original1", "speaker": "narrator", "expression": "neutral", "text": "她吸了一口氣，前奏彈得很長，像在確認自己真的要唱。"},
-   {"id": "mu_audition_original2", "speaker": "narrator", "expression": "neutral", "text": "唱到高音，她閉著眼睛，沒有閃躲。旁邊有人小聲問：這是誰的歌？", "next": "mu_audition_end"},
+   {"id": "mu_audition_original2", "speaker": "narrator", "expression": "neutral", "text": "唱到高音，她閉著眼睛，沒有閃躲。橋上有人停下來，小聲問：這是誰的歌？", "next": "mu_audition_end"},
    {"id": "mu_audition_finished1", "speaker": "narrator", "expression": "neutral", "text": "這一次沒有捷運經過。那兩拍，她還是留著。"},
    {"id": "mu_audition_finished2", "speaker": "narrator", "expression": "neutral", "text": "唱到最後一句，她睜開眼睛，看著你唱完。"},
    {"id": "mu_audition_end", "speaker": "narrator", "expression": "neutral", "text": "最後一個音散在河面上。她的手還按著弦，等你開口。", "effects": [{"type": "mark", "artist": "mu", "mark": "auditioned"}, {"type": "reveal", "artist": "mu", "ability": "sing"}]}
   ]},
   {"id": "mu_review", "artist": "mu", "action": "chained", "nodes": [
-   {"id": "mu_review_score1", "speaker": "narrator", "expression": "neutral", "text": "你在筆記上寫下：歌藝 {sing}。以新人來說，音準和氣息都很紮實。"},
+   {"id": "mu_review_score1", "speaker": "narrator", "expression": "neutral", "text": "你在筆記上寫下：歌藝 {sing}。以新人來說，音準很穩，聲音也有自己的樣子。"},
    {"id": "mu_review_score2", "speaker": "narrator", "expression": "neutral", "text": "好好練下去，還有很大的進步空間。至於演戲，今天還看不出來。"},
    {"id": "mu_review_ask", "speaker": "mu", "expression": "troubled", "text": "……怎麼樣？你可以直接講。", "choices": [{"id": "breath", "label": "第二段換氣太淺，後面會撐不住。", "next": "mu_review_breath1", "effects": [{"type": "act", "artist": "mu", "approach": "direct_critique"}]}, {"id": "eyes", "label": "妳唱自己的歌，會把眼睛閉起來。", "when": [{"type": "chose", "node": "mu_audition_pick", "option": "cover", "is": false}], "next": "mu_review_eyes1", "effects": [{"type": "act", "artist": "mu", "approach": "expert_analysis"}]}, {"id": "chord", "label": "第二段的和弦，妳換過了。", "when": [{"type": "chose", "node": "mu_audition_pick", "option": "cover"}], "next": "mu_review_chord1", "effects": [{"type": "act", "artist": "mu", "approach": "expert_analysis"}]}, {"id": "great", "label": "太棒了，完全沒有缺點。", "next": "mu_review_great1", "effects": [{"type": "act", "artist": "mu", "approach": "praise_vague"}]}]},
    {"id": "mu_review_breath1", "speaker": "mu", "expression": "neutral", "text": "……有聽出來喔。"},
@@ -447,7 +461,9 @@
    {"id": "mu_review_end", "speaker": "mu", "expression": "smile", "text": "不管怎樣，謝謝你從頭聽到尾。", "exit": "profile"}
   ]},
   {"id": "mu_pitch", "artist": "mu", "action": "invite", "next_scene": "mu_invite", "when": [{"type": "mark", "artist": "mu", "mark": "auditioned"}, {"type": "read", "node": "mu_pitch_end", "is": false}], "nodes": [
-   {"id": "mu_pitch_open", "speaker": "mu", "expression": "surprised", "text": "簽約？……等一下，我先把吉他放好，再聽你說。", "choices": [{"id": "credit", "label": "詞曲作者，只會寫妳的名字。", "next": "mu_pitch_credit1", "effects": [{"type": "act", "artist": "mu", "approach": "offer_credit"}]}, {"id": "title", "label": "作者寫妳的名字，歌名也不改。", "when": [{"type": "fact", "artist": "mu", "fact": "title_change"}], "next": "mu_pitch_credit1", "effects": [{"type": "act", "artist": "mu", "approach": "offer_credit"}]}, {"id": "plan", "label": "先練聲，再找小場地，一步一步來。", "next": "mu_pitch_plan1", "effects": [{"type": "act", "artist": "mu", "approach": "clear_plan"}]}, {"id": "hurry", "label": "機會不等人，今天就簽吧。", "next": "mu_pitch_hurry1", "effects": [{"type": "act", "artist": "mu", "approach": "push_sign"}]}]},
+   {"id": "mu_pitch_first", "speaker": "mu", "expression": "surprised", "text": "簽約？", "when": [{"type": "read", "node": "mu_interview_end", "is": false}]},
+   {"id": "mu_pitch_result", "speaker": "mu", "expression": "neutral", "text": "面試的結果，對吧。……我還在想。你先說你的。", "when": [{"type": "read", "node": "mu_interview_end"}]},
+   {"id": "mu_pitch_open", "speaker": "mu", "expression": "neutral", "text": "等一下，我先把吉他放好，再聽你說。", "choices": [{"id": "credit", "label": "詞曲作者，只會寫妳的名字。", "next": "mu_pitch_credit1", "effects": [{"type": "act", "artist": "mu", "approach": "offer_credit"}]}, {"id": "title", "label": "作者寫妳的名字，歌名也不改。", "when": [{"type": "fact", "artist": "mu", "fact": "title_change"}], "next": "mu_pitch_credit1", "effects": [{"type": "act", "artist": "mu", "approach": "offer_credit"}]}, {"id": "plan", "label": "先練聲，再找小場地，一步一步來。", "next": "mu_pitch_plan1", "effects": [{"type": "act", "artist": "mu", "approach": "clear_plan"}]}, {"id": "hurry", "label": "機會不等人，今天就簽吧。", "next": "mu_pitch_hurry1", "effects": [{"type": "act", "artist": "mu", "approach": "push_sign"}]}]},
    {"id": "mu_pitch_credit1", "speaker": "narrator", "expression": "neutral", "text": "她把那句話小聲重複了一次，像在試音。", "next": "mu_pitch_end"},
    {"id": "mu_pitch_plan1", "speaker": "mu", "expression": "neutral", "text": "一步一步。……嗯，這個速度，我跟得上。", "next": "mu_pitch_end"},
    {"id": "mu_pitch_hurry1", "speaker": "mu", "expression": "neutral", "text": "你這樣講，我反而想慢一點。"},
@@ -552,7 +568,7 @@
    {"id": "yuan_rival_company", "speaker": "yuan", "expression": "neutral", "text": "{rival}說要替我接三支廣告。台詞加起來七個字，酬勞倒是很大方。"},
    {"id": "yuan_rival_order", "speaker": "yuan", "expression": "neutral", "text": "你說過，怎麼決定會當面告訴我。……沒關係。這一句，我幫你背起來了。", "when": [{"type": "chose", "node": "yuan_order_ask", "option": "fair"}]},
    {"id": "yuan_rival_mom", "speaker": "yuan", "expression": "smile", "text": "我媽還在問你。我說你換劇團了。", "when": [{"type": "read", "node": "yuan_matinee_end"}]},
-   {"id": "yuan_rival_unseen", "speaker": "yuan", "expression": "troubled", "text": "可惜，你沒看過我認真演。以後想看，得買票了。", "when": [{"type": "mark", "artist": "yuan", "mark": "auditioned", "is": false}]},
+   {"id": "yuan_rival_unseen", "speaker": "yuan", "expression": "troubled", "text": "可惜，你沒看過我認真演。以後想看，得買票了。", "when": [{"type": "mark", "artist": "yuan", "mark": "auditioned", "is": false}, {"type": "read", "node": "yuan_matinee_end", "is": false}]},
    {"id": "yuan_rival_end", "speaker": "yuan", "expression": "determined", "text": "片尾名單我還在等。等到那天，你會知道是我。"}
   ]},
   {"id": "yuan_partner", "artist": "yuan", "action": "talk", "when": [{"type": "signed", "artist": "yuan"}], "nodes": [
@@ -605,7 +621,7 @@
    {"id": "yuan_repair_late_end", "speaker": "narrator", "expression": "neutral", "text": "觀眾席的燈暗下來。第六排那張椅子，響了一聲。"}
   ]},
   {"id": "yuan_repair_last", "artist": "yuan", "action": "talk", "daily": true, "when": [{"type": "setback", "artist": "yuan"}, {"type": "read", "node": "yuan_repair_late_end"}, {"type": "read", "node": "yuan_repair_last_end", "is": false}], "nodes": [
-   {"id": "yuan_repair_last_open", "speaker": "yuan", "expression": "neutral", "text": "票都用完了。我現在手上，只剩一支鉛筆。", "choices": [{"id": "write", "label": "那我寫一張給你。「對不起」，入場免費。", "next": "yuan_repair_last_write1", "effects": [{"type": "act", "artist": "yuan", "approach": "apologize"}]}, {"id": "plain", "label": "對不起。這次沒有別的。", "next": "yuan_repair_last_plain1", "effects": [{"type": "act", "artist": "yuan", "approach": "apologize"}]}]},
+   {"id": "yuan_repair_last_open", "speaker": "yuan", "expression": "neutral", "text": "那張票，就留著當紀念吧。我現在手上，只剩一支鉛筆。", "choices": [{"id": "write", "label": "那我寫一張給你。「對不起」，入場免費。", "next": "yuan_repair_last_write1", "effects": [{"type": "act", "artist": "yuan", "approach": "apologize"}]}, {"id": "plain", "label": "對不起。這次沒有別的。", "next": "yuan_repair_last_plain1", "effects": [{"type": "act", "artist": "yuan", "approach": "apologize"}]}]},
    {"id": "yuan_repair_last_write1", "speaker": "yuan", "expression": "neutral", "text": "字很醜。"},
    {"id": "yuan_repair_last_write2", "speaker": "yuan", "expression": "smile", "text": "不過，這張我收。", "next": "yuan_repair_last_end"},
    {"id": "yuan_repair_last_plain1", "speaker": "yuan", "expression": "neutral", "text": "嗯。沒有別的，剛剛好。"},
@@ -763,7 +779,7 @@
    {"id": "yuan_matinee_back", "speaker": "yuan", "expression": "neutral", "text": "……她走了？她有沒有跟你說什麼？", "when": [{"type": "chose", "node": "yuan_matinee_ask", "option": "tell", "is": false}]},
    {"id": "yuan_matinee_heard", "speaker": "yuan", "expression": "neutral", "text": "……我剛剛在布幕後面。", "when": [{"type": "chose", "node": "yuan_matinee_ask", "option": "tell"}]},
    {"id": "yuan_matinee_heard2", "speaker": "yuan", "expression": "neutral", "text": "那一句，本來是我今天要跟她講的。", "when": [{"type": "chose", "node": "yuan_matinee_ask", "option": "tell"}]},
-   {"id": "yuan_matinee_truth", "speaker": "narrator", "expression": "neutral", "text": "他身上還穿著戲服，手裡拿著那把傘。", "choices": [{"id": "say", "label": "她知道你是替補。一直都知道。", "when": [{"type": "chose", "node": "yuan_matinee_ask", "option": "tell", "is": false}], "next": "yuan_matinee_say1", "effects": [{"type": "act", "artist": "yuan", "approach": "stand_firm"}]}, {"id": "sorry", "label": "對不起。那句話，不該由我來說。", "when": [{"type": "chose", "node": "yuan_matinee_ask", "option": "tell"}], "next": "yuan_matinee_sorry1", "effects": [{"type": "act", "artist": "yuan", "approach": "apologize"}]}, {"id": "hands", "label": "我看到了。你等人拿穩了，才放手。", "next": "yuan_matinee_hands1", "effects": [{"type": "act", "artist": "yuan", "approach": "expert_analysis"}]}, {"id": "call", "label": "你自己打電話問她。", "next": "yuan_matinee_phone1", "effects": [{"type": "act", "artist": "yuan", "approach": "respect_choice"}]}]},
+   {"id": "yuan_matinee_truth", "speaker": "narrator", "expression": "neutral", "text": "他身上還穿著戲服，手裡拿著那把傘。", "choices": [{"id": "say", "label": "她知道你是替補。一直都知道。", "when": [{"type": "chose", "node": "yuan_matinee_ask", "option": "tell", "is": false}], "next": "yuan_matinee_say1", "effects": [{"type": "act", "artist": "yuan", "approach": "stand_firm"}]}, {"id": "sorry", "label": "對不起。那句話，不該由我來說。", "when": [{"type": "chose", "node": "yuan_matinee_ask", "option": "tell"}], "next": "yuan_matinee_sorry1", "effects": [{"type": "act", "artist": "yuan", "approach": "apologize"}]}, {"id": "hands", "label": "我看到了。你等人拿穩了，才放手。", "next": "yuan_matinee_hands1", "effects": [{"type": "act", "artist": "yuan", "approach": "expert_analysis"}]}, {"id": "call", "label": "打個電話給她吧。", "next": "yuan_matinee_phone1", "effects": [{"type": "act", "artist": "yuan", "approach": "respect_choice"}]}]},
    {"id": "yuan_matinee_say1", "speaker": "yuan", "expression": "surprised", "text": "……"},
    {"id": "yuan_matinee_say2", "speaker": "narrator", "expression": "neutral", "text": "他低頭看著那束用報紙包的花，看了很久。"},
    {"id": "yuan_matinee_say3", "speaker": "yuan", "expression": "neutral", "text": "所以這幾年，我們兩個都在演。"},
@@ -824,11 +840,11 @@
    {"id": "yuan_idle_stay", "speaker": "narrator", "expression": "neutral", "text": "他說要鎖門，結果又蹲下來轉一顆螺絲。你幫他扶著椅背，誰都沒有急著走。", "when": [{"type": "passed", "node": "yuan_first_end", "at_least": 1, "is": false}]},
    {"id": "yuan_idle_open", "speaker": "narrator", "expression": "neutral", "text": "他在鎖椅子的螺絲。你幫他扶著椅背，兩個人都沒有急著說話。", "when": [{"type": "passed", "node": "yuan_first_end", "at_least": 1}]},
    {"id": "yuan_idle_long", "speaker": "yuan", "expression": "neutral", "text": "你缺席了幾場。放心，我沒有找人代替你。", "when": [{"type": "away", "artist": "yuan", "at_least": 3}, {"type": "setback", "artist": "yuan", "is": false}]},
-   {"id": "yuan_idle_cold", "speaker": "yuan", "expression": "neutral", "text": "今天沒有演出。也沒有台詞。", "when": [{"type": "setback", "artist": "yuan"}]},
-   {"id": "yuan_idle_mom_stand", "speaker": "yuan", "expression": "smile", "text": "我媽問我，第一個站起來鼓掌的人是誰。我說，是我的觀眾。", "when": [{"type": "chose", "node": "yuan_matinee_clap", "option": "stand"}, {"type": "setback", "artist": "yuan", "is": false}]},
-   {"id": "yuan_idle_mom_call", "speaker": "yuan", "expression": "smile", "text": "我媽問我，喊我名字的人是誰。我說，是我的觀眾。她說，那個人肺活量很好。", "when": [{"type": "chose", "node": "yuan_matinee_clap", "option": "call"}, {"type": "setback", "artist": "yuan", "is": false}]},
-   {"id": "yuan_idle_mom_look", "speaker": "yuan", "expression": "smile", "text": "我媽說，謝幕的時候，旁邊的人在看她，沒有在看台上。我說，那是我的觀眾，常常看錯邊。", "when": [{"type": "chose", "node": "yuan_matinee_clap", "option": "look"}, {"type": "setback", "artist": "yuan", "is": false}]},
-   {"id": "yuan_idle_chair", "speaker": "yuan", "expression": "smile", "text": "第六排那張今天沒有咬人。我覺得它在醞釀。", "when": [{"type": "setback", "artist": "yuan", "is": false}]},
+   {"id": "yuan_idle_cold", "speaker": "yuan", "expression": "neutral", "text": "今天的台詞，都講完了。", "when": [{"type": "setback", "artist": "yuan"}]},
+   {"id": "yuan_idle_mom_stand", "speaker": "yuan", "expression": "smile", "text": "我媽問我，第一個站起來鼓掌的人是誰。我說，是我的觀眾。", "when": [{"type": "chose", "node": "yuan_matinee_clap", "option": "stand"}, {"type": "passed", "node": "yuan_matinee_end", "at_least": 1}, {"type": "setback", "artist": "yuan", "is": false}]},
+   {"id": "yuan_idle_mom_call", "speaker": "yuan", "expression": "smile", "text": "我媽問我，喊我名字的人是誰。我說，是我的觀眾。她說，那個人肺活量很好。", "when": [{"type": "chose", "node": "yuan_matinee_clap", "option": "call"}, {"type": "passed", "node": "yuan_matinee_end", "at_least": 1}, {"type": "setback", "artist": "yuan", "is": false}]},
+   {"id": "yuan_idle_mom_look", "speaker": "yuan", "expression": "smile", "text": "我媽說，謝幕的時候，旁邊的人在看她，沒有在看台上。我說，那是我的觀眾，常常看錯邊。", "when": [{"type": "chose", "node": "yuan_matinee_clap", "option": "look"}, {"type": "passed", "node": "yuan_matinee_end", "at_least": 1}, {"type": "setback", "artist": "yuan", "is": false}]},
+   {"id": "yuan_idle_chair", "speaker": "yuan", "expression": "smile", "text": "第六排那張，我又修了一次。我覺得它還在醞釀。", "when": [{"type": "setback", "artist": "yuan", "is": false}]},
    {"id": "yuan_idle_bolt", "speaker": "narrator", "expression": "neutral", "text": "最後一顆螺絲轉緊了。他拍了拍椅背，像在跟它說可以下班了。"}
   ]},
   {"id": "yuan_observe", "artist": "yuan", "action": "observe", "when": [{"type": "read", "node": "yuan_observe_note", "is": false}], "nodes": [
@@ -838,8 +854,8 @@
    {"id": "yuan_observe_note", "speaker": "narrator", "expression": "neutral", "text": "再走一次，他把那兩秒也留了下來。他沒有笑，只在劇本上記了一筆。", "effects": [{"type": "mark", "artist": "yuan", "mark": "observed"}, {"type": "act", "artist": "yuan", "approach": "quiet_watch"}]}
   ]},
   {"id": "yuan_observe_line", "artist": "yuan", "action": "observe", "when": [{"type": "passed", "node": "yuan_observe_note", "at_least": 1}, {"type": "read", "node": "yuan_observe_line_side", "is": false}, {"type": "read", "node": "yuan_matinee_end", "is": false}], "nodes": [
-   {"id": "yuan_observe_line_open1", "speaker": "narrator", "expression": "neutral", "text": "今晚的戲演到第二幕。男主角說：「你先走吧，我幫你把燈關了。」"},
-   {"id": "yuan_observe_line_open2", "speaker": "narrator", "expression": "neutral", "text": "觀眾席有人吸了吸鼻子。那是整齣戲最安靜的一句。"},
+   {"id": "yuan_observe_line_open1", "speaker": "narrator", "expression": "neutral", "text": "開演前，他們把第二幕再順一次。男主角說：「你先走吧，我幫你把燈關了。」"},
+   {"id": "yuan_observe_line_open2", "speaker": "narrator", "expression": "neutral", "text": "觀眾席只坐著幾個工作人員。有人吸了吸鼻子。那是整齣戲最安靜的一句。"},
    {"id": "yuan_observe_line_side", "speaker": "narrator", "expression": "neutral", "text": "你看向側台。許知遠坐在椅子上，嘴巴跟著動，一個字都沒有慢。", "effects": [{"type": "learn", "artist": "yuan", "fact": "kept_line"}]}
   ]},
   {"id": "yuan_observe_again", "artist": "yuan", "action": "observe", "nodes": [
@@ -873,7 +889,9 @@
    {"id": "yuan_review_end", "speaker": "yuan", "expression": "smile", "text": "謝謝你看到最後。這是我今年最認真的一場。", "exit": "profile"}
   ]},
   {"id": "yuan_pitch", "artist": "yuan", "action": "invite", "next_scene": "yuan_invite", "when": [{"type": "mark", "artist": "yuan", "mark": "auditioned"}, {"type": "read", "node": "yuan_pitch_end", "is": false}], "nodes": [
-   {"id": "yuan_pitch_open", "speaker": "yuan", "expression": "surprised", "text": "簽約？你確定沒有走錯劇場？", "choices": [{"id": "name", "label": "演什麼都可以談，但名字一定要有。", "next": "yuan_pitch_name1", "effects": [{"type": "act", "artist": "yuan", "approach": "offer_credit"}]}, {"id": "plan", "label": "三個月內兩場試鏡，日期我寫好了。", "next": "yuan_pitch_plan_joke", "effects": [{"type": "act", "artist": "yuan", "approach": "clear_plan"}]}, {"id": "now", "label": "你還有別的選擇嗎？簽吧。", "next": "yuan_pitch_now1", "effects": [{"type": "act", "artist": "yuan", "approach": "push_sign"}]}]},
+   {"id": "yuan_pitch_first", "speaker": "yuan", "expression": "surprised", "text": "簽約？你確定沒有走錯劇場？", "when": [{"type": "read", "node": "yuan_terms_end", "is": false}]},
+   {"id": "yuan_pitch_terms", "speaker": "yuan", "expression": "smile", "text": "終於。我還以為，是青椒那條把你嚇跑了。", "when": [{"type": "read", "node": "yuan_terms_end"}]},
+   {"id": "yuan_pitch_open", "speaker": "narrator", "expression": "neutral", "text": "他把劇本夾到腋下，等你往下說。", "choices": [{"id": "name", "label": "演什麼都可以談，但名字一定要有。", "next": "yuan_pitch_name1", "effects": [{"type": "act", "artist": "yuan", "approach": "offer_credit"}]}, {"id": "plan", "label": "三個月內兩場試鏡，日期我寫好了。", "next": "yuan_pitch_plan_joke", "effects": [{"type": "act", "artist": "yuan", "approach": "clear_plan"}]}, {"id": "now", "label": "你還有別的選擇嗎？簽吧。", "next": "yuan_pitch_now1", "effects": [{"type": "act", "artist": "yuan", "approach": "push_sign"}]}]},
    {"id": "yuan_pitch_name1", "speaker": "narrator", "expression": "neutral", "text": "他重複了一次「一定要有」，把重音放在「一定」上面。", "next": "yuan_pitch_end"},
    {"id": "yuan_pitch_plan_joke", "speaker": "yuan", "expression": "neutral", "text": "二月有二十八天。你這次寫對了嗎？", "when": [{"type": "chose", "node": "yuan_shut_ask", "option": "job"}]},
    {"id": "yuan_pitch_plan_dates", "speaker": "yuan", "expression": "neutral", "text": "兩場都有日期。……你連星期幾都寫了。", "when": [{"type": "chose", "node": "yuan_shut_ask", "option": "job", "is": false}]},
@@ -882,7 +900,7 @@
    {"id": "yuan_pitch_end", "speaker": "narrator", "expression": "neutral", "text": "他把大衣的釦子扣好，像準備上台。"}
   ]},
   {"id": "yuan_invite", "artist": "yuan", "action": "invite", "when": [{"type": "mark", "artist": "yuan", "mark": "auditioned"}], "nodes": [
-   {"id": "yuan_invite_back", "speaker": "yuan", "expression": "smile", "text": "哎，回頭客。合約的事，這次是劇情急轉直下嗎？", "when": [{"type": "read", "node": "yuan_invite_wait"}]},
+   {"id": "yuan_invite_back", "speaker": "yuan", "expression": "smile", "text": "哎，回頭客。合約的事，這次是劇情急轉直下嗎？", "when": [{"type": "read", "node": "yuan_invite_wait"}, {"type": "setback", "artist": "yuan", "is": false}]},
    {"id": "yuan_invite_cold", "speaker": "yuan", "expression": "neutral", "text": "我還沒有原諒你。不過，合約是合約，我會認真看。", "when": [{"type": "setback", "artist": "yuan"}]},
    {"id": "yuan_invite_ask", "speaker": "yuan", "expression": "determined", "text": "角色小沒關係，名字要寫上去。這個有寫嗎？", "choices": [{"id": "contract", "label": "條件都在合約裡，你自己看。", "exit": "contract"}, {"id": "later", "label": "我想再考慮一下。", "next": "yuan_invite_wait"}]},
    {"id": "yuan_invite_wait", "speaker": "yuan", "expression": "neutral", "text": "了解，待定。這個詞我很熟，每次徵選都聽得到。"},
@@ -908,7 +926,7 @@
   {"artist": "mu", "when": [{"type": "read", "node": "mu_again_close"}], "text": "她話不多，可是你說過的話，她都記得。"},
   {"artist": "mu", "when": [{"type": "read", "node": "mu_first_end"}], "text": "她很防備，也很容易笑。兩個都是真的。"},
   {"artist": "yuan", "when": [{"type": "setback", "artist": "yuan"}, {"type": "read", "node": "yuan_repair_last_end"}], "text": "他不再聽你說抱歉了。他看你站在哪裡。"},
-  {"artist": "yuan", "when": [{"type": "setback", "artist": "yuan"}, {"type": "read", "node": "yuan_first_end"}], "text": "他又開始只跟你說場面話了。"},
+  {"artist": "yuan", "when": [{"type": "setback", "artist": "yuan"}, {"type": "read", "node": "yuan_first_end"}], "text": "他現在只跟你說場面話。"},
   {"artist": "yuan", "when": [{"type": "read", "node": "yuan_matinee_end"}], "text": "他把最在意的那位觀眾，交給你照顧。"},
   {"artist": "yuan", "when": [{"type": "read", "node": "yuan_order_end"}], "text": "他問過你一次順位。之後就沒有再問。"},
   {"artist": "yuan", "when": [{"type": "read", "node": "yuan_program_end"}], "text": "他願意把用鉛筆寫的東西給你看。"},

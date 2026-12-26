@@ -24,8 +24,11 @@ flowchart TD
   mu_stop["隱藏故事：公車站與歌名"]
   mu_interview["換她面試你"]
   mu_shut["還不想說"]
+  mu_idle_rain["閒聊：雨天"]
+  mu_idle_late["閒聊：錄音之後"]
   mu_idle["平常的閒聊"]
   mu_observe_rain["觀察：雨天"]
+  mu_observe_late["觀察：錄音之後"]
   mu_observe["觀察"]
   mu_observe_far["觀察：遠處的婦人"]
   mu_observe_again["平常的觀察"]
@@ -48,7 +51,10 @@ flowchart TD
   mu_studio -->|"信任達 76"| mu_stop
   mu_rumor --> mu_interview
   mu_again --> mu_shut
+  mu_offer --> mu_idle_rain
+  mu_studio --> mu_idle_late
   mu_offer --> mu_observe_rain
+  mu_studio --> mu_observe_late
   mu_observe --> mu_observe_far
   mu_audition ==> mu_review
   mu_again --> mu_audition
@@ -115,10 +121,10 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  mu_repair_open["她看到你，點了一下頭，繼續唱。…"]
-  mu_repair_open -->|"站在最後面，把整場聽完。"| mu_repair_stay1
-  mu_repair_open -->|"等這首唱完，過去道歉。"| mu_repair_talk1
-  mu_repair_open -->|"買一包新的弦，放進吉他盒。"| mu_repair_gift1
+  mu_repair_almost_same["你走近的時候，她差一點就笑了。…<br/>⋯<br/>她看到你，點了一下頭，繼續唱。…"]
+  mu_repair_almost_same -->|"站在最後面，把整場聽完。"| mu_repair_stay1
+  mu_repair_almost_same -->|"等這首唱完，過去道歉。"| mu_repair_talk1
+  mu_repair_almost_same -->|"買一包新的弦，放進吉他盒。"| mu_repair_gift1
   mu_repair_stay1["你站了一個多小時。最後一首唱完…<br/>⋯<br/>你今天，一句話都沒有講。"]
   mu_repair_stay1 -->|"我想講的是對不起，怕打斷妳。"| mu_repair_stay_sorry1
   mu_repair_stay1 -->|"今天只是來聽歌。"| mu_repair_stay_quiet1
@@ -172,7 +178,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  mu_repair_last_open["先說好。道歉我收過很多次了，今…"]
+  mu_repair_last_open["先說好。今天不用道歉，也不用解…"]
   mu_repair_last_open -->|"好。那我用做的，妳慢慢看。"| mu_repair_last_do1
   mu_repair_last_open -->|"可是我還是想說。對不起。"| mu_repair_last_still1
   mu_repair_last_do1["嗯。我會看。"]
@@ -188,7 +194,7 @@ flowchart LR
 flowchart LR
   mu_again_open["她正在調音。看到你，手沒有停。<br/>⋯<br/>換我問你。你以前就是做這行的嗎？"]
   mu_again_open -->|"不是。以前幫別人跑腿，跑了六年。"| mu_again_errand1
-  mu_again_open -->|"第一次當。我常常不知道自己在幹嘛。"| mu_again_rookie1
+  mu_again_open -->|"不是，第一次做。我常常不知道自己在幹嘛。"| mu_again_rookie1
   mu_again_open -->|"說來話長，先聊妳吧。"| mu_again_later1
   mu_again_errand1["六年？那你應該很會買便當。"]
   mu_again_errand1 --> mu_again_why
@@ -199,12 +205,12 @@ flowchart LR
   mu_again_why["那你晚上不回家，跑來這裡做什麼？"]
   mu_again_why -->|"工作室太安靜了，我會一直算錢。"| mu_again_quiet1
   mu_again_why -->|"我在找想簽的人。妳是其中一個。"| mu_again_scout1
-  mu_again_why -->|"妳的歌還沒寫完，我想知道結局。"| mu_again_ending1
+  mu_again_why -->|"妳那首歌還差一點，我想聽到最後。"| mu_again_ending1
   mu_again_quiet1["我數零錢的時候也會這樣。越安靜…"]
   mu_again_quiet1 --> mu_again_kids
   mu_again_scout1["其中一個啊。"]
   mu_again_scout1 --> mu_again_kids
-  mu_again_ending1["你還在想那個？"]
+  mu_again_ending1["……你真的在等喔？"]
   mu_again_ending1 --> mu_again_kids
   mu_again_kids["遠處有媽媽喊小孩回家。她跟著轉…"]
   mu_again_kids -->|"妳家人知道妳在這裡唱嗎？"| mu_again_family1
@@ -340,7 +346,7 @@ flowchart LR
   mu_studio_beats1 --> mu_studio_cookie1
   mu_studio_nice1["……就這樣？"]
   mu_studio_nice1 --> mu_studio_cookie1
-  mu_studio_stop1["你看，連你都會忘詞。"]
+  mu_studio_stop1["你看，聽歌的人也會忘東忘西。"]
   mu_studio_stop1 --> mu_studio_cookie1
   mu_studio_cookie1["欸，你這個抽屜裡面有餅乾。<br/>⋯<br/>檔名要打什麼？……歌名，我還沒…"]
   mu_studio_cookie1 -->|"先存成「餅乾」。"| mu_studio_file_cookie1
@@ -424,7 +430,7 @@ flowchart LR
   mu_interview_yes1 --> mu_interview_result
   mu_interview_terms1["這個答案不好聽。"]
   mu_interview_terms1 --> mu_interview_result
-  mu_interview_never1["你看，你又替我決定了。"]
+  mu_interview_never1["你看，這題你直接替我答了。"]
   mu_interview_never1 --> mu_interview_result
   mu_interview_result["面試結束。結果我會再通知你。"]
 ```
@@ -437,7 +443,7 @@ flowchart LR
   mu_shut_open1 -->|"改變什麼主意？"| mu_shut_what1
   mu_shut_open1 -->|"妳還好嗎？"| mu_shut_okay1
   mu_shut_open1 -->|"他們開多少？"| mu_shut_price1
-  mu_shut_what1["他們想改我的歌名。後面還有，不…"]
+  mu_shut_what1["還是那首歌的名字，他們想改。後…"]
   mu_shut_what1 --> mu_shut_end
   mu_shut_okay1["還好。只是同一個問題聽第三次，…"]
   mu_shut_okay1 --> mu_shut_end
@@ -464,7 +470,7 @@ flowchart LR
   mu_audition_pick -->|"一首大家都會的。"| mu_audition_cover1
   mu_audition_pick -->|"妳自己寫的。"| mu_audition_original1
   mu_audition_pick -->|"寫完的那一首，從頭到尾。"| mu_audition_finished1
-  mu_audition_cover1["前奏一下，路過的人就停了。每個…"]
+  mu_audition_cover1["前奏一下，橋上走路的人都慢了下…"]
   mu_audition_cover1 --> mu_audition_end
   mu_audition_original1["她吸了一口氣，前奏彈得很長，像…"]
   mu_audition_original1 --> mu_audition_end
@@ -497,11 +503,11 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  mu_pitch_open["簽約？……等一下，我先把吉他放…"]
-  mu_pitch_open -->|"詞曲作者，只會寫妳的名字。"| mu_pitch_credit1
-  mu_pitch_open -->|"作者寫妳的名字，歌名也不改。"| mu_pitch_credit1
-  mu_pitch_open -->|"先練聲，再找小場地，一步一步來。"| mu_pitch_plan1
-  mu_pitch_open -->|"機會不等人，今天就簽吧。"| mu_pitch_hurry1
+  mu_pitch_first["簽約？<br/>⋯<br/>等一下，我先把吉他放好，再聽你…"]
+  mu_pitch_first -->|"詞曲作者，只會寫妳的名字。"| mu_pitch_credit1
+  mu_pitch_first -->|"作者寫妳的名字，歌名也不改。"| mu_pitch_credit1
+  mu_pitch_first -->|"先練聲，再找小場地，一步一步來。"| mu_pitch_plan1
+  mu_pitch_first -->|"機會不等人，今天就簽吧。"| mu_pitch_hurry1
   mu_pitch_credit1["她把那句話小聲重複了一次，像在…"]
   mu_pitch_credit1 --> mu_pitch_end
   mu_pitch_plan1["一步一步。……嗯，這個速度，我…"]
@@ -675,7 +681,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  yuan_repair_last_open["票都用完了。我現在手上，只剩一…"]
+  yuan_repair_last_open["那張票，就留著當紀念吧。我現在…"]
   yuan_repair_last_open -->|"那我寫一張給你。「對不起」，入場免費。"| yuan_repair_last_write1
   yuan_repair_last_open -->|"對不起。這次沒有別的。"| yuan_repair_last_plain1
   yuan_repair_last_write1["字很醜。"]
@@ -835,7 +841,7 @@ flowchart LR
   yuan_matinee_after_give -->|"她知道你是替補。一直都知道。"| yuan_matinee_say1
   yuan_matinee_after_give -->|"對不起。那句話，不該由我來說。"| yuan_matinee_sorry1
   yuan_matinee_after_give -->|"我看到了。你等人拿穩了，才放手。"| yuan_matinee_hands1
-  yuan_matinee_after_give -->|"你自己打電話問她。"| yuan_matinee_phone1
+  yuan_matinee_after_give -->|"打個電話給她吧。"| yuan_matinee_phone1
   yuan_matinee_say1["……"]
   yuan_matinee_say1 --> yuan_matinee_wish
   yuan_matinee_sorry1["他把傘收好，放回道具桌上。放得…"]
@@ -952,10 +958,10 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  yuan_pitch_open["簽約？你確定沒有走錯劇場？"]
-  yuan_pitch_open -->|"演什麼都可以談，但名字一定要有。"| yuan_pitch_name1
-  yuan_pitch_open -->|"三個月內兩場試鏡，日期我寫好了。"| yuan_pitch_plan_joke
-  yuan_pitch_open -->|"你還有別的選擇嗎？簽吧。"| yuan_pitch_now1
+  yuan_pitch_first["簽約？你確定沒有走錯劇場？<br/>⋯<br/>他把劇本夾到腋下，等你往下說。"]
+  yuan_pitch_first -->|"演什麼都可以談，但名字一定要有。"| yuan_pitch_name1
+  yuan_pitch_first -->|"三個月內兩場試鏡，日期我寫好了。"| yuan_pitch_plan_joke
+  yuan_pitch_first -->|"你還有別的選擇嗎？簽吧。"| yuan_pitch_now1
   yuan_pitch_name1["他重複了一次「一定要有」，把重…"]
   yuan_pitch_name1 --> yuan_pitch_end
   yuan_pitch_plan_joke["二月有二十八天。你這次寫對了嗎？"]

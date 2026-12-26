@@ -66,7 +66,7 @@ func play(action: String) -> void:
 			chapter.scene = current.id
 			chapters.append(chapter)
 		chapter.lines.append(player.step)
-		chapter.texts.append(DayWords.fill(player.step.text, session, artist_id))
+		chapter.texts.append(DayWords.fill(player.step.text, session))
 		if player.is_waiting_for_choice():
 			var option: Story.Option = policy.call(self, player.options())
 			chapter.picks.append(option.id)

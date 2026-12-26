@@ -31,8 +31,8 @@ const EFFECT_FIELDS: Dictionary[String, Array] = {
 	"act": ["artist", "approach"],
 	"learn": ["artist", "fact"],
 }
-## 台詞中可用的代換文字。另有 {ago:節點}，換成讀到該節點是多久以前，{last} 為上次拜訪。
-const PLACEHOLDERS: Array[String] = ["age", "sing", "act", "rival", "other", "last"]
+## 台詞中可用的代換文字。另有 {ago:節點}，換成讀到該節點是多久以前。
+const PLACEHOLDERS: Array[String] = ["age", "sing", "act", "rival", "other"]
 const MAX_CHOICES: int = 4
 ## 畫面提供這些行動時，必定成立的條件。
 const REQUIRED: Dictionary[String, Dictionary] = {
