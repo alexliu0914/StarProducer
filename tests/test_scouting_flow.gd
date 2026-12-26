@@ -348,6 +348,22 @@ func test_failed_autosave_can_be_retried() -> void:
 	check_eq(shell.current_route(), Routes.OFFICE, "之後照常回到工作室")
 
 
+## 換場途中發生的失敗，等新畫面出現後才提醒，不會隨著舊畫面消失。
+func test_failure_during_a_transition_is_not_lost() -> void:
+	var files: SwitchableFiles = SwitchableFiles.new()
+	var shell: AppShell = await _open(files)
+	_gallery.show("11-contract-mu")
+	files.broken = true
+	shell.curtain.instant = false
+	_press(shell, "SignButton")
+	_press(shell, "NoticeConfirmButton")
+	await tree.process_frame
+	check(not shell.screen.modal.is_open(), "換場途中先不提醒")
+	await tree.create_timer(Curtain.DURATION * 2 + 0.3).timeout
+	check_eq(shell.current_route(), Routes.DIALOGUE, "新畫面")
+	check(shell.screen.modal.is_open() and _texts(shell.screen.modal).contains("自動存檔失敗"), "在新畫面提醒")
+
+
 func test_declining_the_retry_lets_the_player_continue() -> void:
 	var files: SwitchableFiles = SwitchableFiles.new()
 	var shell: AppShell = await _open(files)

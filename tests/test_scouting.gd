@@ -66,6 +66,17 @@ func test_observing_and_talking_work_in_any_order() -> void:
 		check_eq(session.knows("mu", OBSERVED), Story.OBSERVE in order, "沒觀察就不算觀察過")
 
 
+## 直接加上後面的標記時，先決條件一起補上，觀察則保持未完成。
+func test_marks_always_include_their_prerequisites() -> void:
+	var candidate: CandidateState = CandidateState.new()
+	candidate.add(OBSERVED)
+	check(candidate.has(MET) and not candidate.has(TALKED), "觀察需要先遇見")
+	candidate = CandidateState.new()
+	candidate.add(AUDITIONED)
+	check(candidate.has(MET) and candidate.has(TALKED), "試演需要先遇見與交談")
+	check(not candidate.has(OBSERVED), "觀察不是試演的條件")
+
+
 func test_audition_needs_a_conversation_first() -> void:
 	var session: GameSession = _new_session()
 	_play(session, "yuan", Story.MEET)
@@ -94,6 +105,7 @@ func test_signing_happens_only_once() -> void:
 	for id: String in ["yuan", "mu", "yuan"]:
 		check_eq(session.sign_artist(id), GameSession.Outcome.WRONG_PHASE, "再次簽約 %s" % id)
 	check(session.state.artist == artist and session.state.rival_id == "mu", "藝人與對手不變")
+	check(not session.can_sign("yuan") and not session.can_sign("mu"), "簽約後兩位都不再可簽")
 	check_eq(signals[0], 1, "只觸發一次自動存檔")
 
 

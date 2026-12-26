@@ -57,7 +57,17 @@ func test_back_is_ignored_while_changing_screens() -> void:
 	var shell: AppShell = await _open()
 	_gallery.show("03-office")
 	_press(shell, "ExploreButton")
+	shell.curtain.instant = true
+	shell.screen.go_back()
 	shell.curtain.instant = false
+	# 正要離開工作室時按返回，不可開啟「回到標題」的確認視窗。
+	_press(shell, "ExploreButton")
+	var leaving: GameScreen = shell.screen
+	shell.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await tree.process_frame
+	check(is_instance_valid(leaving) and not leaving.modal.is_open(), "離開中的畫面不處理返回鍵")
+	await tree.create_timer(Curtain.DURATION * 2 + 0.3).timeout
+	check_eq(shell.current_route(), Routes.CITY_MAP, "照常前往地圖")
 	shell.screen.go_back()
 	shell.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	shell.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)

@@ -13,6 +13,12 @@ func _session() -> GameSession:
 	return GameSession.new_game(_content.catalog, 42)
 
 
+func _with_condition(condition: Dictionary) -> Dictionary:
+	var data: Dictionary = _data()
+	data["scenes"][0]["when"] = [condition]
+	return data
+
+
 func _node(data: Dictionary, id: String) -> Dictionary:
 	for scene: Dictionary in data["scenes"]:
 		for node: Dictionary in scene["nodes"]:
@@ -71,7 +77,7 @@ func test_rejects_illegal_story() -> void:
 
 
 func test_wrong_types_are_reported_without_crashing() -> void:
-	for content: Variant in [null, [], {}, {"scenes": 1}, {"version": 1, "scenes": [1]}, {"version": 1, "scenes": [{"id": "a", "nodes": [1]}]},
+	for content: Variant in [null, [], {}, {"scenes": 1}, _with_condition({"type": 1}), _with_condition({"type": []}), _with_condition({}), {"version": 1, "scenes": [1]}, {"version": 1, "scenes": [{"id": "a", "nodes": [1]}]},
 			{"version": 1, "scenes": [{"id": "a", "artist": [], "action": 1, "when": 1, "next_scene": [], "nodes": [
 				{"id": "b", "speaker": 1, "expression": [], "text": 1, "when": [1], "effects": {}, "once": 1, "next": 1, "exit": 1, "choices": [{"id": "c"}, {"id": "d", "next": []}]}]}]}]:
 		check(not StoryValidator.validate(content, _content.catalog).is_empty(), "應被拒絕：%s" % str(content).left(80))

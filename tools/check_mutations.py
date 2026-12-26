@@ -166,7 +166,6 @@ MUTATIONS = [
     (CODEC, "not item in result", "true"),
     (CODEC, "allowed.is_empty() or item in allowed", "true"),
     (CODEC, "\t\tstate.story.choices[id] = choices[id]\n", ""),
-    (MIGRATIONS, "\t\tif not SCHEMA_1_ABILITIES.has(signed):\n", "\t\tif false:\n"),
     (MIGRATIONS, "\t\t\tbody[\"rival_id\"] = id\n", ""),
     (MIGRATIONS, "[\"met\", \"observed\", \"talked\", \"auditioned\"], \"revealed\": [SCHEMA_1_ABILITIES[id]]", "[\"met\"], \"revealed\": []"),
     (MIGRATIONS, "\t\t\tscouting[id][\"marks\"] = [\"met\"]\n", ""),

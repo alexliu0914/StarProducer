@@ -37,13 +37,12 @@ func upgrade(body: Dictionary, from_schema: int, to_schema: int = CURRENT_SCHEMA
 
 ## 第 1 版沒有探索紀錄與競爭公司。未簽約的遊戲從頭探索。
 ## 已簽約的遊戲視為看過那位藝人的試演，另一位見過面並已加入對手，因此不必重新簽約。
+## 不檢查內容是否合法，升級後會經過與新存檔相同的完整驗證。
 static func _add_scouting(body: Dictionary) -> Dictionary:
 	var signed: String = ""
 	var roster: Variant = body.get("roster")
 	if roster is Array and not (roster as Array).is_empty() and roster[0] is Dictionary:
 		signed = str(roster[0].get("id", ""))
-		if not SCHEMA_1_ABILITIES.has(signed):
-			return {}
 	var scouting: Dictionary = {}
 	body["rival_id"] = ""
 	for id: String in SCHEMA_1_ABILITIES:
