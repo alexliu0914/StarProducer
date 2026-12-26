@@ -325,8 +325,9 @@ func _can_mention_share(scene: Dictionary, node: Dictionary, key: String) -> boo
 ## 談判中的對話結束後必須回到談判桌，玩家才不會按了一個按鈕就被帶離談判。
 func _check_way_back(scene: Dictionary) -> void:
 	var last: Dictionary = scene
-	while last.has("next_scene"):
-		last = _scenes[last["next_scene"]]
+	# 次數有上限，即使接續的場景互相循環也會結束。
+	for hop: int in _scenes.size():
+		last = _scenes[last.get("next_scene", last["id"])]
 	var returns: bool = _outcomes(last["nodes"]).all(func(outcome: String) -> bool: return outcome.begins_with("[\"%s\"" % TABLE))
 	var broke: bool = scene.get("when", []).any(func(condition: Dictionary) -> bool: return condition["type"] == "last_move" and condition["move"] == ContractTalks.KIND_IDS[ContractTalks.Kind.BROKE])
 	if scene["action"] in Story.TABLE_ACTIONS and returns == broke:

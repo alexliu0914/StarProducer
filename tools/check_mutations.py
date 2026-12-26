@@ -564,10 +564,11 @@ def godot_binary() -> Path:
     return toolchain / f"godot-{versions['GODOT_VERSION']}-{versions['GODOT_STATUS']}" / "godot"
 
 
+SHARDS = 6
 LAYOUT_TESTS = "test_screen_layout,test_screen_layout_large,test_screen_layout_cutouts"
 # 先跑最相關的測試，沒抓到才跑全部，結論與每次跑全部相同。
 FOCUSED = {
-    RULES: "test_week_rules,test_game_session",
+    RULES: "test_week_rules,test_game_session,test_negotiation",
     REPORT: "test_week_rules,test_game_session",
     ENTRY: "test_week_rules,test_game_session",
     SESSION: "test_negotiation,test_talks_screens,test_week_rules,test_game_session,test_game_service,test_scouting,test_story,test_relationships,test_full_story",
@@ -598,14 +599,21 @@ FOCUSED = {
 }
 
 
-def run_tests(project: Path, file: str, only: str = "") -> bool:
+def run_all(project: Path, file: str) -> bool:
+    """與 tools/common.sh 相同，分組執行，整套測試才不會超過單次時間上限。"""
+    if file == KEYSTORE:
+        return run_tests(project, file)
+    return all(run_tests(project, file, f"--shard={shard}/{SHARDS}") for shard in range(1, SHARDS + 1))
+
+
+def run_tests(project: Path, file: str, option: str = "") -> bool:
     """回傳測試是否全部通過。"""
     if file == KEYSTORE:
         command = [str(project / "tools/test_debug_keystore.sh")]
     else:
         command = [str(godot_binary()), "--headless", "--path", str(project), "--script", "res://tests/run_tests.gd"]
-        if only:
-            command += ["--", f"--files={only}"]
+        if option:
+            command += ["--", option]
     # 移除可能帶入的真實金鑰。
     env = {key: value for key, value in os.environ.items() if key != "ANDROID_DEBUG_KEYSTORE_BASE64"}
     # 各自使用獨立的 user://，否則平行執行的測試會互相刪除存檔，把干擾誤判成抓到改動。
@@ -625,16 +633,16 @@ def check(mutation: tuple[str, str, str] | None, base: Path) -> str:
         shutil.copytree(ROOT, project, ignore=shutil.ignore_patterns(".git", ".toolchain", "build"), symlinks=True)
         if mutation is None:
             files = [RULES, KEYSTORE]
-            return "" if all(run_tests(project, file) for file in files) else "未改動時測試就失敗"
+            return "" if all(run_all(project, file) for file in files) else "未改動時測試就失敗"
         file, original, broken = mutation
         source = (project / file).read_text()
         if source.count(original) != 1:
             return "原文必須剛好出現一次，請更新清單"
         (project / file).write_text(source.replace(original, broken))
         try:
-            if file in FOCUSED and not run_tests(project, file, FOCUSED[file]):
+            if file in FOCUSED and not run_tests(project, file, f"--files={FOCUSED[file]}"):
                 return ""
-            return "沒有被測試抓到" if run_tests(project, file) else ""
+            return "沒有被測試抓到" if run_all(project, file) else ""
         except (RuntimeError, subprocess.TimeoutExpired) as error:
             return f"無法判定：{error}"
 

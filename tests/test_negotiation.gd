@@ -441,6 +441,7 @@ func test_talks_need_an_audition() -> void:
 	var session: GameSession = GameSession.new_game(_content.catalog, 42)
 	check_eq([session.open_talks("mu"), session.open_talks("nobody"), _propose(session, 40), session.end_talks("mu"), session.propose("nobody", 40, 0), session.end_talks("nobody")],
 		[GameSession.Outcome.NOT_AUDITIONED, GameSession.Outcome.UNKNOWN_ARTIST, GameSession.Outcome.TALKS_CLOSED, GameSession.Outcome.TALKS_CLOSED, GameSession.Outcome.UNKNOWN_ARTIST, GameSession.Outcome.TALKS_CLOSED], "還沒試演")
+	check_eq(session.sign_artist("mu", 25), GameSession.Outcome.NOT_AUDITIONED, "還沒試演不能簽約")
 	Scout.qualify(session, "mu")
 	check_eq(session.sign_artist("mu", 25), GameSession.Outcome.TALKS_CLOSED, "沒有談過不能簽約")
 
