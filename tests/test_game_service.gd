@@ -320,17 +320,22 @@ func test_signing_keeps_an_exploration_that_went_further() -> void:
 func test_only_an_included_exploration_counts_as_the_same_progress() -> void:
 	var service: GameService = _service()
 	var others: Dictionary[String, GameSession] = {}
-	for label: String in ["相同", "別局", "選擇不同"]:
+	for label: String in ["相同", "別局", "選擇不同", "再訪較多"]:
 		others[label] = GameSession.new_game(catalog(), 7 if label == "別局" else 42)
 		Scout.play(ContentLoader.load_all().story, others[label], "mu", Story.MEET)
 		Scout.play(ContentLoader.load_all().story, others[label], "mu", Story.TALK, ["own_song", "keep"])
 	others["選擇不同"].state.story.choices["mu_dream_ask"] = "practical"
+	others["再訪較多"].visit("mu")
 	service.start_new_game(42)
 	_play(service, "mu", Story.MEET)
 	_play(service, "mu", Story.TALK, ["own_song", "keep"])
 	check(not service.would_replace_exploration(others["相同"]), "相同進度")
 	check(service.would_replace_exploration(others["別局"]), "進度相同的另一局")
 	check(service.would_replace_exploration(others["選擇不同"]), "選擇不同")
+	check(not service.would_replace_exploration(others["再訪較多"]), "再訪次數較多的進度已包含目前的內容")
+	service.session.visit("mu")
+	service.flush_exploration()
+	check(service.would_replace_exploration(others["相同"]), "探索槽多了一次再訪")
 	check(not service.would_replace_exploration(session_at(2)), "已簽約的進度不會寫入探索槽")
 
 

@@ -119,12 +119,14 @@ func _clear_finished_exploration() -> void:
 		delete_save(SaveStore.Slot.EXPLORE)
 
 
-## 同一局遊戲，而且 earlier 讀過的內容與做過的選擇 later 都有。
+## 同一局遊戲，而且 earlier 讀過的內容、做過的選擇與再訪次數 later 都有。
 static func _includes(later: GameSession, earlier: GameSession) -> bool:
 	return later.rng.to_save()["seed"] == earlier.rng.to_save()["seed"] \
 		and later.state.story.read.has_all(earlier.state.story.read.keys()) \
 		and earlier.state.story.choices.keys().all(func(node: String) -> bool:
-			return later.state.story.choices.get(node) == earlier.state.story.choices[node])
+			return later.state.story.choices.get(node) == earlier.state.story.choices[node]) \
+		and earlier.state.candidates.keys().all(func(id: String) -> bool:
+			return later.state.candidates[id].revisits >= earlier.state.candidates[id].revisits)
 
 
 ## 探索內容的摘要。選擇可以在已讀過的節點改變，因此不能只看讀過幾句。

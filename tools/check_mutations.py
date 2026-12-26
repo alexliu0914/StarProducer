@@ -202,6 +202,8 @@ MUTATIONS = [
     (RELATIONSHIP_RULES, "maxi(0, room - past.losses.get(axis, 0))", "room"),
     (RELATIONSHIP_RULES, "\t\tif event.change.get(\"trust\", 0) >= 0:\n\t\t\tcontinue\n\t\tresult.has_setback = true\n", "\t\tif event.change.get(\"trust\", 0) < 0:\n\t\t\tresult.has_setback = true\n"),
     (STORY_VALIDATOR, "if not is_shared and _has_memory", "if _has_memory"),
+    (STORY_VALIDATOR, "if choices.any(_remembers):", "if false:"),
+    (SERVICE, "later.state.candidates[id].revisits >= earlier.state.candidates[id].revisits", "true"),
     (STORY_VALIDATOR, "if not is_shared and _has_memory", "if false and _has_memory"),
     (PLAYER, "\t\t_leave(decided.next, decided.exit)\n", "\t\t_leave(step.next, step.exit)\n"),
     (DIALOGUE, "step.options if choosing else [] as Array[Story.Option]", "step.options"),

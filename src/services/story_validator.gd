@@ -198,12 +198,14 @@ func _check_breach(node: Dictionary, label: String) -> void:
 				_errors.append("%s：違反承諾之前必須以 did 確認承諾過" % label)
 
 
-## 選項沒有 act 時可以重選，玩家能走遍每一條分支，因此分支裡不可放影響關係或情報的效果。
+## 選項沒有 act 時可以重選，玩家能走遍每一條分支，因此選項與分支裡都不可放影響關係或情報的效果。
 func _check_open_branches(nodes: Array, order: Array) -> void:
 	for index: int in nodes.size():
 		var choices: Array = nodes[index].get("choices", [])
 		if choices.is_empty() or choices.any(func(choice: Dictionary) -> bool: return _count_acts(choice) > 0):
 			continue
+		if choices.any(_remembers):
+			_errors.append("%s：可以重選的選項不可使用 learn" % nodes[index]["id"])
 		var branches: Array = choices.map(func(choice: Dictionary) -> Array: return _reachable(nodes, order, _next_of(choice, nodes[index], index, order)))
 		for branch: Array in branches:
 			for id: String in branch:
@@ -241,8 +243,11 @@ func _next_of(record: Dictionary, node: Dictionary, index: int, order: Array) ->
 
 
 func _has_memory(node: Dictionary) -> bool:
-	return ([node] + node.get("choices", [])).any(func(record: Dictionary) -> bool:
-		return record.get("effects", []).any(func(effect: Dictionary) -> bool: return effect["type"] in ["act", "learn"]))
+	return ([node] + node.get("choices", [])).any(_remembers)
+
+
+func _remembers(record: Dictionary) -> bool:
+	return record.get("effects", []).any(func(effect: Dictionary) -> bool: return effect["type"] in ["act", "learn"])
 
 
 func _count_acts(record: Dictionary) -> int:

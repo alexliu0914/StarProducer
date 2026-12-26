@@ -83,6 +83,7 @@ func test_rejects_illegal_story() -> void:
 		["選項違反沒有過的承諾", func(d: Dictionary) -> void: _node(d, "mu_talk_ask")["choices"][0]["effects"] = [{"type": "act", "artist": "mu", "approach": "break_promise"}], "必須以 did 確認承諾過"],
 		["可重選的分支給情報", func(d: Dictionary) -> void: _node(d, "mu_talk_own")["effects"] = [{"type": "learn", "artist": "mu", "fact": "cafe_job"}], "在可以重選的分支裡"],
 		["可重選的分支影響關係", func(d: Dictionary) -> void: _act(_node(d, "mu_talk_crowd")), "在可以重選的分支裡"],
+		["可重選的選項給情報", func(d: Dictionary) -> void: _node(d, "mu_talk_ask")["choices"][0]["effects"] = [{"type": "learn", "artist": "mu", "fact": "cafe_job"}], "可以重選的選項不可使用 learn"],
 		["有選項卻只顯示一次", func(d: Dictionary) -> void: _node(d, "mu_talk_ask")["once"] = true, "不可設定 once"],
 		["選項太多", func(d: Dictionary) -> void: _node(d, "mu_talk_ask")["choices"] = range(5).map(func(i: int) -> Dictionary: return {"id": "o%d" % i, "label": "x"}), "choices"],
 		["揭露不存在的能力", func(d: Dictionary) -> void: _node(d, "mu_talk_own")["effects"] = [{"type": "reveal", "artist": "mu", "ability": "cap_sing"}], "不存在的能力"],
