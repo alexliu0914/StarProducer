@@ -1,9 +1,9 @@
 # 存檔格式
-目前版本為 2。實作在 `src/services/saves/save_envelope.gd` 與 `save_codec.gd`，各版的正式樣本在 `tests/fixtures/saves/`。
+目前版本為 3。實作在 `src/services/saves/save_envelope.gd` 與 `save_codec.gd`，各版的正式樣本在 `tests/fixtures/saves/`。
 ## 外層
 每個存檔是一份 UTF-8 JSON 物件，開頭固定為：
 ```json
-{"schema":2,"checksum":"<64 個十六進位字元>","cash":60000, ...}
+{"schema":3,"checksum":"<64 個十六進位字元>","cash":60000, ...}
 ```
 * `{"schema":數字,` 永久不變。其他任何部分改版後，舊版遊戲仍能認出這是新版存檔。若換成支援的版本號後校驗碼完全吻合，代表損壞的是版本號本身，視為一般損壞。
 * `checksum` 是移除 `"checksum":"…",` 之後整個檔案的 SHA-256。用來發現意外損壞，不是防竄改機制。
@@ -23,16 +23,20 @@
 |`plan`|物件|`"0"`～`"20"` 對應動作 ID，未列出為休息。週報與結束階段保留已執行的行程|
 |`ledger`|陣列|全部結算紀錄，依週次與格子排列|
 |`rival_id`|文字|加入競爭公司的新人。簽約前為空字串。第 2 版新增|
-|`scouting`|物件|每位新人一筆，含 `marks` 與 `revealed`。第 2 版新增|
+|`scouting`|物件|每位新人一筆，含 `marks` 與 `revealed`。第 2 版新增。第 3 版加入 `visits`、`facts`、`relationship`|
 |`story`|物件|`read` 為讀過的節點，`choices` 為各節點最近一次的選擇。第 2 版新增|
 
 ```json
 "rival_id":"yuan",
-"scouting":{"mu":{"marks":["met","observed","talked","auditioned"],"revealed":["sing"]},
-            "yuan":{"marks":["met"],"revealed":[]}},
+"scouting":{"mu":{"marks":["met","observed","talked","auditioned"],"revealed":["sing"],"visits":2,"facts":["cafe_job"],
+                  "relationship":{"start":{"trust":25,"preference":30,"respect":35,"familiarity":0,"affinity":30,"wariness":60},
+                                  "events":[{"source":"mu_first_ask","approach":"quiet_watch","change":{"trust":7,"wariness":-7}}]}},
+            "yuan":{ ... }},
 "story":{"read":["mu_meet_crowd"],"choices":{"mu_dream_ask":"keep"}}
 ```
 `marks` 為 `met`、`observed`、`talked`、`auditioned`。可簽約、已簽約與已入敵方由其他欄位推導，不另外記錄。
+
+`relationship` 保存認識之前的數值，以及依序發生的每一件事。`change` 是當時實際套用的變化，目前數值由兩者相加，因此日後調整人格資料不會改變已發生的事。
 
 帳本每週 22 筆，格子 0～20 後接一筆租金（`slot` 為 -1）。每筆必有以下欄位：
 ```json
@@ -51,6 +55,7 @@ Godot 的 JSON 解析器把所有數字讀成浮點數，超過 9007199254740991
 * 尚未執行的排程必須符合目前規則。週報與結束階段的行程只需與帳本相同，不重新套用每週上限。
 
 * `scouting` 必須剛好包含所有新人，標記不可缺少先決步驟，已簽約的藝人必須完成試演。
+* 關係事件的 `source` 不可重複，逐一累加的每一步都必須在 0 到 100。不檢查做法與情報是否仍存在。
 * `rival_id` 必須是另一位新人，未簽約時必須為空。
 * `story` 只檢查形狀，不檢查節點是否存在，因此改寫劇情不會讓舊存檔失效。
 
@@ -60,12 +65,21 @@ Godot 的 JSON 解析器把所有數字讀成浮點數，超過 9007199254740991
 |---|---|---|
 |1|P1.2|首個格式|
 |2|P1.3C|新增 `rival_id`、`scouting`、`story`|
+|3|P1.3E-1|`scouting` 的每位新人新增 `visits`、`facts`、`relationship`|
 ### 第 1 版升級到第 2 版
 讀檔時在記憶體中補上三個欄位，其他內容原封不動。下次存檔才寫成新版，舊檔成為備份。
 |舊存檔|補上的內容|
 |---|---|
 |未簽約|空白的探索紀錄，從頭探索|
 |已簽約（排程中、週報、結束）|簽約的藝人視為完成全部探索並揭露主能力，另一位見過面並加入對手|
+
+### 第 2 版升級到第 3 版
+標記、揭露的能力、已讀與選擇都不變，因此完成過試演的玩家不必重做，已簽約的玩家也不必重新簽約。
+|欄位|補上的內容|
+|---|---|
+|`visits`|見過面為 1，否則為 0|
+|`facts`|空白|
+|`relationship`|兩人各自的起點，熟悉度依進度增加：見面 5、觀察 5、交談 10、試演 10。沒有事件|
 
 步驟寫在 `SaveMigrations`，使用當時的固定資料，不讀取目前的遊戲內容，發布後不再修改。
 ## 擴充方式

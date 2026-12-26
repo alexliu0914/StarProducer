@@ -229,6 +229,10 @@ func test_reads_the_recorded_schema_1_file() -> void:
 	expected.state.candidates["mu"].add(CandidateState.Mark.OBSERVED)
 	expected.state.candidates["mu"].revealed["sing"] = true
 	expected.state.candidates["yuan"].add(CandidateState.Mark.MET)
+	# 依序升級到第 3 版時補上的拜訪次數與熟悉度。
+	for id: String in ["mu", "yuan"]:
+		expected.state.candidates[id].visits = 1
+		expected.state.candidates[id].relationship.start["familiarity"] = {"mu": 30, "yuan": 5}[id]
 	check_same(result.session, expected, "內容")
 	check_eq(result.game_version, "0.0.1", "遊戲版本")
 
@@ -268,7 +272,9 @@ func test_unreadable_file_is_never_replaced_by_an_older_one() -> void:
 
 
 func test_corrupt_schema_number_is_damage_not_a_newer_save() -> void:
-	for digit: String in ["0", "1", "3", "5", "9"]:
+	for digit: String in ["0", "1", "2", "3", "4", "5", "9"]:
+		if digit == str(SaveMigrations.CURRENT_SCHEMA):
+			continue
 		var bytes: PackedByteArray = _bytes_at(3)
 		bytes[10] = digit.unicode_at(0)
 		_arrange({"": bytes, SaveStore.BACKUP: _bytes_at(2)})

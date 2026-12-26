@@ -13,14 +13,22 @@ const CONDITION_FIELDS: Dictionary[String, Array] = {
 	"read": ["node"],
 	"signed": ["artist"],
 	"rival": ["artist"],
+	"did": ["artist", "approach"],
+	"order": ["artist", "first", "then"],
+	"setback": ["artist"],
+	"relation": ["artist", "axis", "at_least"],
+	"fact": ["artist", "fact"],
+	"visits": ["artist", "at_least"],
 }
 const EFFECT_FIELDS: Dictionary[String, Array] = {
 	"mark": ["artist", "mark"],
 	"reveal": ["artist", "ability"],
+	"act": ["artist", "approach"],
+	"learn": ["artist", "fact"],
 }
 ## 台詞中可用的代換文字。
 const PLACEHOLDERS: Array[String] = ["age", "sing", "act", "rival", "other"]
-const MAX_CHOICES: int = 3
+const MAX_CHOICES: int = 4
 
 var _errors: PackedStringArray = []
 var _catalog: Catalog
@@ -109,8 +117,8 @@ func _check_scene(scene: Dictionary) -> void:
 func _check_node(node: Dictionary, index: int, order: Array, scene: Dictionary) -> void:
 	var label: String = node["id"]
 	_unknown(node, NODE_FIELDS, label)
-	if not node.get("speaker") is String or not node["speaker"] in [Story.NARRATOR, str(scene.get("artist"))]:
-		_errors.append("%s：speaker 必須是 %s 或場景的新人" % [label, Story.NARRATOR])
+	if not node.get("speaker") is String or not node["speaker"] in [Story.NARRATOR, Story.PLAYER, str(scene.get("artist"))]:
+		_errors.append("%s：speaker 必須是 %s、%s 或場景的新人" % [label, Story.NARRATOR, Story.PLAYER])
 	if not node.get("expression") is String or not node["expression"] in Story.EXPRESSIONS:
 		_errors.append("%s：不支援的 expression %s" % [label, node.get("expression")])
 	if not _is_text(node.get("text")):
@@ -126,6 +134,10 @@ func _check_node(node: Dictionary, index: int, order: Array, scene: Dictionary) 
 	_check_conditions(node, label)
 	_check_effects(node, label)
 	_check_target(node, index, order, label)
+	var acts: Array = [_count_acts(node)] + node.get("choices", []).map(_count_acts)
+	# 關係變化以節點為單位只計算一次，因此第二個會默默失效。
+	if acts.any(func(count: int) -> bool: return count > 1) or (acts[0] > 0 and acts.slice(1).any(func(count: int) -> bool: return count > 0)):
+		_errors.append("%s：同一個節點只能有一次 act" % label)
 	for choice: Dictionary in node.get("choices", []):
 		var choice_label: String = "%s.%s" % [label, choice["id"]]
 		_unknown(choice, CHOICE_FIELDS, choice_label)
@@ -166,6 +178,12 @@ func _check_effects(record: Dictionary, label: String) -> void:
 			_errors.append("%s：不存在的能力 %s" % [label, effect["ability"]])
 
 
+func _count_acts(record: Dictionary) -> int:
+	var effects: Variant = record.get("effects")
+	return (effects as Array).filter(func(effect: Variant) -> bool:
+		return effect is Dictionary and effect.get("type") is String and effect["type"] == "act").size() if effects is Array else 0
+
+
 ## 取出條件或效果，並檢查類型在白名單內、欄位完整、藝人與標記存在。
 func _typed_list(record: Dictionary, field: String, kinds: Dictionary[String, Array], optional: Array, label: String) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
@@ -187,8 +205,25 @@ func _typed_list(record: Dictionary, field: String, kinds: Dictionary[String, Ar
 			_check_artist(item, label)
 		if "mark" in required and (not item["mark"] is String or not item["mark"] in CandidateState.MARK_IDS.values()):
 			_errors.append("%s：不存在的標記 %s" % [label, item["mark"]])
+		_check_people_fields(item, label)
 		result.append(item)
 	return result
+
+
+## 做法、數值與情報必須存在於人格資料。
+func _check_people_fields(item: Dictionary, label: String) -> void:
+	for field: String in ["approach", "first", "then"]:
+		if item.has(field) and (not item[field] is String or not _catalog.people.approaches.has(item[field])):
+			_errors.append("%s：不存在的做法 %s" % [label, item[field]])
+	if item.has("axis") and (not item["axis"] is String or not item["axis"] in People.AXES):
+		_errors.append("%s：不存在的關係數值 %s" % [label, item["axis"]])
+	if item.has("fact") and (not item["fact"] is String or not item["artist"] is String \
+			or not _catalog.people.persons.has(item["artist"]) or not _catalog.people.persons[item["artist"]].facts.has(item["fact"])):
+		_errors.append("%s：不存在的情報 %s" % [label, item["fact"]])
+	if item.has("at_least"):
+		var value: Variant = item["at_least"]
+		if not (value is int or value is float) or value != floorf(value) or value < 1 or value > People.AXIS_MAX:
+			_errors.append("%s：at_least 必須是 1 到 %d 的整數" % [label, People.AXIS_MAX])
 
 
 func _check_scene_chains() -> void:

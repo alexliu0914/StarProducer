@@ -2,8 +2,8 @@ class_name Story
 extends RefCounted
 ## 型別化的劇情。只接受已通過 StoryValidator 的資料，格式見 docs/DIALOGUE_SYSTEM.md。
 
-enum ConditionType { MARK, CHOSE, READ, SIGNED, RIVAL }
-enum EffectType { MARK, REVEAL }
+enum ConditionType { MARK, CHOSE, READ, SIGNED, RIVAL, DID, ORDER, SETBACK, RELATION, FACT, VISITS }
+enum EffectType { MARK, REVEAL, ACT, LEARN }
 
 const CONDITION_IDS: Dictionary[String, ConditionType] = {
 	"mark": ConditionType.MARK,
@@ -11,10 +11,18 @@ const CONDITION_IDS: Dictionary[String, ConditionType] = {
 	"read": ConditionType.READ,
 	"signed": ConditionType.SIGNED,
 	"rival": ConditionType.RIVAL,
+	"did": ConditionType.DID,
+	"order": ConditionType.ORDER,
+	"setback": ConditionType.SETBACK,
+	"relation": ConditionType.RELATION,
+	"fact": ConditionType.FACT,
+	"visits": ConditionType.VISITS,
 }
 const EFFECT_IDS: Dictionary[String, EffectType] = {
 	"mark": EffectType.MARK,
 	"reveal": EffectType.REVEAL,
+	"act": EffectType.ACT,
+	"learn": EffectType.LEARN,
 }
 ## 玩家能對新人做的事。每種行動由符合條件的第一個場景回應。
 const MEET: String = "meet"
@@ -29,6 +37,8 @@ const ACTIONS: Array[String] = [MEET, OBSERVE, TALK, AUDITION, INVITE, SIGNED, C
 ## 場景結束後要去的畫面。空字串代表回到原處。
 const EXITS: Array[String] = ["", "profile", "contract", "office"]
 const NARRATOR: String = "narrator"
+## 玩家自己說的話。
+const PLAYER: String = "player"
 const EXPRESSIONS: Array[String] = ["neutral", "smile", "surprised", "troubled", "determined"]
 ## next 使用此值代表提前結束場景。
 const END: String = "end"
@@ -40,6 +50,12 @@ class Condition extends RefCounted:
 	var target: String
 	var mark: CandidateState.Mark
 	var option: String
+	var approach: String
+	## order 條件中較晚發生的做法。
+	var then: String
+	var axis: String
+	var fact: String
+	var at_least: int
 	## 為 false 時條件反轉。
 	var expected: bool = true
 
@@ -49,6 +65,8 @@ class Effect extends RefCounted:
 	var artist: String
 	var mark: CandidateState.Mark
 	var ability: String
+	var approach: String
+	var fact: String
 
 
 class Option extends RefCounted:
@@ -73,6 +91,11 @@ class Step extends RefCounted:
 	var once: bool
 	var next: String
 	var exit: String
+
+	## 任何選項會影響關係時，第一次的選擇就是最後決定。
+	func is_final() -> bool:
+		return options.any(func(option: Option) -> bool:
+			return option.effects.any(func(effect: Effect) -> bool: return effect.type == EffectType.ACT))
 
 
 class Scene extends RefCounted:
@@ -149,6 +172,11 @@ static func _conditions(record: Dictionary) -> Array[Condition]:
 		condition.target = item.get("artist", item.get("node", ""))
 		condition.option = item.get("option", "")
 		condition.expected = item.get("is", true)
+		condition.approach = item.get("approach", item.get("first", ""))
+		condition.then = item.get("then", "")
+		condition.axis = item.get("axis", "")
+		condition.fact = item.get("fact", "")
+		condition.at_least = item.get("at_least", 0)
 		if item.has("mark"):
 			condition.mark = CandidateState.MARK_IDS.find_key(item["mark"])
 		result.append(condition)
@@ -162,6 +190,8 @@ static func _effects(record: Dictionary) -> Array[Effect]:
 		effect.type = EFFECT_IDS[item["type"]]
 		effect.artist = item["artist"]
 		effect.ability = item.get("ability", "")
+		effect.approach = item.get("approach", "")
+		effect.fact = item.get("fact", "")
 		if item.has("mark"):
 			effect.mark = CandidateState.MARK_IDS.find_key(item["mark"])
 		result.append(effect)

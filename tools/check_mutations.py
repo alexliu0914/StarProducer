@@ -29,6 +29,11 @@ CANDIDATE = "src/domain/candidate_state.gd"
 STORY = "src/domain/story.gd"
 PLAYER = "src/domain/story_player.gd"
 STORY_VALIDATOR = "src/services/story_validator.gd"
+PEOPLE = "src/domain/people.gd"
+RELATIONSHIP = "src/domain/relationship_state.gd"
+RELATIONSHIP_RULES = "src/domain/relationship_rules.gd"
+PEOPLE_VALIDATOR = "src/services/people_validator.gd"
+PEOPLE_DATA = "data/people.json"
 METER = "src/ui/components/stat_meter.gd"
 OFFICE = "src/ui/screens/office_screen.gd"
 PROLOGUE = "src/ui/screens/prologue_screen.gd"
@@ -137,14 +142,14 @@ MUTATIONS = [
     (SESSION, "\t\tstate.phase = GameState.Phase.PLANNING\n\tprogressed.emit()", "\t\tstate.phase = GameState.Phase.PLANNING"),
     # 探索自動存檔
     (SESSION, "\t\tif not step.effects.is_empty():\n\t\t\texplored.emit()\n", ""),
-    (SESSION, "\t_apply(option.effects)\n\texplored.emit()\n", "\t_apply(option.effects)\n"),
+    (SESSION, "\t_apply(option.effects, step.id)\n\texplored.emit()\n", "\t_apply(option.effects, step.id)\n"),
     (SERVICE, "SaveStore.Slot.EXPLORE if exploring else SaveStore.Slot.AUTO", "SaveStore.Slot.AUTO"),
     (SERVICE, "\t\telif _owns_exploration:\n", "\t\telse:\n"),
     (SERVICE, "\tif result.status == SaveResult.Status.SAVED:\n\t\tif exploring:", "\tif true:\n\t\tif exploring:"),
     (SERVICE, "\t\t\t_store.delete(SaveStore.Slot.EXPLORE)\n", ""),
     (SERVICE, "\tsession = null\n\t_owns_exploration = false\n", "\tsession = null\n"),
     (SERVICE, "\t\t_owns_exploration = slot == SaveStore.Slot.EXPLORE\n", ""),
-    (SERVICE, "if is_exploring() and _saved_reads != session.state.story.read.size():", "if session:"),
+    (SERVICE, "if is_exploring() and _saved_steps != _exploration_steps():", "if session:"),
     (SERVICE, "func _on_explored() -> void:\n\tif is_exploring():", "func _on_explored() -> void:\n\tif true:"),
     (SHELL, "\t\tcontext.service.flush_exploration()\n", "\t\tpass\n"),
     (SHELL, "\tif exploring and _warned_exploring:\n\t\treturn\n", ""),
@@ -152,6 +157,50 @@ MUTATIONS = [
     (OFFICE, "\tcontext.service.flush_exploration()\n", ""),
     (OFFICE, "\tif context.service.is_exploration_saved():\n", "\tif true:\n"),
     (SAVES, "[SaveStore.Slot.AUTO, SaveStore.Slot.EXPLORE]\n", "[SaveStore.Slot.AUTO]\n"),
+    # 人格、關係與合約評價
+    (PEOPLE_DATA, "\"trust\": 30, \"preference\": 25, \"respect\": 15", "\"trust\": 25, \"preference\": 30, \"respect\": 15"),
+    (PEOPLE_DATA, "{\"score\": 75, \"company_share\": 50}", "{\"score\": 76, \"company_share\": 50}"),
+    (PEOPLE_DATA, "{\"score\": 20, \"company_share\": 25}", "{\"score\": 19, \"company_share\": 25}"),
+    (PEOPLE_DATA, "[100, 60, 30, 0]", "[100, 100, 100, 100]"),
+    (PEOPLE, "people.persons[record[\"artist\"]] = person", "people.persons[data[\"people\"][1 - people.persons.size()][\"artist\"]] = person"),
+    (PEOPLE, "\t\t\t\treaction.after.assign(item.get(\"after\", []))\n", ""),
+    (PEOPLE, "\t\t\t\treaction.unless.assign(item.get(\"unless\", []))\n", ""),
+    (PEOPLE, "\t\t\t\treaction.setback = item.get(\"setback\", false)\n", ""),
+    (RELATIONSHIP_RULES, "\tif state.has_event(source):\n\t\treturn\n", ""),
+    (RELATIONSHIP_RULES, "People.AXIS_MAX - value if axis == People.WARINESS else value", "value"),
+    (RELATIONSHIP_RULES, "return total / 100", "return (total + 50) / 100"),
+    (RELATIONSHIP_RULES, "contract_score >= band.score", "contract_score > band.score"),
+    (RELATIONSHIP_RULES, "if (change < 0) == (axis == People.WARINESS):", "if true:"),
+    (RELATIONSHIP_RULES, "if (change < 0) == (axis == People.WARINESS):", "if change > 0:"),
+    (RELATIONSHIP_RULES, "change = clampi(before + change, 0, People.AXIS_MAX) - before", "change = change"),
+    (RELATIONSHIP_RULES, "\t\tif people.has_tag(event.approach, People.REPAIR):\n\t\t\treturn false\n", ""),
+    (RELATIONSHIP_RULES, "range(state.events.size() - 1, -1, -1)", "range(state.events.size())"),
+    (RELATIONSHIP, "\tother.start = start.duplicate()\n", ""),
+    (RELATIONSHIP, "other.events = events.duplicate()", "other.events = events"),
+    (SESSION, "\tif step.is_final() and state.story.choices.has(step.id):\n\t\treturn\n", ""),
+    (SESSION, "return first >= 0 and first < then", "return first < then"),
+    (SESSION, "return first >= 0 and first < then", "return first >= 0 and then >= 0"),
+    (SESSION, ".value(condition.axis) >= condition.at_least", ".value(condition.axis) > condition.at_least"),
+    (SESSION, "state.phase == GameState.Phase.SCOUTING and state.candidates.has(artist_id):", "state.candidates.has(artist_id):"),
+    (SESSION, "\t\t\t\tstate.candidates[effect.artist].facts[effect.fact] = true\n", "\t\t\t\tpass\n"),
+    (SCREEN, "\tsession.visit(location.artist_id)\n", ""),
+    (SERVICE, "return total + candidate.visits", "return total"),
+    (CANDIDATE, "\tother.facts = facts.duplicate()\n", "\tother.facts = facts\n"),
+    (CANDIDATE, "\tother.visits = visits\n", ""),
+    (CODEC, "\t\t\t\"visits\": state.candidates[id].visits,", "\t\t\t\"visits\": 0,"),
+    (CODEC, "\t\trelationship.events.append(event)\n", ""),
+    (CODEC, "\t\t\tcandidate.facts[fact] = true\n", "\t\t\tpass\n"),
+    (CODEC, "\t\t\t_check(values[axis] >= 0 and values[axis] <= People.AXIS_MAX, \"%s 的 %s 超出範圍\" % [id, axis])\n", ""),
+    (CODEC, "not relationship.has_event(record[\"source\"])", "true"),
+    (MIGRATIONS, "2: _add_relationships", "2: func(body: Dictionary) -> Dictionary: return body"),
+    (MIGRATIONS, "\t\t\tstart[\"familiarity\"] += SCHEMA_2_FAMILIARITY.get(str(mark), 0)\n", "\t\t\tpass\n"),
+    (MIGRATIONS, "1 if \"met\" in record[\"marks\"] else 0", "0"),
+    (PEOPLE_VALIDATOR, "total == 100", "total > 0"),
+    (PEOPLE_VALIDATOR, "conditional == (index < reactions.size() - 1)", "true"),
+    (PEOPLE_VALIDATOR, "_check(score == 0,", "_check(true,"),
+    (STORY_VALIDATOR, "count > 1) or (acts[0] > 0", "count > 9) or (acts[0] > 0"),
+    (STORY_VALIDATOR, "value < 1 or value > People.AXIS_MAX", "value < 1"),
+    (DIALOGUE, "\"你\" if step.speaker == Story.PLAYER else ", ""),
     # 探索、揭露與簽約
     (SESSION, "\tif not knows(artist_id, CandidateState.Mark.AUDITIONED):\n", "\tif false:\n"),
     (SESSION, "\tstate.rival_id = other_artist(artist_id)\n", ""),
@@ -272,8 +321,9 @@ FOCUSED = {
     RULES: "test_week_rules,test_game_session",
     REPORT: "test_week_rules,test_game_session",
     ENTRY: "test_week_rules,test_game_session",
-    SESSION: "test_week_rules,test_game_session,test_game_service,test_scouting,test_story",
-    **dict.fromkeys([STATE, CANDIDATE, STORY, PLAYER, STORY_VALIDATOR], "test_scouting,test_story"),
+    SESSION: "test_week_rules,test_game_session,test_game_service,test_scouting,test_story,test_relationships",
+    **dict.fromkeys([STATE, CANDIDATE, STORY, PLAYER, STORY_VALIDATOR], "test_scouting,test_story,test_relationships"),
+    **dict.fromkeys([PEOPLE, RELATIONSHIP, RELATIONSHIP_RULES, PEOPLE_VALIDATOR, PEOPLE_DATA], "test_relationships"),
     **dict.fromkeys([METER, PROLOGUE, MAP, OFFICE], "test_scouting_flow"),
     CODEC: "test_save_codec,test_save_migration",
     STORE: "test_save_store",

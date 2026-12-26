@@ -38,6 +38,7 @@ static func new_game(game_catalog: Catalog, seed_value: int) -> GameSession:
 	initial.cash = game_catalog.starting_cash
 	for id: String in game_catalog.artists:
 		initial.candidates[id] = CandidateState.new()
+		initial.candidates[id].relationship = RelationshipRules.begin(game_catalog.people.persons[id])
 	return GameSession.new(game_catalog, initial, SeededRng.new(seed_value))
 
 
@@ -88,6 +89,22 @@ func known_ability(artist_id: String, ability: String) -> int:
 	return UNKNOWN
 
 
+## 由地圖前往新人所在的地點。只在探索期間計數，次數本身不會增加任何好感。
+func visit(artist_id: String) -> void:
+	if state.phase == GameState.Phase.SCOUTING and state.candidates.has(artist_id):
+		state.candidates[artist_id].visits += 1
+
+
+## 合約評價，0 到 100。不可顯示給玩家。
+func contract_score(artist_id: String) -> int:
+	return RelationshipRules.score(catalog.people, state.candidates[artist_id].relationship)
+
+
+## 這位新人目前願意接受的公司分成上限，People.REFUSED 代表暫時拒絕。不可顯示給玩家。
+func share_ceiling(artist_id: String) -> int:
+	return RelationshipRules.share_ceiling(catalog.people, contract_score(artist_id))
+
+
 ## 全部成立才算符合。沒有條件時一律符合。
 func meets(conditions: Array[Story.Condition]) -> bool:
 	return conditions.all(func(condition: Story.Condition) -> bool: return _holds(condition) == condition.expected)
@@ -97,15 +114,18 @@ func meets(conditions: Array[Story.Condition]) -> bool:
 func read_step(step: Story.Step) -> void:
 	if not state.story.read.has(step.id):
 		state.story.read[step.id] = true
-		_apply(step.effects)
+		_apply(step.effects, step.id)
 		if not step.effects.is_empty():
 			explored.emit()
 
 
 ## 記錄選擇。重複選擇時以最近一次為準，效果都可以安全地重複執行。
+## 影響關係的選擇只有第一次算數，否則重看劇情就能改寫說過的話。
 func choose(step: Story.Step, option: Story.Option) -> void:
+	if step.is_final() and state.story.choices.has(step.id):
+		return
 	state.story.choices[step.id] = option.id
-	_apply(option.effects)
+	_apply(option.effects, step.id)
 	explored.emit()
 
 
@@ -121,17 +141,39 @@ func _holds(condition: Story.Condition) -> bool:
 			return is_signed(condition.target)
 		Story.ConditionType.RIVAL:
 			return is_rival(condition.target)
+		Story.ConditionType.DID:
+			return _relationship(condition).did(condition.approach)
+		Story.ConditionType.ORDER:
+			var first: int = _relationship(condition).first_index(condition.approach)
+			var then: int = _relationship(condition).first_index(condition.then)
+			return first >= 0 and first < then
+		Story.ConditionType.SETBACK:
+			return RelationshipRules.has_setback(catalog.people, _relationship(condition))
+		Story.ConditionType.RELATION:
+			return _relationship(condition).value(condition.axis) >= condition.at_least
+		Story.ConditionType.FACT:
+			return state.candidates[condition.target].facts.has(condition.fact)
+		Story.ConditionType.VISITS:
+			return state.candidates[condition.target].visits >= condition.at_least
 	return false
 
 
-## 劇情只能透過這些效果改變遊戲，不能動用金錢、能力或週次。
-func _apply(effects: Array[Story.Effect]) -> void:
+func _relationship(condition: Story.Condition) -> RelationshipState:
+	return state.candidates[condition.target].relationship
+
+
+## 劇情只能透過這些效果改變遊戲，不能動用金錢、能力或週次。source 為所在的節點。
+func _apply(effects: Array[Story.Effect], source: String) -> void:
 	for effect: Story.Effect in effects:
 		match effect.type:
 			Story.EffectType.MARK:
 				state.candidates[effect.artist].add(effect.mark)
 			Story.EffectType.REVEAL:
 				state.candidates[effect.artist].revealed[effect.ability] = true
+			Story.EffectType.ACT:
+				RelationshipRules.act(catalog.people, effect.artist, state.candidates[effect.artist].relationship, effect.approach, source)
+			Story.EffectType.LEARN:
+				state.candidates[effect.artist].facts[effect.fact] = true
 
 
 ## 填入目前這週的排程。填入休息等同清空該格。

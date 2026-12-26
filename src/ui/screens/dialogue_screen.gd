@@ -5,6 +5,9 @@ extends GameScreen
 ## 參數 artist 與 action 指定場景。then 為相遇後要前往的地點。
 
 const CHARACTERS_PER_SECOND: float = 32.0
+## 選項的間距。四個選項在大字模式下要收緊才放得下，觸控高度不變。
+const CHOICE_GAP: int = 10
+const TIGHT_CHOICE_GAP: int = 2
 
 var artist_id: String
 
@@ -59,7 +62,7 @@ func _show_step() -> void:
 	var session: GameSession = context.service.session
 	(%Character as CharacterView).show_character(artist_id, step.expression)
 	%NameTag.modulate.a = 0.0 if step.speaker == Story.NARRATOR else 1.0
-	%NameLabel.text = session.catalog.artists[artist_id].name
+	%NameLabel.text = "你" if step.speaker == Story.PLAYER else session.catalog.artists[artist_id].name
 	for ability: String in Catalog.ABILITIES:
 		var value: int = session.known_ability(artist_id, ability)
 		_values[ability] = StatMeter.HIDDEN_TEXT if value == GameSession.UNKNOWN else str(value)
@@ -105,6 +108,7 @@ func _offer(step: Story.Step) -> void:
 		button.pressed.connect(_choose.bind(option.id))
 		%Choices.add_child(button)
 	var choosing: bool = not step.options.is_empty()
+	%Choices.add_theme_constant_override("separation", CHOICE_GAP if step.options.size() < 4 else TIGHT_CHOICE_GAP)
 	%Choices.visible = choosing
 	%SkipButton.visible = not choosing
 	# 只改透明度，保留位置，台詞才不會跟著跳動。

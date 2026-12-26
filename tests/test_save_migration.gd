@@ -126,4 +126,55 @@ func test_reads_the_recorded_schema_2_file() -> void:
 	check_eq(state.candidates["mu"].revealed.keys(), ["sing"], "揭露的能力")
 	check_eq(state.story.read.keys(), body["story"]["read"], "已讀紀錄")
 	check(state.story.read.size() > 20 and state.story.choices.size() >= 3, "樣本包含劇情進度")
+	var written: Dictionary = JSON.parse_string(JSON.stringify(SaveCodec.encode(result.session, result.saved_at, result.game_version)))
+	for id: String in written["scouting"]:
+		for field: String in ["visits", "facts", "relationship"]:
+			written["scouting"][id].erase(field)
+	check_eq(written, body, "除了第 3 版新增的欄位，重新寫出的內容完全相同")
+
+
+## 第 2 版未簽約的玩家保留全部探索成果，並依進度補上熟悉度。
+func test_schema_2_exploration_is_kept() -> void:
+	var body: Dictionary = SaveEnvelope.unpack(read_bytes("res://tests/fixtures/saves/schema_2.json"), 2).body
+	body.merge({"phase": "scouting", "roster": [], "ledger": [], "plan": {}, "rival_id": "", "cash": 60000.0}, true)
+	body["scouting"]["yuan"] = {"marks": ["met"], "revealed": []}
+	write_bytes(store.path(ONE), SaveEnvelope.pack(2, body))
+	var result: LoadResult = store.load_slot(ONE, catalog())
+	check_eq(result.status, LOADED, "；".join(result.errors))
+	var session: GameSession = result.session
+	check(session.can_sign("mu"), "完成過試演，不必重做")
+	check_eq(session.known_ability("mu", "sing"), 320, "已揭露的能力")
+	check_eq(session.state.story.read.keys(), body["story"]["read"], "已讀紀錄")
+	var known: RelationshipState = session.state.candidates["mu"].relationship
+	check_eq(People.AXES.map(known.value), [25, 30, 35, 30, 30, 60], "江沐禾由起點開始，熟悉度依進度補上")
+	check_eq(People.AXES.map(session.state.candidates["yuan"].relationship.value), [30, 30, 30, 5, 35, 45], "許知遠只見過一面")
+	check_eq([session.state.candidates["mu"].visits, session.state.candidates["mu"].facts.size()], [1, 0], "拜訪與情報")
+	check(session.share_ceiling("mu") != People.REFUSED, "舊進度不會變成無法簽約")
+
+
+func test_damaged_schema_2_content_is_refused() -> void:
+	for broken: Callable in [
+		func(body: Dictionary) -> void: body["scouting"] = [],
+		func(body: Dictionary) -> void: body["scouting"].erase("mu"),
+		func(body: Dictionary) -> void: body["scouting"]["mu"]["marks"] = 1.0,
+		func(body: Dictionary) -> void: body["scouting"]["mu"]["marks"] = [[]],
+	]:
+		var body: Dictionary = SaveEnvelope.unpack(read_bytes("res://tests/fixtures/saves/schema_2.json"), 2).body
+		broken.call(body)
+		write_bytes(store.path(ONE), SaveEnvelope.pack(2, body))
+		check(store.load_slot(ONE, catalog()).session == null, "不提供遊戲")
+
+
+## 正式的第 3 版存檔樣本，內容為探索途中：江沐禾完成試演並接受過道歉，許知遠見過一次。
+func test_reads_the_recorded_schema_3_file() -> void:
+	var bytes: PackedByteArray = read_bytes("res://tests/fixtures/saves/schema_3.json")
+	write_bytes(store.path(ONE), bytes)
+	var result: LoadResult = store.load_slot(ONE, catalog())
+	check_eq(result.status, LOADED, "；".join(result.errors))
+	var body: Dictionary = SaveEnvelope.unpack(bytes, 3).body
+	var mu: CandidateState = result.session.state.candidates["mu"]
+	check_eq([mu.visits, mu.facts.keys(), mu.relationship.events.map(func(event: RelationshipState.Event) -> String: return event.approach)],
+		[2, ["scam_fee"], ["push_sign", "joke", "apologize"]], "拜訪、情報與事件順序")
+	check_eq(result.session.state.candidates["yuan"].facts.keys(), ["three_months"], "許知遠的情報")
+	check(result.session.can_sign("mu"), "可以接著簽約")
 	check_eq(JSON.parse_string(JSON.stringify(SaveCodec.encode(result.session, result.saved_at, result.game_version))), body, "重新寫出的內容完全相同")

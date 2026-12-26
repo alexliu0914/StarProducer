@@ -458,6 +458,24 @@ func test_exploration_survives_a_sudden_exit() -> void:
 	check_eq(shell.current_route(), Routes.LOCATION, "不必重新相遇")
 
 
+## 由地圖前往才算拜訪，看完對話回到地點不算。拜訪次數也會在離開前補存。
+func test_travelling_from_the_map_counts_as_a_visit() -> void:
+	var shell: AppShell = await _open()
+	_new_game(shell)
+	_travel(shell, "mu")
+	_read(shell)
+	_press(shell, "TalkButton")
+	_read(shell)
+	var mu: CandidateState = _session(shell).state.candidates["mu"]
+	check_eq(mu.visits, 1, "第一次拜訪")
+	await _back(shell)
+	_travel(shell, "mu")
+	check_eq([mu.visits, _session(shell).state.candidates["yuan"].visits], [2, 0], "第二次拜訪")
+	check(not shell.context.service.is_exploration_saved(), "還沒寫入")
+	shell.propagate_notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	check_eq(_stored(EXPLORE).state.candidates["mu"].visits, 2, "切到背景時補存")
+
+
 ## 切到背景或關閉視窗時，把沒有觸發存檔的閱讀進度也寫入。
 func test_leaving_the_app_saves_what_was_read() -> void:
 	for event: int in [Node.NOTIFICATION_APPLICATION_PAUSED, Node.NOTIFICATION_WM_CLOSE_REQUEST]:

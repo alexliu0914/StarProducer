@@ -7,9 +7,16 @@ extends RefCounted
 ##
 ## 步驟描述的是已發布的舊格式，寫成後不再修改，也不讀取目前的遊戲內容。
 
-const CURRENT_SCHEMA: int = 2
+const CURRENT_SCHEMA: int = 3
 ## 第 1 版只可能出現的兩位新人，以及各自試演會揭露的能力。
 const SCHEMA_1_ABILITIES: Dictionary[String, String] = {"mu": "sing", "yuan": "act"}
+## 第 3 版發布時兩位新人認識玩家之前的關係數值。
+const SCHEMA_2_START: Dictionary[String, Dictionary] = {
+	"mu": {"trust": 25, "preference": 30, "respect": 35, "familiarity": 0, "affinity": 30, "wariness": 60},
+	"yuan": {"trust": 30, "preference": 30, "respect": 30, "familiarity": 0, "affinity": 35, "wariness": 45},
+}
+## 第 2 版的每個探索標記換算成的熟悉度。
+const SCHEMA_2_FAMILIARITY: Dictionary[String, int] = {"met": 5, "observed": 5, "talked": 10, "auditioned": 10}
 
 var _steps: Dictionary[int, Callable]
 
@@ -20,7 +27,7 @@ func _init(steps: Dictionary[int, Callable] = released_steps()) -> void:
 
 ## 正式發布過的格式所需的步驟。
 static func released_steps() -> Dictionary[int, Callable]:
-	return {1: _add_scouting}
+	return {1: _add_scouting, 2: _add_relationships}
 
 
 ## 缺少步驟或任何一步失敗時回傳空字典。不修改傳入的內容。
@@ -54,4 +61,22 @@ static func _add_scouting(body: Dictionary) -> Dictionary:
 			body["rival_id"] = id
 	body["scouting"] = scouting
 	body["story"] = {"read": [], "choices": {}}
+	return body
+
+
+## 第 2 版沒有關係數值。從起點開始，並依已完成的探索補上熟悉度，標記、揭露與劇情紀錄都不變。
+static func _add_relationships(body: Dictionary) -> Dictionary:
+	var scouting: Variant = body.get("scouting")
+	if not scouting is Dictionary:
+		return {}
+	for id: String in SCHEMA_2_START:
+		var record: Variant = scouting.get(id)
+		if not record is Dictionary or not record.get("marks") is Array:
+			return {}
+		var start: Dictionary = SCHEMA_2_START[id].duplicate()
+		for mark: Variant in record["marks"]:
+			start["familiarity"] += SCHEMA_2_FAMILIARITY.get(str(mark), 0)
+		record["visits"] = 1 if "met" in record["marks"] else 0
+		record["facts"] = []
+		record["relationship"] = {"start": start, "events": []}
 	return body
