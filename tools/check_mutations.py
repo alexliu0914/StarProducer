@@ -142,7 +142,8 @@ MUTATIONS = [
     (SESSION, "\t\tstate.phase = GameState.Phase.PLANNING\n\tprogressed.emit()", "\t\tstate.phase = GameState.Phase.PLANNING"),
     # 探索自動存檔
     (TITLE, "\tif not replaced.is_empty():\n\t\tlines.append_array", "\tif blocked.is_empty():\n\t\tlines.append_array"),
-    (SESSION, "\t\tif not step.effects.is_empty():\n\t\t\texplored.emit()\n", ""),
+    (PLAYER, "\tif has_progress:\n\t\t_session.explored.emit()\n", ""),
+    (PLAYER, "\tif step.options.is_empty():\n\t\t_decide_following(step)\n\tif has_progress:\n\t\t_session.explored.emit()\n", "\tif has_progress:\n\t\t_session.explored.emit()\n\tif step.options.is_empty():\n\t\t_decide_following(step)\n"),
     (SESSION, "\t_apply(option.effects, step.id)\n\texplored.emit()\n", "\t_apply(option.effects, step.id)\n"),
     (SERVICE, "SaveStore.Slot.EXPLORE if exploring else SaveStore.Slot.AUTO", "SaveStore.Slot.AUTO"),
     (SERVICE, "\tif stored and _includes(session, stored):", "\tif stored:"),
@@ -244,7 +245,7 @@ MUTATIONS = [
     (SESSION, "\tif not knows(artist_id, CandidateState.Mark.AUDITIONED):\n", "\tif false:\n"),
     (SESSION, "\tstate.rival_id = other_artist(artist_id)\n", ""),
     (SESSION, "other_artist(artist_id)\n\tstate.phase = GameState.Phase.PLANNING\n\tprogressed.emit()", "other_artist(artist_id)\n\tprogressed.emit()\n\tstate.phase = GameState.Phase.PLANNING"),
-    (SESSION, "\tif not state.story.read.has(step.id):\n", "\tif true:\n"),
+    (SESSION, "\tif state.story.read.has(step.id):\n\t\treturn false\n", ""),
     (SESSION, "state.candidates[artist_id].revealed.has(ability)", "true"),
     (SESSION, "_holds(condition) == condition.expected", "_holds(condition)"),
     (SESSION, "return state.phase == GameState.Phase.SCOUTING and knows(", "return knows("),

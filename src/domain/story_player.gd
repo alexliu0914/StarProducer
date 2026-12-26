@@ -77,9 +77,11 @@ func _enter(index: int) -> void:
 		_remember_skip(step)
 		_leave(step.next, step.exit)
 		return
-	_session.read_step(step)
+	var has_progress: bool = _session.read_step(step)
 	if step.options.is_empty():
 		_decide_following(step)
+	if has_progress:
+		_session.explored.emit()
 
 
 ## 會留下記憶的場景只發生一次，之後都照當時的樣子重演：讀過的照播，當時略過的仍然略過。

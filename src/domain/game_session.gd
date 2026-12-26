@@ -111,12 +111,13 @@ func meets(conditions: Array[Story.Condition]) -> bool:
 
 
 ## 記錄已讀。效果只在第一次讀到時執行，因此重看劇情不會重複獲得任何東西。
-func read_step(step: Story.Step) -> void:
-	if not state.story.read.has(step.id):
-		state.story.read[step.id] = true
-		_apply(step.effects, step.id)
-		if not step.effects.is_empty():
-			explored.emit()
+## 回傳是否有值得保存的進展。由 StoryPlayer 處理完整步後才發出 explored，自動存檔才不會只存到一半。
+func read_step(step: Story.Step) -> bool:
+	if state.story.read.has(step.id):
+		return false
+	state.story.read[step.id] = true
+	_apply(step.effects, step.id)
+	return not step.effects.is_empty()
 
 
 ## 記住這個節點當時被略過，之後條件成立也不補播。

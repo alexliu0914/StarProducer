@@ -176,6 +176,20 @@ func test_a_choice_is_saved_immediately() -> void:
 	check(stored.knows("mu", CandidateState.Mark.MET), "先前的進度也在")
 
 
+## 自動存檔的當下就要包含整步的結果。程式在之後任何一刻被關閉，都不會只存到一半。
+func test_every_exploration_autosave_is_complete() -> void:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://docs/drafts/p1-3e-meetings.json"))
+	var nodes: Array = data["scenes"][0]["nodes"]
+	nodes[0]["effects"] = [{"type": "learn", "artist": "mu", "fact": "cafe_job"}]
+	nodes[1]["when"] = [{"type": "revisits", "artist": "mu", "at_least": 1}]
+	var service: GameService = _service()
+	service.start_new_game(42)
+	var player: StoryPlayer = StoryPlayer.new(null, service.session, Story.from_data(data).scenes["mu_first"])
+	check_eq(service.session.state.story.skipped.keys(), [nodes[1]["id"]], "已決定略過下一句")
+	check_same(store.load_slot(EXPLORE, catalog()).session, service.session, "存檔包含略過的紀錄")
+	check_eq(player.step.id, nodes[0]["id"], "還停在第一句")
+
+
 func test_signing_moves_the_progress_to_the_formal_autosave() -> void:
 	var service: GameService = _service()
 	service.start_new_game(42)
