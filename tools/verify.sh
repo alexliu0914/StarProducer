@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 執行全部 P0 驗證。任何一步失敗即回傳非零。CI 與本機使用同一支腳本。
+# 執行全部驗證。任何一步失敗即回傳非零。CI 與本機使用同一支腳本。
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 require_godot
 
@@ -33,6 +33,16 @@ must_fail "重複 ID 資料" run_godot --headless --script res://tools/validate_
 step "規則與介面測試"
 run_godot --headless --script res://tests/run_tests.gd
 must_fail "刻意失敗的測試" run_godot --headless --script res://tests/run_tests.gd -- --suite-dir=res://tests/fixtures/failing_suite
+
+step "Android 測試金鑰檢查"
+if command -v "${JAVA_HOME:+$JAVA_HOME/bin/}keytool" >/dev/null; then
+	"$ROOT/tools/test_debug_keystore.sh"
+elif [[ -n "${CI:-}" ]]; then
+	echo "CI 必須有 JDK 才能檢查測試金鑰" >&2
+	exit 1
+else
+	echo "未驗證：沒有 JDK，略過測試金鑰檢查"
+fi
 
 echo
 echo "全部驗證通過"
