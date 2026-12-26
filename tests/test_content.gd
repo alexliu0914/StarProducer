@@ -114,6 +114,20 @@ func test_rejects_unsafe_events() -> void:
 	_check_rejected(content, "不支援的效果")
 
 
+func test_reports_wrong_types_without_crashing() -> void:
+	for wrong: Variant in ["0", 5, true, [], {}, null]:
+		var content: Dictionary = _opening()
+		content["actions"][0]["cost"] = wrong
+		content["actions"][0]["fatigue"] = 5
+		content["actions"][2]["stat"] = wrong
+		content["events"][0]["trigger"] = wrong
+		content["events"][0]["choices"][0]["effects"][0]["type"] = wrong
+		_check_rejected(content, "actions[rest]：fatigue 必須小於 0")
+		_check_rejected(content, "stat 指向不存在的能力")
+		_check_rejected(content, "不支援的 trigger")
+		_check_rejected(content, "不支援的效果")
+
+
 func test_rejects_unknown_field() -> void:
 	var content: Dictionary = _opening()
 	content["auditions"][0]["script"] = "quit()"

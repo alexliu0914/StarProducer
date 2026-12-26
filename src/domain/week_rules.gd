@@ -6,6 +6,7 @@ extends RefCounted
 ## 回傳結算後的新狀態，不修改傳入的狀態。plan 必須已通過檢查。
 static func settle(catalog: Catalog, before: GameState, plan: WeekPlan) -> GameState:
 	var state: GameState = before.copy()
+	state.plan = plan.copy()
 	for slot: int in WeekPlan.SLOT_COUNT:
 		_run_slot(catalog, state, slot, plan.action_at(slot))
 	_pay_rent(catalog, state)

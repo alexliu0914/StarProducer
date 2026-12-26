@@ -15,6 +15,10 @@ func _init(plan_week: int) -> void:
 	week = plan_week
 
 
+static func has_slot(slot: int) -> bool:
+	return slot >= 0 and slot < SLOT_COUNT
+
+
 func action_at(slot: int) -> String:
 	return slots.get(slot, Catalog.REST)
 

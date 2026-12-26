@@ -36,6 +36,7 @@ func test_schedule_rejects_invalid_slots_and_actions() -> void:
 	var session: GameSession = _session()
 	for slot: int in [-1, 21]:
 		check_eq(session.set_slot(slot, "shift"), GameSession.Outcome.SLOT_OUT_OF_RANGE, "第 %d 格" % slot)
+		check_eq(session.set_slot(slot, "rest"), GameSession.Outcome.SLOT_OUT_OF_RANGE, "清空第 %d 格" % slot)
 	check_eq(session.set_slot(0, "fly"), GameSession.Outcome.UNKNOWN_ACTION, "不存在的動作")
 	check_eq(session.set_slot(0, "joint"), GameSession.Outcome.EVENT_ONLY, "合演只能由事件安排")
 	check(session.state.plan.slots.is_empty(), "被拒的指令不留下排程")
@@ -49,6 +50,15 @@ func test_commit_revalidates_the_plan() -> void:
 	check_eq(session.commit_week(plan), GameSession.Outcome.WEEKLY_LIMIT, "提交時再次檢查")
 	check(session.preview(plan) == null, "不合法的計畫沒有預覽")
 	check_eq(session.state.cash, 60000, "現金不變")
+
+
+func test_state_keeps_the_plan_that_was_executed() -> void:
+	var session: GameSession = _session()
+	session.set_slot(0, "shift")
+	var other: WeekPlan = WeekPlan.new(1)
+	other.slots[0] = "vocal"
+	check_eq(session.commit_week(other), GameSession.Outcome.OK, "提交另一份計畫")
+	check_eq(session.state.plan.slots, {0: "vocal"} as Dictionary[int, String], "保留實際執行的計畫")
 
 
 func test_duplicate_and_stale_commits_are_rejected() -> void:

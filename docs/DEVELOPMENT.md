@@ -12,7 +12,7 @@ tools/verify.sh          # 匯入、啟動、資料驗證、全部測試
 ## 目錄
 |路徑|內容|
 |---|---|
-|`src/domain`|純 `RefCounted` 規則，不碰畫面與檔案。P0 只有可存檔的亂數來源|
+|`src/domain`|純 `RefCounted` 規則，不碰畫面與檔案。`GameSession` 是唯一入口，`WeekRules` 結算一週|
 |`src/services`|內容讀取與驗證、裝置設定|
 |`src/ui`、`scenes`|畫面與導覽，不計算規則|
 |`data`|JSON 靜態內容|
@@ -24,10 +24,24 @@ tools/verify.sh          # 匯入、啟動、資料驗證、全部測試
 * 規則需要隨機值時一律使用 `SeededRng`。種子與狀態以十進位字串存檔。
 * `ContentValidator` 拒絕未知欄位。新增資料欄位時，同時更新驗證器、測試與 `docs/03-Architecture.md`。
 * `.uid` 與 `.import` 檔需要提交。`.godot/` 不提交。
+## 規則資料
+數值都在 `data/opening.json`，調整平衡不必改程式。
+|欄位|用途|
+|---|---|
+|`rules.final_week`|首月結束的週次|
+|`rules.debt_grace_weeks`|負債後可再經營的週數|
+|`rules.exhausted_fatigue`|動作前疲勞達此值就強制休息|
+|`rules.tired_fatigue`|訓練前疲勞達此值就改用 `gain_tired`|
+|`rules.audition`|排練加分、計入格數、疲勞扣分除數、獲勝粉絲。P1.5 起使用|
+|`actions[].weekly_limit`|每週可排格數，省略代表不限|
+|`actions[].event_only`|只能由事件安排，玩家不可自行排入|
+|`events`|觸發條件、選項與效果。P1.5 起使用|
 ## 可逆假設
 |假設|原因|
 |---|---|
 |套件名稱 `com.starproducer.game`|規格未指定，正式上架前可改，上架後不可改|
+|第 4 週才首次負債時視為正常結束|救援期只能在下一週驗證，而首月已結束|
+|被迫休息的格子仍恢復 20 疲勞|規格寫「改休息」，視同一般休息|
 |能力值範圍 0～1000|現有上限為 900，規格未寫總上限|
 |設定只有大字模式與全螢幕|P0 沒有聲音，不放無作用的音量選項|
 |只輸出 arm64-v8a|縮小測試包。需要 32 位元裝置時在 `export_presets.cfg` 開啟|

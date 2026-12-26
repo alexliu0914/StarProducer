@@ -21,7 +21,8 @@ touch "$ROOT/build/.gdignore"
 # CI 以 ANDROID_DEBUG_KEYSTORE_BASE64 傳入固定金鑰，未設定時才自行產生。
 KEYSTORE="$TOOLCHAIN/debug.keystore"
 if [[ -n "${ANDROID_DEBUG_KEYSTORE_BASE64:-}" ]]; then
-	base64 --decode <<<"$ANDROID_DEBUG_KEYSTORE_BASE64" >"$KEYSTORE"
+	base64 --decode <<<"$ANDROID_DEBUG_KEYSTORE_BASE64" >"$KEYSTORE.new"
+	mv "$KEYSTORE.new" "$KEYSTORE"
 	echo "使用固定的測試金鑰"
 elif [[ ! -f "$KEYSTORE" ]]; then
 	"$JAVA_HOME/bin/keytool" -genkeypair -keystore "$KEYSTORE" -storetype PKCS12 \

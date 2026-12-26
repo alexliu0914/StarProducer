@@ -134,7 +134,7 @@ func _check_action(action: Dictionary) -> void:
 		if TRAINING_FIELDS.any(func(field: String) -> bool: return action.has(field)):
 			_errors.append("%s：stat、gain、gain_tired 必須同時存在" % label)
 		return
-	if not action["stat"] in Catalog.ABILITIES:
+	if not _is_one_of(action["stat"], Catalog.ABILITIES):
 		_errors.append("%s：stat 指向不存在的能力 %s" % [label, action["stat"]])
 	if _is_integer(action["gain"]) and _is_integer(action["gain_tired"]) and action["gain_tired"] > action["gain"]:
 		_errors.append("%s：gain_tired 不可高於 gain" % label)
@@ -147,7 +147,7 @@ func _check_rest_action(actions: Array[Dictionary]) -> void:
 		_errors.append("actions：缺少必要動作 %s" % Catalog.REST)
 		return
 	var label: String = _label("actions", rest)
-	if rest.get("cost") != 0:
+	if _is_integer(rest.get("cost")) and rest["cost"] != 0:
 		_errors.append("%s：cost 必須為 0" % label)
 	if _is_integer(rest.get("fatigue")) and rest["fatigue"] >= 0:
 		_errors.append("%s：fatigue 必須小於 0" % label)
@@ -160,7 +160,7 @@ func _check_event(event: Dictionary, actions: Array[Dictionary]) -> void:
 	var label: String = _label("events", event)
 	_check_unknown_fields(event, ["id", "trigger", "conditions", "once", "text", "choices"], label)
 	_check_text(event, "text", label)
-	if not event.get("trigger") in EVENT_TRIGGERS:
+	if not _is_one_of(event.get("trigger"), EVENT_TRIGGERS):
 		_errors.append("%s：不支援的 trigger %s" % [label, event.get("trigger")])
 	if not event.get("once") is bool:
 		_errors.append("%s：once 必須是布林值" % label)
@@ -182,7 +182,7 @@ func _check_event(event: Dictionary, actions: Array[Dictionary]) -> void:
 
 
 func _check_effect(value: Variant, actions: Array[Dictionary], label: String) -> void:
-	if not value is Dictionary or not (value as Dictionary).get("type") in EFFECT_INTS:
+	if not value is Dictionary or not _is_one_of((value as Dictionary).get("type"), EFFECT_INTS.keys()):
 		_errors.append("%s：不支援的效果 %s" % [label, value])
 		return
 	var effect: Dictionary = value
@@ -264,6 +264,11 @@ func _check_unknown_fields(record: Dictionary, known: Array, label: String) -> v
 	for field: Variant in record:
 		if not field in known:
 			_errors.append("%s：未知欄位 %s" % [label, field])
+
+
+## 型別化陣列拿非字串比對會讓引擎報錯，因此先確認型別。
+func _is_one_of(value: Variant, allowed: Array) -> bool:
+	return value is String and value in allowed
 
 
 ## Godot 的 JSON 解析器會把數字讀成浮點數。

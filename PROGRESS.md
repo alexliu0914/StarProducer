@@ -1,6 +1,37 @@
 # 進度
-## P0 雲端開發基礎，2026-12-25，待審查
-分支 `claude/project-thread-5etnha`。P1 尚未開始。
+## P1.1 遊戲核心、養成公式、時間系統，2026-12-26，待審查
+分支 `claude/admiring-euler-k3xkfc`，疊在 PR #2 的最新提交上。
+### 完成範圍
+* `GameSession` 指令：新遊戲、簽約、排程、預覽、執行、週報、前進下一週。拒絕錯誤階段、重複提交、舊週計畫與超額打工。
+* 週結算：分帳、課程、疲勞、強制休息、能力上限、租金、救援期與破產，每筆附來源、金額、前後值與原因。
+* 首月規則數值移入 `data/opening.json`，含排練加分、合演加分與事件觸發條件。
+* 驗證器新增規則、事件與效果白名單檢查。休息必須免費、不受限制且能恢復疲勞。
+* Android 建置可使用固定測試金鑰。
+### 重現指令
+```bash
+tools/install_godot.sh
+tools/verify.sh
+```
+### 驗收結果
+|項目|狀態|證據|
+|---|---|---|
+|啟動、資料驗證、49 項測試|PASS|雲端 `tools/verify.sh`，GitHub CI 尚未執行|
+|兩條路線四週，每週淨增 1000，主能力 +24|PASS|`test_week_rules.gd`|
+|全休息 28000、每週六份打工 76000|PASS|同上|
+|疲勞 49/50/79/80、能力封頂、缺錢、負債與救援|PASS|同上|
+|重複提交、舊週計畫、預覽不改狀態|PASS|`test_game_session.gd`|
+|規則測試有效性|PASS|故意改壞 17 處規則，全部被測試抓到|
+|固定金鑰的兩次 APK 建置憑證相同|PASS（雲端本機）|以 Ubuntu 的 apksigner 驗證，未設定時憑證不同|
+|Actions 使用固定金鑰、實機覆蓋安裝|未驗證|需先設定 GitHub Secret，且沒有實機|
+### 畫面
+沒有新增畫面。標題的「開始遊戲」仍顯示開發中，介面從 P1.3 開始接上。
+### 限制
+* 徵選與合演的資料已就緒，但尚未執行，因此還不能驗證 398 分、446 分與 100000 元的完整樣例。目前驗證到不含徵選的 64000 元。
+* 尚無存檔。固定金鑰需先由專案擁有者設定 GitHub Secret，步驟見 [BUILD](docs/BUILD.md)。
+### 下一步
+P1.2 存檔、讀檔與自動備份。順序見 [BACKLOG.md](BACKLOG.md)。
+## P0 雲端開發基礎，2026-12-25，審查通過，待合併
+分支 `claude/project-thread-5etnha`，PR #2。
 ### 完成範圍
 * Godot 4.7.2 標準版專案，Compatibility Renderer，1280×720 橫向，離線繁中字型。
 * 原創標題畫面：版本、開始遊戲（顯示開發中）、停用的讀檔、設定、離開。返回鍵先關面板。
@@ -31,7 +62,4 @@ ANDROID_HOME=<SDK 路徑> tools/build_android.sh
 `docs/images/` 內有標題、開發中提示、設定與大字模式。以 Xvfb 軟體繪圖擷取，非手機截圖。
 ### 限制
 * 雲端容器連不到 `dl.google.com`，本機 APK 以 Ubuntu 的 apksigner 驗證過腳本。官方 build-tools 36.1.0 的結果來自 Actions。
-* Actions 每次使用新的測試金鑰，APK 之間不能覆蓋安裝。
 * 首月規則、存檔與探索流程都屬 P1，目前沒有可玩內容。
-### 下一步
-審查本階段並補測實機，再依 `prompts/START.md` 開始 P1。順序與待確認事項見 [BACKLOG.md](BACKLOG.md)。

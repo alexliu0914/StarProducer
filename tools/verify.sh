@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 執行全部 P0 驗證。任何一步失敗即回傳非零。CI 與本機使用同一支腳本。
+# 執行全部驗證。任何一步失敗即回傳非零。CI 與本機使用同一支腳本。
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 require_godot
 

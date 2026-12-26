@@ -42,6 +42,10 @@ func sign_artist(artist_id: String) -> Outcome:
 
 ## 填入目前這週的排程。填入休息等同清空該格。
 func set_slot(slot: int, action_id: String) -> Outcome:
+	if state.phase != GameState.Phase.PLANNING:
+		return Outcome.WRONG_PHASE
+	if not WeekPlan.has_slot(slot):
+		return Outcome.SLOT_OUT_OF_RANGE
 	var plan: WeekPlan = state.plan.copy()
 	if action_id == Catalog.REST:
 		plan.slots.erase(slot)
@@ -60,7 +64,7 @@ func check_plan(plan: WeekPlan) -> Outcome:
 		return Outcome.STALE_WEEK
 	var counts: Dictionary[String, int] = {}
 	for slot: int in plan.slots:
-		if slot < 0 or slot >= WeekPlan.SLOT_COUNT:
+		if not WeekPlan.has_slot(slot):
 			return Outcome.SLOT_OUT_OF_RANGE
 		var action: Catalog.Action = catalog.actions.get(plan.slots[slot])
 		if action == null:
