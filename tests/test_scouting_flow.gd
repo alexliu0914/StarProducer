@@ -47,7 +47,10 @@ func _back(shell: AppShell) -> void:
 func _new_game(shell: AppShell) -> void:
 	_press(shell, "StartButton")
 	_press(shell, "NoticeConfirmButton")
-	_press(shell, "SkipButton")
+	# 逐頁看完開場，與略過一樣進入工作室。
+	for page: int in shell.context.world.prologue_pages.size():
+		check_eq(shell.current_route(), Routes.PROLOGUE, "開場第 %d 頁" % (page + 1))
+		_press(shell, "AdvanceButton")
 	check_eq(shell.current_route(), Routes.OFFICE, "進入工作室")
 
 
@@ -55,6 +58,7 @@ func _new_game(shell: AppShell) -> void:
 func _travel(shell: AppShell, artist_id: String) -> void:
 	if shell.current_route() == Routes.OFFICE:
 		_press(shell, "ExploreButton")
+		check(_button(shell, "TravelButton").disabled, "還沒選地點不可前往")
 	(shell.screen.get_node("%%Pins/Pin_%s" % PLACES[artist_id]) as Button).pressed.emit()
 	_press(shell, "TravelButton")
 
@@ -275,7 +279,7 @@ func test_places_and_people_change_after_signing() -> void:
 	check_eq(shell.current_route(), Routes.LOCATION, "對手也不播放相遇")
 	check(not _button(shell, "NextButton").visible and not _button(shell, "ObserveButton").visible, "不能再試演或簽約")
 	_press(shell, "TalkButton")
-	check(_texts(shell.screen).contains("前任觀眾"), "對手身分的台詞")
+	check(_texts(shell.screen).contains("第一次見面") or _texts(shell.screen).contains("久仰"), "從未見過的對手先自我介紹")
 	_read(shell)
 	_press(shell, "ProfileButton")
 	check(_button(shell, "SignButton").disabled, "對手的資料不能簽約")
@@ -286,6 +290,36 @@ func test_places_and_people_change_after_signing() -> void:
 	check(_texts(shell.screen).contains("練習室"), "旗下藝人的台詞")
 	_read(shell)
 	check_eq(shell.current_route(), Routes.PROFILE, "聊完回到資料")
+
+
+## 由人物資料重看試演後，返回一次就離開，不會堆疊相同的畫面。
+func test_replaying_the_audition_does_not_pile_up_screens() -> void:
+	var shell: AppShell = await _open()
+	_gallery.show("13-office-mu")
+	_gallery.show("05c-riverside-ready")
+	_press(shell, "ProfileButton")
+	for replay: int in 3:
+		_press(shell, "AgainButton")
+		_read(shell)
+		check_eq(shell.current_route(), Routes.PROFILE, "第 %d 次重看後回到資料" % (replay + 1))
+	check_eq(_session(shell).known_ability("mu", "sing"), 320, "能力沒有增加")
+	await _back(shell)
+	check_eq(shell.current_route(), Routes.LOCATION, "返回一次就離開")
+
+
+## 即使場景沒有任何可顯示的台詞，點一下也能離開。
+func test_an_empty_scene_never_traps_the_player() -> void:
+	var shell: AppShell = await _open()
+	_gallery.show("05-riverside")
+	for scene: Story.Scene in shell.context.content.story.scenes.values():
+		if scene.id == "mu_observe":
+			for step: Story.Step in scene.steps:
+				step.once = true
+				_session(shell).state.story.read[step.id] = true
+	_press(shell, "ObserveButton")
+	check_eq(shell.current_route(), Routes.DIALOGUE, "進入空的場景")
+	_press(shell, "AdvanceButton")
+	check_eq(shell.current_route(), Routes.LOCATION, "點一下離開")
 
 
 ## 失敗時說明原因並可重試，遊戲不受影響。

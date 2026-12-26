@@ -114,15 +114,16 @@ func test_damaged_schema_1_content_is_refused_without_changes() -> void:
 
 
 ## 正式的第 2 版存檔樣本。此測試失敗代表玩家的舊存檔會讀不到。
+## 直接與檔案內容比對，因此日後改寫劇情不會影響結果。
 func test_reads_the_recorded_schema_2_file() -> void:
-	write_bytes(store.path(ONE), read_bytes("res://tests/fixtures/saves/schema_2.json"))
+	var bytes: PackedByteArray = read_bytes("res://tests/fixtures/saves/schema_2.json")
+	write_bytes(store.path(ONE), bytes)
 	var result: LoadResult = store.load_slot(ONE, catalog())
 	check_eq(result.status, LOADED, "；".join(result.errors))
-	var expected: GameSession = GameSession.new_game(catalog(), 42)
-	var story: Story = ContentLoader.load_all().story
-	Scout.audition(story, expected, "mu")
-	Scout.play(story, expected, "yuan", Story.MEET)
-	expected.sign_artist("mu")
-	fill_week(expected)
-	expected.commit_week(expected.state.plan)
-	check_same(result.session, expected, "內容")
+	var body: Dictionary = SaveEnvelope.unpack(bytes, 2).body
+	var state: GameState = result.session.state
+	check_eq([state.artist.id, state.rival_id, state.phase, state.week, state.cash], ["mu", "yuan", GameState.Phase.REPORT, 1, 61000], "遊戲狀態")
+	check_eq(state.candidates["mu"].revealed.keys(), ["sing"], "揭露的能力")
+	check_eq(state.story.read.keys(), body["story"]["read"], "已讀紀錄")
+	check(state.story.read.size() > 20 and state.story.choices.size() >= 3, "樣本包含劇情進度")
+	check_eq(JSON.parse_string(JSON.stringify(SaveCodec.encode(result.session, result.saved_at, result.game_version))), body, "重新寫出的內容完全相同")

@@ -47,6 +47,11 @@ func test_rejects_illegal_story() -> void:
 		["跳到其他場景", func(d: Dictionary) -> void: _node(d, "mu_talk_own")["next"] = "yuan_talk_age", "後面的節點"],
 		["同時有 next 與 exit", func(d: Dictionary) -> void: _node(d, "mu_talk_own")["exit"] = "profile", "擇一"],
 		["未知 exit", func(d: Dictionary) -> void: _node(d, "mu_review_thanks")["exit"] = "shop", "exit"],
+		["選項節點設定 exit", func(d: Dictionary) -> void: _node(d, "mu_talk_ask")["exit"] = "contract", "寫在選項上"],
+		["選項使用代換文字", func(d: Dictionary) -> void: _node(d, "mu_talk_ask")["choices"][0]["label"] = "去{rival}", "代換文字"],
+		["整個場景都有條件", func(d: Dictionary) -> void: _node(d, "mu_observe_kid")["once"] = true, "沒有任何台詞"],
+		["重複觀察沒有場景", func(d: Dictionary) -> void: d["scenes"] = d["scenes"].filter(func(s: Dictionary) -> bool: return s["id"] != "mu_observe_again"), "沒有條件的場景"],
+		["條件多出選項", func(d: Dictionary) -> void: d["scenes"][0]["when"] = [{"type": "signed", "artist": "mu", "option": "x"}], "未知欄位 option"],
 		["只有一個選項", func(d: Dictionary) -> void: _node(d, "mu_talk_ask")["choices"].pop_back(), "choices"],
 		["選項 ID 重複", func(d: Dictionary) -> void: _node(d, "mu_talk_ask")["choices"][1]["id"] = "own_song", "不重複"],
 		["選項沒有文字", func(d: Dictionary) -> void: _node(d, "mu_talk_ask")["choices"][1].erase("label"), "label"],
@@ -94,7 +99,7 @@ func test_every_route_ends_and_every_line_is_reachable() -> void:
 						Scout.audition(_story, session, other)
 					check_eq(session.sign_artist(id), GameSession.Outcome.OK, "簽約")
 					log += Scout.play(_story, session, id, Story.SIGNED) + Scout.play(_story, session, id, Story.TALK)
-					log += Scout.play(_story, session, other, Story.TALK)
+					log += Scout.play(_story, session, other, Story.TALK) + Scout.play(_story, session, other, Story.TALK)
 					for node: String in log:
 						seen[node] = true
 	var missing: Array[String] = []
@@ -205,8 +210,22 @@ func test_people_talk_according_to_their_new_role() -> void:
 		Scout.audition(_story, session, id)
 		session.sign_artist(id)
 		check_eq(_story.scene_for(session, id, Story.TALK).id, "%s_partner" % id, "旗下藝人")
-		check_eq(_story.scene_for(session, other, Story.TALK).id, "%s_rival" % other, "對手，即使從未見過面")
+		check_eq(_story.scene_for(session, other, Story.TALK).id, "%s_rival_first" % other, "從未見過面的對手先自我介紹")
+		Scout.play(_story, session, other, Story.TALK)
+		check_eq(_story.scene_for(session, other, Story.TALK).id, "%s_rival" % other, "之後為認識的對手")
 		check(_story.scene_for(session, other, Story.AUDITION) == null, "不能再請對手試演")
+
+
+## 只看第一次邀請的驚訝。看過合約或說要考慮，之後都算回頭。
+func test_a_second_invitation_is_not_a_surprise() -> void:
+	for id: String in _content.catalog.artists:
+		for answer: String in ["contract", "later"]:
+			var session: GameSession = _session()
+			Scout.audition(_story, session, id)
+			check("%s_invite_first" % id in Scout.play(_story, session, id, Story.INVITE, ["later"]), "第一次")
+			Scout.play(_story, session, id, Story.INVITE, [answer])
+			var again: Array[String] = Scout.play(_story, session, id, Story.INVITE)
+			check("%s_invite_back" % id in again and not "%s_invite_first" % id in again, "%s：回答 %s 後再次邀請" % [id, answer])
 
 
 ## 潛力只給線索。上限數值不可出現在任何文字。

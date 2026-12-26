@@ -76,8 +76,7 @@ func test_every_story_line_fits_with_large_text_and_cutouts() -> void:
 			_gallery.shell.open(Routes.OFFICE, {}, true)
 			for action: String in [Story.MEET, Story.OBSERVE, Story.OBSERVE, Story.TALK, Story.TALK, Story.AUDITION, Story.INVITE, Story.TALK, "sign", Story.SIGNED, Story.TALK, "rival"]:
 				if action == "sign":
-					session.progressed.disconnect(_gallery.shell.context.service.autosave)
-					session.sign_artist(id)
+					_gallery.sign_quietly(id)
 					continue
 				var artist: String = session.other_artist(id) if action == "rival" else id
 				_gallery.shell.open(Routes.DIALOGUE, {"artist": artist, "action": Story.TALK if action == "rival" else action})

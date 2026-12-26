@@ -30,6 +30,8 @@ STORY = "src/domain/story.gd"
 PLAYER = "src/domain/story_player.gd"
 STORY_VALIDATOR = "src/services/story_validator.gd"
 METER = "src/ui/components/stat_meter.gd"
+PROLOGUE = "src/ui/screens/prologue_screen.gd"
+MAP = "src/ui/screens/city_map_screen.gd"
 SHELL = "src/ui/app_shell.gd"
 SCREEN = "src/ui/game_screen.gd"
 TITLE = "src/ui/screens/title_screen.gd"
@@ -176,7 +178,7 @@ MUTATIONS = [
     (SHELL, "\t\tcontext.service.autosaved.connect(_on_autosaved)\n", "\t\tpass\n"),
     (SHELL, "if _save_problem == null or _changing or", "if _save_problem == null or"),
     (SHELL, "\tif context.service.autosave().status == SaveResult.Status.SAVED:\n", "\tif true:\n"),
-    (SHELL, "\t_history.pop_back()\n\topen(route, params)", "\topen(route, params)"),
+    (SHELL, "\t_history.pop_back()\n\tif not", "\tif not"),
     (SCREEN, "not session.knows(location.artist_id, CandidateState.Mark.MET)", "true"),
     (SCREEN, "session.state.phase == GameState.Phase.SCOUTING and not", "not"),
     (LOCATION, "\tif session.is_signed(location.artist_id):\n", "\tif false:\n"),
@@ -186,6 +188,12 @@ MUTATIONS = [
     (DIALOGUE, "\t%SkipButton.visible = not choosing\n", ""),
     (PROFILE, "\t\t%SignButton.disabled = true\n", ""),
     (PROFILE, "if person else \"外表　%s\"", "if true else \"外表　%s\""),
+    (SHELL, "_history[-1][\"route\"] == route and _history[-1][\"params\"] == params", "false"),
+    (DIALOGUE, "\tif _player.step:\n\t\t_show_step()\n", "\t_show_step()\n"),
+    (STORY_VALIDATOR, "node.has(\"when\") or node.has(\"once\")", "false"),
+    (STORY_VALIDATOR, "scene[\"action\"] == action and not scene.has(\"when\")", "scene[\"action\"] == action"),
+    (PROLOGUE, "\t\t_finish()\n\t\treturn\n", "\t\treturn\n"),
+    (MAP, "\t%TravelButton.disabled = true\n", ""),
     (METER, "HIDDEN_TEXT if amount == GameSession.UNKNOWN else str(amount)", "str(amount)"),
     (SHELL, "\tscreen.accepts_back = false\n", ""),
     (SHELL, "\t_changing = true\n", ""),
@@ -249,7 +257,7 @@ FOCUSED = {
     ENTRY: "test_week_rules,test_game_session",
     SESSION: "test_week_rules,test_game_session,test_game_service,test_scouting,test_story",
     **dict.fromkeys([STATE, CANDIDATE, STORY, PLAYER, STORY_VALIDATOR], "test_scouting,test_story"),
-    METER: "test_scouting_flow",
+    **dict.fromkeys([METER, PROLOGUE, MAP], "test_scouting_flow"),
     CODEC: "test_save_codec,test_save_migration",
     STORE: "test_save_store",
     ENVELOPE: "test_save_store",
@@ -279,6 +287,8 @@ def run_tests(project: Path, file: str, only: str = "") -> bool:
             command += ["--", f"--files={only}"]
     # 移除可能帶入的真實金鑰。
     env = {key: value for key, value in os.environ.items() if key != "ANDROID_DEBUG_KEYSTORE_BASE64"}
+    # 各自使用獨立的 user://，否則平行執行的測試會互相刪除存檔，把干擾誤判成抓到改動。
+    env["XDG_DATA_HOME"] = str(project.parent / "user")
     result = subprocess.run(command, capture_output=True, text=True, timeout=300, env=env)
     output = result.stdout + result.stderr
     # 編譯錯誤不算抓到，改動本身必須是能執行的程式。

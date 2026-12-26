@@ -46,12 +46,15 @@ func open(route: StringName, params: Dictionary = {}, reset: bool = false) -> vo
 	_change_screen()
 
 
-## 取代目前畫面，返回時會略過它。
+## 取代目前畫面，返回時會略過它。前一個畫面就是目標時直接回去，不重複堆疊。
 func replace(route: StringName, params: Dictionary = {}) -> void:
 	if _changing:
 		return
 	_history.pop_back()
-	open(route, params)
+	if not _history.is_empty() and _history[-1]["route"] == route and _history[-1]["params"] == params:
+		_change_screen()
+	else:
+		open(route, params)
 
 
 ## 沒有上一個畫面時回到標題。

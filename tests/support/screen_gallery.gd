@@ -45,6 +45,7 @@ const NAMES: Dictionary[String, String] = {
 	"13d-empty-riverside": "簽約後的河岸廣場",
 	"13e-rival-place": "對手所在的小劇場",
 	"13f-rival-dialogue": "與對手對話",
+	"13g-rival-first-meeting": "初次見面就是對手",
 	"14-saves": "存檔與讀檔",
 	"14b-load-problems": "讀檔（各種狀態）",
 	"14c-recover-backup": "從備份恢復",
@@ -189,8 +190,12 @@ func show(screen_name: String) -> void:
 			sign_with("mu")
 			shell.open(Routes.LOCATION, {"location": "theatre"})
 		"13f-rival-dialogue":
+			play("yuan", [Story.MEET])
 			sign_with("mu")
 			_read_until("yuan", Story.TALK, "yuan_rival_company")
+		"13g-rival-first-meeting":
+			sign_with("yuan")
+			_read_until("mu", Story.TALK, "mu_rival_first_name")
 		"14-saves":
 			shell.open(Routes.SAVES, {"saving": true})
 		"14b-load-problems":
@@ -212,8 +217,12 @@ func play(artist_id: String, actions: Array = [Story.MEET, Story.OBSERVE, Story.
 
 ## 簽約但不寫入自動存檔，避免改動準備好的存檔槽。
 func sign_with(artist_id: String) -> void:
-	var service: GameService = shell.context.service
 	play(artist_id)
+	sign_quietly(artist_id)
+
+
+func sign_quietly(artist_id: String) -> void:
+	var service: GameService = shell.context.service
 	service.session.progressed.disconnect(service.autosave)
 	service.session.sign_artist(artist_id)
 	service.session.progressed.connect(service.autosave)

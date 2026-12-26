@@ -1,6 +1,59 @@
 # 進度
-## P1.3B 第一輪正式美術整合，2026-12-26，待審查
-分支 `claude/p1-3b-art-integration`，由含 P1.3A 的 `main` 建立。
+## P1.3C 探索、試演與正式簽約，2026-12-26，待審查
+分支 `claude/p1-3c-scouting`，由含 P1.3B 的 `main` 建立。
+### 完成範圍
+* 玩家可以由開始遊戲走到正式簽約：開場、探索、相遇、觀察、交談、試演、比較、簽約、回到工作室、存檔。兩條角色路線都完整。
+* 觀察與交談順序不限。可重複拜訪、婉拒後再回來、兩位都試演後再決定。探索不花錢也不過週。
+* 逐步揭露：外表、線索、個人資料、主能力，簽約後才全部公開。沒揭露的能力顯示「？」，潛力上限不出現在任何畫面。
+* 資料驅動的對話系統，26 個場景、123 個節點，只接受白名單條件與效果。
+* 正式簽約由規則層把關，必須先完成試演且只能一次。另一位加入岸線娛樂。成功後自動存檔，失敗時說明原因並可重試。
+* 簽約後的工作室顯示藝人、能力、疲勞、資金、週次與對手。兩個地點與兩人的台詞隨身分改變。
+* 新增「新人筆記」並排比較兩位新人。
+* 存檔升級到第 2 版。第 1 版的五種階段都能讀取，不必重新簽約。
+* 移除畫面上的原型標示。每週行程仍標示未開放。
+
+設計見 [SCOUTING_SYSTEM](docs/SCOUTING_SYSTEM.md) 與 [DIALOGUE_SYSTEM](docs/DIALOGUE_SYSTEM.md)。
+### 重現指令
+```bash
+tools/verify.sh
+tools/check_mutations.py    # 約數十分鐘，需要 Python 3 與 JDK
+tools/capture_all.sh        # 重新產生截圖，需要 Xvfb 與 Pillow
+```
+### 驗收結果
+|項目|狀態|證據|
+|---|---|---|
+|啟動、資料與劇情驗證、185 項測試、18 項金鑰測試|PASS|雲端 `tools/verify.sh`|
+|兩條完整路線、不同順序、比較、婉拒、返回、略過|PASS|`test_scouting_flow.gd` 以按鈕操作，`test_scouting.gd` 檢查規則|
+|未知能力保護|PASS|逐一檢查簽約前各畫面的文字|
+|重複試演與重複簽約|PASS|能力、金錢與標記不變，只簽約與存檔一次|
+|自動存檔失敗與重試|PASS|注入寫入失敗，再恢復|
+|各階段存讀檔|PASS|七個階段存檔、回標題、讀回後完全相同|
+|第 1 版存檔升級|PASS|`test_save_migration.gd`，樣本由 P1.3B 的程式寫出|
+|所有台詞在大字模式與兩側瀏海下放得下|PASS|`test_screen_layout.gd` 逐句檢查|
+|測試有效性|MUTATION_RESULT|`tools/check_mutations.py`|
+|手機上的完整遊玩|未驗證|需使用者以 APK 確認|
+### 新舊測試對照
+P1.3B 的 144 項中，139 項保留。以下 5 項只描述原型行為，由正式流程取代：
+|移除|取代|
+|---|---|
+|`test_plays_from_title_to_contract_for_both_artists`|`test_full_game_from_title_to_signed_studio`，並真正簽約與存檔|
+|`test_skipping_dialogue_keeps_the_final_choice`|`test_skipping_reaches_the_same_result` 等 3 項|
+|`test_signed_game_cannot_sign_again`|`test_signing_twice_is_impossible`、`test_places_and_people_change_after_signing`|
+|`test_restarting_clears_prototype_progress`|`test_starting_over_forgets_the_previous_exploration`|
+|`test_story_only_refers_to_existing_content`|`test_world_and_story_only_refer_to_existing_content`|
+
+其他測試改為先完成試演再簽約，斷言不變。存檔欄位的測試加入第 2 版的欄位。
+### 畫面
+`docs/images/p1-3c/`，由遊戲實際渲染：[探索與揭露](docs/images/p1-3c/overview-scouting.jpg)、[試演與簽約](docs/images/p1-3c/overview-signing.jpg)、[20:9](docs/images/p1-3c/overview-2400x1080.jpg)。單張在 `1280x720/` 與 `2400x1080/`。
+### 限制
+* 探索途中不會自動存檔，沿用 P1.2 的規則。唯一的自動槽可能還放著上一局，見 BACKLOG 的待確認項目。
+* 十張表情尚未交付，劇情已指定表情，畫面一律顯示原圖的神情。
+* 簽約成功劇情只播放一次。播放途中關閉遊戲，重開後不會補播，簽約不受影響。
+* 沒有聲音，試演以文字演出。
+### 下一步
+等待獨立審查。之後的順序見 [BACKLOG.md](BACKLOG.md)。
+## P1.3B 第一輪正式美術整合，2026-12-26，審查通過，已合併
+分支 `claude/p1-3b-art-integration`，PR #6，合併提交 `d1b8e5b`。
 ### 完成範圍
 * 使用者核准的七張原圖全部進入遊戲：五張場景、江沐禾與許知遠的全身立繪。原圖保存在 `art_sources/p13b/`，校驗碼由測試檢查。
 * 背景逐像素保留，依螢幕比例只裁上下，不拉伸。人物清理 Alpha 並平移到規格畫布，不縮放。
@@ -34,7 +87,7 @@ tools/capture_all.sh                      # 重新產生截圖，需要 Xvfb 與
 |原圖不打包|PASS|列出 APK 內容，沒有 `art_sources` 與已移除的占位圖|
 |Debug APK|PASS（雲端本機）|55.15 MB，P1.3A 為 53.29 MB，增加 1.86 MB|
 |測試有效性|PASS|`tools/check_mutations.py` 新增 5 處改動，全部抓到|
-|手機上的記憶體、載入時間、清晰度與顏色|未驗證|需使用者以 APK 確認|
+|實機操作與畫面|PASS（使用者回報）|使用者於 2026-12-26 以 `9026e1e` 的 APK 實機驗證通過，沒有量測數據|
 ### 貼圖記憶體
 `tools/measure_art.gd` 在雲端以 1600×720 軟體繪圖量測，含字型，供前後比較，不代表手機。
 |畫面|P1.3A|P1.3B|
@@ -55,8 +108,6 @@ tools/capture_all.sh                      # 重新產生截圖，需要 Xvfb 與
 * S23 Ultra 上背景放大約 1.85 倍、半身約 1.9 倍，近看比原生解析度柔和。
 * 20:9 看不到圖片上下約 20%：地圖上緣的演唱會場館被裁掉，其餘重點都保留。
 * 打包後的背景為有損壓縮，肉眼難以分辨。
-### 下一步
-等待視覺與技術審查。之後的順序見 [BACKLOG.md](BACKLOG.md)。
 ## P1.3A UI 架構、美術規格與畫面原型，2026-12-26，審查通過，已合併
 分支 `claude/p1-3a-ui-prototype`，PR #5，合併提交 `d891571`。
 ### 完成範圍

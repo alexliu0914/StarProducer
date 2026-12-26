@@ -99,6 +99,8 @@ func _check_scene(scene: Dictionary) -> void:
 		elif str(_scenes[scene["next_scene"]].get("artist")) != str(scene.get("artist")):
 			_errors.append("%s：next_scene 必須是同一位新人" % label)
 	_check_conditions(scene, label)
+	if scene["nodes"].all(func(node: Dictionary) -> bool: return node.has("when") or node.has("once")):
+		_errors.append("%s：至少要有一個沒有條件的節點，否則可能沒有任何台詞" % label)
 	var order: Array = scene["nodes"].map(func(node: Dictionary) -> String: return node["id"])
 	for index: int in order.size():
 		_check_node(scene["nodes"][index], index, order, scene)
@@ -117,6 +119,8 @@ func _check_node(node: Dictionary, index: int, order: Array, scene: Dictionary) 
 		for found: RegExMatch in RegEx.create_from_string("\\{([^}]*)\\}").search_all(node["text"]):
 			if not found.get_string(1) in PLACEHOLDERS:
 				_errors.append("%s：未知的代換文字 {%s}" % [label, found.get_string(1)])
+	if node.has("choices") and node.has("exit"):
+		_errors.append("%s：有選項的節點不可設定 exit，請寫在選項上" % label)
 	if node.has("once") and not node["once"] is bool:
 		_errors.append("%s：once 必須是布林值" % label)
 	_check_conditions(node, label)
@@ -127,6 +131,8 @@ func _check_node(node: Dictionary, index: int, order: Array, scene: Dictionary) 
 		_unknown(choice, CHOICE_FIELDS, choice_label)
 		if not _is_text(choice.get("label")):
 			_errors.append("%s：label 必須是非空文字" % choice_label)
+		elif (choice["label"] as String).contains("{"):
+			_errors.append("%s：label 不支援代換文字" % choice_label)
 		_check_effects(choice, choice_label)
 		_check_target(choice, index, order, choice_label)
 
@@ -150,7 +156,7 @@ func _check_conditions(record: Dictionary, label: String) -> void:
 			_errors.append("%s：is 必須是布林值" % label)
 		if condition.has("node") and (not condition["node"] is String or not _nodes.has(condition["node"])):
 			_errors.append("%s：條件指向不存在的節點 %s" % [label, condition["node"]])
-		elif condition.has("option") and not condition["option"] in _nodes[condition["node"]]:
+		elif condition.has("node") and condition.has("option") and not condition["option"] in _nodes[condition["node"]]:
 			_errors.append("%s：條件指向不存在的選項 %s" % [label, condition["option"]])
 
 
@@ -204,6 +210,11 @@ func _check_actions() -> void:
 			if action != Story.CHAINED and not _scenes.values().any(func(scene: Dictionary) -> bool:
 					return scene["artist"] == artist and scene["action"] == action):
 				_errors.append("%s 沒有 %s 的場景" % [artist, action])
+		# 觀察與交談可以一直重複，因此最後必須有一定成立的場景。
+		for action: String in [Story.OBSERVE, Story.TALK]:
+			if not _scenes.values().any(func(scene: Dictionary) -> bool:
+					return scene["artist"] == artist and scene["action"] == action and not scene.has("when")):
+				_errors.append("%s 的 %s 需要一個沒有條件的場景" % [artist, action])
 
 
 func _check_artist(record: Dictionary, label: String) -> void:

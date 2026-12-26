@@ -28,7 +28,9 @@ func _setup() -> void:
 		"other": session.catalog.artists[session.other_artist(artist_id)].name,
 	}
 	_player = StoryPlayer.new(story, session, story.scene_for(session, artist_id, params["action"]))
-	_show_step()
+	# 換場途中不能再換頁，因此沒有任何台詞的場景等玩家點一下才離開。
+	if _player.step:
+		_show_step()
 
 
 func advance() -> void:
@@ -133,10 +135,10 @@ func _leave() -> void:
 			if params.has("then"):
 				replace_with(Routes.LOCATION, params["then"])
 			else:
-				back_requested.emit()
+				_on_back()
 
 
-## 簽約成功的劇情沒有上一個畫面，返回鍵直接回到工作室。
+## 簽約成功的劇情沒有上一個畫面，結束或返回都直接回到工作室。
 func _on_back() -> void:
 	if params["action"] == Story.SIGNED:
 		restart_at(Routes.OFFICE)

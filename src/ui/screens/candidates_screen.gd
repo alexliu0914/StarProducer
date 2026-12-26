@@ -20,7 +20,7 @@ func _fill(column: Control, id: String) -> void:
 	var met: bool = session.knows(id, CandidateState.Mark.MET)
 	var button: Button = column.get_node("Button")
 	(column.get_node("Head/Portrait") as PortraitView).setup(context.art, id if met else "")
-	column.get_node("Head/Names/NameLabel").text = session.catalog.artists[id].name if met else "還沒遇見"
+	column.get_node("Head/Names/NameLabel").text = session.catalog.artists[id].name if met else "？？？"
 	column.get_node("Head/Names/StageLabel").text = stage_text(session, id)
 	(column.get_node("Head/Names/StageLabel") as Label).add_theme_color_override("font_color", location.accent)
 	if met:
