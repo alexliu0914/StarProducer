@@ -3,7 +3,7 @@ extends RefCounted
 ## 檢查 data/people.json：權重、分成門檻、做法清單，以及每位新人的人格是否完整。
 
 const VERSION: int = 1
-const ROOT_FIELDS: Array[String] = ["version", "score_weights", "repeat_percent", "taper_room", "repair_percent", "share_bands", "approaches", "people"]
+const ROOT_FIELDS: Array[String] = ["version", "score_weights", "repeat_percent", "taper_room", "repair_percent", "setback_trust", "share_bands", "approaches", "people"]
 const PERSON_FIELDS: Array[String] = ["artist", "initial", "profile", "facts", "reactions"]
 const REACTION_FIELDS: Array[String] = ["after", "setback", "change"]
 ## 單次互動的最大變化，避免一句話就決定整段關係。
@@ -36,6 +36,7 @@ func _check_root(content: Variant, artists: Array[String]) -> void:
 	_check_repeat(root["repeat_percent"])
 	_check_int(root["taper_room"], 1, People.AXIS_MAX, "taper_room")
 	_check_int(root["repair_percent"], 0, 100, "repair_percent")
+	_check_int(root["setback_trust"], 1, People.AXIS_MAX, "setback_trust")
 	_check_bands(root["share_bands"])
 	_check_approaches(root["approaches"])
 	var found: Array[String] = []

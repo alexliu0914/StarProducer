@@ -4,6 +4,7 @@ extends RefCounted
 
 const DIRECTORY: String = "user://gallery_saves"
 const SETTINGS_PATH: String = "user://gallery_settings.json"
+const READ_LOG_PATH: String = "user://gallery_read_log.json"
 ## 截圖檔名與標題。
 const NAMES: Dictionary[String, String] = {
 	"01-title": "標題畫面",
@@ -11,6 +12,8 @@ const NAMES: Dictionary[String, String] = {
 	"02-prologue": "開場劇情",
 	"03-office": "工作室：尚未簽約",
 	"03b-settings": "設定",
+	"03c-end-day": "結束今日探索",
+	"03d-office-third-day": "工作室：準備期第 3 天",
 	"04-city-map": "城市探索地圖",
 	"05-riverside": "河岸廣場：剛遇見",
 	"05b-riverside-observed": "河岸廣場：觀察並交談後",
@@ -22,10 +25,16 @@ const NAMES: Dictionary[String, String] = {
 	"07c-dialogue-choices": "對話選項",
 	"07d-meet-mu": "初次相遇：江沐禾",
 	"07e-meet-yuan": "初次相遇：許知遠",
+	"07f-studio-mu": "來工作室錄音：江沐禾",
+	"07g-mother-yuan": "陪媽媽看戲：許知遠",
+	"07h-history": "對話紀錄",
+	"07i-skip-read": "快轉讀過的台詞",
 	"08-profile-mu-unknown": "人物資料：剛遇見",
 	"08b-profile-mu-talked": "人物資料：交談後",
 	"08c-profile-mu-auditioned": "人物資料：試演後",
 	"08d-profile-yuan-auditioned": "人物資料：許知遠試演後",
+	"08g-notes-mu-full": "新人筆記：江沐禾的全部情報",
+	"08h-notes-yuan-full": "新人筆記：許知遠的全部情報",
 	"08e-candidates-partial": "新人筆記：比較中",
 	"08f-candidates-ready": "新人筆記：兩位都試演過",
 	"09-audition-mu": "試演：江沐禾",
@@ -62,7 +71,7 @@ static func create(parent: Node, library: ArtLibrary = ArtLibrary.new(), files: 
 	gallery.clean()
 	gallery._write_sample_saves()
 	gallery.shell = (load("res://scenes/app.tscn") as PackedScene).instantiate()
-	gallery.shell.context = UiContext.new(gallery.store, SettingsStore.new(SETTINGS_PATH), library)
+	gallery.shell.context = UiContext.new(gallery.store, SettingsStore.new(SETTINGS_PATH), library, ReadLog.new(READ_LOG_PATH))
 	parent.add_child(gallery.shell)
 	gallery.shell.curtain.instant = true
 	return gallery
@@ -72,6 +81,7 @@ static func create(parent: Node, library: ArtLibrary = ArtLibrary.new(), files: 
 func show(screen_name: String) -> void:
 	var service: GameService = shell.context.service
 	service.start_new_game(42)
+	shell.context.history.clear()
 	# 探索會自動存檔，先清掉上一個畫面留下的內容。
 	store.delete(SaveStore.Slot.EXPLORE)
 	match screen_name:
@@ -90,6 +100,14 @@ func show(screen_name: String) -> void:
 		"03b-settings":
 			shell.open(Routes.OFFICE, {}, true)
 			shell.screen.modal.show_settings()
+		"03c-end-day":
+			play("mu", [Story.MEET])
+			shell.open(Routes.OFFICE, {}, true)
+			shell.screen.ask_to_end_day()
+		"03d-office-third-day":
+			play("mu", [Story.MEET, Story.TALK])
+			service.session.end_day()
+			shell.open(Routes.OFFICE, {}, true)
 		"04-city-map":
 			shell.open(Routes.CITY_MAP)
 			shell.screen.select(shell.context.world.locations["riverside"])
@@ -110,17 +128,39 @@ func show(screen_name: String) -> void:
 			shell.open(Routes.LOCATION, {"location": "theatre"})
 		"07-dialogue-mu":
 			play("mu", [Story.MEET])
-			_read_until("mu", Story.TALK, "mu_talk_notice")
+			shell.context.service.session.end_day()
+			_read_until("mu", Story.TALK, "mu_again_errand2")
 		"07b-dialogue-yuan":
 			play("yuan", [Story.MEET])
-			_read_until("yuan", Story.TALK, "yuan_dream_mother")
+			shell.context.service.session.end_day()
+			_read_until("yuan", Story.TALK, "yuan_again_tree1")
 		"07c-dialogue-choices":
 			play("yuan", [Story.MEET])
-			_read_until("yuan", Story.TALK, "yuan_dream_ask")
+			shell.context.service.session.end_day()
+			_read_until("yuan", Story.TALK, "yuan_again_watch")
 		"07d-meet-mu":
-			_read_until("mu", Story.MEET, "mu_meet_crowd")
+			_read_until("mu", Story.MEET, "mu_first_ask")
 		"07e-meet-yuan":
-			_read_until("yuan", Story.MEET, "yuan_meet_audience")
+			_read_until("yuan", Story.MEET, "yuan_first_open5")
+		"07f-studio-mu":
+			_play_until("mu", "mu_record")
+			_read_until("mu", Story.TALK, "mu_studio_train")
+		"07g-mother-yuan":
+			_play_until("yuan", "yuan_favor")
+			_read_until("yuan", Story.TALK, "yuan_matinee_ask")
+		"07h-history":
+			_read_until("mu", Story.MEET, "mu_first_song_ask", ["song"])
+			shell.screen.modal.show_history(shell.context.history)
+		"07i-skip-read":
+			_read_until("mu", Story.MEET, "mu_first_ask")
+			shell.open(Routes.DIALOGUE, {"artist": "mu", "action": Story.MEET})
+			shell.screen._finish_typing()
+		"08g-notes-mu-full":
+			_play_until("mu", "mu_idle")
+			shell.open(Routes.PROFILE, {"artist": "mu"})
+		"08h-notes-yuan-full":
+			_play_until("yuan", "yuan_idle")
+			shell.open(Routes.PROFILE, {"artist": "yuan"})
 		"08-profile-mu-unknown":
 			play("mu", [Story.MEET])
 			shell.open(Routes.PROFILE, {"artist": "mu"})
@@ -142,16 +182,16 @@ func show(screen_name: String) -> void:
 			shell.open(Routes.CANDIDATES)
 		"09-audition-mu":
 			play("mu", [Story.MEET, Story.TALK])
-			_read_until("mu", Story.AUDITION, "mu_audition_original", ["original"])
+			_read_until("mu", Story.AUDITION, "mu_audition_original1", ["enjoy", "original"])
 		"09b-audition-mu-reveal":
 			play("mu", [Story.MEET, Story.TALK])
-			_read_until("mu", Story.AUDITION, "mu_audition_result", ["original"])
+			_read_until("mu", Story.AUDITION, "mu_audition_end", ["enjoy", "original"])
 		"09c-audition-yuan-reveal":
 			play("yuan", [Story.MEET, Story.TALK])
-			_read_until("yuan", Story.AUDITION, "yuan_audition_result", ["improv"])
+			_read_until("yuan", Story.AUDITION, "yuan_audition_end", ["free", "improv"])
 		"09d-review-yuan":
 			play("yuan", [Story.MEET, Story.TALK])
-			_read_until("yuan", Story.AUDITION, "yuan_review_improv", ["improv"])
+			_read_until("yuan", Story.AUDITION, "yuan_review_ask", ["free", "improv"])
 		"10-invite-mu":
 			play("mu")
 			_read_until("mu", Story.INVITE, "mu_invite_ask")
@@ -197,7 +237,7 @@ func show(screen_name: String) -> void:
 			_read_until("yuan", Story.TALK, "yuan_rival_company")
 		"13g-rival-first-meeting":
 			sign_with("yuan")
-			_read_until("mu", Story.TALK, "mu_rival_first_name")
+			_read_until("mu", Story.TALK, "mu_rival_first_hello2")
 		"14-saves":
 			play("mu")
 			shell.open(Routes.SAVES, {"saving": true})
@@ -212,10 +252,32 @@ func show(screen_name: String) -> void:
 			_ask_to_load(SaveStore.Slot.MANUAL_3)
 
 
-## 以正式劇情推進目前遊戲，預設走到試演結束。
+## 以正式劇情推進目前遊戲，每次都選最能拉近關係的，預設走到試演結束。今天沒有新的內容可聊時，先換到下一天。
 func play(artist_id: String, actions: Array = [Story.MEET, Story.OBSERVE, Story.TALK, Story.AUDITION]) -> void:
+	var story: Story = shell.context.content.story
+	var session: GameSession = shell.context.service.session
 	for action: String in actions:
-		Scout.play(shell.context.content.story, shell.context.service.session, artist_id, action)
+		if action == Story.TALK and session.is_signed(artist_id) == false and not story.has_news(session, artist_id):
+			session.end_day()
+		session.visit(artist_id)
+		Playthrough.new(story, session, artist_id, Playthrough.by_score(1)).play(action)
+
+
+## 每天聊一段，每次都選最能拉近關係的，直到接下來會播放指定的場景。
+func _play_until(artist_id: String, scene_id: String) -> void:
+	var story: Story = shell.context.content.story
+	var session: GameSession = shell.context.service.session
+	var journey: Playthrough = Playthrough.new(story, session, artist_id, Playthrough.by_score(1))
+	journey.play(Story.MEET)
+	while true:
+		journey.play(Story.OBSERVE)
+		session.end_day()
+		session.visit(artist_id)
+		if story.scene_for(session, artist_id, Story.TALK).id == scene_id:
+			return
+		journey.play(Story.TALK)
+		if not session.can_sign(artist_id):
+			journey.play(Story.AUDITION)
 
 
 ## 簽約但不寫入自動存檔，避免改動準備好的存檔槽。
@@ -237,11 +299,10 @@ func _read_until(artist_id: String, action: String, step_id: String, picks: Arra
 	var screen: DialogueScreen = shell.screen
 	while screen._player.step.id != step_id:
 		if screen._player.is_waiting_for_choice():
-			screen._choose(picks.pop_front() if not picks.is_empty() else screen._player.step.options[0].id)
+			screen._choose(picks.pop_front() if not picks.is_empty() else screen._player.options()[0].id)
 		else:
 			screen.advance()
-	if screen._typing.is_running():
-		screen.advance()
+	screen._finish_typing()
 
 
 func close() -> void:
@@ -253,8 +314,9 @@ func clean() -> void:
 	for slot: SaveStore.Slot in SaveStore.Slot.values():
 		store.delete(slot)
 	DirAccess.remove_absolute(DIRECTORY)
-	if FileAccess.file_exists(SETTINGS_PATH):
-		DirAccess.remove_absolute(SETTINGS_PATH)
+	for path: String in [SETTINGS_PATH, READ_LOG_PATH]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
 
 
 ## 正式檔損壞，備份停在第 2 週。

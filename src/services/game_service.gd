@@ -97,6 +97,12 @@ func flush_exploration() -> void:
 		autosave()
 
 
+## 結束今日探索。先確保今天的進度已保存，換日後再存一次。
+func end_day() -> GameSession.Outcome:
+	flush_exploration()
+	return session.end_day()
+
+
 ## 簽約後仍會播放劇情，那時不寫入探索槽，也不額外寫入自動槽。
 func _on_explored() -> void:
 	if is_exploring():
@@ -119,17 +125,18 @@ func _clear_finished_exploration() -> void:
 		delete_save(SaveStore.Slot.EXPLORE)
 
 
-## 同一局遊戲，而且 earlier 讀過的內容、做過的選擇與再訪次數 later 都有。
+## 同一局遊戲，而且 earlier 讀過的內容、做過的選擇與日期 later 都有。
 static func _includes(later: GameSession, earlier: GameSession) -> bool:
 	return later.rng.to_save()["seed"] == earlier.rng.to_save()["seed"] \
+		and later.state.prep_day >= earlier.state.prep_day \
 		and later.state.story.read.has_all(earlier.state.story.read.keys()) \
 		and earlier.state.story.choices.keys().all(func(node: String) -> bool:
 			return later.state.story.choices.get(node) == earlier.state.story.choices[node]) \
 		and earlier.state.candidates.keys().all(func(id: String) -> bool:
-			return later.state.candidates[id].revisits >= earlier.state.candidates[id].revisits)
+			return earlier.state.candidates[id].visits.all(func(day: int) -> bool: return day in later.state.candidates[id].visits))
 
 
 ## 探索內容的摘要。選擇可以在已讀過的節點改變，因此不能只看讀過幾句。
 static func _progress_of(game: GameSession) -> int:
-	return hash([game.state.story.read.keys(), game.state.story.choices, game.state.story.skipped.keys(),
-		game.state.candidates.values().map(func(candidate: CandidateState) -> int: return candidate.revisits)])
+	return hash([game.state.prep_day, game.state.story.read.keys(), game.state.story.choices, game.state.story.skipped.keys(),
+		game.state.candidates.values().map(func(candidate: CandidateState) -> Array: return candidate.visits)])

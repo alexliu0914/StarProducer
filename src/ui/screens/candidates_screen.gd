@@ -24,8 +24,12 @@ func _fill(column: Control, id: String) -> void:
 	column.get_node("Head/Names/StageLabel").text = stage_text(session, id)
 	(column.get_node("Head/Names/StageLabel") as Label).add_theme_color_override("font_color", location.accent)
 	if met:
-		var lines: Array[String] = [ProfileScreen.role_text(context, id)]
-		lines.append_array(ProfileScreen.facts(context, id).slice(1))
+		var known: int = ProfileScreen.known_facts(session, id).size()
+		var lines: Array[String] = [ProfileScreen.role_text(context, id), "線索　%s" % ProfileScreen.clue(context, id)]
+		lines.append("已知情報　%s" % ("%d 項" % known if known else ProfileScreen.HIDDEN))
+		var impression: String = context.content.story.impression_of(session, id)
+		if impression:
+			lines.append(impression)
 		column.get_node("Facts").text = "\n".join(lines)
 		button.text = "看資料"
 		button.pressed.connect(go_to.bind(Routes.PROFILE, {"artist": id}))

@@ -2,11 +2,11 @@ extends TestCase
 ## 劇情資料的檢查與播放。
 
 var _content: ContentLoader = ContentLoader.load_all()
-var _story: Story = _content.story
+var _story: Story = Stories.classic()
 
 
 func _data() -> Dictionary:
-	return JSON.parse_string(FileAccess.get_file_as_string(ContentLoader.STORY_PATH))
+	return Stories.data()
 
 
 func _session() -> GameSession:
@@ -75,7 +75,7 @@ func test_rejects_illegal_story() -> void:
 		["未知情報", func(d: Dictionary) -> void: _node(d, "mu_talk_own")["effects"] = [{"type": "learn", "artist": "mu", "fact": "saved_show"}], "不存在的情報 saved_show"],
 		["未知關係數值", func(d: Dictionary) -> void: d["scenes"][0]["when"] = [{"type": "relation", "artist": "mu", "axis": "love", "at_least": 1}], "不存在的關係數值"],
 		["門檻超出範圍", func(d: Dictionary) -> void: d["scenes"][0]["when"] = [{"type": "relation", "artist": "mu", "axis": "trust", "at_least": 101}], "at_least"],
-		["門檻不是數字", func(d: Dictionary) -> void: d["scenes"][0]["when"] = [{"type": "revisits", "artist": "mu", "at_least": "2"}], "at_least"],
+		["門檻不是數字", func(d: Dictionary) -> void: d["scenes"][0]["when"] = [{"type": "visits", "artist": "mu", "at_least": "2"}], "at_least"],
 		["順序指向未知做法", func(d: Dictionary) -> void: d["scenes"][0]["when"] = [{"type": "order", "artist": "mu", "first": "listen", "then": "dance"}], "不存在的做法 dance"],
 		["節點與選項都有 act", func(d: Dictionary) -> void: _act(_node(d, "mu_talk_ask")); _act(_node(d, "mu_talk_ask")["choices"][0]), "只能有一次 act"],
 		["同一個選項有兩次 act", func(d: Dictionary) -> void: _act(_node(d, "mu_talk_ask")["choices"][0]); _act(_node(d, "mu_talk_ask")["choices"][0]), "只能有一次 act"],
@@ -86,6 +86,14 @@ func test_rejects_illegal_story() -> void:
 		["記憶場景有一條路線拿不到標記", func(d: Dictionary) -> void: _act(_node(d, "mu_dream_ask")["choices"][0]); _node(d, "mu_dream_ask")["choices"][1]["next"] = "end", "exit 與 mark 必須相同"],
 		["記憶場景的標記有條件", func(d: Dictionary) -> void: _act(_node(d, "mu_dream_ask")["choices"][0]); _node(d, "mu_dream_wish")["when"] = [{"type": "setback", "artist": "mu"}], "exit 與 mark 必須相同"],
 		["有選項卻只顯示一次", func(d: Dictionary) -> void: _node(d, "mu_talk_ask")["once"] = true, "不可設定 once"],
+		["代換文字指向不存在的節點", func(d: Dictionary) -> void: _node(d, "mu_talk_ask")["text"] = "{ago:nowhere}", "ago:nowhere"],
+		["日期條件指向不存在的節點", func(d: Dictionary) -> void: d["scenes"][0]["when"] = [{"type": "passed", "node": "nowhere", "at_least": 1}], "不存在的節點"],
+		["不存在的地點", func(d: Dictionary) -> void: d["scenes"][0]["place"] = "moon", "不存在的地點 moon"],
+		["每日標示型別", func(d: Dictionary) -> void: d["scenes"][0]["daily"] = "yes", "daily"],
+		["選項全都有條件", func(d: Dictionary) -> void: _node(d, "mu_talk_ask")["choices"][0]["when"] = [{"type": "signed", "artist": "mu"}], "兩個沒有條件的選項"],
+		["選項條件有誤", func(d: Dictionary) -> void: _node(d, "mu_talk_ask")["choices"][0]["when"] = [{"type": "eval"}], "不支援的類型"],
+		["印象沒有文字", func(d: Dictionary) -> void: d["impressions"] = [{"artist": "mu"}], "impressions"],
+		["印象條件有誤", func(d: Dictionary) -> void: d["impressions"] = [{"artist": "mu", "text": "x", "when": [{"type": "read", "node": "nowhere"}]}], "不存在的節點"],
 		["選項太多", func(d: Dictionary) -> void: _node(d, "mu_talk_ask")["choices"] = range(5).map(func(i: int) -> Dictionary: return {"id": "o%d" % i, "label": "x"}), "choices"],
 		["揭露不存在的能力", func(d: Dictionary) -> void: _node(d, "mu_talk_own")["effects"] = [{"type": "reveal", "artist": "mu", "ability": "cap_sing"}], "不存在的能力"],
 	]

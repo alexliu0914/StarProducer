@@ -133,6 +133,7 @@ func _load(slot: SaveStore.Slot) -> void:
 		refresh()
 		modal.notice("無法讀取", SaveTicket.STATUS_TEXTS[result.status][0])
 		return
+	context.history.clear()
 	restart_at(Routes.OFFICE)
 
 

@@ -26,6 +26,11 @@ func is_waiting_for_choice() -> bool:
 	return step != null and not step.options.is_empty() and _session.decided_option(step) == null
 
 
+## 目前可以選的選項，不含條件不符的。
+func options() -> Array[Story.Option]:
+	return step.options.filter(func(option: Story.Option) -> bool: return _session.meets(option.when)) if step else [] as Array[Story.Option]
+
+
 ## 等待選擇的節點必須用 choose。
 func advance() -> void:
 	_go_on()
@@ -35,7 +40,7 @@ func advance() -> void:
 func choose(option_id: String) -> void:
 	if not is_waiting_for_choice():
 		return
-	for option: Story.Option in step.options:
+	for option: Story.Option in options():
 		if option.id == option_id:
 			_has_progress = _session.choose(step, option) or _has_progress
 			_leave(option.next, option.exit)

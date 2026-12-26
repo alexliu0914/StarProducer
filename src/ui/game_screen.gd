@@ -88,6 +88,16 @@ func visit(location: World.Location) -> void:
 		go_to(Routes.LOCATION, there)
 
 
+## 先說明再換日，由玩家決定。換日後回到工作室。
+func ask_to_end_day() -> void:
+	modal.confirm("結束今日探索？", "明天是準備期第 %d 天。\n不會花錢，也不算正式的養成週數。" % (context.state().prep_day + 1), "結束今天", _end_day, "再待一會")
+
+
+func _end_day() -> void:
+	context.service.end_day()
+	restart_at(Routes.OFFICE)
+
+
 ## 換到新畫面並清空返回紀錄。
 func restart_at(route: StringName, next_params: Dictionary = {}) -> void:
 	navigate.emit(route, next_params, true)

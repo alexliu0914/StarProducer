@@ -1,16 +1,16 @@
 extends TestCase
 ## 人格、關係變化、事件記憶與合約評價的規則。
 
-const DRAFT: String = "res://docs/drafts/p1-3e-meetings.json"
+const DRAFT: String = Stories.MEETINGS
 ## 兩條做法幾乎不同、但都能得到高評價的路線。
 const GOOD_ROUTES: Dictionary[String, Array] = {
 	"mu": [
 		["quiet_watch", "ask_work", "listen", "ask_story", "respect_choice", "creative_freedom", "offer_credit", "honest_small"],
-		["ask_work", "give_space", "respect_choice", "recall_detail", "listen", "offer_credit", "honest_small", "share_cost"],
+		["ask_work", "give_space", "respect_choice", "recall_detail", "listen", "offer_credit", "honest_small", "share_cost", "creative_freedom"],
 	],
 	"yuan": [
 		["ask_work", "expert_analysis", "direct_critique", "clear_plan", "fair_chance", "ask_income", "joke", "demand_audition"],
-		["clear_plan", "offer_credit", "share_cost", "ask_work", "ask_income", "fair_chance", "expert_analysis", "direct_critique"],
+		["clear_plan", "offer_credit", "share_cost", "ask_work", "ask_income", "fair_chance", "expert_analysis", "direct_critique", "stand_firm"],
 	],
 }
 
@@ -135,7 +135,7 @@ func test_repeating_the_same_trick_stops_working() -> void:
 
 ## 越熟越難再加分，因此長路線不會輕易滿分。進步時至少加 1，傷害則不受影響。
 func test_gains_shrink_near_the_top() -> void:
-	for sample: Array in [[40, 9], [50, 9], [60, 8], [75, 5], [90, 2], [99, 1], [100, 0]]:
+	for sample: Array in [[40, 9], [50, 9], [60, 7], [75, 5], [90, 2], [99, 1], [100, 0]]:
 		var state: RelationshipState = _state_with(sample[0], 100 - sample[0])
 		RelationshipRules.act(_people, "mu", state, "listen", "node")
 		check_eq(state.value("trust") - sample[0], sample[1], "信任 %d 時" % sample[0])
@@ -173,16 +173,30 @@ func test_hurting_then_apologising_never_pays() -> void:
 		var offences: int = 0
 		for approach: String in _people.approaches:
 			var hurt: RelationshipState = _after(artist_id, [approach])
-			if not _history(hurt).has_setback:
+			if hurt.events[0].change.get("trust", 0) >= 0:
 				continue
 			offences += 1
-			var start: RelationshipState = _after(artist_id, [])
+			# 小失言不算失望，道歉只是一句普通的話，因此和沒失言但同樣說了抱歉相比。
+			var start: RelationshipState = _after(artist_id, [] if _history(hurt).has_setback else ["apologize"])
 			var repaired: RelationshipState = _after(artist_id, [approach, "apologize"])
 			for axis: String in People.AXES:
 				var change: int = repaired.value(axis) - start.value(axis)
 				check(change >= 0 if axis == People.WARINESS else change <= 0, "%s 對 %s 道歉後 %s 變好 %d" % [artist_id, approach, axis, change])
-			check(RelationshipRules.score(_people, repaired) >= RelationshipRules.score(_people, hurt), "%s 對 %s 道歉有幫助" % [artist_id, approach])
+			if _history(hurt).has_setback:
+				check(RelationshipRules.score(_people, repaired) >= RelationshipRules.score(_people, hurt), "%s 對 %s 道歉有幫助" % [artist_id, approach])
 		check(offences >= 10, "%s 檢查了 %d 種" % [artist_id, offences])
+
+
+## 一句空泛的稱讚只會少一點好感，不會讓對方心灰意冷，也不能靠道歉補回。
+func test_a_small_slip_is_not_a_betrayal() -> void:
+	for artist_id: String in ["mu", "yuan"]:
+		var slip: RelationshipState = _after(artist_id, ["praise_vague", "praise_vague", "praise_vague"])
+		check(slip.value("trust") < _after(artist_id, []).value("trust"), "%s 信任仍會下降" % artist_id)
+		check(not _history(slip).has_setback, "%s 不算失望" % artist_id)
+		var sorry: RelationshipState = _after(artist_id, ["praise_vague", "praise_vague", "praise_vague", "apologize"])
+		check(sorry.value("trust") <= slip.value("trust"), "%s 沒有可以補回的失望" % artist_id)
+		check(not _history(sorry).is_repaired(), "%s 不會觸發和好" % artist_id)
+		check_eq(_history(_after(artist_id, ["pry"])).has_setback, true, "%s 追問私事會失望" % artist_id)
 
 
 ## 用手算的數字固定公式，權重、方向或捨去方式改變都會失敗。
@@ -315,9 +329,9 @@ func test_copies_do_not_affect_each_other() -> void:
 	var copy: CandidateState = session.state.copy().candidates["mu"]
 	RelationshipRules.act(_people, "mu", copy.relationship, "listen", "node")
 	copy.facts["cafe_job"] = true
-	copy.revisits = 3
-	check_eq(session.state.candidates["mu"].copy().revisits + copy.copy().revisits, 3, "複製次數")
-	check_eq([original.relationship.events.size(), original.facts.size(), original.revisits], [0, 0, 0], "原本的紀錄不變")
+	copy.visits.append(3)
+	check_eq(copy.copy().visits, [3] as Array[int], "拜訪日期一併複製")
+	check_eq([original.relationship.events.size(), original.facts.size(), original.visits.size()], [0, 0, 0], "原本的紀錄不變")
 	check(session.state.copy().candidates["mu"].relationship.start == original.relationship.start, "起點一併複製")
 
 
@@ -337,6 +351,7 @@ func test_rejects_illegal_people() -> void:
 		["分成過低", func(d: Dictionary) -> void: d["share_bands"][7]["company_share"] = 20.0, "倍數"],
 		["做法重複", func(d: Dictionary) -> void: d["approaches"].append(d["approaches"][0]), "做法重複"],
 		["修復比例", func(d: Dictionary) -> void: d["repair_percent"] = 101.0, "repair_percent"],
+		["失望門檻", func(d: Dictionary) -> void: d["setback_trust"] = 0.0, "setback_trust"],
 		["遞減距離", func(d: Dictionary) -> void: d["taper_room"] = 0.0, "taper_room"],
 		["得罪人還有好處", func(d: Dictionary) -> void: person.call(d)["reactions"]["brush_off"][0]["change"]["affinity"] = 1.0, "不可變好"],
 		["得罪人還降低戒心", func(d: Dictionary) -> void: person.call(d)["reactions"]["brush_off"][0]["change"]["wariness"] = -1.0, "不可變好"],
@@ -405,7 +420,7 @@ func test_draft_return_visit_remembers_the_first_meeting() -> void:
 		for route: StoryWalker.Route in StoryWalker.routes(story, _new_game, artist_id, Story.MEET):
 			var session: GameSession = route.session
 			check_eq(story.scene_for(session, artist_id, Story.TALK).id, "%s_talk" % artist_id, "同一次拜訪不會突然說「又是你」")
-			session.visit(artist_id)
+			session.end_day()
 			var scene: Story.Scene = story.scene_for(session, artist_id, Story.TALK)
 			check_eq(scene.id, "%s_again" % artist_id, "再次拜訪")
 			var seen: Array[String] = Scout.play(story, session, artist_id, Story.TALK)
@@ -526,14 +541,15 @@ func test_replays_always_repeat_the_first_route() -> void:
 ## 停在兩種說法的第一種時離開，回來時條件已改變，也不可再看到另一種。
 func test_leaving_between_alternatives_does_not_show_both() -> void:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DRAFT))
-	var again: Array = [{"type": "revisits", "artist": "mu", "at_least": 1}]
-	var first: Array = [{"type": "revisits", "artist": "mu", "at_least": 1, "is": false}]
+	var again: Array = [{"type": "visits", "artist": "mu", "at_least": 2}]
+	var first: Array = [{"type": "visits", "artist": "mu", "at_least": 2, "is": false}]
 	data["scenes"][0]["nodes"][0].merge({"when": first, "effects": [{"type": "act", "artist": "mu", "approach": "give_space"}]})
 	data["scenes"][0]["nodes"][1].merge({"when": again, "effects": [{"type": "learn", "artist": "mu", "fact": "cafe_job"}]})
 	var scene: Story.Scene = Story.from_data(data).scenes["mu_first"]
 	var session: GameSession = _new_game()
-	session.state.candidates["mu"].add(CandidateState.Mark.MET)
+	session.visit("mu")
 	check_eq(StoryPlayer.new(null, session, scene).step.id, "mu_first_open1", "第一種說法")
+	session.end_day()
 	session.visit("mu")
 	var player: StoryPlayer = StoryPlayer.new(null, session, scene)
 	player.advance()
@@ -585,22 +601,45 @@ func test_story_conditions_read_the_relationship() -> void:
 	session.state.candidates["mu"].facts["cafe_job"] = true
 	check(holds.call({"type": "fact", "fact": "cafe_job"}), "已知道")
 	session.visit("mu")
-	check(not holds.call({"type": "revisits", "at_least": 1}), "認識之前不算再次拜訪")
-	session.state.candidates["mu"].add(CandidateState.Mark.MET)
+	check(not holds.call({"type": "visits", "at_least": 2}), "同一天只算一次")
 	session.visit("mu")
-	check(holds.call({"type": "revisits", "at_least": 1}) and not holds.call({"type": "revisits", "at_least": 2}), "去過一次")
+	check(not holds.call({"type": "visits", "at_least": 2}), "來回切換畫面不會增加")
+	session.end_day()
+	session.visit("mu")
+	check(holds.call({"type": "visits", "at_least": 2}) and not holds.call({"type": "visits", "at_least": 3}), "第二天")
+	var passed: Callable = func(days: int) -> bool: return session.meets(Story._conditions({"when": [{"type": "passed", "node": "some_node", "at_least": days}]}))
+	check(not passed.call(1), "沒讀過的節點不算經過")
+	session.state.story.read["some_node"] = 2
+	check(not passed.call(1), "今天讀的")
+	session.end_day()
+	check(passed.call(1) and not passed.call(2), "昨天讀的")
 
 
-func test_visits_only_count_while_exploring() -> void:
+func test_ending_a_day_changes_nothing_but_the_date() -> void:
 	var session: GameSession = _new_game()
-	session.state.candidates["mu"].add(CandidateState.Mark.MET)
-	var score: int = session.contract_score("mu")
-	for count: int in 10:
-		session.visit("mu")
+	session.visit("mu")
+	RelationshipRules.act(_people, "mu", session.state.candidates["mu"].relationship, "listen", "node")
+	var before: Array = [session.state.cash, session.state.week, session.state.debt_weeks, session.contract_score("mu"), session.state.ledger.size()]
+	for count: int in 30:
+		check_eq(session.end_day(), GameSession.Outcome.OK, "結束今天")
+	check_eq(session.state.prep_day, 31, "第 31 天")
+	check_eq([session.state.cash, session.state.week, session.state.debt_weeks, session.contract_score("mu"), session.state.ledger.size()], before, "不花錢、不過週、不改變好感")
 	session.visit("nobody")
-	check_eq([session.state.candidates["mu"].revisits, session.state.candidates["yuan"].revisits], [10, 0], "各自計算")
-	check_eq(session.contract_score("mu"), score, "一直來回不會增加好感")
-	session.state.candidates["yuan"].add(CandidateState.Mark.MET)
 	Scout.sign(session, "mu")
+	check_eq(session.end_day(), GameSession.Outcome.WRONG_PHASE, "簽約後不再有準備期")
+	check_eq([session.state.prep_day, session.state.week, session.state.phase], [31, 1, GameState.Phase.PLANNING], "由養成第 1 週開始")
 	session.visit("yuan")
-	check_eq(session.state.candidates["yuan"].revisits, 0, "簽約後不再計算")
+	check(session.state.candidates["yuan"].visits.is_empty(), "簽約後不再記錄拜訪")
+
+
+func test_days_are_spoken_naturally() -> void:
+	for sample: Array in [[0, "剛才"], [1, "昨天"], [2, "前天"], [3, "前幾天"], [6, "前幾天"], [7, "上次"], [90, "上次"], [-1, "剛才"]]:
+		check_eq(DayWords.ago(sample[0]), sample[1], "%d 天前" % sample[0])
+	var session: GameSession = _new_game()
+	check_eq(session.days_since_visit("mu"), -1, "第一次見面")
+	session.visit("mu")
+	check_eq(session.days_since_visit("mu"), -1, "今天不算上次")
+	for count: int in 4:
+		session.end_day()
+	session.visit("mu")
+	check_eq(session.days_since_visit("mu"), 4, "相隔四天")

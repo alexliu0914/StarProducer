@@ -64,6 +64,17 @@ func _travel(shell: AppShell, artist_id: String) -> void:
 	_press(shell, "TravelButton")
 
 
+## 回到地圖結束今日探索，再由工作室前往同一個地點。
+func _next_day(shell: AppShell, artist_id: String) -> void:
+	var day: int = _session(shell).state.prep_day
+	if shell.current_route() == Routes.LOCATION:
+		await _back(shell)
+	_press(shell, "EndDayButton")
+	_press(shell, "NoticeConfirmButton")
+	check_eq([shell.current_route(), _session(shell).state.prep_day], [Routes.OFFICE, day + 1], "隔天從工作室開始")
+	_travel(shell, artist_id)
+
+
 ## 逐句讀到對話結束。picks 依序為每個選項節點的選擇，用完後選第一個。
 func _read(shell: AppShell, picks: Array = []) -> void:
 	for guard: int in 200:
@@ -114,7 +125,13 @@ func test_full_game_from_title_to_signed_studio() -> void:
 		check(not _button(shell, "NextButton").visible, "交談前不能安排試演")
 		_press(shell, "ObserveButton")
 		_read(shell)
+		_press(shell, "ProfileButton")
 		check(_texts(shell.screen).contains(shell.context.world.profiles[id].hint), "觀察後得到線索")
+		await _back(shell)
+		check_eq(_button(shell, "TalkButton").text, "隨口聊聊", "今天已經聊過")
+		check(_texts(shell.screen).contains("改天再來"), "提示可以結束今天")
+		await _next_day(shell, id)
+		check_eq(_button(shell, "TalkButton").text, "上前交談", "隔天有新的內容")
 		_press(shell, "TalkButton")
 		_read(shell)
 		check_eq(_button(shell, "NextButton").text, "安排試演", "交談後可以試演")
@@ -123,7 +140,7 @@ func test_full_game_from_title_to_signed_studio() -> void:
 		check_eq(shell.current_route(), Routes.PROFILE, "試演後看人物資料")
 		check(_texts(shell.screen).contains(str(catalog.artists[id].abilities[main])), "揭露主能力")
 		_press(shell, "SignButton")
-		_read(shell, ["contract"])
+		_read(shell, ["plan", "contract"])
 		check_eq(shell.current_route(), Routes.CONTRACT, "合約")
 		check(session.state.artist == null, "看合約還不算簽約")
 		_press(shell, "SignButton")
@@ -163,7 +180,8 @@ func test_visiting_both_people_before_deciding() -> void:
 	_new_game(shell)
 	for id: String in ["mu", "yuan"]:
 		_travel(shell, id)
-		_read(shell)
+		_read(shell, ["song", "wait"] if id == "mu" else ["differ", "keep"])
+		await _next_day(shell, id)
 		_press(shell, "TalkButton")
 		_read(shell)
 		_press(shell, "NextButton")
@@ -181,7 +199,7 @@ func test_visiting_both_people_before_deciding() -> void:
 	check_eq(notes.count("可以簽約"), 2, "兩位都可以簽約")
 	(shell.screen.get_node("%Columns").get_child(1).get_node("Button") as Button).pressed.emit()
 	_press(shell, "SignButton")
-	_read(shell, ["later"])
+	_read(shell, ["plan", "later"])
 	check_eq(shell.current_route(), Routes.PROFILE, "婉拒後回到原處")
 	check(_session(shell).state.artist == null, "沒有簽約")
 	check(_session(shell).can_sign("mu") and _session(shell).can_sign("yuan"), "仍可選任何一位")
@@ -206,23 +224,116 @@ func test_unknown_abilities_never_appear_on_screen() -> void:
 	check(not unknown.contains("23") and not unknown.contains("歌手") and unknown.contains("外表"), "交談前只知道外表")
 
 
-func test_skipping_reaches_the_same_result() -> void:
+## 沒讀過的台詞不能快轉。第二次遊玩時，快轉停在選擇與第一句沒讀過的台詞。
+func test_only_lines_read_before_can_be_skipped() -> void:
 	var shell: AppShell = await _open()
 	_new_game(shell)
 	_travel(shell, "yuan")
+	check(not _button(shell, "SkipButton").visible, "第一次看不能快轉")
+	_read(shell, ["differ", "keep"])
+	shell.open(Routes.TITLE, {}, true)
+	_new_game(shell)
+	_travel(shell, "yuan")
 	_press(shell, "SkipButton")
-	check_eq(shell.current_route(), Routes.LOCATION, "略過相遇")
-	for step: Array in [["TalkButton", ["yuan_talk_ask", "yuan_dream_ask"]], ["NextButton", ["yuan_audition_ask"]]]:
-		_press(shell, step[0])
-		for question: String in step[1]:
-			_press(shell, "SkipButton")
-			check_eq((shell.screen as DialogueScreen)._player.step.id, question, "停在選項，不替玩家決定")
-			check(not _button(shell, "SkipButton").visible, "選擇時不能略過")
-			_choose(shell, "")
-		_press(shell, "SkipButton")
-	check_eq(shell.current_route(), Routes.PROFILE, "略過到試演結束")
-	check(_session(shell).can_sign("yuan"), "略過不會遺失簽約資格")
-	check_eq(_session(shell).known_ability("yuan", "act"), 320, "略過不會遺失揭露")
+	check_eq((shell.screen as DialogueScreen)._player.step.id, "yuan_first_ask", "停在選擇，不替玩家決定")
+	check(not _button(shell, "SkipButton").visible, "選擇時不能快轉")
+	_choose(shell, "differ")
+	_press(shell, "SkipButton")
+	_choose(shell, "breath")
+	check(not _button(shell, "SkipButton").visible, "上次沒走過的分支不能快轉")
+	_read(shell)
+	check(_session(shell).knows("yuan", CandidateState.Mark.MET), "快轉不會遺失進度")
+	check_eq(_session(shell).state.candidates["yuan"].relationship.events.size(), 2, "快轉不會重複或遺漏效果")
+
+
+func test_skipping_stops_at_the_first_new_line() -> void:
+	var shell: AppShell = await _open()
+	_gallery.show("07i-skip-read")
+	var screen: DialogueScreen = shell.screen
+	var steps: Array[Story.Step] = screen._player.scene.steps
+	steps[2].text += "（改寫過）"
+	_press(shell, "SkipButton")
+	check_eq(screen._player.step.id, steps[2].id, "台詞改寫後視為沒讀過")
+	check_eq(screen.get_node("%LineLabel").visible_ratio, 1.0, "快轉後直接顯示整句")
+
+
+## 回顧不改變任何遊戲狀態，返回鍵先關閉回顧。
+func test_history_shows_past_lines_without_changing_the_game() -> void:
+	var shell: AppShell = await _open()
+	_gallery.show("07d-meet-mu")
+	_choose(shell, "song")
+	var before: Dictionary = SaveCodec.encode(_session(shell), 0, "")
+	var step: String = (shell.screen as DialogueScreen)._player.step.id
+	_press(shell, "HistoryButton")
+	var history: String = _texts(shell.screen.modal)
+	for expected: String in ["對話紀錄", "江沐禾：嗯……你還在啊？", "你選擇：最後那首歌，是妳自己寫的嗎？", "江沐禾：……你怎麼知道？"]:
+		check(history.contains(expected), "應包含「%s」" % expected)
+	check(history.contains("最後一個和弦落下") and not history.contains("：最後一個和弦落下"), "旁白沒有說話者")
+	await _back(shell)
+	check(not shell.screen.modal.is_open() and shell.current_route() == Routes.DIALOGUE, "返回鍵只關閉回顧")
+	check_eq((shell.screen as DialogueScreen)._player.step.id, step, "停在原本那一句")
+	check_eq(SaveCodec.encode(_session(shell), 0, ""), before, "遊戲狀態完全不變")
+	shell.open(Routes.TITLE, {}, true)
+	_new_game(shell)
+	check(shell.context.history.lines.is_empty(), "新遊戲不保留上一局的紀錄")
+
+
+func test_text_speed_can_be_changed() -> void:
+	var shell: AppShell = await _open()
+	_gallery.show("03b-settings")
+	var seen: Array[String] = []
+	for press: int in 4:
+		seen.append(_button(shell, "TextSpeedButton").text)
+		_press(shell, "TextSpeedButton")
+	check_eq(seen, ["文字速度：標準", "文字速度：快", "文字速度：立即", "文字速度：慢"] as Array[String], "依序切換")
+	shell.context.settings.text_speed = 3
+	shell.open(Routes.DIALOGUE, {"artist": "mu", "action": Story.MEET})
+	check_eq(shell.screen.get_node("%LineLabel").visible_ratio, 1.0, "立即顯示整句")
+	_press(shell, "AdvanceButton")
+	check_eq((shell.screen as DialogueScreen)._player.step.id, "mu_first_open2", "點一下就前進")
+
+
+## 一天之內可以走遍各處，只有玩家選擇結束今天才會換日。
+func test_only_the_player_ends_the_day() -> void:
+	var shell: AppShell = await _open()
+	_new_game(shell)
+	check(_texts(shell.screen).contains("準備期 第 1 天") and not _texts(shell.screen).contains("第 1 週"), "準備期不顯示養成週次")
+	for id: String in ["mu", "yuan", "mu", "yuan"]:
+		_travel(shell, id)
+		_read(shell)
+		_press(shell, "TalkButton")
+		_read(shell)
+		await _back(shell)
+	check_eq(_session(shell).state.prep_day, 1, "切換畫面與地點不會換日")
+	_press(shell, "EndDayButton")
+	var note: String = _texts(shell.screen.modal)
+	check(note.contains("第 2 天") and note.contains("不會花錢"), "先說明：%s" % note)
+	_press(shell, "NoticeCloseButton")
+	check_eq(_session(shell).state.prep_day, 1, "可以取消")
+	_press(shell, "EndDayButton")
+	_press(shell, "NoticeConfirmButton")
+	check_eq([shell.current_route(), _session(shell).state.prep_day], [Routes.OFFICE, 2], "進入第 2 天")
+	check(_texts(shell.screen).contains("準備期 第 2 天"), "顯示日期")
+	check_eq([_session(shell).state.cash, _session(shell).state.week], [60000, 1], "不花錢也不過週")
+	check_eq(_stored(EXPLORE).state.prep_day, 2, "換日後已保存")
+	_press(shell, "EndDayButton")
+	_press(shell, "NoticeConfirmButton")
+	check_eq(_stored(EXPLORE).state.prep_day, 3, "工作室也可以結束今天")
+
+
+## 換日前後各存一次。換日前的內容不會因為沒有觸發存檔而遺失。
+func test_ending_the_day_saves_first() -> void:
+	var shell: AppShell = await _open()
+	_new_game(shell)
+	_travel(shell, "mu")
+	_press(shell, "AdvanceButton")
+	await _back(shell)
+	var days: Array[int] = []
+	shell.context.service.autosaved.connect(func(_result: SaveResult) -> void: days.append(_stored(EXPLORE).state.prep_day))
+	_press(shell, "EndDayButton")
+	_press(shell, "NoticeConfirmButton")
+	check_eq(days, [1, 2] as Array[int], "換日前與換日後")
+	check(_stored(EXPLORE).state.story.read.has("mu_first_open1"), "讀到一半的內容也在")
 
 
 ## 播放途中離開，之後可以再次進入，不會卡住或憑空完成。
@@ -235,10 +346,12 @@ func test_leaving_a_dialogue_midway() -> void:
 	check(not _session(shell).knows("mu", CandidateState.Mark.MET), "還不算遇見")
 	_travel(shell, "mu")
 	_read(shell)
+	await _next_day(shell, "mu")
 	_press(shell, "TalkButton")
 	await _back(shell)
 	check_eq(shell.current_route(), Routes.LOCATION, "交談途中返回地點")
 	check(not _button(shell, "NextButton").visible, "沒聊完不能試演")
+	check_eq(_button(shell, "TalkButton").text, "上前交談", "當天仍可接著聊完")
 	_press(shell, "TalkButton")
 	_read(shell)
 	check(_button(shell, "NextButton").visible, "聊完後可以試演")
@@ -313,7 +426,7 @@ func test_an_empty_scene_never_traps_the_player() -> void:
 	var shell: AppShell = await _open()
 	_gallery.show("05-riverside")
 	for scene: Story.Scene in shell.context.content.story.scenes.values():
-		if scene.id == "mu_observe":
+		if scene.artist == "mu" and scene.action == Story.OBSERVE:
 			for step: Story.Step in scene.steps:
 				step.once = true
 				_session(shell).state.story.read[step.id] = true
@@ -433,16 +546,18 @@ func test_exploration_survives_a_sudden_exit() -> void:
 	_new_game(shell)
 	_travel(shell, "mu")
 	_read(shell)
+	await _next_day(shell, "mu")
 	_press(shell, "TalkButton")
-	_press(shell, "SkipButton")
-	_choose(shell, "crowd")
+	while not shell.screen.get_node("%Choices").visible:
+		_press(shell, "AdvanceButton")
+	_choose(shell, "rookie")
 	var expected: GameSession = _session(shell)
 	var formal: String = FileAccess.get_md5(_gallery.store.path(AUTO))
 	shell.queue_free()
 	await tree.process_frame
 
 	shell = (load("res://scenes/app.tscn") as PackedScene).instantiate()
-	shell.context = UiContext.new(_gallery.store, SettingsStore.new(ScreenGallery.SETTINGS_PATH), ArtLibrary.new())
+	shell.context = UiContext.new(_gallery.store, SettingsStore.new(ScreenGallery.SETTINGS_PATH), ArtLibrary.new(), ReadLog.new(ScreenGallery.READ_LOG_PATH))
 	_viewport.add_child(shell)
 	shell.curtain.instant = true
 	_gallery.shell = shell
@@ -458,22 +573,21 @@ func test_exploration_survives_a_sudden_exit() -> void:
 	check_eq(shell.current_route(), Routes.LOCATION, "不必重新相遇")
 
 
-## 由地圖前往才算拜訪，看完對話回到地點不算。拜訪次數也會在離開前補存。
-func test_travelling_from_the_map_counts_as_a_visit() -> void:
+## 拜訪以日期計算，同一天來回不重複。拜訪也會在離開前補存。
+func test_visits_are_counted_by_day() -> void:
 	var shell: AppShell = await _open()
 	_new_game(shell)
 	_travel(shell, "mu")
 	_read(shell)
-	_press(shell, "TalkButton")
-	_read(shell)
-	var mu: CandidateState = _session(shell).state.candidates["mu"]
-	check_eq(mu.revisits, 0, "第一次見面")
 	await _back(shell)
 	_travel(shell, "mu")
-	check_eq([mu.revisits, _session(shell).state.candidates["yuan"].revisits], [1, 0], "再次拜訪")
+	var mu: CandidateState = _session(shell).state.candidates["mu"]
+	check_eq(mu.visits, [1] as Array[int], "同一天只算一次")
+	await _next_day(shell, "mu")
+	check_eq([mu.visits, _session(shell).state.candidates["yuan"].visits], [[1, 2] as Array[int], [] as Array[int]], "第二天")
 	check(not shell.context.service.is_exploration_saved(), "還沒寫入")
 	shell.propagate_notification(Node.NOTIFICATION_APPLICATION_PAUSED)
-	check_eq(_stored(EXPLORE).state.candidates["mu"].revisits, 1, "切到背景時補存")
+	check_eq(_stored(EXPLORE).state.candidates["mu"].visits, [1, 2] as Array[int], "切到背景時補存")
 
 
 ## 切到背景或關閉視窗時，把沒有觸發存檔的閱讀進度也寫入。
@@ -510,6 +624,7 @@ func test_exploration_save_failure_is_reported_once() -> void:
 	await tree.process_frame
 	check(shell.screen.modal.is_open(), "重試仍失敗時再次說明")
 	_press(shell, "NoticeCloseButton")
+	await _next_day(shell, "mu")
 	_press(shell, "TalkButton")
 	_read(shell)
 	await tree.process_frame
@@ -543,7 +658,7 @@ func test_exploration_save_failure_is_reported_again_for_another_game() -> void:
 	var file: FileAccess = FileAccess.open(_gallery.store.path(EXPLORE), FileAccess.WRITE)
 	file.store_string("{\"schema\":%d," % (SaveMigrations.CURRENT_SCHEMA + 1))
 	file.close()
-	_press(shell, "TalkButton")
+	_press(shell, "ObserveButton")
 	_read(shell)
 	await tree.process_frame
 	check(shell.screen.modal.is_open(), "原因改變時再次說明")
@@ -641,10 +756,11 @@ func test_leaving_the_meeting_does_not_reopen_the_choice() -> void:
 	var shell: AppShell = await _open()
 	var context: UiContext = shell.context
 	var errors: PackedStringArray = []
-	context.content.story = StoryWalker.load_draft("res://docs/drafts/p1-3e-meetings.json", context.service.catalog, errors)
+	context.content.story = StoryWalker.load_draft(Stories.MEETINGS, context.service.catalog, errors)
 	_new_game(shell)
 	_travel(shell, "mu")
-	_press(shell, "SkipButton")
+	while not shell.screen.get_node("%Choices").visible:
+		_press(shell, "AdvanceButton")
 	check_eq(shell.screen.get_node("%Choices").get_child_count(), 4, "第一次有四個選項")
 	_choose(shell, "song")
 	await _back(shell)
@@ -653,7 +769,8 @@ func test_leaving_the_meeting_does_not_reopen_the_choice() -> void:
 	while (shell.screen as DialogueScreen)._player.step.id != "mu_first_ask":
 		shell.screen.advance()
 	check(not shell.screen.get_node("%Choices").visible and shell.screen.get_node("%SkipButton").visible, "不再顯示選項，可以略過")
-	_press(shell, "SkipButton")
+	while not shell.screen.get_node("%Choices").visible:
+		_press(shell, "AdvanceButton")
 	check_eq((shell.screen as DialogueScreen)._player.step.id, "mu_first_song_ask", "沿著原本的路線，停在還沒回答的問題")
 	check_eq(_session(shell).state.candidates["mu"].relationship.events.size(), events, "沒有多拿效果")
 
@@ -666,6 +783,8 @@ func test_relationship_values_never_reach_the_screen() -> void:
 		# 存檔時間會隨執行時刻改變，與關係無關。
 		if screen_name.begins_with("14"):
 			continue
+		# 先看過一次，兩次比較才會同樣出現快轉。
+		_gallery.show(screen_name)
 		var seen: Array[String] = []
 		for value: int in [37, 83]:
 			for person: People.Person in people.persons.values():
@@ -692,7 +811,7 @@ func test_prototype_labels_are_gone_but_unfinished_work_is_marked() -> void:
 	for screen_name: String in ScreenGallery.NAMES:
 		_gallery.show(screen_name)
 		check(not _texts(shell).contains("原型"), "%s 不應再出現「原型」" % screen_name)
-	_gallery.show("03-office")
+	_gallery.show("13-office-mu")
 	check(_texts(shell.screen).contains("行程未開放"), "行程標示未開放")
 
 

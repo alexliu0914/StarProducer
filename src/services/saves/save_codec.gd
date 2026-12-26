@@ -23,7 +23,7 @@ const REASONS: Dictionary[LedgerEntry.Reason, String] = {
 const BODY_FIELDS: Array[String] = [
 	"catalog", "game_version", "saved_at", "seed", "rng_state",
 	"week", "phase", "cash", "debt_weeks", "roster", "plan", "ledger",
-	"rival_id", "scouting", "story",
+	"rival_id", "scouting", "story", "prep_day",
 ]
 const ENTRY_FIELDS: Array[String] = [
 	"week", "slot", "reason", "planned_id", "action_id", "income", "artist_income", "expense",
@@ -48,7 +48,7 @@ static func encode(session: GameSession, saved_at: int, game_version: String) ->
 		scouting[id] = {
 			"marks": state.candidates[id].marks.keys().map(func(mark: CandidateState.Mark) -> String: return CandidateState.MARK_IDS[mark]),
 			"revealed": state.candidates[id].revealed.keys(),
-			"revisits": state.candidates[id].revisits,
+			"visits": state.candidates[id].visits.duplicate(),
 			"facts": state.candidates[id].facts.keys(),
 			"relationship": _encode_relationship(state.candidates[id].relationship),
 		}
@@ -76,7 +76,8 @@ static func encode(session: GameSession, saved_at: int, game_version: String) ->
 		"ledger": ledger,
 		"rival_id": state.rival_id,
 		"scouting": scouting,
-		"story": {"read": state.story.read.keys(), "choices": state.story.choices.duplicate(), "skipped": state.story.skipped.keys()},
+		"prep_day": state.prep_day,
+		"story": {"read": state.story.read.duplicate(), "choices": state.story.choices.duplicate(), "skipped": state.story.skipped.keys()},
 	}
 
 
@@ -128,6 +129,7 @@ func _decode(body: Dictionary) -> LoadResult:
 	_int(body, "catalog", 1, MAX_INT)
 	result.saved_at = _int(body, "saved_at", 0, MAX_INT)
 	state.week = _int(body, "week", 1, _catalog.final_week)
+	state.prep_day = _int(body, "prep_day", 1, MAX_INT)
 	state.cash = _int(body, "cash", -MAX_INT, MAX_INT)
 	state.debt_weeks = _int(body, "debt_weeks", 0, MAX_INT)
 	state.phase = _id(body, "phase", PHASES)
@@ -178,7 +180,7 @@ func _read_scouting(value: Variant, state: GameState) -> void:
 		var record: Variant = value.get(id)
 		if _error or not _check(record is Dictionary, "scouting 的 %s 必須是物件" % id):
 			return
-		_check_fields(record, ["marks", "revealed", "revisits", "facts", "relationship"] as Array[String], "scouting 的 %s" % id)
+		_check_fields(record, ["marks", "revealed", "visits", "facts", "relationship"] as Array[String], "scouting 的 %s" % id)
 		var candidate: CandidateState = CandidateState.new()
 		for mark: String in _texts(record.get("marks"), "marks", CandidateState.MARK_IDS.values()):
 			candidate.marks[CandidateState.MARK_IDS.find_key(mark)] = true
@@ -187,7 +189,7 @@ func _read_scouting(value: Variant, state: GameState) -> void:
 				"%s 的 %s 缺少先前的步驟" % [id, CandidateState.MARK_IDS[mark]])
 		for ability: String in _texts(record.get("revealed"), "revealed", Catalog.ABILITIES):
 			candidate.revealed[ability] = true
-		candidate.revisits = _int(record, "revisits", 0, MAX_INT)
+		candidate.visits = _days(record.get("visits"), id, state.prep_day)
 		for fact: String in _texts(record.get("facts"), "facts"):
 			candidate.facts[fact] = true
 		_read_relationship(record.get("relationship"), candidate.relationship, id)
@@ -243,8 +245,12 @@ func _read_story(value: Variant, state: GameState) -> void:
 	if not _check(value is Dictionary, "story 必須是物件"):
 		return
 	_check_fields(value, ["read", "choices", "skipped"] as Array[String], "story ")
-	for id: String in _texts(value.get("read"), "read"):
-		state.story.read[id] = true
+	if not _check(value.get("read") is Dictionary, "read 必須是物件"):
+		return
+	for id: String in value["read"]:
+		if not _check(not id.is_empty(), "read 的節點不可為空"):
+			return
+		state.story.read[id] = _int(value["read"], id, 1, state.prep_day)
 	for id: String in _texts(value.get("skipped"), "skipped"):
 		state.story.skipped[id] = true
 	if not _check(value.get("choices") is Dictionary, "choices 必須是物件"):
@@ -254,6 +260,18 @@ func _read_story(value: Variant, state: GameState) -> void:
 		if not _check(id and choices[id] is String and choices[id], "choices 的 %s 不正確" % id):
 			return
 		state.story.choices[id] = choices[id]
+
+
+## 拜訪日期必須由早到晚，且不晚於今天。
+func _days(value: Variant, id: String, today: int) -> Array[int]:
+	var result: Array[int] = []
+	if not _check(value is Array, "%s 的 visits 必須是清單" % id):
+		return result
+	for day: Variant in value:
+		if not _check(_is_int(day, result[-1] + 1 if not result.is_empty() else 1, today), "%s 的 visits 有不正確的日期" % id):
+			return result
+		result.append(int(day))
+	return result
 
 
 ## 讀取不重複的文字清單。allowed 不為空時，只接受其中的內容。

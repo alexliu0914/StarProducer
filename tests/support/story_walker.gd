@@ -12,9 +12,9 @@ class Route extends RefCounted:
 	var session: GameSession
 
 
-## 把草稿場景放在正式劇情之前，再以正式的規則檢查與載入。
+## 把草稿場景放在固定劇本之前，再以正式的規則檢查與載入。
 static func load_draft(path: String, catalog: Catalog, errors: PackedStringArray) -> Story:
-	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ContentLoader.STORY_PATH))
+	var data: Dictionary = Stories.data()
 	var draft: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
 	data["scenes"] = draft["scenes"] + data["scenes"]
 	errors.append_array(StoryValidator.validate(data, catalog))

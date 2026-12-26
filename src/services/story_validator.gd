@@ -3,9 +3,10 @@ extends RefCounted
 ## 檢查 data/story.json：結構、唯一 ID、參照、白名單條件與效果，以及每條路線都會結束。
 
 const VERSION: int = 1
-const SCENE_FIELDS: Array[String] = ["id", "artist", "action", "when", "next_scene", "nodes"]
+const SCENE_FIELDS: Array[String] = ["id", "artist", "action", "daily", "when", "place", "next_scene", "nodes"]
+const IMPRESSION_FIELDS: Array[String] = ["artist", "when", "text"]
 const NODE_FIELDS: Array[String] = ["id", "speaker", "expression", "text", "when", "effects", "once", "choices", "next", "exit"]
-const CHOICE_FIELDS: Array[String] = ["id", "label", "next", "exit", "effects"]
+const CHOICE_FIELDS: Array[String] = ["id", "label", "when", "next", "exit", "effects"]
 ## 每種條件與效果除了 type 以外的必要欄位。條件另可加上 is。
 const CONDITION_FIELDS: Dictionary[String, Array] = {
 	"mark": ["artist", "mark"],
@@ -19,7 +20,8 @@ const CONDITION_FIELDS: Dictionary[String, Array] = {
 	"repaired": ["artist"],
 	"relation": ["artist", "axis", "at_least"],
 	"fact": ["artist", "fact"],
-	"revisits": ["artist", "at_least"],
+	"visits": ["artist", "at_least"],
+	"passed": ["node", "at_least"],
 }
 const EFFECT_FIELDS: Dictionary[String, Array] = {
 	"mark": ["artist", "mark"],
@@ -27,9 +29,11 @@ const EFFECT_FIELDS: Dictionary[String, Array] = {
 	"act": ["artist", "approach"],
 	"learn": ["artist", "fact"],
 }
-## 台詞中可用的代換文字。
-const PLACEHOLDERS: Array[String] = ["age", "sing", "act", "rival", "other"]
+## 台詞中可用的代換文字。另有 {ago:節點}，換成讀到該節點是多久以前，{last} 為上次拜訪。
+const PLACEHOLDERS: Array[String] = ["age", "sing", "act", "rival", "other", "last"]
 const MAX_CHOICES: int = 4
+## 工作室與 data/world.json 的地點。
+const PLACES: Array[String] = [Story.STUDIO, "riverside", "theatre"]
 
 var _errors: PackedStringArray = []
 var _catalog: Catalog
@@ -52,7 +56,7 @@ func _check_root(content: Variant) -> void:
 	if not content is Dictionary or not (content as Dictionary).get("scenes") is Array:
 		_errors.append("根節點必須是物件，且包含 scenes 清單")
 		return
-	_unknown(content, ["version", "scenes"], "根節點")
+	_unknown(content, ["version", "scenes", "impressions"], "根節點")
 	var version: Variant = content.get("version")
 	if not (version is int or version is float) or version != VERSION:
 		_errors.append("version 必須是 %d" % VERSION)
@@ -67,6 +71,7 @@ func _check_root(content: Variant) -> void:
 	if _errors.is_empty():
 		for scene: Dictionary in _scenes.values():
 			_check_remembered(scene)
+		_check_impressions(content.get("impressions", []))
 		_check_scene_chains()
 		_check_actions()
 
@@ -113,6 +118,10 @@ func _check_scene(scene: Dictionary) -> void:
 		elif str(_scenes[scene["next_scene"]].get("artist")) != str(scene.get("artist")):
 			_errors.append("%s：next_scene 必須是同一位新人" % label)
 	_check_conditions(scene, label)
+	if scene.has("daily") and not scene["daily"] is bool:
+		_errors.append("%s：daily 必須是布林值" % label)
+	if scene.has("place") and (not scene["place"] is String or not scene["place"] in PLACES):
+		_errors.append("%s：不存在的地點 %s" % [label, scene["place"]])
 	if scene["nodes"].all(func(node: Dictionary) -> bool: return node.has("when") or node.has("once")):
 		_errors.append("%s：至少要有一個沒有條件的節點，否則可能沒有任何台詞" % label)
 	var order: Array = scene["nodes"].map(func(node: Dictionary) -> String: return node["id"])
@@ -131,8 +140,9 @@ func _check_node(node: Dictionary, index: int, order: Array, scene: Dictionary) 
 		_errors.append("%s：text 必須是非空文字" % label)
 	else:
 		for found: RegExMatch in RegEx.create_from_string("\\{([^}]*)\\}").search_all(node["text"]):
-			if not found.get_string(1) in PLACEHOLDERS:
-				_errors.append("%s：未知的代換文字 {%s}" % [label, found.get_string(1)])
+			var key: String = found.get_string(1)
+			if not key in PLACEHOLDERS and not (key.begins_with("ago:") and _nodes.has(key.trim_prefix("ago:"))):
+				_errors.append("%s：未知的代換文字 {%s}" % [label, key])
 	if node.has("choices") and node.has("once"):
 		_errors.append("%s：有選項的節點不可設定 once，重看時會走錯路線" % label)
 	if node.has("choices") and node.has("exit"):
@@ -154,7 +164,10 @@ func _check_node(node: Dictionary, index: int, order: Array, scene: Dictionary) 
 		elif (choice["label"] as String).contains("{"):
 			_errors.append("%s：label 不支援代換文字" % choice_label)
 		_check_effects(choice, choice_label)
+		_check_conditions(choice, choice_label)
 		_check_target(choice, index, order, choice_label)
+	if node.has("choices") and node["choices"].filter(func(choice: Dictionary) -> bool: return not choice.has("when")).size() < 2:
+		_errors.append("%s：至少要有兩個沒有條件的選項" % label)
 	# 前面的檢查都通過時，欄位才一定齊全。
 	if _errors.is_empty():
 		_check_breach(node, label)
@@ -205,7 +218,7 @@ func _check_breach(node: Dictionary, label: String) -> void:
 func _check_remembered(scene: Dictionary) -> void:
 	if not _is_remembered(scene):
 		return
-	for record: Dictionary in [scene] + scene["nodes"]:
+	for record: Dictionary in [scene] + scene["nodes"] + _choices_of(scene):
 		for condition: Dictionary in record.get("when", []):
 			if condition["type"] == "chose" and not _is_remembered(_scene_of[condition["node"]]):
 				_errors.append("%s：會留下記憶的場景不可用可重選的 %s 當條件" % [record["id"], condition["node"]])
@@ -243,6 +256,10 @@ func _outcomes(nodes: Array) -> Array[String]:
 	var texts: Array[String] = []
 	texts.assign(results[0].keys())
 	return texts
+
+
+func _choices_of(scene: Dictionary) -> Array:
+	return scene["nodes"].reduce(func(all: Array, node: Dictionary) -> Array: return all + node.get("choices", []), [])
 
 
 func _is_remembered(scene: Dictionary) -> bool:
@@ -297,6 +314,20 @@ func _check_people_fields(item: Dictionary, label: String) -> void:
 		var value: Variant = item["at_least"]
 		if not (value is int or value is float) or value != floorf(value) or value < 1 or value > People.AXIS_MAX:
 			_errors.append("%s：at_least 必須是 1 到 %d 的整數" % [label, People.AXIS_MAX])
+
+
+func _check_impressions(value: Variant) -> void:
+	if not value is Array:
+		_errors.append("impressions 必須是清單")
+		return
+	for impression: Variant in value:
+		if not impression is Dictionary or not _is_text((impression as Dictionary).get("text")):
+			_errors.append("impressions 的每一項都必須是有 text 的物件")
+			continue
+		var label: String = "印象「%s」" % str(impression["text"]).left(12)
+		_unknown(impression, IMPRESSION_FIELDS, label)
+		_check_artist(impression, label)
+		_check_conditions(impression, label)
 
 
 func _check_scene_chains() -> void:

@@ -18,7 +18,7 @@ func _setup() -> void:
 	%NameLabel.text = artist.name
 	%RoleLabel.text = role_text(context, artist_id)
 	%RoleLabel.add_theme_color_override("font_color", location.accent)
-	%FactsLabel.text = "\n".join(facts(context, artist_id))
+	%FactsLabel.text = "\n".join(notes(context, artist_id))
 	for ability: String in Catalog.ABILITIES:
 		var meter: StatMeter = StatMeter.new()
 		meter.name = "Meter_%s" % ability
@@ -35,21 +35,37 @@ static func role_text(ui: UiContext, id: String) -> String:
 	return "%d 歲　%s" % [ui.content.catalog.artists[id].age, ui.world.profiles[id].role]
 
 
-## 三行介紹。得到更深入的了解後，取代原本的第一印象。
-static func facts(ui: UiContext, id: String) -> Array[String]:
+## 已知情報與目前印象。還不知道的事不會列出，也不提示還有多少。
+static func notes(ui: UiContext, id: String) -> Array[String]:
 	var session: GameSession = ui.service.session
 	var profile: World.Profile = ui.world.profiles[id]
-	var person: bool = _knows_person(session, id)
-	var clue: String = HIDDEN
+	var lines: Array[String] = ["外表　%s" % profile.look, "線索　%s" % clue(ui, id)]
+	var known: Array[String] = known_facts(session, id)
+	if not known.is_empty():
+		lines.append("已知情報")
+		for text: String in known:
+			lines.append("・%s" % text)
+	var impression: String = ui.content.story.impression_of(session, id)
+	if impression:
+		lines.append("目前印象　%s" % impression)
+	return lines
+
+
+static func clue(ui: UiContext, id: String) -> String:
+	var session: GameSession = ui.service.session
 	if session.knows(id, CandidateState.Mark.AUDITIONED) or session.is_signed(id):
-		clue = profile.potential
-	elif session.knows(id, CandidateState.Mark.OBSERVED):
-		clue = profile.hint
-	return [
-		"個性　%s" % profile.personality if person else "外表　%s" % profile.look,
-		"線索　%s" % clue,
-		"夢想　%s" % (profile.dream if person else HIDDEN),
-	]
+		return ui.world.profiles[id].potential
+	return ui.world.profiles[id].hint if session.knows(id, CandidateState.Mark.OBSERVED) else HIDDEN
+
+
+## 依得知的先後排列。舊存檔中已移除的情報不顯示。
+static func known_facts(session: GameSession, id: String) -> Array[String]:
+	var texts: Dictionary[String, String] = session.catalog.people.persons[id].facts
+	var result: Array[String] = []
+	for fact: String in session.state.candidates[id].facts:
+		if texts.has(fact):
+			result.append(texts[fact])
+	return result
 
 
 static func _knows_person(session: GameSession, id: String) -> bool:

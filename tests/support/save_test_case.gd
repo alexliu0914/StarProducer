@@ -61,7 +61,7 @@ func session_at(week: int, content: Catalog = catalog(), artist_id: String = "mu
 func sample_sessions() -> Dictionary[String, GameSession]:
 	var samples: Dictionary[String, GameSession] = {}
 	samples["未簽約"] = GameSession.new_game(catalog(), 42)
-	var story: Story = ContentLoader.load_all().story
+	var story: Story = Stories.classic()
 	samples["只遇見一位"] = GameSession.new_game(catalog(), 42)
 	Scout.play(story, samples["只遇見一位"], "yuan", Story.MEET)
 	samples["兩位都試演過"] = GameSession.new_game(catalog(), 42)

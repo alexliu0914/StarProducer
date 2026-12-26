@@ -9,7 +9,7 @@ const AUDITIONED: CandidateState.Mark = CandidateState.Mark.AUDITIONED
 const MAIN: Dictionary[String, String] = {"mu": "sing", "yuan": "act"}
 
 var _content: ContentLoader = ContentLoader.load_all()
-var _story: Story = _content.story
+var _story: Story = Stories.classic()
 
 
 func _new_session() -> GameSession:
@@ -134,7 +134,7 @@ func test_revealed_ability_follows_the_catalog_and_training() -> void:
 	var content: ContentLoader = ContentLoader.load_all()
 	content.catalog.artists["mu"].abilities["sing"] = 333
 	var session: GameSession = GameSession.new_game(content.catalog, 42)
-	Scout.audition(content.story, session, "mu")
+	Scout.audition(_story, session, "mu")
 	check_eq(session.known_ability("mu", "sing"), 333, "沒有寫死的數字")
 	session.sign_artist("mu")
 	session.set_slot(0, "vocal")

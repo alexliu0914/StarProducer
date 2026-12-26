@@ -2,7 +2,7 @@ class_name Story
 extends RefCounted
 ## 型別化的劇情。只接受已通過 StoryValidator 的資料，格式見 docs/DIALOGUE_SYSTEM.md。
 
-enum ConditionType { MARK, CHOSE, READ, SIGNED, RIVAL, DID, ORDER, SETBACK, REPAIRED, RELATION, FACT, REVISITS }
+enum ConditionType { MARK, CHOSE, READ, SIGNED, RIVAL, DID, ORDER, SETBACK, REPAIRED, RELATION, FACT, VISITS, PASSED }
 enum EffectType { MARK, REVEAL, ACT, LEARN }
 
 const CONDITION_IDS: Dictionary[String, ConditionType] = {
@@ -17,7 +17,8 @@ const CONDITION_IDS: Dictionary[String, ConditionType] = {
 	"repaired": ConditionType.REPAIRED,
 	"relation": ConditionType.RELATION,
 	"fact": ConditionType.FACT,
-	"revisits": ConditionType.REVISITS,
+	"visits": ConditionType.VISITS,
+	"passed": ConditionType.PASSED,
 }
 const EFFECT_IDS: Dictionary[String, EffectType] = {
 	"mark": EffectType.MARK,
@@ -73,6 +74,8 @@ class Effect extends RefCounted:
 class Option extends RefCounted:
 	var id: String
 	var label: String
+	## 不符合時不顯示這個選項。
+	var when: Array[Condition] = []
 	var next: String
 	var exit: String
 	var effects: Array[Effect] = []
@@ -104,11 +107,26 @@ class Scene extends RefCounted:
 	var steps: Array[Step] = []
 	## 正常結束後接續的場景。
 	var next_scene: String
+	## 為真時是一段新的相處，同一位新人每天最多推進一段。
+	var is_daily: bool
+	## 發生的地點 ID。空字串代表新人平常所在的地方。
+	var place: String
 	## 場景中有任何影響關係或情報的效果。重看時完整重演當時的路線，見 StoryPlayer。
 	var is_remembered: bool
 
 
+## 新人筆記的「目前印象」，依序使用第一個符合條件的。
+class Impression extends RefCounted:
+	var artist: String
+	var when: Array[Condition] = []
+	var text: String
+
+
+## 工作室。其他地點使用 world.json 的 ID。
+const STUDIO: String = "studio"
+
 var scenes: Dictionary[String, Scene] = {}
+var impressions: Array[Impression] = []
 
 
 static func from_data(data: Dictionary) -> Story:
@@ -120,6 +138,8 @@ static func from_data(data: Dictionary) -> Story:
 		scene.action = record["action"]
 		scene.when = _conditions(record)
 		scene.next_scene = record.get("next_scene", "")
+		scene.place = record.get("place", "")
+		scene.is_daily = record.get("daily", false)
 		var nodes: Array = record["nodes"]
 		for index: int in nodes.size():
 			var step: Step = _step(nodes[index])
@@ -134,15 +154,49 @@ static func from_data(data: Dictionary) -> Story:
 		for step: Step in scene.steps:
 			step.is_final = scene.is_remembered
 		story.scenes[scene.id] = scene
+	for record: Dictionary in data.get("impressions", []):
+		var impression: Impression = Impression.new()
+		impression.artist = record["artist"]
+		impression.when = _conditions(record)
+		impression.text = record["text"]
+		story.impressions.append(impression)
 	return story
 
 
 ## 依資料順序，第一個符合條件的場景。沒有時回傳 null。
 func scene_for(session: GameSession, artist_id: String, action: String) -> Scene:
 	for scene: Scene in scenes.values():
-		if scene.artist == artist_id and scene.action == action and session.meets(scene.when):
+		if scene.artist == artist_id and scene.action == action and session.meets(scene.when) and not _is_waiting_for_tomorrow(session, scene):
 			return scene
 	return null
+
+
+## 今天已經和這位新人有過另一段新的相處。同一段中途離開後，當天仍可接著看完。
+func _is_waiting_for_tomorrow(session: GameSession, scene: Scene) -> bool:
+	return scene.is_daily and scenes.values().any(func(other: Scene) -> bool:
+		return other != scene and other.is_daily and other.artist == scene.artist \
+			and other.steps.any(func(step: Step) -> bool: return session.days_since_read(step.id) == 0))
+
+
+## 交談是否有還沒聊過的內容。沒有條件的場景是平常的閒聊，隨時都可以重複。
+func has_news(session: GameSession, artist_id: String) -> bool:
+	var scene: Scene = scene_for(session, artist_id, TALK)
+	return scene != null and not scene.when.is_empty()
+
+
+## 今天沒有新的內容，但是結束今天之後會有。
+func has_news_tomorrow(session: GameSession, artist_id: String) -> bool:
+	var tomorrow: GameSession = GameSession.new(session.catalog, session.state.copy(), null)
+	tomorrow.end_day()
+	return not has_news(session, artist_id) and has_news(tomorrow, artist_id)
+
+
+## 對這位新人目前的印象。還沒有印象時為空字串。
+func impression_of(session: GameSession, artist_id: String) -> String:
+	for impression: Impression in impressions:
+		if impression.artist == artist_id and session.meets(impression.when):
+			return impression.text
+	return ""
 
 
 static func _leaves_memory(step: Step) -> bool:
@@ -170,6 +224,7 @@ static func _step(record: Dictionary) -> Step:
 		option.next = item.get("next", "")
 		option.exit = item.get("exit", "")
 		option.effects = _effects(item)
+		option.when = _conditions(item)
 		step.options.append(option)
 	return step
 

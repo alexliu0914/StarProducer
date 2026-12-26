@@ -78,5 +78,6 @@ func _autosave_warning() -> Array[String]:
 
 
 func _start() -> void:
+	context.history.clear()
 	context.service.start_new_game(int(Time.get_unix_time_from_system() * 1000.0))
 	restart_at(Routes.PROLOGUE)

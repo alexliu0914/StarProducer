@@ -72,7 +72,7 @@ static func share_ceiling(people: People, contract_score: int) -> int:
 
 ## 失望與修復的經過，由事件依序推導。
 class History extends RefCounted:
-	## 信任下降之後還沒有道歉。
+	## 讓對方失望之後，還沒有道歉。
 	var has_setback: bool = false
 	## 真正修復過失望的次數。沒做錯事時的道歉不算。
 	var repairs: int = 0
@@ -92,7 +92,7 @@ static func history(people: People, state: RelationshipState) -> History:
 				result.has_setback = false
 				result.losses.clear()
 			continue
-		if event.change.get("trust", 0) >= 0:
+		if event.change.get("trust", 0) > -people.setback_trust:
 			continue
 		result.has_setback = true
 		for axis: String in event.change:

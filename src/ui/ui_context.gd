@@ -8,9 +8,16 @@ var content: ContentLoader
 ## 內容資料異常時為 null，此時只能停在標題畫面。
 var service: GameService
 var world: World
+var read_log: ReadLog
+var history: DialogueHistory = DialogueHistory.new()
 
 
-func _init(store: SaveStore = SaveStore.new(), settings_store: SettingsStore = SettingsStore.new(), library: ArtLibrary = ArtLibrary.new()) -> void:
+func _init(
+	store: SaveStore = SaveStore.new(),
+	settings_store: SettingsStore = SettingsStore.new(),
+	library: ArtLibrary = ArtLibrary.new(),
+	log: ReadLog = ReadLog.new(),
+) -> void:
 	settings = settings_store
 	settings.load_settings()
 	art = library
@@ -18,6 +25,7 @@ func _init(store: SaveStore = SaveStore.new(), settings_store: SettingsStore = S
 	if content.story:
 		service = GameService.new(content.catalog, store)
 	world = World.load_world()
+	read_log = log
 
 
 ## 目前遊戲的狀態。還沒開始遊戲時為 null。

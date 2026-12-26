@@ -56,7 +56,7 @@ func test_saves_to_an_empty_slot() -> void:
 	var shell: AppShell = await _open("14-saves")
 	_ticket(shell, THREE).pressed.emit()
 	check_eq(shell.screen.get_node("%NoticeTitle").text, "存好了", "提示")
-	check(_text(shell, THREE).begins_with("第 1 週 尚未簽約"), "畫面更新")
+	check(_text(shell, THREE).begins_with("準備期 第 2 天 尚未簽約"), "畫面更新")
 	check_eq(_week(THREE), 1, "寫入檔案")
 
 

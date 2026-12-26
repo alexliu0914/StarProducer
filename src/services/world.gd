@@ -29,8 +29,6 @@ class Profile extends RefCounted:
 	var look: String
 	## 觀察後得到的能力線索，不含數值。
 	var hint: String
-	var personality: String
-	var dream: String
 	## 試演後的潛力線索，不含上限數值。
 	var potential: String
 
@@ -56,7 +54,7 @@ static func load_world(path: String = PATH) -> World:
 	for record: Dictionary in data["profiles"]:
 		var profile: Profile = Profile.new()
 		profile.role = record["role"]
-		for field: String in ["look", "hint", "personality", "dream", "potential"]:
+		for field: String in ["look", "hint", "potential"]:
 			profile.set(field, record[field])
 		world.profiles[record["artist_id"]] = profile
 	return world

@@ -42,8 +42,11 @@ func _show_candidate(session: GameSession) -> void:
 	var observed: bool = session.knows(id, CandidateState.Mark.OBSERVED)
 	var talked: bool = session.knows(id, CandidateState.Mark.TALKED)
 	%ObserveButton.text = "再看一會兒" if observed else "先看一會兒"
-	%TalkButton.text = "再聊聊" if talked else "上前交談"
+	var has_news: bool = context.content.story.has_news(session, id)
+	%TalkButton.text = "上前交談" if has_news else "隨口聊聊"
 	%NarrationLabel.text = profile.hint if observed else location.description
+	if context.content.story.has_news_tomorrow(session, id):
+		%NarrationLabel.text = "今天想說的都說完了。結束今天，改天再來吧。"
 	# 聊過才能邀請試演，試演過才能談簽約。
 	%NextButton.visible = talked
 	if session.can_sign(id):

@@ -6,6 +6,7 @@ signal opened
 signal closed
 
 const MIN_BUTTON: Vector2 = Vector2(0, UiTokens.TOUCH)
+const HISTORY_SIZE: Vector2 = Vector2(860, 380)
 
 var settings: SettingsStore
 
@@ -17,6 +18,10 @@ var _dismiss: Button
 var _settings_panel: PanelContainer
 var _large_text: Button
 var _fullscreen: Button
+var _text_speed: Button
+var _history_panel: PanelContainer
+var _history_lines: VBoxContainer
+var _history_scroll: ScrollContainer
 var _current: Control = null
 var _on_confirm: Callable
 
@@ -30,6 +35,7 @@ func _init() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build_notice(center)
 	_build_settings(center)
+	_build_history(center)
 
 
 func _ready() -> void:
@@ -64,6 +70,23 @@ func show_settings() -> void:
 	_open(_settings_panel, _large_text)
 
 
+## 回顧最近的台詞，從最新的一句開始看。
+func show_history(history: DialogueHistory) -> void:
+	for child: Node in _history_lines.get_children():
+		_history_lines.remove_child(child)
+		child.queue_free()
+	for line: DialogueHistory.Line in history.lines:
+		var label: Label = _label(_history_lines, "", "PanelLabel")
+		label.text = "%s：%s" % [line.speaker, line.text] if line.speaker else line.text
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.custom_minimum_size = Vector2(HISTORY_SIZE.x - 40.0, 0)
+	_open(_history_panel, _history_panel.find_child("HistoryCloseButton", true, false))
+	# 內容排版後才知道總高度。
+	await get_tree().process_frame
+	if is_instance_valid(_history_scroll):
+		_history_scroll.scroll_vertical = int(_history_scroll.get_v_scroll_bar().max_value)
+
+
 func close() -> void:
 	_current = null
 	hide()
@@ -72,8 +95,9 @@ func close() -> void:
 
 ## 讓所屬畫面能以 %名稱 取得視窗內的元件。
 func expose_names(screen: Control) -> void:
-	for node: Node in [self, _notice, _title, _body, _confirm, _dismiss, _settings_panel, _large_text, _fullscreen,
-			_settings_panel.find_child("SettingsCloseButton", true, false)]:
+	for node: Node in [self, _notice, _title, _body, _confirm, _dismiss, _settings_panel, _large_text, _fullscreen, _text_speed,
+			_settings_panel.find_child("SettingsCloseButton", true, false), _history_panel, _history_lines,
+			_history_panel.find_child("HistoryCloseButton", true, false)]:
 		node.owner = screen
 		node.unique_name_in_owner = true
 
@@ -88,6 +112,7 @@ func _open(panel: Control, first_focus: Control) -> void:
 	_current = panel
 	_notice.visible = panel == _notice
 	_settings_panel.visible = panel == _settings_panel
+	_history_panel.visible = panel == _history_panel
 	show()
 	opened.emit()
 	first_focus.grab_focus(true)
@@ -118,12 +143,31 @@ func _build_settings(parent: Control) -> void:
 	var rows: VBoxContainer = _settings_panel.get_child(0)
 	_label(rows, "SettingsTitle", "PanelTitle").text = "設定"
 	_large_text = _button(rows, "LargeTextButton", _toggle_large_text)
+	_text_speed = _button(rows, "TextSpeedButton", _cycle_text_speed)
 	_fullscreen = _button(rows, "FullscreenButton", _toggle_fullscreen)
-	for toggle: Button in [_large_text, _fullscreen]:
+	for toggle: Button in [_large_text, _text_speed, _fullscreen]:
 		toggle.theme_type_variation = "PanelButton"
 	var done: Button = _button(rows, "SettingsCloseButton", close)
 	done.theme_type_variation = "PrimaryButton"
 	done.text = "完成"
+
+
+func _build_history(parent: Control) -> void:
+	_history_panel = _panel(parent, "HistoryPanel")
+	var rows: VBoxContainer = _history_panel.get_child(0)
+	_label(rows, "HistoryTitle", "PanelTitle").text = "對話紀錄"
+	_history_scroll = ScrollContainer.new()
+	_history_scroll.name = "HistoryScroll"
+	_history_scroll.custom_minimum_size = HISTORY_SIZE
+	_history_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	rows.add_child(_history_scroll)
+	_history_lines = VBoxContainer.new()
+	_history_lines.name = "HistoryLines"
+	_history_lines.add_theme_constant_override("separation", 14)
+	_history_scroll.add_child(_history_lines)
+	var done: Button = _button(rows, "HistoryCloseButton", close)
+	done.theme_type_variation = "PrimaryButton"
+	done.text = "回到對話"
 
 
 func _panel(parent: Control, panel_name: String) -> PanelContainer:
@@ -139,7 +183,8 @@ func _panel(parent: Control, panel_name: String) -> PanelContainer:
 
 func _label(parent: Control, label_name: String, variation: String) -> Label:
 	var label: Label = Label.new()
-	label.name = label_name
+	if label_name:
+		label.name = label_name
 	label.theme_type_variation = variation
 	parent.add_child(label)
 	return label
@@ -157,6 +202,11 @@ func _button(parent: Control, button_name: String, action: Callable) -> Button:
 
 func _toggle_large_text() -> void:
 	settings.large_text = not settings.large_text
+	_commit_settings()
+
+
+func _cycle_text_speed() -> void:
+	settings.text_speed = (settings.text_speed + 1) % SettingsStore.TEXT_SPEEDS.size()
 	_commit_settings()
 
 
@@ -185,4 +235,5 @@ func apply_settings() -> void:
 
 func _refresh_settings() -> void:
 	_large_text.text = "大字模式：%s" % ("開" if settings.large_text else "關")
+	_text_speed.text = "文字速度：%s" % SettingsStore.TEXT_SPEEDS[settings.text_speed][0]
 	_fullscreen.text = "全螢幕：%s" % ("開" if settings.fullscreen else "關")
