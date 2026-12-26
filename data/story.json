@@ -484,27 +484,29 @@
    {"id": "mu_talks_closed_end", "speaker": "narrator", "expression": "neutral", "text": "她把下一首的調子起高了一點，像是要把剛才的話蓋過去。"}
   ]},
   {"id": "mu_talks_broke", "artist": "mu", "action": "invite", "when": [{"type": "last_move", "artist": "mu", "move": "broke"}, {"type": "refused", "artist": "mu", "is": false}], "nodes": [
-   {"id": "mu_talks_broke_open1", "speaker": "narrator", "expression": "neutral", "text": "她從歌詞本很後面的地方，抽出那張摺了又摺的合約，先看了看天空，像在確認會不會下雨。"},
-   {"id": "mu_talks_broke_open2", "speaker": "mu", "expression": "neutral", "text": "合約我沒有丟。可是那天，你都沒有停下來聽。"},
+   {"id": "mu_talks_broke_open1", "speaker": "narrator", "expression": "neutral", "text": "她從歌詞本很後面的地方，抽出那張摺了又摺的合約，先看了看天空，像在確認會不會下雨。", "when": [{"type": "read", "node": "mu_refuse_later", "is": false}]},
+   {"id": "mu_talks_broke_open1_kept", "speaker": "narrator", "expression": "neutral", "text": "她把吉他放好，先看了看天空，像在確認會不會下雨。", "when": [{"type": "read", "node": "mu_refuse_later"}]},
+   {"id": "mu_talks_broke_open2", "speaker": "mu", "expression": "neutral", "text": "合約我沒有丟。可是那天，你都沒有停下來聽。", "when": [{"type": "read", "node": "mu_refuse_later", "is": false}]},
+   {"id": "mu_talks_broke_open2_kept", "speaker": "mu", "expression": "neutral", "text": "談到哪裡，我都還記得。可是那天，你都沒有停下來聽。", "when": [{"type": "read", "node": "mu_refuse_later"}]},
    {"id": "mu_talks_broke_ask", "speaker": "mu", "expression": "neutral", "text": "……你今天來，是要談，還是要殺價？", "choices": [{"id": "sorry", "label": "談。那天我太急了，對不起。", "next": "mu_talks_broke_sorry1"}, {"id": "reason", "label": "想把沒講清楚的理由，講清楚。", "next": "mu_talks_broke_reason1"}, {"id": "later", "label": "都不是。今天先聽妳唱歌。", "next": "mu_talks_broke_later1"}]},
    {"id": "mu_talks_broke_sorry1", "speaker": "mu", "expression": "neutral", "text": "你急起來的樣子，跟我媽在菜市場一模一樣。"},
    {"id": "mu_talks_broke_sorry2", "speaker": "mu", "expression": "smile", "text": "……而且她每次都會多要一把蔥。你連蔥都沒有。", "next": "mu_talks_broke_sit"},
    {"id": "mu_talks_broke_reason1", "speaker": "mu", "expression": "neutral", "text": "好啊。那天我一直在等這個，結果只等到數字。", "next": "mu_talks_broke_sit"},
    {"id": "mu_talks_broke_sit", "speaker": "mu", "expression": "neutral", "text": "這次慢慢講。再談不攏，就先停下來，不要硬談。", "exit": "contract"},
    {"id": "mu_talks_broke_later1", "speaker": "mu", "expression": "smile", "text": "那你去坐那邊。今天沒有合約，只有點歌單。"},
-   {"id": "mu_talks_broke_later2", "speaker": "narrator", "expression": "neutral", "text": "合約又夾回歌詞本裡。她唱了一首很長的歌，中間看了那個本子兩次。"}
+   {"id": "mu_talks_broke_later2", "speaker": "narrator", "expression": "neutral", "text": "她唱了一首很長的歌，中間看了你兩次，都沒有說話。"}
   ]},
   {"id": "mu_talks_ended", "artist": "mu", "action": "invite", "when": [{"type": "last_move", "artist": "mu", "move": "ended"}, {"type": "refused", "artist": "mu", "is": false}], "nodes": [
    {"id": "mu_talks_ended_open1", "speaker": "mu", "expression": "surprised", "text": "……我還以為，你不會再提這個了。"},
    {"id": "mu_talks_ended_open2", "speaker": "mu", "expression": "neutral", "text": "那天你說不談了，我回家還是把條件又看了一遍。……好啦，兩遍。"},
-   {"id": "mu_talks_ended_ask", "speaker": "narrator", "expression": "neutral", "text": "合約還在她的袋子裡。她沒有急著拿，等你先說。", "choices": [{"id": "contract", "label": "我想清楚了，再談一次。", "next": "mu_talks_ended_back1"}, {"id": "later", "label": "我只是來聽歌的。", "next": "mu_talks_ended_later1"}]},
+   {"id": "mu_talks_ended_ask", "speaker": "narrator", "expression": "neutral", "text": "她沒有先提合約，等你開口。", "choices": [{"id": "contract", "label": "我想清楚了，再談一次。", "next": "mu_talks_ended_back1"}, {"id": "later", "label": "我只是來聽歌的。", "next": "mu_talks_ended_later1"}]},
    {"id": "mu_talks_ended_back1", "speaker": "mu", "expression": "neutral", "text": "好。之前講過的，不要從頭講。我會想睡覺。", "exit": "contract"},
    {"id": "mu_talks_ended_later1", "speaker": "mu", "expression": "smile", "text": "嗯。那你旁邊那個位子，今天是聽歌的位子。"}
   ]},
   {"id": "mu_talks_resume", "artist": "mu", "action": "invite", "when": [{"type": "talks", "artist": "mu", "state": "open"}, {"type": "last_move", "artist": "mu", "move": "opened", "is": false}, {"type": "refused", "artist": "mu", "is": false}], "nodes": [
-   {"id": "mu_talks_resume_long", "speaker": "mu", "expression": "neutral", "text": "你好幾天沒來。那張紙被我拿來墊過杯子，有一圈咖啡，不要介意。", "when": [{"type": "away", "artist": "mu", "at_least": 3}, {"type": "talks", "artist": "mu", "state": "today", "is": false}], "once": true},
+   {"id": "mu_talks_resume_long", "speaker": "mu", "expression": "neutral", "text": "你好幾天沒來。那張紙被我拿來墊過杯子，有一圈咖啡，不要介意。", "when": [{"type": "away", "artist": "mu", "at_least": 3}, {"type": "talks", "artist": "mu", "state": "today", "is": false}, {"type": "read", "node": "mu_refuse_later", "is": false}], "once": true},
    {"id": "mu_talks_resume_open", "speaker": "mu", "expression": "neutral", "text": "談到哪裡，我有寫在歌詞本後面。", "when": [{"type": "away", "artist": "mu", "at_least": 3, "is": false}, {"type": "last_move", "artist": "mu", "move": "lowered", "is": false}]},
-   {"id": "mu_talks_resume_open_long", "speaker": "mu", "expression": "neutral", "text": "談到哪裡，紙上都還看得到。我確認過了。", "when": [{"type": "away", "artist": "mu", "at_least": 3}, {"type": "last_move", "artist": "mu", "move": "lowered", "is": false}]},
+   {"id": "mu_talks_resume_open_long", "speaker": "mu", "expression": "neutral", "text": "談到哪裡，我都有寫下來。我確認過了。", "when": [{"type": "away", "artist": "mu", "at_least": 3}, {"type": "last_move", "artist": "mu", "move": "lowered", "is": false}]},
    {"id": "mu_talks_resume_open_low", "speaker": "mu", "expression": "neutral", "text": "數字我改過了。有些話，我後來想了一下，還是改了比較安心。", "when": [{"type": "last_move", "artist": "mu", "move": "lowered"}]},
    {"id": "mu_talks_resume_ask", "speaker": "mu", "expression": "neutral", "text": "要接著談嗎？", "choices": [{"id": "contract", "label": "接著談。", "next": "mu_talks_resume_go1"}, {"id": "later", "label": "再讓我想一下。", "next": "mu_talks_resume_later1"}]},
    {"id": "mu_talks_resume_go1", "speaker": "narrator", "expression": "neutral", "text": "她把歌詞本翻到最後一頁，用手掌把摺角壓平。", "exit": "contract"},
@@ -523,7 +525,7 @@
    {"id": "mu_invite_back", "speaker": "mu", "expression": "neutral", "text": "合約的事，你想好了嗎？我也想了一下。", "when": [{"type": "read", "node": "mu_invite_wait"}, {"type": "read", "node": "mu_refuse_later", "is": false}]},
    {"id": "mu_invite_remember", "speaker": "mu", "expression": "neutral", "text": "上次那份，我還記得一點。", "when": [{"type": "read", "node": "mu_refuse_later"}]},
    {"id": "mu_invite_cold", "speaker": "mu", "expression": "neutral", "text": "我還在生你的氣喔。……不過，合約我會看。", "when": [{"type": "setback", "artist": "mu"}]},
-   {"id": "mu_invite_ask", "speaker": "mu", "expression": "determined", "text": "先讓我把合約看過。每一行都要。", "choices": [{"id": "contract", "label": "條件都寫在合約裡，我們一起看。", "exit": "contract"}, {"id": "later", "label": "我想再考慮一下。", "next": "mu_invite_wait"}]},
+   {"id": "mu_invite_ask", "speaker": "mu", "expression": "determined", "text": "先讓我把合約從頭看過。每一行都要。", "choices": [{"id": "contract", "label": "條件都寫在合約裡，我們一起看。", "exit": "contract"}, {"id": "later", "label": "我想再考慮一下。", "next": "mu_invite_wait"}]},
    {"id": "mu_invite_wait", "speaker": "mu", "expression": "neutral", "text": "嗯，不急。這種事，本來就該想清楚。"},
    {"id": "mu_invite_weekend", "speaker": "mu", "expression": "smile", "text": "我晚上都在這裡。你來的話，我多唱一首。"}
   ]},
@@ -541,7 +543,7 @@
    {"id": "mu_signed_promise", "speaker": "mu", "expression": "determined", "text": "外面還有很多人會唱歌。所以，我們得更努力一點。", "exit": "office"}
   ]},
   {"id": "mu_refuse", "artist": "mu", "action": "refuse", "nodes": [
-   {"id": "mu_refuse_read_talked", "speaker": "mu", "expression": "neutral", "text": "我想了很久。不是數字的問題。", "when": [{"type": "talks", "artist": "mu", "state": "started"}]},
+   {"id": "mu_refuse_read_talked", "speaker": "mu", "expression": "neutral", "text": "我又從頭看了一遍。不是數字的問題。", "when": [{"type": "talks", "artist": "mu", "state": "started"}]},
    {"id": "mu_refuse_read1", "speaker": "mu", "expression": "neutral", "text": "我看完了。條件沒有不好。", "when": [{"type": "talks", "artist": "mu", "state": "started", "is": false}]},
    {"id": "mu_refuse_read_rest1", "speaker": "mu", "expression": "troubled", "text": "……可是，我現在沒辦法簽給你。"},
    {"id": "mu_refuse_read_rest2", "speaker": "narrator", "expression": "neutral", "text": "她把合約摺好，用雙手遞還給你。"},
@@ -591,7 +593,7 @@
   ]},
   {"id": "mu_terms_again", "artist": "mu", "action": "terms", "nodes": [
    {"id": "mu_terms_again_open1", "speaker": "narrator", "expression": "neutral", "text": "合約她已經看熟了，這次沒有用手電筒。"},
-   {"id": "mu_terms_again_open2", "speaker": "mu", "expression": "neutral", "text": "數字我重新想過了。不是你催的，是我自己想的。"},
+   {"id": "mu_terms_again_open2", "speaker": "mu", "expression": "neutral", "text": "條件我從頭看過一遍了。不是你催的，是我自己想看的。"},
    {"id": "mu_terms_again_stop", "speaker": "mu", "expression": "smile", "text": "你知道那首歌叫什麼名字了。我不想跟你算得太小氣。", "when": [{"type": "read", "node": "mu_stop_end"}]},
    {"id": "mu_terms_again_rumor", "speaker": "mu", "expression": "neutral", "text": "那天我問你，是不是你講的。問完之後，你還是有來。……我有記得。", "when": [{"type": "read", "node": "mu_rumor_end"}, {"type": "read", "node": "mu_stop_end", "is": false}]},
    {"id": "mu_terms_again_broke", "speaker": "mu", "expression": "neutral", "text": "上次談成那樣，我也有不對。我應該早一點說我不高興。", "when": [{"type": "talks", "artist": "mu", "state": "broken_before"}]},
@@ -1743,7 +1745,7 @@
   {"artist": "yuan", "when": [{"type": "last_move", "artist": "yuan", "move": "lowered"}], "text": "有些話聽完，我把劇本往回改了一點。公司{offer}。"},
   {"artist": "yuan", "when": [{"type": "talks", "artist": "yuan", "state": "last_counter"}, {"type": "talks", "artist": "yuan", "state": "broken_before"}], "text": "這場只剩一次還價。慢慢來，我不趕。"},
   {"artist": "yuan", "when": [{"type": "talks", "artist": "yuan", "state": "final"}], "text": "還價結束。公司{offer}，剩下的，是你的台詞。"},
-  {"artist": "yuan", "when": [{"type": "talks", "artist": "yuan", "state": "strained"}, {"type": "last_move", "artist": "yuan", "move": "conceded", "is": false}, {"type": "last_move", "artist": "yuan", "move": "accepted", "is": false}, {"type": "last_move", "artist": "yuan", "move": "asked_why", "is": false}], "text": "提醒一下，你剛剛那個方向，前面是牆壁。"},
+  {"artist": "yuan", "when": [{"type": "talks", "artist": "yuan", "state": "strained"}, {"type": "last_move", "artist": "yuan", "move": "conceded", "is": false}, {"type": "last_move", "artist": "yuan", "move": "accepted", "is": false}, {"type": "last_move", "artist": "yuan", "move": "asked_why", "is": false}], "text": "提醒一下，再往那個方向走，前面是牆壁。"},
   {"artist": "yuan", "when": [{"type": "talks", "artist": "yuan", "state": "cannot_cover_rent"}, {"type": "last_move", "artist": "yuan", "move": "conceded"}], "text": "{offer}。……你真的付得出公司的房租嗎？"},
   {"artist": "yuan", "when": [{"type": "last_move", "artist": "yuan", "move": "asked_why"}, {"type": "talks", "artist": "yuan", "state": "plan_explained", "is": false}], "text": "規劃的部分，我還在等你進場。"},
   {"artist": "yuan", "when": [{"type": "last_move", "artist": "yuan", "move": "asked_why"}], "text": "規劃看過了。你可以把剩下的戲演完。"},

@@ -575,7 +575,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  mu_talks_ended_open1["……我還以為，你不會再提這個了。<br/>⋯<br/>合約還在她的袋子裡。她沒有急著…"]
+  mu_talks_ended_open1["……我還以為，你不會再提這個了。<br/>⋯<br/>她沒有先提合約，等你開口。"]
   mu_talks_ended_open1 -->|"我想清楚了，再談一次。"| mu_talks_ended_back1
   mu_talks_ended_open1 -->|"我只是來聽歌的。"| mu_talks_ended_later1
   mu_talks_ended_back1["好。之前講過的，不要從頭講。我…"]
@@ -615,7 +615,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  mu_invite_back["合約的事，你想好了嗎？我也想了…<br/>⋯<br/>先讓我把合約看過。每一行都要。"]
+  mu_invite_back["合約的事，你想好了嗎？我也想了…<br/>⋯<br/>先讓我把合約從頭看過。每一行都…"]
   mu_invite_back -->|"條件都寫在合約裡，我們一起看。"| exit_contract
   mu_invite_back -->|"我想再考慮一下。"| mu_invite_wait
   mu_invite_wait["嗯，不急。這種事，本來就該想清…"]

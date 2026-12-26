@@ -49,7 +49,7 @@ func _show_candidate(session: GameSession) -> void:
 		%NarrationLabel.text = "今天想說的都說完了。結束今天，改天再來吧。"
 	var talks: ContractTalks = session.state.candidates[id].talks
 	if talks.is_closed() and talks.moves[-1].day == session.state.prep_day:
-		%NarrationLabel.text = "合約今天談不下去了。結束今天，明天可以重新談。"
+		%NarrationLabel.text = "合約今天談不下去了。結束今天，%s" % ("改天再來吧。" if session.is_refused(id) else "明天可以重新談。")
 	# 聊過才能邀請試演，試演過才能談簽約。
 	%NextButton.visible = talked
 	if session.can_sign(id):

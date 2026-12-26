@@ -332,6 +332,11 @@ func test_illegal_talks_and_contracts_are_refused() -> void:
 		"沒有談過卻不是 40%": func(body: Dictionary) -> void: talks.call(body)["moves"] = []; talks.call(body)["basis"] = 0; body["roster"][0]["contract"]["company_share"] = 45,
 		"簽約前談判已結束": func(body: Dictionary) -> void: talks.call(body)["moves"].append({"day": 1, "kind": "ended", "asked": 0, "offer": 40}),
 		"同意的不是要求的": func(body: Dictionary) -> void: talks.call(body)["moves"].append({"day": 1, "kind": "accepted", "asked": 45, "offer": 40}),
+		"收回條件卻變高": func(body: Dictionary) -> void: _agree(body, "lowered", 0, 95),
+		"讓利卻變高": func(body: Dictionary) -> void: _agree(body, "conceded", 60, 60),
+		"同意提高卻變低": func(body: Dictionary) -> void: _agree(body, "accepted", 25, 25),
+		"折衷超過要求": func(body: Dictionary) -> void: _agree(body, "countered", 45, 60),
+		"問理由超過要求": func(body: Dictionary) -> void: _agree(body, "asked_why", 45, 60),
 		"聽條件時條件改變": func(body: Dictionary) -> void: talks.call(body)["moves"].append({"day": 1, "kind": "heard", "asked": 0, "offer": 45}); body["roster"][0]["contract"]["company_share"] = 45,
 		"沒有基準": func(body: Dictionary) -> void: talks.call(body)["basis"] = 0,
 		"合約與談判不同": func(body: Dictionary) -> void: body["roster"][0]["contract"]["company_share"] = 45,
@@ -347,3 +352,9 @@ func test_illegal_talks_and_contracts_are_refused() -> void:
 	var early: Dictionary = body_of(GameSession.new_game(catalog(), 42))
 	early["scouting"]["mu"]["talks"] = {"basis": 40, "moves": [{"day": 1, "kind": "opened", "asked": 0, "offer": 40}]}
 	check(_decode(early).session == null, "還沒試演不可能談過")
+
+
+## 加上一步談判，合約改成相同的分成，因此只有這一步本身不合理。
+func _agree(body: Dictionary, kind: String, asked: int, offer: int) -> void:
+	body["scouting"]["mu"]["talks"]["moves"].append({"day": 1, "kind": kind, "asked": asked, "offer": offer})
+	body["roster"][0]["contract"]["company_share"] = offer

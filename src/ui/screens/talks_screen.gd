@@ -5,8 +5,6 @@ extends GameScreen
 
 ## 收入試算使用的總收入。
 const SAMPLE_INCOME: int = 10000
-## 調整到最低或最高時，按鈕的透明度。
-const LIMIT_ALPHA: float = 0.35
 
 var artist_id: String
 ## 玩家正在調整、還沒提出的公司分成。
@@ -85,8 +83,8 @@ func _show_draft() -> void:
 	%WarningLabel.modulate.a = 0.0 if %WarningLabel.text.is_empty() else 1.0
 	%CountersLabel.text = "反提案剩 %d 次" % left
 	# 到底之後只變淡、不停用。停用會讓焦點移走，連按的下一次就會按到別的按鈕。
-	%LessButton.modulate.a = LIMIT_ALPHA if draft <= ContractRules.lowest_share(catalog.people) else 1.0
-	%MoreButton.modulate.a = LIMIT_ALPHA if draft >= ContractRules.highest_share(catalog.people) else 1.0
+	_show_limit(%LessButton, draft <= ContractRules.lowest_share(catalog.people))
+	_show_limit(%MoreButton, draft >= ContractRules.highest_share(catalog.people))
 	%AcceptButton.text = "接受 %d%%" % offer
 	%CounterButton.disabled = draft == offer or (draft > offer and left == 0)
 	%CounterButton.text = "反提案"
@@ -125,3 +123,15 @@ func _end() -> void:
 ## 人物與背景不動，只換成對話。說完會回到這裡。
 func _talk_about(action: String) -> void:
 	replace_with(Routes.DIALOGUE, {"artist": artist_id, "action": action})
+
+
+## 到底時換成停用的外觀。焦點框不變淡，鍵盤與手把才看得出停在哪裡。
+static func _show_limit(button: Button, is_at_limit: bool) -> void:
+	for style: String in ["normal", "hover", "pressed"]:
+		button.remove_theme_stylebox_override(style)
+		if is_at_limit:
+			button.add_theme_stylebox_override(style, button.get_theme_stylebox("disabled"))
+	for color: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+		button.remove_theme_color_override(color)
+		if is_at_limit:
+			button.add_theme_color_override(color, button.get_theme_color("font_disabled_color"))

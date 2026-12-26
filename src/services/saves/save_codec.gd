@@ -296,6 +296,8 @@ func _read_talks(value: Variant, candidate: CandidateState, id: String, today: i
 		_check(talks.is_open() or starts, "%s 的談判沒有開始就有 %s" % [id, record["kind"]])
 		_check(kind != ContractTalks.Kind.REOPENED or talks.is_closed(), "%s 的談判沒有中斷就重新接觸" % id)
 		_check(offer == asked or not kind in [ContractTalks.Kind.ACCEPTED, ContractTalks.Kind.CONCEDED], "%s 同意的分成與要求不同" % id)
+		_check(not kind in [ContractTalks.Kind.LOWERED, ContractTalks.Kind.CONCEDED] or offer < talks.offer(), "%s 降低後的條件沒有變低" % id)
+		_check(not kind in [ContractTalks.Kind.ACCEPTED, ContractTalks.Kind.ASKED_WHY, ContractTalks.Kind.COUNTERED] or (offer > talks.offer() and offer <= asked), "%s 的 %s 不在原條件與要求之間" % [id, record["kind"]])
 		_check(not kind in KEEPS_OFFER or offer == talks.offer(), "%s 的 %s 不可改變條件" % [id, record["kind"]])
 		talks.moves.append(ContractTalks.Move.new(day, kind, offer, asked))
 	talks.basis = _share(value, "basis") if talks.is_started() else _int(value, "basis", 0, 0)

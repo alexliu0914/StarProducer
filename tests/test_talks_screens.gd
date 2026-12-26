@@ -217,6 +217,19 @@ func test_breaking_talks_and_coming_back() -> void:
 		await tree.process_frame
 
 
+## 破裂後對方連合約都不願意談時，不可承諾明天能重談。
+func test_a_refusal_after_breaking_talks_promises_nothing() -> void:
+	var shell: AppShell = await _open("10d-talks-mu")
+	var session: GameSession = shell.context.service.session
+	session.end_talks("mu")
+	for axis: String in People.AXES:
+		session.state.candidates["mu"].relationship.start[axis] = -100 if axis != People.WARINESS else 300
+	check(session.is_refused("mu"), "暫時不願意簽約")
+	shell.open(Routes.LOCATION, {"location": PLACES["mu"]}, true)
+	check(_text(shell, "NarrationLabel").contains("改天再來"), "說明今天談不下去")
+	check(not _text(shell, "NarrationLabel").contains("明天可以重新談"), "不承諾明天")
+
+
 ## 任何時候強制關閉，重新讀取後都接著同一個進度。
 func test_closing_the_app_midway_keeps_the_progress() -> void:
 	for stage: String in ["條件聽到一半", "條件最後一句", "談判桌", "回應聽到一半", "正式合約"]:
@@ -334,6 +347,9 @@ func test_keyboard_moves_along_each_row_and_stops_at_the_limits() -> void:
 		for press: int in 10:
 			_type(KEY_ENTER)
 		check_eq([shell.current_route(), (shell.screen as TalksScreen).draft, _button(shell, sample[0]).has_focus()], [Routes.TALKS, sample[1], true], "%s 多按幾下也停在最後" % sample[0])
+		check_eq([_button(shell, sample[0]).modulate.a, _button(shell, sample[0]).get_theme_stylebox("normal") == _button(shell, sample[0]).get_theme_stylebox("disabled")], [1.0, true], "%s 到底時變淡，但焦點框不變" % sample[0])
+	_press(shell, "MoreButton")
+	check(_button(shell, "LessButton").get_theme_stylebox("normal") != _button(shell, "LessButton").get_theme_stylebox("disabled"), "離開最低後恢復")
 
 
 func _type(key: Key) -> void:
