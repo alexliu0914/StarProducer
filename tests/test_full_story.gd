@@ -185,6 +185,43 @@ func test_impressions_of_a_rival_offer_no_false_hope() -> void:
 		check(_content.story.impression_of(journey.session, id) != hopeful, "%s 的印象「%s」不再出現" % [id, hopeful])
 
 
+## 同樣的問題與回答，冷淡、普通與熟悉三種關係說出來的話明顯不同。
+func test_three_levels_of_closeness_sound_different() -> void:
+	for id: String in IDS:
+		var seen: Array[Array] = []
+		for level: int in [30, 55, 90]:
+			var session: GameSession = GameSession.new_game(_content.catalog, 1)
+			Scout.qualify(session, id)
+			for axis: String in People.AXES:
+				session.state.candidates[id].relationship.start[axis] = 100 - level if axis == People.WARINESS else level
+			var journey: Playthrough = Playthrough.new(_content.story, session, id, func(_player: Playthrough, options: Array[Story.Option]) -> Story.Option: return options[0])
+			journey.sit_down()
+			journey.play(Story.CONCERN)
+			journey.play(Story.DIRECTION)
+			seen.append(journey.seen())
+		for pair: Array in [[0, 1], [1, 2], [0, 2]]:
+			var shared: int = seen[pair[0]].filter(func(node: String) -> bool: return node in seen[pair[1]]).size()
+			check(shared * 100 <= seen[pair[1]].size() * 75, "%s 第 %d 與第 %d 級相同 %d／%d 句" % [id, pair[0], pair[1], shared, seen[pair[1]].size()])
+
+
+## 第一次還價時，對方不會說得像已經問過好幾次。
+func test_first_replies_do_not_mention_earlier_ones() -> void:
+	for id: String in IDS:
+		for level: int in [30, 55, 70, 90]:
+			for asked: int in [45, 50, 55, 60]:
+				var session: GameSession = GameSession.new_game(_content.catalog, 1)
+				Scout.qualify(session, id)
+				for axis: String in People.AXES:
+					session.state.candidates[id].relationship.start[axis] = 100 - level if axis == People.WARINESS else level
+				var journey: Playthrough = Playthrough.new(_content.story, session, id, Playthrough.by_score(1))
+				journey.sit_down()
+				if journey.propose(asked) != GameSession.Outcome.OK:
+					continue
+				var spoken: String = "".join(journey.chapters[-1].texts)
+				for word: String in ["一直往", "一直在加", "每次都", "問過", "高過", "同一個笑話", "再重來"]:
+					check(not spoken.contains(word), "%s 第一次要求 %d%% 就說「%s」：%s" % [id, asked, word, spoken])
+
+
 ## 誠意每天只算一次，而且只在被拒絕時有用。單純拜訪、換日或中途離開都不會增加任何數值。
 func test_starting_over_cannot_be_farmed() -> void:
 	for id: String in IDS:
@@ -325,7 +362,7 @@ func _talk_at_random(id: String, route: int, rng: SeededRng) -> Playthrough:
 	var mostly_kind: Callable = func(player: Playthrough, options: Array[Story.Option]) -> Story.Option:
 		var quiet: Array[Story.Option] = options.filter(func(option: Story.Option) -> bool:
 			return not option.effects.any(func(effect: Story.Effect) -> bool: return _content.catalog.people.has_tag(effect.approach, People.PLAN)))
-		return Playthrough.by_score(1).call(player, quiet) if rng.roll(0, 5) else Playthrough.at_random(rng).call(player, options)
+		return Playthrough.by_score(1).call(player, quiet) if rng.roll(0, 5) and not quiet.is_empty() else Playthrough.at_random(rng).call(player, options)
 	var picker: Callable = [Playthrough.by_score(1), mostly_kind, Playthrough.at_random(rng), Playthrough.by_score(-1)][route % 4]
 	var journey: Playthrough = Playthrough.new(_content.story, GameSession.new_game(_content.catalog, 1), id, picker)
 	for action: String in [Story.MEET, Story.OBSERVE]:

@@ -6,7 +6,7 @@ const VERSION: int = 1
 const ROOT_FIELDS: Array[String] = ["version", "score_weights", "repeat_percent", "taper_room", "repair_percent", "setback_trust", "start_over", "talks", "share_bands", "approaches", "people"]
 const PERSON_FIELDS: Array[String] = ["artist", "initial", "profile", "facts", "reactions", "promises", "talk_style"]
 const TALKS_FIELDS: Array[String] = ["counters", "second_chance", "patience"]
-const STYLE_FIELDS: Array[String] = ["gap_axis", "gap_until", "gap", "wide_gap", "meet_step", "greedy_over"]
+const STYLE_FIELDS: Array[String] = ["gaps", "open_axis", "open_until", "meet_step", "greedy_over"]
 const REACTION_FIELDS: Array[String] = ["after", "setback", "change"]
 ## 單次互動的最大變化，避免一句話就決定整段關係。
 const MAX_CHANGE: int = 30
@@ -142,11 +142,19 @@ func _check_talks(person: Dictionary, label: String) -> void:
 	if not _has_fields(person["talk_style"], STYLE_FIELDS, [], "%s 的 talk_style" % label):
 		return
 	var style: Dictionary = person["talk_style"]
-	_check(style["gap_axis"] is String and style["gap_axis"] in People.AXES and style["gap_axis"] != People.WARINESS, "%s 的 gap_axis 必須是越高越好的關係數值" % label)
-	_check_int(style["gap_until"], 0, People.AXIS_MAX, "%s 的 gap_until" % label)
-	for field: String in ["gap", "wide_gap", "meet_step", "greedy_over"]:
-		if _check_int(style[field], SHARE_STEP, SHARE_MAX - SHARE_MIN, "%s 的 %s" % [label, field]):
-			_check(int(style[field]) % SHARE_STEP == 0, "%s 的 %s 必須是 %d 的倍數" % [label, field, SHARE_STEP])
+	_check(style["open_axis"] is String and style["open_axis"] in People.AXES and style["open_axis"] != People.WARINESS, "%s 的 open_axis 必須是越高越好的關係數值" % label)
+	_check_int(style["open_until"], 0, People.AXIS_MAX, "%s 的 open_until" % label)
+	_check_steps(style["meet_step"], "%s 的 meet_step" % label)
+	_check_steps(style["greedy_over"], "%s 的 greedy_over" % label)
+	var previous: int = 0
+	for gap: Variant in _list(style["gaps"], "%s 的 gaps" % label):
+		if _check_steps(gap, "%s 的 gaps" % label):
+			_check(int(gap) >= previous, "%s 的 gaps 必須由小到大" % label)
+			previous = int(gap)
+
+
+func _check_steps(value: Variant, label: String) -> bool:
+	return _check_int(value, SHARE_STEP, SHARE_MAX - SHARE_MIN, label) and _check(int(value) % SHARE_STEP == 0, "%s 必須是 %d 的倍數" % [label, SHARE_STEP])
 
 
 func _check_reactions(value: Variant, label: String) -> void:

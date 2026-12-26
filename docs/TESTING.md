@@ -35,14 +35,14 @@ $GODOT --headless --path . --script res://tools/bench_saves.gd  # 4、52、520�
 ```
 `tests/support/faulty_files.gd` 可在指定的檔案操作注入錯誤。修改存檔流程時，`test_save_store.gd` 會讓每一步各失敗一次。
 
-`tests/fixtures/saves/schema_1*.json` 與 `schema_2.json` 由當時發布的程式寫出，是正式格式的樣本，不可重新產生來讓測試通過。`schema_3*.json` 由合併到 main 的第 3 版程式寫出，適用同一條規則。`schema_0_test_only.json` 只用來測試升級流程，從未發布。
+`tests/fixtures/saves/schema_1*.json` 與 `schema_2.json` 由當時發布的程式寫出，是正式格式的樣本，不可重新產生來讓測試通過。`schema_3*.json` 由合併到 main 的第 3 版程式寫出，適用同一條規則。`schema_4_*.json` 在第 4 版發布給玩家後也適用。`schema_0_test_only.json` 只用來測試升級流程，從未發布。
 ## 探索與劇情
 |檔案|確認內容|
 |---|---|
 |`test_scouting.gd`|探索順序、揭露、試演的一次性、簽約資格與對手歸屬，不經畫面|
 |`test_relationships.gd`|人格資料檢查、不同人物與順序的反應、遞減、失望與修復、評價公式與門檻、通用攻略不可取代了解對方、準備期日期與日期用語|
 |`test_story.gd`|劇情資料檢查，走過所有選項組合，每個節點都能出現，略過與逐句閱讀結果相同。使用固定的測試劇本，不受正式劇情改寫影響|
-|`test_negotiation.gd`|分帳加總、八種分成的預覽與結算、開價、每一種回應、次數用完、破裂與重談、重新開價、收回條件、隨機操作後的保證、連點與非法分成，以及兩人八種分成的真實成交路線|
+|`test_negotiation.gd`|分帳加總、八種分成的預覽與結算、開價與不洩漏上限、每一種回應、次數用完、破裂與重談、重新開價、收回條件、隨機操作後的保證、連點與非法分成，以及兩人八種分成的真實成交路線|
 |`test_talks_screens.gd`|談判桌與正式合約的按鈕、試算、連點、返回鍵、途中強制關閉、存檔失敗、不洩漏上限|
 |`test_reading_aids.gd`|已讀紀錄跨次保存、損壞時視為沒讀過、回顧的數量上限|
 |`test_transitions.gd`|轉場時間、逐格檢查背景與文字、關閉動畫時的保護、連點與返回鍵、結束今天只過一天、反覆切換不累積、設定保存|
@@ -58,7 +58,7 @@ $GODOT --headless --path . --script res://tools/bench_saves.gd  # 4、52、520�
 ## 畫面檢查
 `test_screen_layout.gd` 在五種解析度、大字模式與兩側瀏海下，檢查每個畫面的按鈕大小、重疊、文字截斷、安全區、臉部遮擋與背景比例。新增畫面時，加到 `tests/support/screen_gallery.gd` 就會納入檢查與截圖。
 
-重新產生 `docs/images/p1-3c/` 的截圖與總覽，需要 Xvfb、Python 3 與 Pillow：
+重新產生 `docs/images/p1-3e-3/` 的截圖與總覽，需要 Xvfb、Python 3 與 Pillow：
 ```bash
 tools/capture_all.sh
 ```

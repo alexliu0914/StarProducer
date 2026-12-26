@@ -78,6 +78,12 @@ static func _has_same_character(old: GameScreen, fresh: GameScreen) -> bool:
 		and (old.get_node("Character") as CharacterView).looks_like(fresh.get_node("Character"))
 
 
+## 另一個畫面有完全相同的暗角，例如談判桌與正式合約之間。
+static func _is_same_scrim(layer: CanvasItem, other: GameScreen) -> bool:
+	var twin: Node = other.get_node_or_null(NodePath(layer.name))
+	return layer is Scrim and twin is Scrim and (layer as Scrim).looks_like(twin)
+
+
 ## 文字與按鈕先出後進。人物全程互相淡化，中間不會空無一人。
 ## 暗角則先進後出，兩層半透明疊起來比單獨一層淺，同時淡化會讓畫面下緣忽然變亮。
 func _crossfade(old: GameScreen, make: Callable, discard: Callable, seconds: float) -> void:
@@ -100,7 +106,7 @@ func _crossfade(old: GameScreen, make: Callable, discard: Callable, seconds: flo
 	tween.tween_interval(seconds)
 	var out: float = seconds * OUT_SHARE
 	for layer: CanvasItem in _layers(old):
-		if stays and layer is CharacterView:
+		if stays and (layer is CharacterView or _is_same_scrim(layer, fresh)):
 			continue
 		if layer is Scrim:
 			tween.tween_property(layer, "modulate:a", 0.0, seconds - out).set_delay(out)
@@ -108,10 +114,10 @@ func _crossfade(old: GameScreen, make: Callable, discard: Callable, seconds: flo
 			tween.tween_property(layer, "modulate:a", 0.0, seconds if layer is CharacterView else out)
 	for index: int in entering.size():
 		var layer: CanvasItem = entering[index]
-		if layer is Scrim:
-			tween.tween_property(layer, "modulate:a", shown[index], out)
-		elif layer is CharacterView and stays:
+		if stays and (layer is CharacterView or _is_same_scrim(layer, old)):
 			tween.tween_callback(layer.set_indexed.bind("modulate:a", shown[index])).set_delay(seconds)
+		elif layer is Scrim:
+			tween.tween_property(layer, "modulate:a", shown[index], out)
 		elif layer is CharacterView:
 			tween.tween_property(layer, "modulate:a", shown[index], seconds)
 		else:

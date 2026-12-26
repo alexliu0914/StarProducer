@@ -31,6 +31,11 @@ func _setup() -> void:
 	%AcceptButton.icon = context.art.texture("icon_sign")
 	%AcceptButton.pressed.connect(go_to.bind(Routes.CONTRACT, {"artist": artist_id}))
 	_show_draft()
+	# 方向鍵左右依照畫面上的同一排移動。
+	for row: Array in [[%LessButton, %MoreButton], [%ConcernButton, %DirectionButton, %EndButton], [%PauseButton, %CounterButton, %AcceptButton]]:
+		for index: int in row.size() - 1:
+			(row[index] as Button).focus_neighbor_right = (row[index] as Button).get_path_to(row[index + 1])
+			(row[index + 1] as Button).focus_neighbor_left = (row[index + 1] as Button).get_path_to(row[index])
 	%AcceptButton.grab_focus(true)
 
 
@@ -49,7 +54,7 @@ static func sample_text(ui: UiContext, id: String, share: int) -> String:
 static func rent_warning(catalog: Catalog, share: int) -> String:
 	if not ContractRules.cannot_cover_rent(catalog, share):
 		return ""
-	return "每週最多收 %s 元，付不出 %s 元租金" % [UiTokens.money(ContractRules.best_weekly_income(catalog, share)), UiTokens.money(catalog.rent)]
+	return "打工排滿只收 %s 元，付不出 %s 元租金" % [UiTokens.money(ContractRules.best_weekly_income(catalog, share)), UiTokens.money(catalog.rent)]
 
 
 func _talks() -> ContractTalks:
@@ -71,10 +76,11 @@ func _show_draft() -> void:
 	var offer: int = _talks().offer()
 	var left: int = context.service.session.counters_left(artist_id)
 	(%ShareBar as ShareBar).setup(draft, _artist_name())
-	%DraftLabel.text = "%s的條件　公司 %d%%" % [_artist_name(), offer] if draft == offer else "你的提案　公司 %d%%（對方 %d%%）" % [draft, offer]
+	%DraftLabel.text = "%s的條件　公司 %d%%" % [_artist_name(), offer] if draft == offer else "你的提案　公司 %d%%（目前公司 %d%%）" % [draft, offer]
 	%SampleLabel.text = sample_text(context, artist_id, draft)
 	%WarningLabel.text = rent_warning(catalog, draft)
-	%WarningLabel.visible = not %WarningLabel.text.is_empty()
+	# 保留位置只改透明度，調整時按鈕才不會在手指下移動。
+	%WarningLabel.modulate.a = 0.0 if %WarningLabel.text.is_empty() else 1.0
 	%CountersLabel.text = "反提案剩 %d 次" % left
 	%LessButton.disabled = draft <= ContractRules.lowest_share(catalog.people)
 	%MoreButton.disabled = draft >= ContractRules.highest_share(catalog.people)
@@ -86,16 +92,16 @@ func _show_draft() -> void:
 	elif draft < offer:
 		%CounterButton.text = "讓利到 %d%%" % draft
 	# 停用的按鈕留著焦點時，方向鍵會卡住。
-	for button: Button in [%LessButton, %MoreButton, %CounterButton]:
-		if button.disabled and button.has_focus():
-			(%AcceptButton as Button).grab_focus()
+	for pair: Array in [[%LessButton, %MoreButton], [%MoreButton, %LessButton], [%CounterButton, %AcceptButton]]:
+		if (pair[0] as Button).disabled and (pair[0] as Button).has_focus():
+			(pair[1] as Button).grab_focus()
 
 
 ## 提高會用掉一次機會，讓利則一定會被接受，因此都先確認。
 func _ask_to_propose() -> void:
 	var offer: int = _talks().offer()
 	if draft > offer:
-		modal.confirm("提出公司 %d%%？" % draft, "會用掉一次反提案，還有 %d 次。\n要求太高時，對方可能會不高興。" % context.service.session.counters_left(artist_id), "提出", _propose.bind(_talks().moves.size()), "再想一下")
+		modal.confirm("提出公司 %d%%？" % draft, "會用掉一次反提案，之後剩 %d 次。\n要求太高時，對方可能會不高興。" % (context.service.session.counters_left(artist_id) - 1), "提出", _propose.bind(_talks().moves.size()), "再想一下")
 	else:
 		modal.confirm("讓利到公司 %d%%？" % draft, "%s會拿到 %d%%。不會用掉反提案的次數，\n但是要再提高，就得重新反提案。" % [_artist_name(), 100 - draft], "讓利", _propose.bind(_talks().moves.size()), "再想一下")
 

@@ -91,18 +91,53 @@ func test_opening_leaves_room_and_follows_personality() -> void:
 			var session: GameSession = _session(ceiling, id)
 			check_eq(session.open_talks(id), OK, "開始談")
 			var talks: ContractTalks = _talks(session, id)
-			var style: People.TalkStyle = _people.persons[id].talk_style
-			var close: bool = session.state.candidates[id].relationship.value(style.gap_axis) >= style.gap_until
-			check_eq(talks.opening(), maxi(25, ceiling - (style.gap if close else style.wide_gap)), "%s 上限 %d%% 的開價" % [id, ceiling])
+			# 評價剛好在門檻上，屬於這一級的最下段。
+			check_eq(talks.opening(), maxi(25, ceiling - _people.persons[id].talk_style.gaps[-1]), "%s 上限 %d%% 的開價" % [id, ceiling])
 			check(ceiling == 25 or talks.opening() < ceiling, "留有談判空間")
 			check_eq([talks.offer(), session.counters_left(id), talks.rounds()], [talks.opening(), 3, 1], "剛開始的狀態")
-	# 門檻前後的差距不同。
+	# 同一級的上、中、下段。75 到 84 為一級，95 到 100 為最高一級。
+	var expected: Dictionary[String, Array] = {"mu": [45, 40, 35], "yuan": [45, 45, 40]}
 	for id: String in IDS:
-		var style: People.TalkStyle = _people.persons[id].talk_style
-		var state: RelationshipState = _session(60, id).state.candidates[id].relationship
-		for sample: Array in [[style.gap_until - 1, style.wide_gap], [style.gap_until, style.gap]]:
-			state.start[style.gap_axis] = sample[0]
-			check_eq(ContractRules.opening(_people, id, state, 60), 60 - sample[1], "%s 的 %s 為 %d" % [id, style.gap_axis, sample[0]])
+		for sample: Array in [[84, 0], [81, 0], [80, 1], [78, 1], [77, 2], [75, 2]]:
+			check_eq(_opening_at(id, sample[0]), expected[id][sample[1]], "%s 評價 %d" % [id, sample[0]])
+		check_eq([_opening_at(id, 100), _opening_at(id, 95)], [55, 60 - _people.persons[id].talk_style.gaps[-1]], "%s 最高一級" % id)
+	# 信任或尊重太低時，一律開得最保守。
+	for sample: Array in [["mu", "trust"], ["yuan", "respect"]]:
+		var state: RelationshipState = _relationship_at(100)
+		state.start[sample[1]] = 39
+		state.start["preference"] = 100
+		var share: int = RelationshipRules.share_ceiling(_people, RelationshipRules.score(_people, state))
+		check_eq(ContractRules.opening(_people, sample[0], state), share - _people.persons[sample[0]].talk_style.gaps[-1], "%s 的 %s 不到 40" % sample)
+
+
+func _relationship_at(score: int) -> RelationshipState:
+	var state: RelationshipState = RelationshipState.new()
+	for axis: String in People.AXES:
+		state.start[axis] = 100 - score if axis == People.WARINESS else score
+	return state
+
+
+func _opening_at(id: String, score: int) -> int:
+	return ContractRules.opening(_people, id, _relationship_at(score))
+
+
+## 看到開價推不出上限：同樣的開價，在真實劇情中會對應到兩種以上的上限。
+func test_the_opening_does_not_reveal_the_ceiling() -> void:
+	for id: String in IDS:
+		var ceilings: Dictionary[int, Dictionary] = {}
+		for score: int in range(20, 101):
+			var opening: int = _opening_at(id, score)
+			ceilings.get_or_add(opening, {})[RelationshipRules.share_ceiling(_people, score)] = true
+		for opening: int in ceilings:
+			if opening < 55:
+				check(ceilings[opening].size() > 1, "%s 開價 %d%% 只可能是上限 %s" % [id, opening, ceilings[opening].keys()])
+		var rng: SeededRng = SeededRng.new(5)
+		var seen: Dictionary[int, bool] = {}
+		for route: int in 60:
+			var journey: Playthrough = Playthrough.new(_content.story, GameSession.new_game(_content.catalog, 1), id, Playthrough.at_random(rng)).run(route % 2 == 0)
+			if journey.session.open_talks(id) == OK and journey.talks().opening() > 25:
+				seen[journey.session.share_ceiling(id) - journey.talks().opening()] = true
+		check(seen.size() > 1, "%s 真實劇情中的差距有 %s" % [id, seen.keys()])
 
 
 ## 逐一核對每一種回應。上限 45%、開價 30%。
@@ -116,8 +151,6 @@ func test_every_kind_of_reply() -> void:
 	]
 	for sample: Array in samples:
 		var session: GameSession = _session(45)
-		session.state.candidates["mu"].relationship.start["trust"] = 50
-		session.state.candidates["mu"].relationship.start["preference"] = 85
 		check_eq([session.open_talks("mu"), _talks(session).offer()], [OK, 30], "開價")
 		if sample[0]:
 			_explain(session)
@@ -203,11 +236,11 @@ func test_breaking_talks_costs_trust_and_gives_one_chance() -> void:
 			check_eq(_propose(session, 60, id), OK, "要求 60%")
 		check_eq(_last(session, id), ContractTalks.Kind.BROKE, "談判破裂")
 		check(session.contract_score(id) < before, "%s 關係變差" % id)
-		check(_talks(session, id).offer() <= session.share_ceiling(id), "保留的條件不超過現在的上限")
 		check_eq(session.counters_left(id), 0, "破裂後沒有次數")
 		check_eq(session.open_talks(id), GameSession.Outcome.TOO_SOON, "當天不能再談")
 		session.end_day()
 		check_eq([session.open_talks(id), session.counters_left(id)], [OK, 1], "隔天多一次機會")
+		check(_talks(session, id).offer() <= session.share_ceiling(id), "條件不超過現在的上限")
 		_propose(session, 60, id)
 		check_eq([_talks(session, id).is_open(), session.counters_left(id)], [true, 0], "用掉之後不會再破裂")
 		for again: int in 4:
@@ -271,12 +304,29 @@ func test_hurting_them_lowers_the_offer() -> void:
 	step.id = "bad_news"
 	step.effects.append(_act("company_first"))
 	session.read_step(step)
-	check_eq([session.share_ceiling("mu"), _last(session), _talks(session).offer()], [40, ContractTalks.Kind.LOWERED, 40], "收回到現在的上限")
+	check_eq([session.share_ceiling("mu"), _last(session), _talks(session).offer()], [40, ContractTalks.Kind.LOWERED, 35], "收回到比現在的上限再低一點，不會說出上限")
 	check_eq([session.sign_artist("mu", 45), session.counters_left("mu")], [GameSession.Outcome.INVALID_SHARE, 2], "不能再以原本的條件簽約，次數不變")
 	_set_ceiling(session, "mu", 0)
-	check_eq([_propose(session, 45), session.sign_artist("mu", 40), session.open_talks("mu")], [GameSession.Outcome.REFUSED, GameSession.Outcome.REFUSED, GameSession.Outcome.REFUSED], "暫時不願意簽約")
+	check_eq([_propose(session, 45), session.sign_artist("mu", 35), session.open_talks("mu")], [GameSession.Outcome.REFUSED, GameSession.Outcome.REFUSED, GameSession.Outcome.REFUSED], "暫時不願意簽約")
 	_set_ceiling(session, "mu", 25)
 	check_eq([session.open_talks("mu"), _talks(session).offer(), session.sign_artist("mu", 25)], [OK, 25, OK], "修復之後接著談")
+
+
+## 暫時拒絕期間拿出誠意而恢復時，不能拿著以前的條件直接簽約。
+func test_recovering_does_not_restore_the_old_offer() -> void:
+	var session: GameSession = _session(35)
+	_explain(session)
+	session.open_talks("mu")
+	_propose(session, 35)
+	_set_ceiling(session, "mu", 0)
+	for axis: String in People.AXES:
+		session.state.candidates["mu"].relationship.start[axis] = 85 if axis == People.WARINESS else 15
+	var effect: Story.Effect = Story.Effect.new()
+	effect.type = Story.EffectType.START_OVER
+	effect.artist = "mu"
+	session._apply([effect], "node")
+	check_eq(session.share_ceiling("mu"), 25, "恢復到願意談")
+	check_eq([session.sign_artist("mu", 35), _talks(session).offer()], [GameSession.Outcome.INVALID_SHARE, 25], "以前的條件已經收回")
 
 
 ## 任意操作之後，每一項保證都成立。

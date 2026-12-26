@@ -1,9 +1,9 @@
 # 技術與資料契約
 根目錄放 project.godot。src/domain 使用純 RefCounted 規則，src/services 管讀寫與內容驗證，scenes 與 src/ui 管畫面，data 放靜態資料，tests 放無畫面測試。單一 GameSession 持有當前狀態。以整數計價及計分。
 ## 呼叫順序
-load_catalog → new_game(seed) → scout → sign(id) → set_slot(index, action_id) → preview(plan) → commit_week(plan, enter) → resolve_choice(event_id, option_id) → report。
+load_catalog → new_game(seed) → scout → open_talks(id) → propose(id, share, turn) → sign(id, share) → set_slot(index, action_id) → preview(plan) → commit_week(plan, enter) → resolve_choice(event_id, option_id) → report。
 
-scout 在程式中為播放劇情，由 `read_step` 與 `choose` 記錄，見 [SCOUTING_SYSTEM](SCOUTING_SYSTEM.md)。sign 在程式中為 `sign_artist`，因 `sign` 是引擎內建函式，且必須先完成試演。plan 帶有週次，用來辨識舊週指令。commit_week 後進入 report 階段，`close_report` 才前進到下一週或結束。enter 於 P1.5 加入徵選時一併加入。
+scout 在程式中為播放劇情，由 `read_step` 與 `choose` 記錄，見 [SCOUTING_SYSTEM](SCOUTING_SYSTEM.md)。談合約見 [CONTRACT_SYSTEM](CONTRACT_SYSTEM.md)。sign 在程式中為 `sign_artist`，因 `sign` 是引擎內建函式，且必須先完成試演並談妥分成。plan 帶有週次，用來辨識舊週指令。commit_week 後進入 report 階段，`close_report` 才前進到下一週或結束。enter 於 P1.5 加入徵選時一併加入。
 
 預覽在副本運作，完全禁止修改正式狀態或推進亂數。拒絕重複提交與舊週指令。每筆結果帶來源 ID、金額、能力前後值、原因。週報從紀錄彙總。
 
@@ -11,7 +11,7 @@ scout 在程式中為播放劇情，由 `read_step` 與 `choose` 記錄，見 [S
 ## 存檔
 user:// 下三個手動槽及獨立自動槽，寫暫存、重讀驗證、保留前版備份後替換。每週結算與事件暫停時保存。讀檔先在副本完成版本遷移及驗證，未知新版拒讀且保留原檔。長整數亂數狀態以十進位字串寫入。
 
-流程與中斷恢復見 [SAVE_SYSTEM](SAVE_SYSTEM.md)，欄位見 [SAVE_FORMAT](SAVE_FORMAT.md)。畫面透過 `GameService` 存讀檔，不直接操作檔案。第 2 版加入 `rival_id`、`scouting` 與 `story`，第 3 版在 `scouting` 加入關係與事件記憶。`enter`、`pending_event`、`career` 與藝人的 `fans` 在對應玩法完成時，隨存檔版本遷移加入。
+流程與中斷恢復見 [SAVE_SYSTEM](SAVE_SYSTEM.md)，欄位見 [SAVE_FORMAT](SAVE_FORMAT.md)。畫面透過 `GameService` 存讀檔，不直接操作檔案。第 2 版加入 `rival_id`、`scouting` 與 `story`，第 3 版在 `scouting` 加入關係與事件記憶，第 4 版加入談判經過與合約。`enter`、`pending_event`、`career` 與藝人的 `fans` 在對應玩法完成時，隨存檔版本遷移加入。
 
 phase 目前為 scouting、planning、report、finished，choice 於 P1.5 加入。待選事件保存週次、選項與唯一鍵，讀回不得再次發錢。
 ## 人格與關係

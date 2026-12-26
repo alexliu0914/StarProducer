@@ -115,7 +115,7 @@ godot --headless --script res://tools/story_routes.gd -- docs/STORY_ROUTES.md
 * 簽約仍固定 40%，動態分成屬於 P1.3E-3，尚未開始。
 ### 下一步
 已通過審查並合併，接著進行 P1.3E-3。
-## P1.3E-1 人格與關係系統，2026-12-26，待審查
+## P1.3E-1 人格與關係系統，2026-12-26，已合併
 分支 `claude/p1-3e-relationships`，建立在 P1.3D 之上。分析、計畫、經濟模擬與待確認事項見 [P1.3E-PLAN](docs/P1.3E-PLAN.md)。
 ### 完成範圍
 * 兩位新人的完整人格資料，以及對 30 種做法各自的反應，見 [RELATIONSHIP_SYSTEM](docs/RELATIONSHIP_SYSTEM.md)。程式沒有依名字的分支。
@@ -151,7 +151,7 @@ godot --headless --script res://tools/story_routes.gd -- docs/STORY_ROUTES.md
 * 不建議單獨發布給玩家：目前劇情沒有標示做法，探索不會累積關係，見計畫文件。
 ### 下一步
 確認計畫文件列出的四件事後，開始 P1.3E-2。
-## P1.3D 探索自動存檔，2026-12-26，待審查
+## P1.3D 探索自動存檔，2026-12-26，已合併
 分支 `claude/p1-3d-explore-autosave`，建立在尚未合併的 P1.3C（`f38274d`）之上。
 ### 完成範圍
 * 新增探索專用的自動存檔槽，與正式自動存檔互不覆蓋。每次遇見、觀察、交談、試演或做出選擇的當下寫入。
@@ -175,7 +175,7 @@ godot --headless --script res://tools/story_routes.gd -- docs/STORY_ROUTES.md
 * 兩個自動槽各只有一份，新遊戲會先後取代它們。
 ### 下一步
 等待審查。P1.3E 的分析、計畫與劇情樣章見 [P1.3E-PLAN](docs/P1.3E-PLAN.md)。
-## P1.3C 探索、試演與正式簽約，2026-12-26，待審查
+## P1.3C 探索、試演與正式簽約，2026-12-26，已合併
 分支 `claude/p1-3c-scouting`，由含 P1.3B 的 `main` 建立。
 ### 完成範圍
 * 玩家可以由開始遊戲走到正式簽約：開場、探索、相遇、觀察、交談、試演、比較、簽約、回到工作室、存檔。兩條角色路線都完整。

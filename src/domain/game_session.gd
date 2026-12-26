@@ -107,10 +107,10 @@ func open_talks(artist_id: String) -> Outcome:
 	var ceiling: int = share_ceiling(artist_id)
 	if ceiling > talks.basis:
 		# 重新開價不會比已經同意過的條件差。
-		var offer: int = mini(maxi(talks.offer(), ContractRules.opening(catalog.people, artist_id, state.candidates[artist_id].relationship, ceiling)), ceiling)
+		var offer: int = mini(maxi(talks.offer(), ContractRules.opening(catalog.people, artist_id, state.candidates[artist_id].relationship)), ceiling)
 		_add_move(artist_id, ContractTalks.Kind.OPENED, offer)
 	elif talks.is_closed():
-		_add_move(artist_id, ContractTalks.Kind.REOPENED, mini(talks.offer(), ceiling))
+		_add_move(artist_id, ContractTalks.Kind.REOPENED, talks.offer())
 	_review_offer(artist_id, true)
 	if talks.moves.size() != before:
 		explored.emit()
@@ -145,10 +145,8 @@ func propose(artist_id: String, share: int, turn: int) -> Outcome:
 		return Outcome.NO_COUNTERS
 	var move: ContractTalks.Move = ContractRules.respond(catalog.people, artist_id, talks, share_ceiling(artist_id), share, has_explained_plan(artist_id), state.prep_day)
 	if move.kind == ContractTalks.Kind.BROKE:
+		# 傷了感情之後，願意保留的條件也可能變低，重新接觸時再決定。
 		RelationshipRules.act(catalog.people, artist_id, state.candidates[artist_id].relationship, People.OVERREACH, "talks@%d" % talks.moves.size())
-		# 傷了感情之後，願意保留的條件也可能變低。變成暫時拒絕時先留著，重新接觸時再決定。
-		if not is_refused(artist_id):
-			move.offer = mini(move.offer, share_ceiling(artist_id))
 	talks.moves.append(move)
 	explored.emit()
 	return Outcome.OK
@@ -163,6 +161,12 @@ func end_talks(artist_id: String) -> Outcome:
 	_add_move(artist_id, ContractTalks.Kind.ENDED, state.candidates[artist_id].talks.offer())
 	explored.emit()
 	return Outcome.OK
+
+
+## 已經聽過對方的條件，而且現在願意談。畫面以此決定要不要顯示談到的分成。
+func is_negotiating(artist_id: String) -> bool:
+	var talks: ContractTalks = state.candidates[artist_id].talks
+	return state.phase == GameState.Phase.SCOUTING and talks.is_open() and talks.moves[-1].kind != ContractTalks.Kind.OPENED and not is_refused(artist_id)
 
 
 func counters_left(artist_id: String) -> int:
@@ -184,7 +188,7 @@ func _review_offer(artist_id: String, is_at_table: bool) -> void:
 	var talks: ContractTalks = state.candidates[artist_id].talks
 	var ceiling: int = share_ceiling(artist_id)
 	if ceiling != People.REFUSED and talks.offer() > ceiling:
-		_add_move(artist_id, ContractTalks.Kind.LOWERED, ceiling)
+		_add_move(artist_id, ContractTalks.Kind.LOWERED, ContractRules.lowered(catalog.people, ceiling))
 	if is_at_table:
 		talks.basis = maxi(talks.basis, ceiling)
 
@@ -414,6 +418,8 @@ func _apply(effects: Array[Story.Effect], source: String, is_at_table: bool = fa
 			Story.EffectType.START_OVER:
 				if can_start_over(effect.artist):
 					RelationshipRules.start_over(catalog.people, state.candidates[effect.artist].relationship, _start_over_source())
+					if state.candidates[effect.artist].talks.is_open():
+						_review_offer(effect.artist, false)
 
 
 ## 填入目前這週的排程。填入休息等同清空該格。

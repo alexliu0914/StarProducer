@@ -25,7 +25,7 @@ func _capture_all() -> void:
 	if "--large" in arguments:
 		root.content_scale_factor = UiTokens.LARGE_TEXT_SCALE
 	for screen_name: String in ScreenGallery.NAMES:
-		if (wanted and not Array(wanted.split(",")).any(func(part: String) -> bool: return screen_name.contains(part))) or ("--main" in arguments and not screen_name in MAIN):
+		if (wanted and not Array(wanted.split(",")).any(func(part: String) -> bool: return screen_name.begins_with(part) or (part.length() > 3 and screen_name.contains(part)))) or ("--main" in arguments and not screen_name in MAIN):
 			continue
 		gallery.show(screen_name)
 		for frame: int in 4:

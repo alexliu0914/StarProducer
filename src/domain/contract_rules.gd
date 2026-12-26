@@ -26,10 +26,24 @@ static func highest_share(people: People) -> int:
 
 
 ## 一開始的報價。低於願意接受的上限，差距依個性與目前的關係而定，因此留有談判空間。
-static func opening(people: People, artist_id: String, state: RelationshipState, ceiling: int) -> int:
+static func opening(people: People, artist_id: String, state: RelationshipState) -> int:
 	var style: People.TalkStyle = people.persons[artist_id].talk_style
-	var gap: int = style.gap if state.value(style.gap_axis) >= style.gap_until else style.wide_gap
-	return clampi(ceiling - gap, lowest_share(people), ceiling)
+	var score: int = RelationshipRules.score(people, state)
+	var top: int = People.AXIS_MAX
+	for band: People.Band in people.bands:
+		if score >= band.score:
+			@warning_ignore("integer_division")
+			var step: int = (top - score) * style.gaps.size() / (top - band.score + 1)
+			if state.value(style.open_axis) < style.open_until:
+				step = style.gaps.size() - 1
+			return clampi(band.company_share - style.gaps[step], lowest_share(people), band.company_share)
+		top = band.score - 1
+	return lowest_share(people)
+
+
+## 關係變差而必須收回條件時的分成。留一點距離，才不會直接說出現在的上限。
+static func lowered(people: People, ceiling: int) -> int:
+	return clampi(ceiling - STEP, lowest_share(people), ceiling)
 
 
 ## 還能提出幾次更高的分成。破裂後重新接觸，只會多一次機會，而且每輪只有一次。

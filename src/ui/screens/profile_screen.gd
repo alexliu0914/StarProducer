@@ -86,7 +86,7 @@ func _setup_buttons(session: GameSession) -> void:
 		%SignButton.icon = context.art.texture("icon_talk")
 		%SignButton.pressed.connect(_play.bind(Story.TALK))
 	elif session.can_sign(artist_id):
-		if session.state.candidates[artist_id].talks.is_open():
+		if session.is_negotiating(artist_id):
 			%SignButton.text = "接著談合約"
 		%SignButton.pressed.connect(_play.bind(Story.INVITE))
 	else:

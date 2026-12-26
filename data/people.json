@@ -88,8 +88,8 @@
     {"id": "family_worry", "text": "媽媽希望她找穩定的工作"},
     {"id": "far_listener", "text": "有位提菜籃的婦人，站在很遠的地方聽她唱歌"}
    ],
-   "promises": {"offer_credit": "詞曲作者只寫她的名字", "fair_chance": "演出機會公平安排，不臨時換人"},
-   "talk_style": {"gap_axis": "trust", "gap_until": 60, "gap": 10, "wide_gap": 15, "meet_step": 5, "greedy_over": 10},
+   "promises": {"offer_credit": "詞曲作者只寫她的名字", "fair_chance": "演出的機會公平安排"},
+   "talk_style": {"gaps": [5, 10, 15], "open_axis": "trust", "open_until": 40, "meet_step": 5, "greedy_over": 10},
    "reactions": {
     "honest_small": [{"change": {"trust": 8, "preference": 3, "respect": 4, "familiarity": 4, "affinity": 3, "wariness": -6}}],
     "stress_income": [{"after": ["listen", "clear_plan"], "change": {"trust": -1, "preference": -1, "wariness": 1}},
@@ -175,8 +175,8 @@
     {"id": "mother_knew", "text": "媽媽其實一直都知道"},
     {"id": "credit_wish", "text": "媽媽想在片尾看到他的名字"}
    ],
-   "promises": {"offer_credit": "參與的作品要有他的名字", "fair_chance": "試鏡結果與理由都告訴他"},
-   "talk_style": {"gap_axis": "respect", "gap_until": 60, "gap": 10, "wide_gap": 15, "meet_step": 10, "greedy_over": 15},
+   "promises": {"offer_credit": "參與的作品要有他的名字", "fair_chance": "正式演出的機會公平安排"},
+   "talk_style": {"gaps": [5, 5, 10], "open_axis": "respect", "open_until": 40, "meet_step": 10, "greedy_over": 15},
    "reactions": {
     "honest_small": [{"change": {"trust": 4, "preference": 2, "respect": 3, "familiarity": 4, "affinity": 2, "wariness": -3}}],
     "stress_income": [{"after": ["clear_plan"], "change": {"trust": 4, "preference": 5, "respect": 2, "familiarity": 3, "affinity": 1, "wariness": -2}},

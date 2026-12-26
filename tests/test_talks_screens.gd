@@ -78,14 +78,14 @@ func test_adjusting_only_changes_the_draft() -> void:
 		check_eq(_text(shell, "CounterButton"), "提出 %d%%" % share, "提高")
 		check_eq(_text(shell, "SampleLabel"), "每 10,000 元　公司得 %s　江沐禾得 %s" % [UiTokens.money(share * 100), UiTokens.money(10000 - share * 100)], "試算")
 		check_eq((shell.screen.get_node("%ShareBar") as ShareBar).company_share, share, "比例圖")
-		check(_text(shell, "DraftLabel").contains("公司 %d%%" % share) and _text(shell, "DraftLabel").contains("對方 45%"), "同時看得到雙方的條件")
+		check(_text(shell, "DraftLabel").contains("公司 %d%%" % share) and _text(shell, "DraftLabel").contains("目前公司 45%"), "同時看得到目前談到的條件")
 	check(_button(shell, "MoreButton").disabled, "最高 60%")
 	for step: int in 7:
 		_press(shell, "LessButton")
 	check_eq([_text(shell, "CounterButton"), _button(shell, "LessButton").disabled], ["讓利到 25%", true], "最低 25%")
-	check(_text(shell, "WarningLabel").contains("7,500") and shell.screen.get_node("%WarningLabel").visible, "25% 提醒付不出租金")
+	check(_text(shell, "WarningLabel").contains("打工排滿只收 7,500 元") and shell.screen.get_node("%WarningLabel").modulate.a == 1.0, "25% 提醒付不出租金")
 	_press(shell, "MoreButton")
-	check(not shell.screen.get_node("%WarningLabel").visible, "30% 沒有這個問題")
+	check_eq([_text(shell, "WarningLabel"), shell.screen.get_node("%WarningLabel").modulate.a], ["", 0.0], "30% 沒有這個問題")
 	check_eq(_talks(shell, "mu").moves.size(), before, "沒有提出任何提案")
 
 
@@ -97,7 +97,7 @@ func test_a_counter_offer_is_confirmed_and_sent_once() -> void:
 		shell.context.motion.instant = false
 		_press(shell, "MoreButton")
 		_press(shell, "CounterButton")
-		check(shell.screen.modal.is_open() and _text(shell, "NoticeBody").contains("還有 3 次"), "先確認")
+		check(shell.screen.modal.is_open() and _text(shell, "NoticeBody").contains("之後剩 2 次"), "先確認")
 		(shell.screen as TalksScreen).modal._settle_until = 0
 		var screen: TalksScreen = shell.screen
 		var turn: int = _talks(shell, "mu").moves.size()
@@ -213,11 +213,12 @@ func test_breaking_talks_and_coming_back() -> void:
 
 ## 任何時候強制關閉，重新讀取後都接著同一個進度。
 func test_closing_the_app_midway_keeps_the_progress() -> void:
-	for stage: String in ["條件聽到一半", "談判桌", "回應聽到一半", "正式合約"]:
+	for stage: String in ["條件聽到一半", "條件最後一句", "談判桌", "回應聽到一半", "正式合約"]:
 		var shell: AppShell = await _open("05c-riverside-ready")
 		_press(shell, "NextButton")
 		for guard: int in 60:
-			if shell.current_route() == Routes.TALKS or (stage == "條件聽到一半" and _talks(shell, "mu").is_started()):
+			if shell.current_route() == Routes.TALKS or (stage == "條件聽到一半" and _talks(shell, "mu").is_started()) \
+					or (stage == "條件最後一句" and "mu_terms_end" in shell.context.service.session.state.story.read):
 				break
 			if shell.screen.get_node("%Choices").visible:
 				(shell.screen as DialogueScreen)._settle_until = 0
@@ -237,8 +238,10 @@ func test_closing_the_app_midway_keeps_the_progress() -> void:
 		check(_talks(shell, "mu").continues(expected) and expected.continues(_talks(shell, "mu")), "%s：每一步都還在" % stage)
 		check_eq(shell.context.service.session.counters_left("mu"), left, "%s：次數不變" % stage)
 		shell.open(Routes.LOCATION, {"location": "riverside"}, true)
+		check_eq(_text(shell, "NextButton"), "談談簽約" if stage.begins_with("條件") else "接著談合約", "%s：按鈕" % stage)
 		_press(shell, "NextButton")
 		_read(shell)
+		check(not "mu_terms_again_open2" in shell.context.service.session.state.story.read, "%s：不會說成重新開價" % stage)
 		check_eq(shell.current_route(), Routes.TALKS, "%s：回到談判桌" % stage)
 		_press(shell, "AcceptButton")
 		_press(shell, "SignButton")
@@ -309,11 +312,61 @@ func test_the_person_stays_still_between_table_and_dialogue() -> void:
 	check_eq((shell.screen.get_node("Character") as CanvasItem).modulate.a, 1.0, "結束後由新畫面接手")
 
 
+## 方向鍵沿著畫面上的同一排移動。連按到最高或最低時，不會變成接受對方的條件。
+func test_keyboard_moves_along_each_row_and_stops_at_the_limits() -> void:
+	var shell: AppShell = await _open("10e-talks-raise")
+	for row: Array in [["LessButton", "MoreButton"], ["ConcernButton", "DirectionButton", "EndButton"], ["PauseButton", "CounterButton", "AcceptButton"]]:
+		_button(shell, row[0]).grab_focus()
+		for index: int in range(1, row.size()):
+			_type(KEY_RIGHT)
+			check(_button(shell, row[index]).has_focus(), "往右到 %s" % row[index])
+		for index: int in range(row.size() - 2, -1, -1):
+			_type(KEY_LEFT)
+			check(_button(shell, row[index]).has_focus(), "往左到 %s" % row[index])
+	for sample: Array in [["MoreButton", 60, "LessButton"], ["LessButton", 25, "MoreButton"]]:
+		_button(shell, sample[0]).grab_focus()
+		while not _button(shell, sample[0]).disabled:
+			_type(KEY_ENTER)
+		check_eq([(shell.screen as TalksScreen).draft, _button(shell, sample[2]).has_focus()], [sample[1], true], "%s 到底之後" % sample[0])
+		_type(KEY_ENTER)
+		check_eq(shell.current_route(), Routes.TALKS, "再按一次仍在談判桌")
+
+
+func _type(key: Key) -> void:
+	for pressed: bool in [true, false]:
+		var event: InputEventKey = InputEventKey.new()
+		event.keycode = key
+		event.pressed = pressed
+		_viewport.push_input(event)
+
+
+## 調整比例時，按鈕不會在手指下移動。
+func test_buttons_stay_in_place_while_adjusting() -> void:
+	var shell: AppShell = await _open("10d-talks-mu")
+	var places: Dictionary = {}
+	while not _button(shell, "MoreButton").disabled:
+		_press(shell, "MoreButton")
+	while not _button(shell, "LessButton").disabled:
+		await tree.process_frame
+		places[["LessButton", "MoreButton", "CounterButton", "AcceptButton"].map(func(button: String) -> Rect2: return _button(shell, button).get_global_rect())] = true
+		_press(shell, "LessButton")
+	await tree.process_frame
+	places[["LessButton", "MoreButton", "CounterButton", "AcceptButton"].map(func(button: String) -> Rect2: return _button(shell, button).get_global_rect())] = true
+	check_eq(places.size(), 1, "25% 到 60% 的位置都相同")
+
+
 func test_status_texts_follow_the_talks() -> void:
 	var shell: AppShell = await _open("10d-talks-mu")
 	var session: GameSession = shell.context.service.session
 	check_eq(CandidatesScreen.stage_text(session, "mu"), "合約談到公司 45%", "談判中")
 	session.end_talks("mu")
 	check_eq(CandidatesScreen.stage_text(session, "mu"), "合約沒有談成，隔天可以重談", "結束後")
+	session.end_day()
+	check_eq(CandidatesScreen.stage_text(session, "mu"), "合約沒有談成，可以重新談", "隔天")
+	session.open_talks("mu")
+	for axis: String in People.AXES:
+		session.state.candidates["mu"].relationship.start[axis] = -100 if axis != People.WARINESS else 300
+	check(session.is_refused("mu"), "暫時不願意簽約")
+	check_eq(CandidatesScreen.stage_text(session, "mu"), "試演完成，可以談簽約", "不顯示已經不算數的分成")
 	_gallery.show("13c-profile-signed")
 	check(_text(shell, "FactsLabel").contains("合約　公司 40%，藝人 60%"), "人物資料看得到合約")

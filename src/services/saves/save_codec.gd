@@ -30,6 +30,11 @@ const ENTRY_FIELDS: Array[String] = [
 	"cash_after", "stat", "ability_before", "ability_after", "fatigue_before", "fatigue_after",
 ]
 
+## 這些步驟之後，對方同意的條件不變。
+const KEEPS_OFFER: Array[ContractTalks.Kind] = [
+	ContractTalks.Kind.HEARD, ContractTalks.Kind.HELD, ContractTalks.Kind.STRAINED, ContractTalks.Kind.BROKE, ContractTalks.Kind.ENDED, ContractTalks.Kind.REOPENED,
+]
+
 var _catalog: Catalog
 ## 第一個錯誤。之後的檢查結果不可靠，因此只回報一個。
 var _error: String
@@ -231,7 +236,7 @@ func _read_scouting(value: Variant, state: GameState) -> void:
 		_check(state.candidates[state.artist.id].has(CandidateState.Mark.AUDITIONED), "已簽約的藝人沒有完成試演")
 		# 由第 3 版升級的合約沒有談判紀錄。
 		var talks: ContractTalks = state.candidates[state.artist.id].talks
-		_check(not talks.is_started() or (talks.is_open() and talks.offer() == state.artist.contract.company_share), "合約的分成與談判結果不同")
+		_check(state.artist.contract.company_share == (talks.offer() if talks.is_open() else Contract.ORIGINAL_SHARE) and not talks.is_closed(), "合約的分成與談判結果不同")
 
 
 ## 數值由起點與事件推導，每一步都必須在範圍內。
@@ -290,6 +295,8 @@ func _read_talks(value: Variant, candidate: CandidateState, id: String, today: i
 		var starts: bool = kind in [ContractTalks.Kind.OPENED, ContractTalks.Kind.REOPENED]
 		_check(talks.is_open() or starts, "%s 的談判沒有開始就有 %s" % [id, record["kind"]])
 		_check(kind != ContractTalks.Kind.REOPENED or talks.is_closed(), "%s 的談判沒有中斷就重新接觸" % id)
+		_check(offer == asked or not kind in [ContractTalks.Kind.ACCEPTED, ContractTalks.Kind.CONCEDED], "%s 同意的分成與要求不同" % id)
+		_check(not kind in KEEPS_OFFER or offer == talks.offer(), "%s 的 %s 不可改變條件" % [id, record["kind"]])
 		talks.moves.append(ContractTalks.Move.new(day, kind, offer, asked))
 	talks.basis = _share(value, "basis") if talks.is_started() else _int(value, "basis", 0, 0)
 	_check(not talks.is_started() or candidate.has(CandidateState.Mark.AUDITIONED), "%s 還沒試演就談了合約" % id)

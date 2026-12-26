@@ -264,3 +264,22 @@ func test_damaged_schema_3_content_is_refused() -> void:
 		var body: Dictionary = SaveEnvelope.unpack(read_bytes("res://tests/fixtures/saves/schema_3_signed.json"), 3).body
 		break_it.call(body)
 		check_eq(SaveMigrations.new().upgrade(body, 3), {}, "無法升級")
+
+
+## 第 4 版的正式樣本：談判破裂、重談、讓利與結束，以及以 60% 簽約並結算一週。
+## 重新寫出必須完全相同，因此欄位的意義改變時一定要升級版本。
+func test_reads_the_recorded_schema_4_files() -> void:
+	for sample: String in ["schema_4_talks", "schema_4_signed"]:
+		var bytes: PackedByteArray = read_bytes("res://tests/fixtures/saves/%s.json" % sample)
+		write_bytes(store.path(ONE), bytes)
+		var result: LoadResult = store.load_slot(ONE, catalog())
+		check_eq(result.status, LOADED, "%s：%s" % [sample, "；".join(result.errors)])
+		if result.session == null:
+			continue
+		check_eq(JSON.parse_string(JSON.stringify(SaveCodec.encode(result.session, result.saved_at, result.game_version))), SaveEnvelope.unpack(bytes, 4).body, "%s：重新寫出的內容完全相同" % sample)
+		if sample == "schema_4_talks":
+			var kinds: Array = result.session.state.candidates["mu"].talks.moves.map(func(move: ContractTalks.Move) -> ContractTalks.Kind: return move.kind)
+			for kind: ContractTalks.Kind in [ContractTalks.Kind.BROKE, ContractTalks.Kind.REOPENED, ContractTalks.Kind.CONCEDED, ContractTalks.Kind.ENDED]:
+				check(kind in kinds, "包含 %s" % ContractTalks.KIND_IDS[kind])
+		else:
+			check_eq([result.session.state.artist.contract.company_share, result.session.state.ledger[1][0].income], [60, 3000], "合約與收入")

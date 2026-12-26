@@ -189,10 +189,10 @@ func test_contract_shows_the_agreed_terms() -> void:
 	_gallery.show("11e-contract-yuan-risk")
 	await tree.process_frame
 	paper = _texts(shell.screen)
-	for expected: String in ["許知遠 75%", "每週最多收 7,500 元", "付不出 9,100 元租金"]:
+	for expected: String in ["許知遠 75%", "打工排滿只收 7,500 元", "付不出 9,100 元租金"]:
 		check(paper.contains(expected), "合約應顯示「%s」" % expected)
 	_press(shell, "SignButton")
-	for expected: String in ["公司 25%", "藝人 75%", "四週內不能更改", "江沐禾會加入對手「岸線娛樂」", "付不出 9,100 元租金"]:
+	for expected: String in ["公司 25%", "藝人 75%", "四週內不能更改", "江沐禾會加入對手「岸線娛樂」", "就算每週打工排滿", "付不出 9,100 元租金"]:
 		check(_texts(shell.screen.modal).contains(expected), "確認視窗應說明「%s」" % expected)
 
 

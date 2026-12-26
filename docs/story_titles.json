@@ -116,5 +116,11 @@
  "yuan_worry_name": "顧慮：沒有名字的工作",
  "yuan_worry_eye": "顧慮：看不看得懂",
  "yuan_plan_three": "方向：前兩個月",
- "yuan_plan_side": "方向：側台的椅子"
+ "yuan_plan_side": "方向：側台的椅子",
+ "mu_yes_cold": "回應：同意提高（冷淡）",
+ "mu_meet_cold": "回應：提出折衷（冷淡）",
+ "mu_plan_money": "方向：多拿的那一份",
+ "yuan_yes_cold": "回應：同意提高（冷淡）",
+ "yuan_meet_cold": "回應：提出折衷（冷淡）",
+ "yuan_plan_money": "方向：多拿的那一份"
 }

@@ -43,11 +43,11 @@ class Reaction extends RefCounted:
 
 ## 談合約的個性。
 class TalkStyle extends RefCounted:
-	## 這項關係數值達到 gap_until 時，開價比上限低 gap，否則低 wide_gap。
-	var gap_axis: String
-	var gap_until: int
-	var gap: int
-	var wide_gap: int
+	## 開價比上限低多少。依評價落在該級的上、中、下三段使用，因此看到開價也推不出上限。
+	var gaps: Array[int] = []
+	## 這項關係數值不到 open_until 時，一律使用最後一個，也就是開得最保守。
+	var open_axis: String
+	var open_until: int
 	## 願意折衷時，一次往上讓多少。
 	var meet_step: int
 	## 要求超出上限這麼多時，視為離譜。
@@ -129,10 +129,9 @@ static func from_data(data: Dictionary) -> People:
 			person.reactions[approach] = reactions
 		person.promises.assign(record["promises"])
 		var style: Dictionary = record["talk_style"]
-		person.talk_style.gap_axis = style["gap_axis"]
-		person.talk_style.gap_until = style["gap_until"]
-		person.talk_style.gap = style["gap"]
-		person.talk_style.wide_gap = style["wide_gap"]
+		person.talk_style.gaps.assign((style["gaps"] as Array).map(func(gap: float) -> int: return int(gap)))
+		person.talk_style.open_axis = style["open_axis"]
+		person.talk_style.open_until = style["open_until"]
 		person.talk_style.meet_step = style["meet_step"]
 		person.talk_style.greedy_over = style["greedy_over"]
 		people.persons[record["artist"]] = person

@@ -38,12 +38,14 @@ func _promises(session: GameSession) -> String:
 	var lines: Array[String] = []
 	for approach: String in session.promises_to(artist_id):
 		lines.append("・%s" % texts[approach])
-	return "" if lines.is_empty() else "你答應過的事（劇情約定，無數值）\n%s" % "\n".join(lines)
+	return "" if lines.is_empty() else "你答應過的事（劇情約定，沒有數值效果）\n%s" % "\n".join(lines)
 
 
 func _ask() -> void:
 	var session: GameSession = context.service.session
-	var warning: String = TalksScreen.rent_warning(session.catalog, _share)
+	var warning: String = ""
+	if ContractRules.cannot_cover_rent(session.catalog, _share):
+		warning = "就算每週打工排滿，公司也只收 %s 元，付不出 %s 元租金。" % [UiTokens.money(ContractRules.best_weekly_income(session.catalog, _share)), UiTokens.money(session.catalog.rent)]
 	modal.confirm("和%s簽約？" % session.catalog.artists[artist_id].name,
 		"公司 %d%%，藝人 %d%%，四週內不能更改。\n簽約後不能更換人選，%s會加入對手「%s」。%s" % [_share, 100 - _share,
 			session.catalog.artists[session.other_artist(artist_id)].name, context.world.rival, "\n" + warning if warning else ""],

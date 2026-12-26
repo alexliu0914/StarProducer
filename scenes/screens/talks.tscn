@@ -75,6 +75,7 @@ mouse_filter = 2
 
 [node name="Column" type="VBoxContainer" parent="SafeArea/Rows/Body"]
 layout_mode = 2
+custom_minimum_size = Vector2(616, 0)
 size_flags_horizontal = 3
 size_flags_stretch_ratio = 1.62
 theme_override_constants/separation = 8
@@ -152,6 +153,7 @@ autowrap_mode = 3
 [node name="WarningLabel" type="Label" parent="SafeArea/Rows/Body/Column/Paper/Terms"]
 unique_name_in_owner = true
 layout_mode = 2
+custom_minimum_size = Vector2(0, 38)
 theme_type_variation = &"PanelLabel"
 theme_override_colors/font_color = Color(0.722, 0.176, 0.118, 1)
 autowrap_mode = 3
