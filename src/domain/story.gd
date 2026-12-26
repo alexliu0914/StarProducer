@@ -2,7 +2,7 @@ class_name Story
 extends RefCounted
 ## 型別化的劇情。只接受已通過 StoryValidator 的資料，格式見 docs/DIALOGUE_SYSTEM.md。
 
-enum ConditionType { MARK, CHOSE, READ, SIGNED, RIVAL, DID, ORDER, SETBACK, REPAIRED, RELATION, FACT, VISITS, PASSED }
+enum ConditionType { MARK, CHOSE, READ, SIGNED, RIVAL, DID, ORDER, SETBACK, REPAIRED, RELATION, FACT, VISITS, PASSED, AWAY, HURT_BY }
 enum EffectType { MARK, REVEAL, ACT, LEARN }
 
 const CONDITION_IDS: Dictionary[String, ConditionType] = {
@@ -19,6 +19,8 @@ const CONDITION_IDS: Dictionary[String, ConditionType] = {
 	"fact": ConditionType.FACT,
 	"visits": ConditionType.VISITS,
 	"passed": ConditionType.PASSED,
+	"away": ConditionType.AWAY,
+	"hurt_by": ConditionType.HURT_BY,
 }
 const EFFECT_IDS: Dictionary[String, EffectType] = {
 	"mark": EffectType.MARK,
@@ -41,6 +43,8 @@ const EXITS: Array[String] = ["", "profile", "contract", "office"]
 const NARRATOR: String = "narrator"
 ## 玩家自己說的話。
 const PLAYER: String = "player"
+## 客串角色，名字寫在節點的 name。
+const GUEST: String = "guest"
 const EXPRESSIONS: Array[String] = ["neutral", "smile", "surprised", "troubled", "determined"]
 ## next 使用此值代表提前結束場景。
 const END: String = "end"
@@ -95,6 +99,10 @@ class Step extends RefCounted:
 	var once: bool
 	var next: String
 	var exit: String
+	## 客串角色的名字。
+	var guest_name: String
+	## 新人不在玩家身邊，不顯示立繪。
+	var is_offstage: bool
 	## 位於會留下記憶的場景時為真：第一次的選擇就是最後決定。
 	var is_final: bool
 
@@ -163,19 +171,69 @@ static func from_data(data: Dictionary) -> Story:
 	return story
 
 
-## 依資料順序，第一個符合條件的場景。沒有時回傳 null。
+## 先接續還沒看完的段落，否則為依資料順序第一個符合條件的場景。沒有時回傳 null。
 func scene_for(session: GameSession, artist_id: String, action: String) -> Scene:
-	for scene: Scene in scenes.values():
-		if scene.artist == artist_id and scene.action == action and session.meets(scene.when) and not _is_waiting_for_tomorrow(session, scene):
+	var candidates: Array = scenes.values().filter(func(scene: Scene) -> bool: return scene.artist == artist_id and scene.action == action)
+	for scene: Scene in candidates:
+		if _is_unfinished(session, scene):
+			return scene
+	for scene: Scene in candidates:
+		if session.meets(scene.when) and not _is_waiting_for_tomorrow(session, scene):
 			return scene
 	return null
 
 
-## 今天已經和這位新人有過另一段新的相處。同一段中途離開後，當天仍可接著看完。
+## 會留下記憶的段落看到一半就離開。說過的話可能已經改變了關係，因此不再檢查進入條件，一定可以接著看完。
+func _is_unfinished(session: GameSession, scene: Scene) -> bool:
+	if session.state.phase != GameState.Phase.SCOUTING or not scene.is_remembered or not _was_started(session, scene):
+		return false
+	return _chain(scene).any(func(part: Scene) -> bool: return part.is_remembered and not _was_finished(session, part))
+
+
+func _was_started(session: GameSession, scene: Scene) -> bool:
+	return scene.steps.any(func(step: Step) -> bool: return session.state.story.read.has(step.id))
+
+
+## 沿著當時的路線走一次。由第 2 版升級的進度只有最後一句，也視為看完。
+func _was_finished(session: GameSession, scene: Scene) -> bool:
+	var progress: StoryProgress = session.state.story
+	if progress.read.has(scene.steps[-1].id):
+		return true
+	var next: String = scene.steps[0].id
+	for step: Step in scene.steps:
+		if step.id != next:
+			continue
+		if progress.skipped.has(step.id):
+			next = step.next
+			continue
+		if not progress.read.has(step.id):
+			return false
+		next = step.next
+		if not step.options.is_empty():
+			var decided: Option = session.decided_option(step)
+			if decided == null:
+				return false
+			next = decided.next
+	return true
+
+
+## 這個場景與它依序接續的場景。
+func _chain(scene: Scene) -> Array[Scene]:
+	var result: Array[Scene] = [scene]
+	while result[-1].next_scene:
+		result.append(scenes[result[-1].next_scene])
+	return result
+
+
+## 今天已經和這位新人有過另一段新的相處，包含接續的部分。
 func _is_waiting_for_tomorrow(session: GameSession, scene: Scene) -> bool:
 	return scene.is_daily and scenes.values().any(func(other: Scene) -> bool:
-		return other != scene and other.is_daily and other.artist == scene.artist \
-			and other.steps.any(func(step: Step) -> bool: return session.days_since_read(step.id) == 0))
+		return other != scene and other.is_daily and other.artist == scene.artist and _was_played_today(session, other))
+
+
+func _was_played_today(session: GameSession, scene: Scene) -> bool:
+	return _chain(scene).any(func(part: Scene) -> bool:
+		return part.steps.any(func(step: Step) -> bool: return session.days_since_read(step.id) == 0))
 
 
 ## 交談是否有還沒聊過的內容。沒有條件的場景是平常的閒聊，隨時都可以重複。
@@ -215,6 +273,8 @@ static func _step(record: Dictionary) -> Step:
 	step.when = _conditions(record)
 	step.effects = _effects(record)
 	step.once = record.get("once", false)
+	step.guest_name = record.get("name", "")
+	step.is_offstage = record.get("offstage", false)
 	step.next = record.get("next", "")
 	step.exit = record.get("exit", "")
 	for item: Dictionary in record.get("choices", []):

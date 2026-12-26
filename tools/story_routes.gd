@@ -58,6 +58,9 @@ func _summarise(lines: PackedStringArray, artist_id: String, journeys: Array[Pla
 
 
 func _transcript(lines: PackedStringArray, title: String, journey: Playthrough) -> void:
+	var artist: Catalog.Artist = _content.catalog.artists[journey.artist_id]
+	var values: Dictionary = {"age": artist.age, "sing": artist.abilities["sing"], "act": artist.abilities["act"], "rival": World.load_world().rival,
+		"other": _name(journey.session.other_artist(journey.artist_id))}
 	lines.append_array(["### %s" % title, ""])
 	for chapter: Playthrough.Chapter in journey.chapters:
 		# 平常的觀察沒有內容差異，不重複列出。
@@ -67,7 +70,8 @@ func _transcript(lines: PackedStringArray, title: String, journey: Playthrough) 
 		var picks: Array[String] = chapter.labels.duplicate()
 		for index: int in chapter.lines.size():
 			var step: Story.Step = chapter.lines[index]
-			var speaker: String = {Story.NARRATOR: "", Story.PLAYER: "你："}.get(step.speaker, "%s：" % _name(journey.artist_id))
-			lines.append_array([speaker + chapter.texts[index].format({"age": _content.catalog.artists[journey.artist_id].age, "act": 320, "sing": 320}) if speaker else "*%s*" % chapter.texts[index].format({"act": 320, "sing": 320}), ""])
+			var speaker: String = {Story.NARRATOR: "", Story.PLAYER: "你：", Story.GUEST: step.guest_name + "："}.get(step.speaker, "%s：" % _name(journey.artist_id))
+			var text: String = chapter.texts[index].format(values)
+			lines.append_array([speaker + text if speaker else "*%s*" % text, ""])
 			if not step.options.is_empty():
 				lines.append_array(["> 你選擇：%s" % picks.pop_front(), ""])

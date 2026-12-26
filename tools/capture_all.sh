@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# 產生 docs/images/p1-3c/ 的全部截圖與總覽。需要 Xvfb、Python 3 與 Pillow，在 Linux 以軟體繪圖執行。
+# 產生 docs/images/p1-3e-2/ 的全部截圖與總覽。需要 Xvfb、Python 3 與 Pillow，在 Linux 以軟體繪圖執行。
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 require_godot
-OUT="$ROOT/docs/images/p1-3c"
+OUT="$ROOT/docs/images/p1-3e-2"
 # 整個目錄都由這支腳本產生，先清空才不會留下過期的圖。
 rm -rf "$OUT"
 import_project
@@ -20,6 +20,14 @@ capture() { # 解析度 輸出目錄 選項...
 capture 1280x720 "$OUT/1280x720" &
 capture 2400x1080 "$OUT/2400x1080" --main &
 wait
-python3 "$ROOT/tools/build_overview.py" "$OUT/1280x720" "$OUT/overview-scouting.jpg" 03-office 04 05 06 07 08
-python3 "$ROOT/tools/build_overview.py" "$OUT/1280x720" "$OUT/overview-signing.jpg" 09 10 11 12 13
-python3 "$ROOT/tools/build_overview.py" "$OUT/2400x1080" "$OUT/overview-2400x1080.jpg"
+capture 1280x720 "$OUT/large" --large &
+wait
+overview() { python3 "$ROOT/tools/build_overview.py" "$@"; }
+overview "$OUT/1280x720" "$OUT/overview-preparation.jpg" 03 04 05 06
+overview "$OUT/1280x720" "$OUT/overview-dialogue.jpg" 07 09
+overview "$OUT/1280x720" "$OUT/overview-notes.jpg" 08
+overview "$OUT/1280x720" "$OUT/overview-signing.jpg" 10 11 12 13 14
+overview "$OUT/large" "$OUT/overview-large-text.jpg" 03c 07d 07g 07h 08f 08g 08h
+overview "$OUT/2400x1080" "$OUT/overview-2400x1080.jpg"
+# 大字模式只留總覽。
+rm -rf "$OUT/large"

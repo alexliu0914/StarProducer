@@ -35,6 +35,10 @@ run_godot --headless --script res://tools/build_asset_doc.gd -- --check
 
 step "劇本文件"
 python3 "$ROOT/tools/build_story_script.py" --check
+routes="$(mktemp)"
+run_godot --headless --script res://tools/story_routes.gd -- "$routes"
+cmp "$routes" "$ROOT/docs/STORY_ROUTES.md"
+rm -f "$routes"
 
 step "規則與介面測試"
 run_godot --headless --script res://tests/run_tests.gd

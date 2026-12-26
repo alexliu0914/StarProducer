@@ -5,7 +5,7 @@ extends GameScreen
 
 func _setup() -> void:
 	var version: String = ProjectSettings.get_setting("application/config/version")
-	%VersionLabel.text = "版本 %s　P1.3D 開發版" % version
+	%VersionLabel.text = "版本 %s　P1.3E 開發版" % version
 	%StartButton.pressed.connect(_ask_to_start)
 	%LoadButton.pressed.connect(go_to.bind(Routes.SAVES, {"saving": false}))
 	%SettingsButton.pressed.connect(modal.show_settings)

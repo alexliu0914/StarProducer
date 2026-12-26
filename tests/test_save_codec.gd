@@ -54,7 +54,7 @@ func test_saved_layout_uses_stable_text_ids() -> void:
 				"start": {"trust": 25, "preference": 30, "respect": 35, "familiarity": 0, "affinity": 30, "wariness": 60}, "events": []}},
 			"yuan": {"marks": [], "revealed": [], "visits": [1, 3], "facts": ["saved_show"], "relationship": {
 				"start": {"trust": 30, "preference": 30, "respect": 30, "familiarity": 0, "affinity": 35, "wariness": 45},
-				"events": [{"source": "node", "approach": "pity", "change": {"trust": -5, "preference": -6, "respect": -8, "affinity": -4, "wariness": 8}}]}},
+				"events": [{"source": "node", "approach": "pity", "change": {"trust": -5, "preference": -6, "respect": -8, "affinity": -4, "wariness": 8}, "setback": true}]}},
 		},
 		"story": {"read": {}, "choices": {}, "skipped": []}, "prep_day": 4,
 	}, "存檔欄位")
@@ -113,7 +113,7 @@ func test_restored_reports_stay_isolated_from_the_ledger() -> void:
 
 ## 每一項都從合法存檔改壞一處。
 func _event(change: Dictionary) -> Dictionary:
-	return {"source": "a", "approach": "listen", "change": change}
+	return {"source": "a", "approach": "listen", "change": change, "setback": false}
 
 
 func test_rejects_illegal_content() -> void:
@@ -232,6 +232,7 @@ func test_rejects_illegal_content() -> void:
 		["事件缺欄位", func(b: Dictionary) -> void: b["scouting"]["yuan"]["relationship"]["events"] = [{"source": "a"}], "缺少欄位 approach"],
 		["事件重複", func(b: Dictionary) -> void: b["scouting"]["yuan"]["relationship"]["events"] = [_event({}), _event({})], "事件重複"],
 		["事件有未知數值", func(b: Dictionary) -> void: b["scouting"]["yuan"]["relationship"]["events"] = [_event({"love": 1.0})], "未知數值"],
+		["事件的失望標示型別", func(b: Dictionary) -> void: b["scouting"]["yuan"]["relationship"]["events"] = [{"source": "a", "approach": "listen", "change": {}, "setback": 1.0}], "內容不正確"],
 		["事件超過上限", func(b: Dictionary) -> void: b["scouting"]["yuan"]["relationship"]["events"] = [_event({"trust": 71.0})], "超出範圍"],
 		["事件低於下限", func(b: Dictionary) -> void: b["scouting"]["yuan"]["relationship"]["events"] = [_event({"trust": -31.0})], "超出範圍"],
 		["未知的揭露能力", func(b: Dictionary) -> void: b["scouting"]["yuan"]["revealed"] = ["dance"], "dance"],

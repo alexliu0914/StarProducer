@@ -5,7 +5,7 @@ const DRAFT: String = Stories.MEETINGS
 ## 兩條做法幾乎不同、但都能得到高評價的路線。
 const GOOD_ROUTES: Dictionary[String, Array] = {
 	"mu": [
-		["quiet_watch", "ask_work", "listen", "ask_story", "respect_choice", "creative_freedom", "offer_credit", "honest_small"],
+		["quiet_watch", "ask_work", "listen", "ask_story", "respect_choice", "creative_freedom", "offer_credit", "honest_small", "recall_detail"],
 		["ask_work", "give_space", "respect_choice", "recall_detail", "listen", "offer_credit", "honest_small", "share_cost", "creative_freedom"],
 	],
 	"yuan": [

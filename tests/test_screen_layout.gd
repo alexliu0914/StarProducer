@@ -93,7 +93,7 @@ func test_every_story_line_fits_with_large_text_and_cutouts() -> void:
 				_where = step.id
 				_check_screen(_viewport.size, insets)
 				check_eq(screen.get_node("%Choices").visible, not step.options.is_empty(), "%s 的選項" % step.id)
-				check_eq(screen.get_node("%NameLabel").text, {Story.NARRATOR: "", Story.PLAYER: "你"}.get(step.speaker, _artist_name(context, artist_id)), "%s 的名牌" % step.id)
+				check_eq(screen.get_node("%NameLabel").text, {Story.NARRATOR: "", Story.PLAYER: "你", Story.GUEST: step.guest_name}.get(step.speaker, _artist_name(context, artist_id)), "%s 的名牌" % step.id)
 				check(not screen.get_node("%LineLabel").text.contains("{"), "%s 的代換文字" % step.id)
 				lines += 1
 	check_eq(lines, scenes.values().reduce(func(total: int, scene: Story.Scene) -> int: return total + scene.steps.size(), 0), "每一句都檢查過")
@@ -129,6 +129,10 @@ func _check_screen(canvas: Vector2, insets: Vector4) -> void:
 	var labels: Array[Control] = []
 	_collect(root, buttons, labels)
 	check(not buttons.is_empty(), "%s：沒有可操作的按鈕" % _where)
+	if screen.modal.is_open():
+		for panel: Node in screen.modal.find_children("*", "PanelContainer", true, false):
+			if (panel as Control).is_visible_in_tree():
+				check(bounds.encloses((panel as Control).get_global_rect()), "%s：視窗超出安全區 %s" % [_where, (panel as Control).get_global_rect()])
 	for button: Control in buttons:
 		var rect: Rect2 = button.get_global_rect()
 		check(bounds.encloses(rect), "%s：%s 超出安全區 %s" % [_where, button.name, rect])

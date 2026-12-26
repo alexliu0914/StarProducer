@@ -5,7 +5,7 @@ extends RefCounted
 const VERSION: int = 1
 const SCENE_FIELDS: Array[String] = ["id", "artist", "action", "daily", "when", "place", "next_scene", "nodes"]
 const IMPRESSION_FIELDS: Array[String] = ["artist", "when", "text"]
-const NODE_FIELDS: Array[String] = ["id", "speaker", "expression", "text", "when", "effects", "once", "choices", "next", "exit"]
+const NODE_FIELDS: Array[String] = ["id", "speaker", "expression", "name", "offstage", "text", "when", "effects", "once", "choices", "next", "exit"]
 const CHOICE_FIELDS: Array[String] = ["id", "label", "when", "next", "exit", "effects"]
 ## 每種條件與效果除了 type 以外的必要欄位。條件另可加上 is。
 const CONDITION_FIELDS: Dictionary[String, Array] = {
@@ -22,6 +22,8 @@ const CONDITION_FIELDS: Dictionary[String, Array] = {
 	"fact": ["artist", "fact"],
 	"visits": ["artist", "at_least"],
 	"passed": ["node", "at_least"],
+	"away": ["artist", "at_least"],
+	"hurt_by": ["artist", "approach"],
 }
 const EFFECT_FIELDS: Dictionary[String, Array] = {
 	"mark": ["artist", "mark"],
@@ -32,6 +34,13 @@ const EFFECT_FIELDS: Dictionary[String, Array] = {
 ## 台詞中可用的代換文字。另有 {ago:節點}，換成讀到該節點是多久以前，{last} 為上次拜訪。
 const PLACEHOLDERS: Array[String] = ["age", "sing", "act", "rival", "other", "last"]
 const MAX_CHOICES: int = 4
+## 畫面提供這些行動時，必定成立的條件。
+const REQUIRED: Dictionary[String, Dictionary] = {
+	Story.MEET: {"type": "mark", "mark": "met", "is": false},
+	Story.AUDITION: {"type": "mark", "mark": "talked"},
+	Story.INVITE: {"type": "mark", "mark": "auditioned"},
+	Story.SIGNED: {"type": "signed"},
+}
 ## 工作室與 data/world.json 的地點。
 const PLACES: Array[String] = [Story.STUDIO, "riverside", "theatre"]
 
@@ -118,6 +127,8 @@ func _check_scene(scene: Dictionary) -> void:
 		elif str(_scenes[scene["next_scene"]].get("artist")) != str(scene.get("artist")):
 			_errors.append("%s：next_scene 必須是同一位新人" % label)
 	_check_conditions(scene, label)
+	if str(scene.get("action")) == Story.CHAINED and scene.has("when"):
+		_errors.append("%s：接續的場景一定會播放，不可設定 when" % label)
 	if scene.has("daily") and not scene["daily"] is bool:
 		_errors.append("%s：daily 必須是布林值" % label)
 	if scene.has("place") and (not scene["place"] is String or not scene["place"] in PLACES):
@@ -132,8 +143,12 @@ func _check_scene(scene: Dictionary) -> void:
 func _check_node(node: Dictionary, index: int, order: Array, scene: Dictionary) -> void:
 	var label: String = node["id"]
 	_unknown(node, NODE_FIELDS, label)
-	if not node.get("speaker") is String or not node["speaker"] in [Story.NARRATOR, Story.PLAYER, str(scene.get("artist"))]:
-		_errors.append("%s：speaker 必須是 %s、%s 或場景的新人" % [label, Story.NARRATOR, Story.PLAYER])
+	if not node.get("speaker") is String or not node["speaker"] in [Story.NARRATOR, Story.PLAYER, Story.GUEST, str(scene.get("artist"))]:
+		_errors.append("%s：speaker 必須是 %s、%s、%s 或場景的新人" % [label, Story.NARRATOR, Story.PLAYER, Story.GUEST])
+	if node.has("name") != (str(node.get("speaker")) == Story.GUEST) or (node.has("name") and not _is_text(node["name"])):
+		_errors.append("%s：客串角色必須有 name，其他說話者不可有" % label)
+	if node.has("offstage") and not node["offstage"] is bool:
+		_errors.append("%s：offstage 必須是布林值" % label)
 	if not node.get("expression") is String or not node["expression"] in Story.EXPRESSIONS:
 		_errors.append("%s：不支援的 expression %s" % [label, node.get("expression")])
 	if not _is_text(node.get("text")):
@@ -143,6 +158,8 @@ func _check_node(node: Dictionary, index: int, order: Array, scene: Dictionary) 
 			var key: String = found.get_string(1)
 			if not key in PLACEHOLDERS and not (key.begins_with("ago:") and _nodes.has(key.trim_prefix("ago:"))):
 				_errors.append("%s：未知的代換文字 {%s}" % [label, key])
+			elif key.begins_with("ago:") and not _requires_reading(scene, node, key.trim_prefix("ago:")):
+				_errors.append("%s：使用 {%s} 時，必須以 read 或 passed 條件確認讀過" % [label, key])
 	if node.has("choices") and node.has("once"):
 		_errors.append("%s：有選項的節點不可設定 once，重看時會走錯路線" % label)
 	if node.has("choices") and node.has("exit"):
@@ -316,6 +333,15 @@ func _check_people_fields(item: Dictionary, label: String) -> void:
 			_errors.append("%s：at_least 必須是 1 到 %d 的整數" % [label, People.AXIS_MAX])
 
 
+## 場景或節點本身的條件已保證讀過這個節點。
+func _requires_reading(scene: Dictionary, node: Dictionary, target: String) -> bool:
+	for record: Dictionary in [scene, node]:
+		if record.get("when") is Array and (record["when"] as Array).any(func(condition: Variant) -> bool:
+				return condition is Dictionary and condition.get("type") in ["read", "passed"] and condition.get("node") == target and condition.get("is", true)):
+			return true
+	return false
+
+
 func _check_impressions(value: Variant) -> void:
 	if not value is Array:
 		_errors.append("impressions 必須是清單")
@@ -328,6 +354,8 @@ func _check_impressions(value: Variant) -> void:
 		_unknown(impression, IMPRESSION_FIELDS, label)
 		_check_artist(impression, label)
 		_check_conditions(impression, label)
+		if impression.get("when") is Array and (impression["when"] as Array).any(func(condition: Variant) -> bool: return condition is Dictionary and condition.get("type") == "relation"):
+			_errors.append("%s：不可使用 relation 條件，會洩漏隱藏數值" % label)
 
 
 func _check_scene_chains() -> void:
@@ -349,11 +377,23 @@ func _check_actions() -> void:
 			if action != Story.CHAINED and not _scenes.values().any(func(scene: Dictionary) -> bool:
 					return scene["artist"] == artist and scene["action"] == action):
 				_errors.append("%s 沒有 %s 的場景" % [artist, action])
-		# 觀察與交談可以一直重複，因此最後必須有一定成立的場景。
+		# 觀察與交談可以一直重複，因此必須有隨時成立的場景。
 		for action: String in [Story.OBSERVE, Story.TALK]:
 			if not _scenes.values().any(func(scene: Dictionary) -> bool:
-					return scene["artist"] == artist and scene["action"] == action and not scene.has("when")):
-				_errors.append("%s 的 %s 需要一個沒有條件的場景" % [artist, action])
+					return scene["artist"] == artist and scene["action"] == action and not scene.has("when") and not scene.get("daily", false)):
+				_errors.append("%s 的 %s 需要一個沒有條件、也不限每天一次的場景" % [artist, action])
+		# 其他行動的按鈕只看這些標記，出現時一定要有場景可以播放。
+		for action: String in REQUIRED:
+			if not _scenes.values().any(func(scene: Dictionary) -> bool:
+					return scene["artist"] == artist and scene["action"] == action and _is_always_available(scene, action)):
+				_errors.append("%s 的 %s 需要一個只要能進行就會成立的場景" % [artist, action])
+
+
+func _is_always_available(scene: Dictionary, action: String) -> bool:
+	var allowed: Dictionary = REQUIRED[action]
+	return (action == Story.MEET or not scene.get("daily", false)) and scene.get("when", []).all(func(condition: Dictionary) -> bool:
+		return condition.get("artist") == scene["artist"] and condition.get("type") == allowed["type"] \
+			and condition.get("mark", "") == allowed.get("mark", "") and condition.get("is", true) == allowed.get("is", true))
 
 
 func _check_artist(record: Dictionary, label: String) -> void:

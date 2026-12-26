@@ -92,7 +92,7 @@ static func _encode_relationship(relationship: RelationshipState) -> Dictionary:
 	return {
 		"start": relationship.start.duplicate(),
 		"events": relationship.events.map(func(event: RelationshipState.Event) -> Dictionary:
-			return {"source": event.source, "approach": event.approach, "change": event.change.duplicate()}),
+			return {"source": event.source, "approach": event.approach, "change": event.change.duplicate(), "setback": event.is_setback}),
 	}
 
 
@@ -214,15 +214,16 @@ func _read_relationship(value: Variant, relationship: RelationshipState, id: Str
 	for record: Variant in value["events"]:
 		if _error or not _check(record is Dictionary, "%s 的事件必須是物件" % id):
 			return
-		_check_fields(record, ["source", "approach", "change"] as Array[String], "%s 的事件" % id)
+		_check_fields(record, ["source", "approach", "change", "setback"] as Array[String], "%s 的事件" % id)
 		if not _check(record.get("source") is String and record["source"] and record.get("approach") is String and record["approach"]
-				and record.get("change") is Dictionary, "%s 的事件內容不正確" % id):
+				and record.get("change") is Dictionary and record.get("setback") is bool, "%s 的事件內容不正確" % id):
 			return
 		if not _check(not relationship.has_event(record["source"]), "%s 的事件重複 %s" % [id, record["source"]]):
 			return
 		var event: RelationshipState.Event = RelationshipState.Event.new()
 		event.source = record["source"]
 		event.approach = record["approach"]
+		event.is_setback = record["setback"]
 		for axis: Variant in record["change"]:
 			if not _check(axis is String and axis in People.AXES, "%s 的事件有未知數值" % id):
 				return

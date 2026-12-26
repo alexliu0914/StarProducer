@@ -7,6 +7,8 @@ signal closed
 
 const MIN_BUTTON: Vector2 = Vector2(0, UiTokens.TOUCH)
 const HISTORY_SIZE: Vector2 = Vector2(860, 380)
+## 標題、按鈕與外框占用的高度，加上與畫面邊緣的距離。
+const HISTORY_CHROME: float = 290.0
 
 var settings: SettingsStore
 
@@ -21,12 +23,13 @@ var _fullscreen: Button
 var _text_speed: Button
 var _history_panel: PanelContainer
 var _history_lines: VBoxContainer
-var _history_scroll: ScrollContainer
+var _history_scroll: ScrollText
 var _current: Control = null
 var _on_confirm: Callable
 
 
 func _init() -> void:
+	focus_behavior_recursive = Control.FOCUS_BEHAVIOR_ENABLED
 	name = "Overlay"
 	color = Color(UiTokens.INK, 0.72)
 	hide()
@@ -80,6 +83,7 @@ func show_history(history: DialogueHistory) -> void:
 		label.text = "%s：%s" % [line.speaker, line.text] if line.speaker else line.text
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.custom_minimum_size = Vector2(HISTORY_SIZE.x - 40.0, 0)
+	_history_scroll.custom_minimum_size.y = minf(HISTORY_SIZE.y, size.y - HISTORY_CHROME)
 	_open(_history_panel, _history_panel.find_child("HistoryCloseButton", true, false))
 	# 內容排版後才知道總高度。
 	await get_tree().process_frame
@@ -156,10 +160,9 @@ func _build_history(parent: Control) -> void:
 	_history_panel = _panel(parent, "HistoryPanel")
 	var rows: VBoxContainer = _history_panel.get_child(0)
 	_label(rows, "HistoryTitle", "PanelTitle").text = "對話紀錄"
-	_history_scroll = ScrollContainer.new()
+	_history_scroll = ScrollText.new()
 	_history_scroll.name = "HistoryScroll"
 	_history_scroll.custom_minimum_size = HISTORY_SIZE
-	_history_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	rows.add_child(_history_scroll)
 	_history_lines = VBoxContainer.new()
 	_history_lines.name = "HistoryLines"

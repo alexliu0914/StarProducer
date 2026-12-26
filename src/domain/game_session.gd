@@ -195,6 +195,10 @@ func _holds(condition: Story.Condition) -> bool:
 			return state.candidates[condition.target].visits.size() >= condition.at_least
 		Story.ConditionType.PASSED:
 			return days_since_read(condition.target) >= condition.at_least
+		Story.ConditionType.HURT_BY:
+			return state.candidates[condition.target].relationship.last_setback() == condition.approach
+		Story.ConditionType.AWAY:
+			return days_since_visit(condition.target) >= condition.at_least
 	return false
 
 

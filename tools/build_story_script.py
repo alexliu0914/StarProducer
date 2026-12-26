@@ -32,7 +32,8 @@ def describe(condition: dict) -> str:
         "mark": lambda: f"和{who}{MARKS[condition['mark']]}",
         "signed": lambda: f"已簽下{who}",
         "rival": lambda: f"{who}加入對手",
-        "sequence": lambda: "依序做過特定的事",
+        "away": lambda: f"距離上次拜訪 {condition['at_least']} 天以上",
+        "hurt_by": lambda: f"最近一次失望是因為「{APPROACHES[condition['approach']]}」",
     }[kind]()
     return text if condition.get("is", True) else f"還沒有「{text}」" if kind in ("read", "passed", "mark") else f"沒有「{text}」"
 
@@ -75,7 +76,7 @@ def script(scene: dict) -> list[str]:
             lines += [f"**▸ 選擇「{'／'.join(origins[node['id']])}」**", ""]
         elif node["id"] in targets:
             lines += ["**▸ 各路線會合**", ""]
-        speaker = {"narrator": "旁白", "player": "你"}.get(node["speaker"], NAMES[scene["artist"]])
+        speaker = {"narrator": "旁白", "player": "你", "guest": node.get("name")}.get(node["speaker"], NAMES[scene["artist"]])
         face = FACES[node["expression"]]
         notes = [describe(condition) for condition in node.get("when", [])]
         prefix = f"〔{'、'.join(notes)}〕" if notes else ""

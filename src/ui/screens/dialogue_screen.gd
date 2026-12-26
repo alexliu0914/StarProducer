@@ -7,12 +7,16 @@ extends GameScreen
 ## 選項的間距。四個選項在大字模式下要收緊才放得下，觸控高度不變。
 const CHOICE_GAP: int = 10
 const TIGHT_CHOICE_GAP: int = 2
+## 快轉停下後忽略點擊的時間。
+const SETTLE_MSEC: int = 350
 
 var artist_id: String
 
 var _player: StoryPlayer
 var _typing: Tween
 var _values: Dictionary = {}
+## 快轉停下後，在這個時刻之前的點擊視為連點快轉，不推進。
+var _settle_until: int = 0
 ## 目前這一句在這次顯示之前就讀過，可以快轉。
 var _was_read: bool = false
 
@@ -29,7 +33,6 @@ func _setup() -> void:
 		"age": session.catalog.artists[artist_id].age,
 		"rival": context.world.rival,
 		"other": session.catalog.artists[session.other_artist(artist_id)].name,
-		"last": DayWords.ago(session.days_since_visit(artist_id)),
 	}
 	_player = StoryPlayer.new(story, session, story.scene_for(session, artist_id, params["action"]))
 	# 換場途中不能再換頁，因此沒有任何台詞的場景等玩家點一下才離開。
@@ -38,9 +41,10 @@ func _setup() -> void:
 
 
 func advance() -> void:
+	if Time.get_ticks_msec() < _settle_until:
+		return
 	if _typing and _typing.is_running():
-		_typing.kill()
-		%LineLabel.visible_ratio = 1.0
+		_finish_typing()
 	elif not _player.is_waiting_for_choice():
 		_player.advance()
 		_show_step()
@@ -51,15 +55,15 @@ func _skip() -> void:
 	while _player.step and _was_read and not _player.is_waiting_for_choice():
 		_player.advance()
 		_note_step()
+	_settle_until = Time.get_ticks_msec() + SETTLE_MSEC
 	_present_step()
-	if _player.step:
-		_finish_typing()
 
 
 func _finish_typing() -> void:
 	if _typing:
 		_typing.kill()
 	%LineLabel.visible_ratio = 1.0
+	_open_choices()
 
 
 ## 換場、切到背景或關閉時，把已讀紀錄寫入。
@@ -88,6 +92,8 @@ func _speaker_name(step: Story.Step) -> String:
 			return ""
 		Story.PLAYER:
 			return "你"
+		Story.GUEST:
+			return step.guest_name
 	return context.service.session.catalog.artists[artist_id].name
 
 
@@ -98,12 +104,13 @@ func _present_step() -> void:
 		return
 	var session: GameSession = context.service.session
 	(%Character as CharacterView).show_character(artist_id, step.expression)
+	%Character.visible = not step.is_offstage
 	%NameTag.modulate.a = 0.0 if step.speaker == Story.NARRATOR else 1.0
 	%NameLabel.text = _speaker_name(step)
 	(%Background as ArtView).asset_id = _background_of(_player.scene)
-	_say(_text_of(step))
 	_show_reveal(step)
-	_offer(step)
+	_offer()
+	_say(_text_of(step))
 
 
 ## 場景指定的地點，沒有指定時為新人平常所在的地方。簽約後在工作室。
@@ -121,7 +128,7 @@ func _text_of(step: Story.Step) -> String:
 	for ability: String in Catalog.ABILITIES:
 		var value: int = session.known_ability(artist_id, ability)
 		_values[ability] = StatMeter.HIDDEN_TEXT if value == GameSession.UNKNOWN else str(value)
-	return DayWords.fill(step.text, session).format(_values)
+	return DayWords.fill(step.text, session, artist_id).format(_values)
 
 
 func _say(text: String) -> void:
@@ -131,10 +138,11 @@ func _say(text: String) -> void:
 		_typing.kill()
 	var speed: float = SettingsStore.TEXT_SPEEDS[context.settings.text_speed][1]
 	if speed == 0.0:
-		label.visible_ratio = 1.0
+		_finish_typing()
 		return
 	_typing = create_tween()
 	_typing.tween_property(label, "visible_ratio", 1.0, text.length() / speed).from(0.0)
+	_typing.finished.connect(_open_choices)
 
 
 ## 揭露能力的節點，把數值以音量表顯示在畫面左側。
@@ -151,12 +159,11 @@ func _show_reveal(step: Story.Step) -> void:
 	%Reveal.visible = %Reveal.get_child_count() > 0
 
 
-func _offer(step: Story.Step) -> void:
+## 準備選項。整句顯示完才開放，避免想看完整句時誤選。
+func _offer() -> void:
 	for child: Node in %Choices.get_children():
 		%Choices.remove_child(child)
 		child.queue_free()
-	# 重看已決定的選擇時不再詢問，整個選項區會隱藏。
-	var choosing: bool = _player.is_waiting_for_choice()
 	var options: Array[Story.Option] = _player.options()
 	for option: Story.Option in options:
 		var button: Button = Button.new()
@@ -168,21 +175,29 @@ func _offer(step: Story.Step) -> void:
 		button.pressed.connect(_choose.bind(option.id))
 		%Choices.add_child(button)
 	%Choices.add_theme_constant_override("separation", CHOICE_GAP if options.size() < 4 else TIGHT_CHOICE_GAP)
-	%Choices.visible = choosing
+	%Choices.hide()
 	# 沒讀過的台詞不能快轉，因此直接不顯示。
-	%SkipButton.visible = _was_read and not choosing
+	%SkipButton.visible = _was_read and not _player.is_waiting_for_choice()
 	# 只改透明度，保留位置，台詞才不會跟著跳動。
-	%ContinueLabel.modulate.a = 0.0 if choosing else 1.0
-	if choosing:
-		(%Choices.get_child(0) as Button).grab_focus(true)
-	elif not %SkipButton.has_focus():
+	%ContinueLabel.modulate.a = 1.0
+	if not %SkipButton.has_focus():
 		%AdvanceButton.grab_focus(true)
+
+
+## 重看已決定的選擇時不再詢問，選項區保持隱藏。
+func _open_choices() -> void:
+	if not _player.is_waiting_for_choice():
+		return
+	%Choices.show()
+	%ContinueLabel.modulate.a = 0.0
+	(%Choices.get_child(0) as Button).grab_focus(true)
 
 
 func _choose(option_id: String) -> void:
 	for option: Story.Option in _player.options():
 		if option.id == option_id:
 			context.history.add("你選擇", option.label)
+	_settle_until = 0
 	_player.choose(option_id)
 	_show_step()
 

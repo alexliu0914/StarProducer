@@ -51,12 +51,14 @@ func _scouting_hint(session: GameSession) -> String:
 	var waiting: Array[String] = []
 	var ready: Array[String] = []
 	var unmet: Array[String] = []
+	var tomorrow: bool = false
 	for id: String in session.catalog.artists:
 		var artist_name: String = session.catalog.artists[id].name
 		if not session.knows(id, CandidateState.Mark.MET):
 			unmet.append(context.world.location_of(id).name)
 		elif context.content.story.has_news(session, id):
 			waiting.append(artist_name)
+		tomorrow = tomorrow or context.content.story.has_news_tomorrow(session, id)
 		if session.can_sign(id):
 			ready.append(artist_name)
 	if not waiting.is_empty():
@@ -64,8 +66,8 @@ func _scouting_hint(session: GameSession) -> String:
 	if not unmet.is_empty():
 		return "今晚%s有演出。" % "和".join(unmet)
 	if not ready.is_empty():
-		return "%s試演過了。可以談簽約，也可以改天再聊。" % "和".join(ready)
-	return "今天聊得差不多了。結束今天，改天再去找他們。"
+		return "%s試演過了。可以談簽約%s" % ["和".join(ready), "，也可以改天再聊。" if tomorrow else "了。"]
+	return "今天聊得差不多了。結束今天，改天再去找他們。" if tomorrow else "已經聊了很多。可以請他們試演看看。"
 
 
 func _on_back() -> void:

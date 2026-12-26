@@ -39,15 +39,17 @@ static func role_text(ui: UiContext, id: String) -> String:
 static func notes(ui: UiContext, id: String) -> Array[String]:
 	var session: GameSession = ui.service.session
 	var profile: World.Profile = ui.world.profiles[id]
-	var lines: Array[String] = ["外表　%s" % profile.look, "線索　%s" % clue(ui, id)]
-	var known: Array[String] = known_facts(session, id)
-	if not known.is_empty():
-		lines.append("已知情報")
-		for text: String in known:
-			lines.append("・%s" % text)
+	var lines: Array[String] = []
 	var impression: String = ui.content.story.impression_of(session, id)
 	if impression:
 		lines.append("目前印象　%s" % impression)
+	var known: Array[String] = known_facts(session, id)
+	if not known.is_empty():
+		lines.append("已知情報　%d 項" % known.size())
+		for text: String in known:
+			lines.append("・%s" % text)
+	lines.append("線索　%s" % clue(ui, id))
+	lines.append("外表　%s" % profile.look)
 	return lines
 
 

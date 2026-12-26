@@ -119,11 +119,15 @@ func test_waiting_and_repeating_gains_nothing() -> void:
 func test_every_line_can_be_reached() -> void:
 	var seen: Dictionary[String, bool] = {}
 	var rng: SeededRng = SeededRng.new(7)
+	# 用心相處，但沒有影響的問題隨便選，才走得到高信任之後的各種試演題目。
+	var careful: Callable = func(journey: Playthrough, options: Array[Story.Option]) -> Story.Option:
+		var matters: bool = options.any(func(option: Story.Option) -> bool: return not option.effects.is_empty())
+		return (Playthrough.by_score(1) if matters else Playthrough.at_random(rng)).call(journey, options)
 	for id: String in IDS:
 		var other: String = "yuan" if id == "mu" else "mu"
 		for route: int in 400:
 			var session: GameSession = GameSession.new_game(_content.catalog, 1)
-			var policy: Callable = Playthrough.by_score(1) if route == 0 else Playthrough.at_random(rng)
+			var policy: Callable = careful if route < 40 else Playthrough.at_random(rng)
 			# 有時先認識另一位，有時早早試演、婉拒簽約，有時故事聊完才試演。
 			var stranger: Playthrough = Playthrough.new(_content.story, session, other, policy)
 			if route % 4 == 0:
@@ -133,11 +137,19 @@ func test_every_line_can_be_reached() -> void:
 			var journey: Playthrough = Playthrough.new(_content.story, session, id, policy)
 			if route % 3 == 0:
 				journey.play(Story.MEET)
-				journey.play(Story.OBSERVE)
+				if route % 2:
+					journey.play(Story.OBSERVE)
+				journey.play(Story.TALK)
+			if route % 3 == 0 and route % 5 == 0:
+				# 很早就談簽約，之後才慢慢認識。
+				for action: String in [Story.TALK, Story.AUDITION, Story.INVITE, Story.OBSERVE]:
+					session.end_day()
+					journey.play(action)
+			if route % 3 == 0:
 				for day: int in 12:
 					session.end_day()
 					journey.play(Story.TALK)
-			journey.run(route % 5 != 0)
+			journey.run(route % 5 != 0, 1 if route % 4 else 8)
 			journey.play(Story.INVITE)
 			if session.can_sign(id):
 				session.sign_artist(id)
@@ -173,11 +185,86 @@ func test_notes_only_contain_what_was_learned() -> void:
 ## 相隔一天與相隔很多天，說法不同。
 func test_the_past_is_mentioned_by_its_real_distance() -> void:
 	# 角色說自己昨天遇到的事，與玩家何時來過無關。
-	var own_day: Array[String] = ["mu_again_small", "mu_again_price", "mu_rumor_aunt3"]
-	var used: int = 0
-	for node: Story.Step in _all_steps():
+	var own_day: Array[String] = ["mu_again_price", "mu_rumor_aunt3"]
+	for step: Story.Step in _all_steps():
 		for word: String in ["昨天", "前天", "前幾天"]:
-			check(not node.text.contains(word) or node.id in own_day, "%s 直接寫死「%s」" % [node.id, word])
-		if node.text.contains("{ago:") or node.text.contains("{last}"):
-			used += 1
-	check(used >= 2, "有 %d 句依照實際日期" % used)
+			check(not step.text.contains(word) or step.id in own_day, "%s 直接寫死「%s」" % [step.id, word])
+	for id: String in IDS:
+		for policy: Callable in [Playthrough.by_score(1), Playthrough.in_the_middle(), Playthrough.by_score(-1)]:
+			var told: Array[Array] = []
+			for gap: int in [1, 4, 30]:
+				var texts: Array[String] = []
+				for chapter: Playthrough.Chapter in _play(id, policy, false, gap).chapters:
+					texts.append_array(chapter.texts)
+				told.append(texts)
+			check(told[0] != told[1], "%s 隔四天再來，說法不同" % id)
+			check(told[1] != told[2], "%s 隔一個月再來，說法又不同" % id)
+
+
+## 說過的話可能已經改變關係，但中途離開後一定能接著看完，結果與沒有離開時相同。
+func test_leaving_midway_never_loses_a_chapter() -> void:
+	for id: String in IDS:
+		var rng: SeededRng = SeededRng.new(21)
+		for route: int in 60:
+			var session: GameSession = GameSession.new_game(_content.catalog, 1)
+			var left: int = 0
+			session.visit(id)
+			_walk_until(session, _content.story.scene_for(session, id, Story.MEET), rng, 999)
+			for day: int in 14:
+				session.end_day()
+				session.visit(id)
+				var scene: Story.Scene = _content.story.scene_for(session, id, Story.TALK)
+				if not _walk_until(session, scene, rng, rng.roll(1, 14)):
+					if scene.is_daily:
+						left += 1
+						check_eq(_content.story.scene_for(session, id, Story.TALK).id, scene.id, "%s 當天可以接著看" % scene.id)
+						session.end_day()
+						check_eq(_content.story.scene_for(session, id, Story.TALK).id, scene.id, "%s 隔天也可以接著看" % scene.id)
+						_walk_until(session, _content.story.scene_for(session, id, Story.TALK), rng, 999)
+						check(_content.story.scene_for(session, id, Story.TALK).id != scene.id, "%s 只會看完一次" % scene.id)
+						check(not _content.story.scene_for(session, id, Story.TALK).is_daily, "%s 接著看完也算當天的一段" % scene.id)
+			check(left > 0, "%s 第 %d 次有離開過" % [id, route])
+
+
+## 最多走 limit 句。回傳是否走完。
+func _walk_until(session: GameSession, scene: Story.Scene, rng: SeededRng, limit: int) -> bool:
+	var player: StoryPlayer = StoryPlayer.new(_content.story, session, scene)
+	for count: int in limit:
+		if player.step == null:
+			return true
+		if player.is_waiting_for_choice():
+			player.choose(player.options()[rng.roll(0, player.options().size() - 1)].id)
+		else:
+			player.advance()
+	# 已經看到最後一句時也算看完。
+	return player.step == null or (player.step.next == Story.END and player.step.options.is_empty() and player.scene.next_scene.is_empty())
+
+
+## 道歉時說得出真正得罪對方的那句話，而且無論得罪幾次，都有機會說抱歉或被清楚告知。
+func test_apologies_name_what_went_wrong() -> void:
+	for id: String in IDS:
+		var lines: Array = _content.story.scenes["%s_repair" % id].steps.filter(func(step: Story.Step) -> bool: return step.id.contains("_which_"))
+		var covered: Array = lines.map(func(step: Story.Step) -> String: return step.when[0].approach)
+		for step: Story.Step in _all_steps():
+			for option: Story.Option in step.options:
+				for effect: Story.Effect in option.effects:
+					if effect.artist != id or effect.type != Story.EffectType.ACT:
+						continue
+					var trial: RelationshipState = RelationshipRules.begin(_content.catalog.people.persons[id])
+					RelationshipRules.act(_content.catalog.people, id, trial, effect.approach, "trial")
+					check(not trial.events[0].is_setback or effect.approach in covered, "%s 的 %s 沒有對應的道歉" % [step.id, effect.approach])
+
+
+## 筆記的情報必須在劇情中說過或看過才會出現，兩人的媽媽與歌名都留到最後。
+func test_secrets_are_revealed_late() -> void:
+	for sample: Array in [["mu", ["own_name", "refused_credit"], "mu_offer"], ["yuan", ["family_unaware", "credit_wish", "mother_knew"], "yuan_favor"]]:
+		var journey: Playthrough = Playthrough.new(_content.story, GameSession.new_game(_content.catalog, 1), sample[0], Playthrough.by_score(1))
+		journey.session.visit(sample[0])
+		journey.play(Story.MEET)
+		while _content.story.scene_for(journey.session, sample[0], Story.TALK).id != sample[2] and journey.session.state.prep_day < 30:
+			for fact: String in sample[1]:
+				check(not fact in journey.session.state.candidates[sample[0]].facts, "%s 太早知道 %s" % [sample[0], fact])
+			journey.session.end_day()
+			if _content.story.scene_for(journey.session, sample[0], Story.TALK).id in ["mu_company", sample[2]]:
+				break
+			journey.play(Story.TALK)

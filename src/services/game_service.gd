@@ -93,8 +93,12 @@ func autosave() -> SaveResult:
 
 ## 離開遊戲或進入背景前呼叫。只在探索有尚未保存的內容時寫入。
 func flush_exploration() -> void:
-	if is_exploring() and _saved_progress != _progress_of(session):
+	if has_unsaved_exploration():
 		autosave()
+
+
+func has_unsaved_exploration() -> bool:
+	return is_exploring() and _saved_progress != _progress_of(session)
 
 
 ## 結束今日探索。先確保今天的進度已保存，換日後再存一次。

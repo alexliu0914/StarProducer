@@ -61,6 +61,12 @@ const NAMES: Dictionary[String, String] = {
 	"14d-recover-interrupted": "中斷存檔恢復",
 }
 
+## 截圖用的固定回答，沒有列出的選第一個。
+const PICKS: Dictionary[String, String] = {
+	"mu_first_ask": "song", "mu_first_song_ask": "wait", "mu_again_kids": "dinner", "mu_audition_how": "enjoy", "mu_audition_pick": "original", "mu_review_ask": "eyes",
+	"yuan_first_ask": "differ", "yuan_first_differ_ask": "keep", "yuan_again_read": "stop", "yuan_again_turn": "role", "yuan_audition_open": "free", "yuan_audition_ask": "improv",
+}
+
 var shell: AppShell
 var store: SaveStore
 
@@ -252,7 +258,7 @@ func show(screen_name: String) -> void:
 			_ask_to_load(SaveStore.Slot.MANUAL_3)
 
 
-## 以正式劇情推進目前遊戲，每次都選最能拉近關係的，預設走到試演結束。今天沒有新的內容可聊時，先換到下一天。
+## 以正式劇情推進目前遊戲，回答固定，預設走到試演結束。今天沒有新的內容可聊時，先換到下一天。
 func play(artist_id: String, actions: Array = [Story.MEET, Story.OBSERVE, Story.TALK, Story.AUDITION]) -> void:
 	var story: Story = shell.context.content.story
 	var session: GameSession = shell.context.service.session
@@ -260,7 +266,15 @@ func play(artist_id: String, actions: Array = [Story.MEET, Story.OBSERVE, Story.
 		if action == Story.TALK and session.is_signed(artist_id) == false and not story.has_news(session, artist_id):
 			session.end_day()
 		session.visit(artist_id)
-		Playthrough.new(story, session, artist_id, Playthrough.by_score(1)).play(action)
+		Playthrough.new(story, session, artist_id, _pick_for_show).play(action)
+
+
+func _pick_for_show(journey: Playthrough, options: Array[Story.Option]) -> Story.Option:
+	var wanted: String = PICKS.get(journey.chapters[-1].lines[-1].id, "")
+	for option: Story.Option in options:
+		if option.id == wanted:
+			return option
+	return options[0]
 
 
 ## 每天聊一段，每次都選最能拉近關係的，直到接下來會播放指定的場景。

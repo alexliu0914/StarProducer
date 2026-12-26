@@ -12,6 +12,8 @@ class Event extends RefCounted:
 	var approach: String
 	## 實際套用的變化，已限制在數值範圍內。調整人格資料不會改變已發生的事。
 	var change: Dictionary[String, int] = {}
+	## 是否讓對方失望。信任已經見底時無法再下降，因此不能只看實際變化。
+	var is_setback: bool = false
 
 
 ## 認識之前的數值。
@@ -38,6 +40,12 @@ func first_index(approach: String) -> int:
 
 func did(approach: String) -> bool:
 	return first_index(approach) >= 0
+
+
+## 最近一次讓對方失望的做法，不論是否已經道歉。沒有時為空字串。
+func last_setback() -> String:
+	var index: int = events.rfind_custom(func(event: Event) -> bool: return event.is_setback)
+	return events[index].approach if index >= 0 else ""
 
 
 func count(approach: String) -> int:

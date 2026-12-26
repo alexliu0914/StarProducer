@@ -19,6 +19,10 @@ func _with_condition(condition: Dictionary) -> Dictionary:
 	return data
 
 
+func _scene(data: Dictionary, id: String) -> Dictionary:
+	return data["scenes"].filter(func(scene: Dictionary) -> bool: return scene["id"] == id)[0]
+
+
 func _node(data: Dictionary, id: String) -> Dictionary:
 	for scene: Dictionary in data["scenes"]:
 		for node: Dictionary in scene["nodes"]:
@@ -60,7 +64,16 @@ func test_rejects_illegal_story() -> void:
 		["選項節點設定 exit", func(d: Dictionary) -> void: _node(d, "mu_talk_ask")["exit"] = "contract", "寫在選項上"],
 		["選項使用代換文字", func(d: Dictionary) -> void: _node(d, "mu_talk_ask")["choices"][0]["label"] = "去{rival}", "代換文字"],
 		["整個場景都有條件", func(d: Dictionary) -> void: _node(d, "mu_observe_kid")["once"] = true, "沒有任何台詞"],
-		["重複觀察沒有場景", func(d: Dictionary) -> void: d["scenes"] = d["scenes"].filter(func(s: Dictionary) -> bool: return s["id"] != "mu_observe_again"), "沒有條件的場景"],
+		["重複觀察沒有場景", func(d: Dictionary) -> void: d["scenes"] = d["scenes"].filter(func(s: Dictionary) -> bool: return s["id"] != "mu_observe_again"), "需要一個沒有條件"],
+		["平常的觀察限每天一次", func(d: Dictionary) -> void: _scene(d, "mu_observe_again")["daily"] = true, "需要一個沒有條件"],
+		["試演限每天一次", func(d: Dictionary) -> void: _scene(d, "mu_audition")["daily"] = true, "mu 的 audition 需要一個只要能進行就會成立的場景"],
+		["簽約邀請多了條件", func(d: Dictionary) -> void: _scene(d, "mu_invite")["when"].append({"type": "fact", "artist": "mu", "fact": "cafe_job"}), "mu 的 invite 需要一個"],
+		["接續的場景不可有條件", func(d: Dictionary) -> void: _scene(d, "mu_review")["when"] = [{"type": "signed", "artist": "mu"}], "不可設定 when"],
+		["提到日期卻沒確認讀過", func(d: Dictionary) -> void: _node(d, "mu_talk_ask")["text"] = "{ago:mu_meet_name}", "確認讀過"],
+		["客串角色沒有名字", func(d: Dictionary) -> void: _node(d, "mu_talk_ask")["speaker"] = "guest", "必須有 name"],
+		["新人另有名字", func(d: Dictionary) -> void: _node(d, "mu_talk_ask")["name"] = "路人", "不可有"],
+		["不在場標示型別", func(d: Dictionary) -> void: _node(d, "mu_talk_ask")["offstage"] = "yes", "offstage"],
+		["印象洩漏數值", func(d: Dictionary) -> void: d["impressions"] = [{"artist": "mu", "text": "x", "when": [{"type": "relation", "artist": "mu", "axis": "trust", "at_least": 9}]}], "洩漏"],
 		["條件多出選項", func(d: Dictionary) -> void: d["scenes"][0]["when"] = [{"type": "signed", "artist": "mu", "option": "x"}], "未知欄位 option"],
 		["只有一個選項", func(d: Dictionary) -> void: _node(d, "mu_talk_ask")["choices"].pop_back(), "choices"],
 		["選項 ID 重複", func(d: Dictionary) -> void: _node(d, "mu_talk_ask")["choices"][1]["id"] = "own_song", "不重複"],
@@ -303,6 +316,7 @@ func test_a_remembered_pitch_can_lead_into_a_contract_question() -> void:
 			var pitch: Dictionary = {"id": "mu_pitch", "speaker": "mu", "expression": "neutral", "text": "……你先說說看。", "effects": [{"type": "act", "artist": "mu", "approach": "clear_plan"}]}
 			data["scenes"].insert(index, {"id": "mu_offer", "artist": "mu", "action": "invite", "when": scene["when"], "next_scene": "mu_invite", "nodes": [pitch]})
 			scene["action"] = "chained"
+			scene.erase("when")
 			break
 	check_eq(StoryValidator.validate(data, _content.catalog), PackedStringArray(), "拆成兩個場景可以載入")
 	var story: Story = Story.from_data(data)

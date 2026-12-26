@@ -21,6 +21,7 @@ static func act(people: People, artist_id: String, state: RelationshipState, app
 	var repeated: int = past.repairs if repairing else state.count(approach)
 	var percent: int = people.repeat_percent[mini(repeated, people.repeat_percent.size() - 1)]
 	var reaction: People.Reaction = _reaction(people, artist_id, state, approach, past)
+	event.is_setback = reaction.change.get("trust", 0) <= -people.setback_trust
 	for axis: String in reaction.change:
 		var change: int = reaction.change[axis]
 		var before: int = state.value(axis)
@@ -92,7 +93,7 @@ static func history(people: People, state: RelationshipState) -> History:
 				result.has_setback = false
 				result.losses.clear()
 			continue
-		if event.change.get("trust", 0) > -people.setback_trust:
+		if not event.is_setback:
 			continue
 		result.has_setback = true
 		for axis: String in event.change:

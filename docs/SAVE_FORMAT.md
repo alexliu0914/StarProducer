@@ -23,20 +23,24 @@
 |`plan`|物件|`"0"`～`"20"` 對應動作 ID，未列出為休息。週報與結束階段保留已執行的行程|
 |`ledger`|陣列|全部結算紀錄，依週次與格子排列|
 |`rival_id`|文字|加入競爭公司的新人。簽約前為空字串。第 2 版新增|
-|`scouting`|物件|每位新人一筆，含 `marks` 與 `revealed`。第 2 版新增。第 3 版加入 `revisits`、`facts`、`relationship`|
-|`story`|物件|`read` 為讀過的節點，`choices` 為各節點最近一次的選擇，會留下記憶的場景則為第一次。`skipped` 為這類場景當時略過的節點，第 3 版新增。第 2 版新增|
+|`scouting`|物件|每位新人一筆，含 `marks` 與 `revealed`。第 2 版新增。第 3 版加入 `visits`、`facts`、`relationship`|
+|`prep_day`|整數|準備期第幾天，從 1 開始。簽約後不再改變。第 3 版新增|
+|`story`|物件|`read` 為讀過的節點與讀到的準備期日期，第 2 版只有節點清單。`choices` 為各節點最近一次的選擇，會留下記憶的場景則為第一次。`skipped` 為這類場景當時略過的節點，第 3 版新增。第 2 版新增|
 
 ```json
 "rival_id":"yuan",
-"scouting":{"mu":{"marks":["met","observed","talked","auditioned"],"revealed":["sing"],"revisits":1,"facts":["cafe_job"],
+"scouting":{"mu":{"marks":["met","observed","talked","auditioned"],"revealed":["sing"],"visits":[1,2],"facts":["cafe_job"],
                   "relationship":{"start":{"trust":25,"preference":30,"respect":35,"familiarity":0,"affinity":30,"wariness":60},
-                                  "events":[{"source":"mu_first_ask","approach":"quiet_watch","change":{"trust":7,"wariness":-7}}]}},
+                                  "events":[{"source":"mu_first_ask","approach":"quiet_watch","change":{"trust":6,"wariness":-6},"setback":false}]}},
             "yuan":{ ... }},
-"story":{"read":["mu_meet_crowd"],"choices":{"mu_dream_ask":"keep"},"skipped":[]}
+"prep_day":2,
+"story":{"read":{"mu_first_open1":1},"choices":{"mu_first_ask":"song"},"skipped":[]}
 ```
 `marks` 為 `met`、`observed`、`talked`、`auditioned`。可簽約、已簽約與已入敵方由其他欄位推導，不另外記錄。
 
-`relationship` 保存認識之前的數值，以及依序發生的每一件事。`change` 是當時實際套用的變化，目前數值由兩者相加，因此日後調整人格資料不會改變已發生的事。
+`visits` 為由地圖前往他所在地點的日期，由早到晚且不重複。
+
+`relationship` 保存認識之前的數值，以及依序發生的每一件事。`change` 是當時實際套用的變化，`setback` 記錄這件事是否讓對方失望，因為信任見底時無法再下降，不能由 `change` 推斷。目前數值由起點與變化相加，因此日後調整人格資料不會改變已發生的事。
 
 帳本每週 22 筆，格子 0～20 後接一筆租金（`slot` 為 -1）。每筆必有以下欄位：
 ```json
@@ -56,6 +60,7 @@ Godot 的 JSON 解析器把所有數字讀成浮點數，超過 9007199254740991
 
 * `scouting` 必須剛好包含所有新人，標記不可缺少先決步驟，已簽約的藝人必須完成試演。
 * 關係事件的 `source` 不可重複，逐一累加的每一步都必須在 0 到 100。不檢查做法與情報是否仍存在。
+* `visits` 與 `read` 的日期都不可晚於 `prep_day`。
 * `rival_id` 必須是另一位新人，未簽約時必須為空。
 * `story` 只檢查形狀，不檢查節點是否存在，因此改寫劇情不會讓舊存檔失效。
 
@@ -65,7 +70,7 @@ Godot 的 JSON 解析器把所有數字讀成浮點數，超過 9007199254740991
 |---|---|---|
 |1|P1.2|首個格式|
 |2|P1.3C|新增 `rival_id`、`scouting`、`story`|
-|3|P1.3E-1|`scouting` 的每位新人新增 `revisits`、`facts`、`relationship`，`story` 新增 `skipped`|
+|3|P1.3E|`scouting` 的每位新人新增 `visits`、`facts`、`relationship`，`story` 新增 `skipped` 並記錄讀到的日期，頂層新增 `prep_day`|
 ### 第 1 版升級到第 2 版
 讀檔時在記憶體中補上三個欄位，其他內容原封不動。下次存檔才寫成新版，舊檔成為備份。
 |舊存檔|補上的內容|
@@ -77,8 +82,11 @@ Godot 的 JSON 解析器把所有數字讀成浮點數，超過 9007199254740991
 標記、揭露的能力、已讀與選擇都不變，因此完成過試演的玩家不必重做，已簽約的玩家也不必重新簽約。
 |欄位|補上的內容|
 |---|---|
-|`revisits`|0|
-|`facts`、`story.skipped`|空白|
+|`prep_day`|1，過去的探索都視為第 1 天|
+|`visits`|見過面的為第 1 天|
+|`story.read`|原本的節點都標為第 1 天。另外依標記補上新劇情中相當的段落結尾，因此隔天接著下一段，不會從頭認識|
+|`facts`|交談過的補上當時已說過的一項：江沐禾有公司想改她的歌名，許知遠的媽媽想在片尾看到他的名字|
+|`story.skipped`|空白|
 |`relationship`|兩人各自的起點，熟悉度依進度增加：見面 5、觀察 5、交談 10、試演 10。沒有事件|
 
 步驟寫在 `SaveMigrations`，使用當時的固定資料，不讀取目前的遊戲內容，發布後不再修改。

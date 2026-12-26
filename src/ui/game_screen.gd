@@ -93,7 +93,12 @@ func ask_to_end_day() -> void:
 	modal.confirm("結束今日探索？", "明天是準備期第 %d 天。\n不會花錢，也不算正式的養成週數。" % (context.state().prep_day + 1), "結束今天", _end_day, "再待一會")
 
 
-func _end_day() -> void:
+## 今天的進度存不進去時先停下來，由玩家決定。
+func _end_day(even_if_unsaved: bool = false) -> void:
+	context.service.flush_exploration()
+	if context.service.has_unsaved_exploration() and not even_if_unsaved:
+		modal.confirm("今天的進度沒有存好", "現在結束今天，關閉遊戲後就會遺失。\n可以先留下來，改用手動存檔。", "仍要結束", _end_day.bind(true), "先留下來")
+		return
 	context.service.end_day()
 	restart_at(Routes.OFFICE)
 
@@ -121,11 +126,11 @@ func _share_art(node: Node) -> void:
 
 func _on_modal_opened() -> void:
 	_return_focus = get_viewport().gui_get_focus_owner()
-	# 避免鍵盤或手把把焦點移到視窗後方。
-	safe_area.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
+	# 避免鍵盤或手把把焦點移到視窗後方，包含安全區以外的按鈕。
+	focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
 
 
 func _on_modal_closed() -> void:
-	safe_area.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
+	focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
 	if is_instance_valid(_return_focus):
 		_return_focus.grab_focus(true)
