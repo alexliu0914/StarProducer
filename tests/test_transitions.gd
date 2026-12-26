@@ -5,6 +5,7 @@ const SETTINGS: String = "user://test_transitions.json"
 
 var _gallery: ScreenGallery
 var _viewport: SubViewport
+var _deadline: int
 
 
 func _open(screen_name: String) -> AppShell:
@@ -15,6 +16,7 @@ func _open(screen_name: String) -> AppShell:
 	_gallery.show(screen_name)
 	_gallery.shell.context.motion.instant = false
 	await tree.process_frame
+	_deadline = Time.get_ticks_msec() + 20000
 	return _gallery.shell
 
 
@@ -89,7 +91,7 @@ func test_crossfade_keeps_the_background_and_never_mixes_text() -> void:
 		shell.open(sample[1], params)
 		var host: Node = _host(shell)
 		check_eq(host.get_child_count(), 2, "%s：動畫期間新舊各一個" % sample[0])
-		while shell.transition.is_blocking():
+		while _in_time(shell.transition.is_blocking()):
 			frames += 1
 			var solid: bool = false
 			var text: Array[float] = []
@@ -118,7 +120,7 @@ func test_people_and_shade_never_blink() -> void:
 		var ends: float = 1.0
 		for screen: Node in host.get_children():
 			ends = minf(ends, (screen.get_node("BottomScrim") as Scrim).strength)
-		while shell.transition.is_blocking() and host.get_child_count() == 2:
+		while _in_time(shell.transition.is_blocking() and host.get_child_count() == 2):
 			await tree.process_frame
 			var people: float = 0.0
 			var bright: float = 1.0
@@ -151,7 +153,7 @@ func test_slow_loading_neither_skips_the_animation_nor_the_guard() -> void:
 			await tree.process_frame
 			check_eq(shell.current_route(), Routes.PROFILE, "載入期間的返回鍵沒有落在新畫面")
 		var first: float = 0.0
-		while sample[1] and shell.transition.is_blocking() and first == 0.0:
+		while _in_time(sample[1] and shell.transition.is_blocking() and first == 0.0):
 			await tree.process_frame
 			if sample[0] == "人物資料":
 				first = (shell.screen.get_node("Character") as CanvasItem).modulate.a
@@ -178,7 +180,7 @@ func test_closing_a_window_is_guarded_too() -> void:
 		var at: Vector2 = _center(shell, "HistoryCloseButton")
 		_click(at)
 		check(not screen.modal.is_open(), "關閉")
-		while screen.modal.is_settling():
+		while _in_time(screen.modal.is_settling()):
 			_click(at)
 			_type(KEY_ENTER)
 			shell.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
@@ -253,7 +255,7 @@ func test_rapid_input_changes_the_screen_once() -> void:
 			_type(KEY_ENTER)
 			shell.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 			await tree.process_frame
-			if not shell.transition.is_blocking():
+			if not _in_time(shell.transition.is_blocking()):
 				break
 		check_eq(shell.current_route(), Routes.CITY_MAP, "柔和 %s：只換一次" % soft)
 		check_eq(shell._history.size(), 2, "柔和 %s：返回紀錄沒有重複" % soft)
@@ -276,7 +278,7 @@ func test_ending_the_day_dims_once_and_advances_once() -> void:
 			await tree.process_frame
 		_click(at)
 		var darkest: float = 0.0
-		while shell.transition.is_blocking():
+		while _in_time(shell.transition.is_blocking()):
 			darkest = maxf(darkest, shell.transition._dark)
 			check(_host(shell).get_child_count() <= 1, "不需要同時保留兩個畫面")
 			_click(at)
@@ -296,7 +298,7 @@ func test_windows_fade_without_letting_clicks_through() -> void:
 	var accepted: Array[int] = [0]
 	modal.confirm("標題", "內容", "確認", func() -> void: accepted[0] += 1)
 	check(modal.visible and modal.modulate.a < 1.0, "淡入")
-	while Time.get_ticks_msec() < modal._settle_until or modal.modulate.a < 1.0:
+	while _in_time(Time.get_ticks_msec() < modal._settle_until or modal.modulate.a < 1.0):
 		await tree.process_frame
 	check_eq(modal.modulate.a, 1.0, "完全顯示")
 	var at: Vector2 = _center(shell, "NoticeConfirmButton")
@@ -351,6 +353,14 @@ func test_a_gamepad_can_confirm_and_go_back() -> void:
 	_pad(JOY_BUTTON_B)
 	await ScreenGallery.settled(shell)
 	check_eq(shell.current_route(), Routes.OFFICE, "B 返回")
+
+
+## 條件仍成立而且還沒逾時。畫面卡住時測試要失敗，不可無限等待。
+func _in_time(waiting: bool) -> bool:
+	if not waiting:
+		return false
+	check(Time.get_ticks_msec() < _deadline, "等待沒有逾時")
+	return Time.get_ticks_msec() < _deadline
 
 
 ## 以實際時鐘等待。計時器會把載入造成的停頓算進去而提早結束。

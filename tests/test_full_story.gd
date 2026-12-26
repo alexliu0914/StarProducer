@@ -160,9 +160,10 @@ func test_starting_over_and_refusals_match_what_happened() -> void:
 					if node.begins_with("%s_pitch" % id) or node.begins_with("%s_invite" % id):
 						journey.session.state.story.read.erase(node)
 			var days: Array[Array] = []
-			while journey.session.is_refused(id):
+			while journey.session.is_refused(id) and days.size() < 5:
 				journey.start_over(1)
 				days.append(journey.chapters[-1].texts)
+			check(not journey.session.is_refused(id), "%s 願意談了" % id)
 			check(days[0] != days[1] and days[1] != days[2], "%s 每天都不同" % id)
 			for texts: Array in days:
 				check(texts.size() >= 6, "%s 每天都有回應 %s" % [id, texts])
