@@ -10,10 +10,10 @@ var catalog: Catalog
 var session: GameSession
 
 var _store: SaveStore
-## 探索槽目前的內容是否屬於這一局。不屬於時，簽約後不可清除它。
-var _owns_exploration: bool = false
-## 已寫入或讀出時的已讀節點數，用來判斷探索有沒有新進展。
-var _saved_reads: int = 0
+## 探索槽目前的內容是否就是這一局。只用來告訴玩家進度是否已保存。
+var _is_in_exploration_slot: bool = false
+## 最近一次成功寫入或讀出時的探索內容，用來判斷有沒有新進展。
+var _saved_progress: int = 0
 
 
 func _init(game_catalog: Catalog, store: SaveStore = SaveStore.new()) -> void:
@@ -31,7 +31,7 @@ func close_game() -> void:
 		session.progressed.disconnect(autosave)
 		session.explored.disconnect(_on_explored)
 	session = null
-	_owns_exploration = false
+	_is_in_exploration_slot = false
 
 
 func save_game(slot: SaveStore.Slot) -> SaveResult:
@@ -45,7 +45,7 @@ func load_game(slot: SaveStore.Slot) -> LoadResult:
 	var result: LoadResult = inspect(slot)
 	if result.session:
 		_use(result.session)
-		_owns_exploration = slot == SaveStore.Slot.EXPLORE
+		_is_in_exploration_slot = slot == SaveStore.Slot.EXPLORE
 	return result
 
 
@@ -55,6 +55,8 @@ func inspect(slot: SaveStore.Slot) -> LoadResult:
 
 
 func delete_save(slot: SaveStore.Slot) -> Error:
+	if slot == SaveStore.Slot.EXPLORE:
+		_is_in_exploration_slot = false
 	return _store.delete(slot)
 
 
@@ -64,7 +66,15 @@ func is_exploring() -> bool:
 
 ## 探索進度是否已全部寫入探索槽。
 func is_exploration_saved() -> bool:
-	return is_exploring() and _owns_exploration and _saved_reads == session.state.story.read.size()
+	return is_exploring() and _is_in_exploration_slot and _saved_progress == _progress_of(session)
+
+
+## 以這一局繼續探索，是否會蓋掉探索槽裡另一份還沒簽約的進度。
+func would_replace_exploration(next: GameSession) -> bool:
+	if next.state.phase != GameState.Phase.SCOUTING:
+		return false
+	var stored: GameSession = inspect(SaveStore.Slot.EXPLORE).session
+	return stored != null and not _includes(next, stored)
 
 
 ## 規則推進時自動呼叫。簽約前寫入探索槽，之後寫入自動槽。
@@ -73,19 +83,17 @@ func autosave() -> SaveResult:
 	var result: SaveResult = save_game(SaveStore.Slot.EXPLORE if exploring else SaveStore.Slot.AUTO)
 	if result.status == SaveResult.Status.SAVED:
 		if exploring:
-			_owns_exploration = true
-			_saved_reads = session.state.story.read.size()
-		elif _owns_exploration:
-			# 正式進度已包含全部探索內容，且確定寫入後才清除。
-			_store.delete(SaveStore.Slot.EXPLORE)
-			_owns_exploration = false
+			_is_in_exploration_slot = true
+			_saved_progress = _progress_of(session)
+		else:
+			_clear_finished_exploration()
 	autosaved.emit(result)
 	return result
 
 
 ## 離開遊戲或進入背景前呼叫。只在探索有尚未保存的內容時寫入。
 func flush_exploration() -> void:
-	if is_exploring() and _saved_reads != session.state.story.read.size():
+	if is_exploring() and _saved_progress != _progress_of(session):
 		autosave()
 
 
@@ -98,6 +106,27 @@ func _on_explored() -> void:
 func _use(next: GameSession) -> void:
 	close_game()
 	session = next
-	_saved_reads = session.state.story.read.size()
+	_saved_progress = _progress_of(session)
 	session.progressed.connect(autosave)
 	session.explored.connect(_on_explored)
+
+
+## 確定寫入正式存檔後呼叫。探索槽的內容都已包含在這一局時才清除，別局或進度較多的探索一律保留。
+## 刪除失敗時，下次自動存檔會再試一次。
+func _clear_finished_exploration() -> void:
+	var stored: GameSession = inspect(SaveStore.Slot.EXPLORE).session
+	if stored and _includes(session, stored):
+		delete_save(SaveStore.Slot.EXPLORE)
+
+
+## 同一局遊戲，而且 earlier 讀過的內容與做過的選擇 later 都有。
+static func _includes(later: GameSession, earlier: GameSession) -> bool:
+	return later.rng.to_save()["seed"] == earlier.rng.to_save()["seed"] \
+		and later.state.story.read.has_all(earlier.state.story.read.keys()) \
+		and earlier.state.story.choices.keys().all(func(node: String) -> bool:
+			return later.state.story.choices.get(node) == earlier.state.story.choices[node])
+
+
+## 探索內容的摘要。選擇可以在已讀過的節點改變，因此不能只看讀過幾句。
+static func _progress_of(game: GameSession) -> int:
+	return hash([game.state.story.read.keys(), game.state.story.choices])

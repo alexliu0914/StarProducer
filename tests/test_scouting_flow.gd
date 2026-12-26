@@ -507,6 +507,59 @@ func test_exploration_save_failure_is_reported_once() -> void:
 	check(_stored(EXPLORE).knows("mu", CandidateState.Mark.TALKED), "進度已寫入")
 
 
+## 換了一局，或失敗原因改變時要再提醒。
+func test_exploration_save_failure_is_reported_again_for_another_game() -> void:
+	var files: SwitchableFiles = SwitchableFiles.new()
+	var shell: AppShell = await _open(files)
+	files.broken = true
+	for count: int in 2:
+		_new_game(shell)
+		_travel(shell, "mu")
+		_read(shell)
+		await tree.process_frame
+		check(shell.screen.modal.is_open() and _texts(shell.screen.modal).contains("自動存檔失敗"), "第 %d 局都會提醒" % (count + 1))
+		_press(shell, "NoticeCloseButton")
+		if count == 0:
+			shell.open(Routes.TITLE, {}, true)
+	# 換成較新版本寫入的檔案，失敗原因由無法寫入變成不可覆寫。
+	var file: FileAccess = FileAccess.open(_gallery.store.path(EXPLORE), FileAccess.WRITE)
+	file.store_string("{\"schema\":%d," % (SaveMigrations.CURRENT_SCHEMA + 1))
+	file.close()
+	_press(shell, "TalkButton")
+	_read(shell)
+	await tree.process_frame
+	check(shell.screen.modal.is_open(), "原因改變時再次說明")
+
+
+func test_deleting_the_exploration_save_warns_before_leaving() -> void:
+	var shell: AppShell = await _open()
+	_new_game(shell)
+	_travel(shell, "mu")
+	_read(shell)
+	shell.open(Routes.SAVES)
+	_press(shell, "DeleteTab")
+	(shell.screen.get_node("%%Tickets/Ticket%d" % EXPLORE) as Button).pressed.emit()
+	_press(shell, "NoticeConfirmButton")
+	shell.open(Routes.OFFICE, {}, true)
+	await _back(shell)
+	check(_texts(shell.screen.modal).contains("還沒存檔的進度會消失"), "不可說已經保存：%s" % _texts(shell.screen.modal))
+
+
+func test_loading_an_older_exploration_warns_about_the_current_one() -> void:
+	var shell: AppShell = await _open()
+	_new_game(shell)
+	shell.context.service.save_game(THREE)
+	_travel(shell, "yuan")
+	_read(shell)
+	shell.open(Routes.SAVES)
+	_press(shell, "LoadTab")
+	(shell.screen.get_node("%%Tickets/Ticket%d" % THREE) as Button).pressed.emit()
+	check(_texts(shell.screen.modal).contains("還有另一份進度，繼續探索後會被取代"), "先提醒：%s" % _texts(shell.screen.modal))
+	_press(shell, "NoticeCloseButton")
+	(shell.screen.get_node("%%Tickets/Ticket%d" % EXPLORE) as Button).pressed.emit()
+	check(not _texts(shell.screen.modal).contains("另一份進度"), "讀取探索欄位本身不必提醒")
+
+
 func test_new_game_warns_about_both_automatic_saves() -> void:
 	var shell: AppShell = await _open()
 	_gallery.show("05-riverside")

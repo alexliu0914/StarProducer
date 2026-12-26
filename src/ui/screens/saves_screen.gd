@@ -114,6 +114,8 @@ func _save(slot: SaveStore.Slot) -> void:
 func _ask_to_load(slot: SaveStore.Slot) -> void:
 	var loss: String = "目前還沒存檔的進度會消失。" if context.state() else ""
 	var found: LoadResult = _results[slot]
+	if slot != SaveStore.Slot.EXPLORE and context.service.would_replace_exploration(found.session):
+		loss += ("\n" if loss else "") + "「探索」欄位裡還有另一份進度，繼續探索後會被取代。"
 	if found.status == LoadResult.Status.RECOVERED:
 		var body: String = RECOVERY_TEXTS[found.source][0] % found.session.state.week
 		if loss:
