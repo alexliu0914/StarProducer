@@ -1,0 +1,35 @@
+class_name LoadResult
+extends RefCounted
+## 讀檔結果。只有 LOADED 與 RECOVERED 會帶有 session。
+
+enum Status {
+	LOADED,
+	RECOVERED, ## 正式檔不可用，改由 source 指出的檔案讀出，原因在 errors
+	EMPTY, ## 沒有存檔
+	DAMAGED, ## 檔案損壞，且沒有可用的備份
+	UNREADABLE, ## 檔案存在但系統無法讀取，例如暫時被其他程式鎖住。稍後再試
+	NEWER_SCHEMA, ## 由較新版本的遊戲建立
+	INCOMPATIBLE_CATALOG, ## 遊戲內容版本不同
+	MIGRATION_FAILED, ## 舊格式無法升級
+}
+
+enum Source {
+	MAIN,
+	INTERRUPTED, ## 上次存檔在最後一步前中斷，但新檔已完整寫入
+	BACKUP,
+}
+
+var status: Status = Status.DAMAGED
+var source: Source = Source.MAIN
+var errors: PackedStringArray = []
+var session: GameSession
+## UTC Unix 秒數。
+var saved_at: int
+var game_version: String
+
+
+static func failed(failed_status: Status, error: String) -> LoadResult:
+	var result: LoadResult = LoadResult.new()
+	result.status = failed_status
+	result.errors.append(error)
+	return result

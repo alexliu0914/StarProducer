@@ -28,3 +28,15 @@ jobs:
         run: tools/install_godot.sh
       - name: 啟動、資料與測試驗證
         run: tools/verify.sh
+
+  # 檔案替換與鎖定的行為和 Linux 不同，因此在真正的 Windows 上執行同一組測試。
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 規則、存檔與介面測試
+        shell: bash
+        run: tools/test_windows.sh

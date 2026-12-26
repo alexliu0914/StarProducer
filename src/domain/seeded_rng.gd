@@ -2,6 +2,9 @@ class_name SeededRng
 extends RefCounted
 ## 可存檔、可重現的亂數來源。規則層只能透過它取得隨機值。
 
+## 64 位元整數不含負號的最大位數。
+const MAX_DIGITS: int = 19
+
 var _generator: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
@@ -23,8 +26,8 @@ func to_save() -> Dictionary[String, String]:
 static func from_save(saved: Dictionary) -> SeededRng:
 	for key: String in ["seed", "rng_state"]:
 		var text: Variant = saved.get(key)
-		# 來回轉換一致才接受，藉此擋下超出 64 位元的字串。
-		if not text is String or str((text as String).to_int()) != text:
+		# 來回轉換一致才接受，藉此擋下超出 64 位元的字串。過長的文字會讓引擎報錯，因此先擋下。
+		if not text is String or (text as String).trim_prefix("-").length() > MAX_DIGITS or str((text as String).to_int()) != text:
 			return null
 	var rng: SeededRng = SeededRng.new((saved["seed"] as String).to_int())
 	rng._generator.state = (saved["rng_state"] as String).to_int()

@@ -9,10 +9,12 @@ sign 在程式中為 `sign_artist`，因 `sign` 是引擎內建函式。plan 帶
 
 帳本在記憶體中依週分頁，`GameState.ledger` 以週次對應該週紀錄，寫入後該頁唯讀。週報只讀取指定的那一週。預覽另外複製一份週次索引，不複製也不掃描歷史紀錄。`WeekReport` 內全是副本，修改週報不會影響帳本、其他週報或後續結算。
 ## 存檔
-user:// 下三個手動槽及獨立自動槽，寫暫存、重讀驗證、保留前版備份後替換。每週結算與事件暫停時保存。讀檔先在副本完成版本遷移及驗證，未知新版拒讀且保留原檔。長整數亂數狀態以十進位字串寫入。以下為簽約後範例。
-```json
-{"schema":1,"catalog":1,"seed":"42","rng_state":"42","week":1,"phase":"planning","cash":60000,"debt_weeks":0,"roster":[{"id":"mu","sing":320,"act":180,"fatigue":0,"fans":0}],"rival_id":"yuan","plan":{},"enter":false,"pending_event":null,"flags":{},"ledger":[],"career":[]}
-```
-plan 以字串 0～20 對應動作 ID，未列為休息。phase 可為 planning、choice、report、finished。待選事件保存週次、選項與唯一鍵，讀回不得再次發錢。後續事件格式含 id、trigger、conditions、once、choices、effects，僅允許白名單效果，禁止動態執行字串。目前白名單為 `lock_slots` 與 `audition_bonus`，trigger 只有 `week_end`，完整範例見 `data/opening.json` 的 `joint_offer`。ledger 存為依週次排列的單一陣列，讀檔時再依週分頁。載入檢查 ID 唯一、外鍵、型別、金額與能力範圍。
+user:// 下三個手動槽及獨立自動槽，寫暫存、重讀驗證、保留前版備份後替換。每週結算與事件暫停時保存。讀檔先在副本完成版本遷移及驗證，未知新版拒讀且保留原檔。長整數亂數狀態以十進位字串寫入。
+
+流程與中斷恢復見 [SAVE_SYSTEM](SAVE_SYSTEM.md)，欄位見 [SAVE_FORMAT](SAVE_FORMAT.md)。畫面透過 `GameService` 存讀檔，不直接操作檔案。第 1 版只寫入目前已有的狀態，`rival_id`、`enter`、`pending_event`、`flags`、`career` 與藝人的 `fans` 在對應玩法完成時，隨存檔版本遷移加入。
+
+phase 目前為 scouting、planning、report、finished，choice 於 P1.5 加入。待選事件保存週次、選項與唯一鍵，讀回不得再次發錢。
+## 事件資料
+事件格式含 id、trigger、conditions、once、choices、effects，僅允許白名單效果，禁止動態執行字串。目前白名單為 `lock_slots` 與 `audition_bonus`，trigger 只有 `week_end`，完整範例見 `data/opening.json` 的 `joint_offer`。載入檢查 ID 唯一、外鍵、型別、金額與能力範圍。
 ## 手機畫面
 以 1280×720 為基準，測 16:9 及 20:9 安全區。頂列週次、現金、租金，左側藝人與疲勞，中間七欄三列，底列預估與執行。點格開底部選單，長按僅提供捷徑。至少 48dp 觸控區。結算頁先列勝負與差距，點開才看明細。返回鍵先關面板，背景切換保存草稿。使用可離線顯示繁中的授權字型。

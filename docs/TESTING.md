@@ -12,20 +12,31 @@ tools/verify.sh
 |測試|`tests/test_*.gd` 全數通過，刻意失敗的樣本必須回傳非零|
 |測試金鑰|`tools/test_debug_keystore.sh`，18 種情境。需要 JDK，CI 缺少時視為失敗，本機缺少時標示未驗證|
 
+CI 另有 `windows` 工作，在 Windows Server 2025 以 `tools/test_windows.sh` 執行同一組 `tests/`。
+
 Godot 遇到腳本錯誤時仍可能以 0 結束。`tools/common.sh` 的 `run_godot` 因此也檢查輸出，出現 `ERROR` 即視為失敗。
 ## 單獨執行
 ```bash
 GODOT=.toolchain/godot-4.7.2-stable/godot
 $GODOT --headless --path . --script res://tools/validate_data.gd -- res://data/opening.json
 $GODOT --headless --path . --script res://tests/run_tests.gd
+$GODOT --headless --path . --script res://tests/run_tests.gd -- --files=test_save_store,test_save_codec
 ```
 ## 檢查測試是否有效
 ```bash
 tools/check_mutations.py
 ```
-在暫存副本逐項改壞規則與金鑰檢查，任何一項沒被測試抓到就回傳非零。需要 Python 3 與 JDK，不在 CI 內。修改清單列出的程式時，要同步更新清單。
+在暫存副本逐項改壞規則、存檔與金鑰檢查，任何一項沒被測試抓到就回傳非零。需要 Python 3 與 JDK，約數分鐘，不在 CI 內。修改清單列出的程式時，要同步更新清單。
+## 存檔的額外檢查
+```bash
+tools/test_save_kill.sh                                         # 反覆強制終止存檔中的程序，僅 Linux
+$GODOT --headless --path . --script res://tools/bench_saves.gd  # 4、52、520、1560 週的大小與時間
+```
+`tests/support/faulty_files.gd` 可在指定的檔案操作注入錯誤。修改存檔流程時，`test_save_store.gd` 會讓每一步各失敗一次。
+
+`tests/fixtures/saves/schema_1.json` 是正式格式的樣本，不可重新產生來讓測試通過。`schema_0_test_only.json` 只用來測試升級流程，從未發布。
 ## 新增測試
-在 `tests/` 建立 `test_名稱.gd`，繼承 `TestCase`，方法以 `test_` 開頭，可使用 `await`。沒有執行任何斷言的測試視為失敗。
+在 `tests/` 建立 `test_名稱.gd`，繼承 `TestCase`，方法以 `test_` 開頭，可使用 `await`。需要清理檔案時覆寫 `tear_down`，存檔測試改繼承 `SaveTestCase`。沒有執行任何斷言的測試視為失敗。
 ## 固定種子
 `test_seeded_rng.gd` 記錄種子 42 的前八個結果。升級引擎後若此測試失敗，代表舊存檔的後續亂數會改變，須先決定存檔相容做法，不可直接改掉數字。
 ## 畫面檢查

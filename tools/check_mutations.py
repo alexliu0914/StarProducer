@@ -2,8 +2,10 @@
 """故意改壞規則，確認測試抓得到。需先執行 tools/install_godot.sh 與 tools/verify.sh。
 
 每個改動都在暫存副本執行，不碰工作目錄。任何改動沒被抓到就回傳非零。
+可加上路徑片段只檢查部分檔案，例如 tools/check_mutations.py services/saves
 """
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -17,6 +19,11 @@ SESSION = "src/domain/game_session.gd"
 REPORT = "src/domain/week_report.gd"
 ENTRY = "src/domain/ledger_entry.gd"
 KEYSTORE = "tools/debug_keystore.sh"
+CODEC = "src/services/saves/save_codec.gd"
+STORE = "src/services/saves/save_store.gd"
+ENVELOPE = "src/services/saves/save_envelope.gd"
+MIGRATIONS = "src/services/saves/save_migrations.gd"
+SERVICE = "src/services/game_service.gd"
 
 # (檔案, 原文, 改壞後)。前 17 項為 P1.1 首次審查時的項目，不可移除。
 MUTATIONS = [
@@ -47,6 +54,62 @@ MUTATIONS = [
     (SESSION, "return state.debt_weeks > catalog.debt_grace_weeks", "return state.cash < 0"),
     (RULES, "clampi(artist.fatigue + action.fatigue", "clampi(artist.fatigue - 20 if action.id == Catalog.REST else artist.fatigue + action.fatigue"),
     (RULES, "clampi(artist.fatigue + action.fatigue", "clampi(artist.fatigue if reason == LedgerEntry.Reason.NO_CASH else artist.fatigue + action.fatigue"),
+    # 存檔內容轉換與檢查
+    (CODEC, "\t\tpage.make_read_only()\n", ""),
+    (CODEC, "value >= minimum and value <= maximum", "true"),
+    (CODEC, "value == floorf(value)", "true"),
+    (CODEC, "const MAX_INT: int = 9007199254740991", "const MAX_INT: int = 9223372036854775807"),
+    (CODEC, "int(body[\"catalog\"]) != _catalog.version", "false"),
+    (CODEC, "_check(random != null,", "_check(true,"),
+    (CODEC, "records.size() == settled * ENTRIES_PER_WEEK", "records.size() >= settled * ENTRIES_PER_WEEK"),
+    (CODEC, "_int(record, \"week\", week, week)", "_int(record, \"week\", 1, MAX_INT)"),
+    (CODEC, "expected.cash == state.cash", "true"),
+    (CODEC, "expected.debt_weeks == state.debt_weeks", "true"),
+    (CODEC, "expected.artist.abilities == state.artist.abilities", "true"),
+    (CODEC, "expected.artist.fatigue == state.artist.fatigue", "true"),
+    (CODEC, "entry.cash_after == expected.cash", "true"),
+    (CODEC, "entry.fatigue_before == artist.fatigue", "true"),
+    (CODEC, "entry.ability_before == artist.abilities[entry.stat]", "true"),
+    (CODEC, "entry.ability_after >= entry.ability_before", "true"),
+    (CODEC, "entry.action_id == entry.planned_id", "true"),
+    (CODEC, "session.check_plan(state.plan) == GameSession.Outcome.OK", "true"),
+    (CODEC, "state.plan.action_at(entry.slot) == entry.planned_id", "true"),
+    (CODEC, "state.week == _catalog.final_week or session.is_bankrupt()", "true"),
+    (CODEC, "str(slot) == key and ", ""),
+    (CODEC, " and entry.planned_id != Catalog.REST", ""),
+    (CODEC, "if week < settled and expected.debt_weeks > _catalog.debt_grace_weeks:", "if false:"),
+    (CODEC, "entry.stat == _catalog.actions[entry.action_id].stat", "true"),
+    (CODEC, "record.has_all(fields) and record.size() == fields.size()", "record.has_all(fields)"),
+    (CODEC, "GameState.Phase.REPORT: \"report\"", "GameState.Phase.REPORT: \"weekly\""),
+    # 存檔外層格式與遷移
+    (ENVELOPE, "if schema > supported_schema:", "if false:"),
+    (ENVELOPE, "if checksum != _checksum(schema, rest):", "if false:"),
+    (ENVELOPE, "if checksum == _checksum(supported, rest):", "if false:"),
+    (MIGRATIONS, "body.duplicate(true)", "body"),
+    (MIGRATIONS, "if not _steps.has(version):", "if false:"),
+    # 存檔槽、備份與恢復
+    (STORE, "\tLoadResult.Status.NEWER_SCHEMA,\n", ""),
+    (STORE, "\tLoadResult.Status.INCOMPATIBLE_CATALOG,\n", ""),
+    (STORE, "\tLoadResult.Status.MIGRATION_FAILED,\n", ""),
+    (STORE, "\tLoadResult.Status.UNREADABLE,\n", ""),
+    (STORE, "written.error != OK or written.bytes != bytes", "written.error != OK"),
+    (STORE, "if result.status != LoadResult.Status.LOADED:\n\t\treturn SaveResult", "if false:\n\t\treturn SaveResult"),
+    (STORE, "if _files.rename(move[1], move[0]) != OK:\n\t\t\treturn", "_files.rename(move[1], move[0])"),
+    (STORE, "\t\t\t_undo(moves.slice(0, index))\n", ""),
+    (STORE, "if _files.exists(path(slot, BACKUP)):", "if false:"),
+    (STORE, "[path(slot), path(slot, DAMAGED)]", "[path(slot), path(slot, BACKUP)]"),
+    (STORE, "\t\t\tLoadResult.Status.DAMAGED:\n\t\t\t\t#", "\t\t\tLoadResult.Status.DAMAGED, LoadResult.Status.UNREADABLE:\n\t\t\t\t#"),
+    (STORE, "if statuses[MAIN] != LoadResult.Status.LOADED and statuses[TEMPORARY] == LoadResult.Status.LOADED:", "if false:"),
+    (STORE, "\t_remove_if_exists(temporary)\n\treturn failure", "\treturn failure"),
+    (STORE, "[PREVIOUS, BACKUP, DAMAGED, TEMPORARY, MAIN]", "[MAIN, TEMPORARY, DAMAGED, BACKUP, PREVIOUS]"),
+    (STORE, "_verified.has(_fingerprint(content.bytes, catalog))", "not _verified.is_empty()"),
+    (STORE, "if is_old and result.status == LoadResult.Status.DAMAGED:", "if false:"),
+    # 自動存檔
+    (SERVICE, "\tif result.session:\n\t\t_use(result.session)", "\t_use(result.session)"),
+    (SERVICE, "\t\tsession.progressed.disconnect(autosave)", "\t\tpass"),
+    (SESSION, "artists[artist_id])\n\tstate.phase = GameState.Phase.PLANNING\n\tprogressed.emit()", "artists[artist_id])\n\tprogressed.emit()\n\tstate.phase = GameState.Phase.PLANNING"),
+    (SESSION, "\t\tstate = WeekRules.settle(catalog, state, plan)\n\t\tprogressed.emit()", "\t\tstate = WeekRules.settle(catalog, state, plan)"),
+    (SESSION, "\t\tstate.phase = GameState.Phase.PLANNING\n\tprogressed.emit()", "\t\tstate.phase = GameState.Phase.PLANNING"),
     # 測試金鑰檢查
     (KEYSTORE, 'candidate="$workdir/candidate.keystore"', 'candidate="$KEYSTORE"'),
     (KEYSTORE, "trap 'rm -rf \"$workdir\"' EXIT", "true"),
@@ -72,12 +135,28 @@ def godot_binary() -> Path:
     return toolchain / f"godot-{versions['GODOT_VERSION']}-{versions['GODOT_STATUS']}" / "godot"
 
 
-def run_tests(project: Path, file: str) -> bool:
+# 先跑最相關的測試，沒抓到才跑全部，結論與每次跑全部相同。
+FOCUSED = {
+    RULES: "test_week_rules,test_game_session",
+    REPORT: "test_week_rules,test_game_session",
+    ENTRY: "test_week_rules,test_game_session",
+    SESSION: "test_week_rules,test_game_session,test_game_service",
+    CODEC: "test_save_codec",
+    STORE: "test_save_store",
+    ENVELOPE: "test_save_store",
+    MIGRATIONS: "test_save_store",
+    SERVICE: "test_game_service",
+}
+
+
+def run_tests(project: Path, file: str, only: str = "") -> bool:
     """回傳測試是否全部通過。"""
     if file == KEYSTORE:
         command = [str(project / "tools/test_debug_keystore.sh")]
     else:
         command = [str(godot_binary()), "--headless", "--path", str(project), "--script", "res://tests/run_tests.gd"]
+        if only:
+            command += ["--", f"--files={only}"]
     # 移除可能帶入的真實金鑰。
     env = {key: value for key, value in os.environ.items() if key != "ANDROID_DEBUG_KEYSTORE_BASE64"}
     result = subprocess.run(command, capture_output=True, text=True, timeout=300, env=env)
@@ -85,7 +164,8 @@ def run_tests(project: Path, file: str) -> bool:
     # 編譯錯誤不算抓到，改動本身必須是能執行的程式。
     if "Parse Error" in output or "syntax error" in output:
         raise RuntimeError(f"改動造成語法錯誤：\n{output[-800:]}")
-    return result.returncode == 0
+    # 與 tools/common.sh 的 run_godot 相同，腳本錯誤也算失敗。
+    return result.returncode == 0 and not re.search(r"^(SCRIPT |USER )?ERROR:", output, re.MULTILINE)
 
 
 def check(mutation: tuple[str, str, str] | None, base: Path) -> str:
@@ -101,12 +181,19 @@ def check(mutation: tuple[str, str, str] | None, base: Path) -> str:
             return "原文必須剛好出現一次，請更新清單"
         (project / file).write_text(source.replace(original, broken))
         try:
+            if file in FOCUSED and not run_tests(project, file, FOCUSED[file]):
+                return ""
             return "沒有被測試抓到" if run_tests(project, file) else ""
         except (RuntimeError, subprocess.TimeoutExpired) as error:
             return f"無法判定：{error}"
 
 
 def main() -> int:
+    wanted = sys.argv[1] if len(sys.argv) > 1 else ""
+    mutations = [mutation for mutation in MUTATIONS if wanted in mutation[0]]
+    if not mutations:
+        print(f"沒有符合 {wanted} 的項目")
+        return 1
     with tempfile.TemporaryDirectory() as directory:
         base = Path(directory)
         problem = check(None, base)
@@ -114,11 +201,11 @@ def main() -> int:
             print(problem)
             return 1
         with ThreadPoolExecutor(max_workers=os.cpu_count()) as pool:
-            results = list(pool.map(lambda mutation: check(mutation, base), MUTATIONS))
-    for (file, original, broken), problem in zip(MUTATIONS, results):
+            results = list(pool.map(lambda mutation: check(mutation, base), mutations))
+    for (file, original, broken), problem in zip(mutations, results):
         print(f"{'FAIL' if problem else 'PASS'} {file}: {original.strip()!r} -> {broken.strip()!r} {problem}")
     missed = sum(map(bool, results))
-    print(f"改動 {len(MUTATIONS)} 項，未抓到 {missed} 項")
+    print(f"改動 {len(mutations)} 項，未抓到 {missed} 項")
     return 1 if missed else 0
 
 
