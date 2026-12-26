@@ -45,7 +45,7 @@ func _week(slot: SaveStore.Slot) -> int:
 
 
 func test_shows_what_each_slot_contains() -> void:
-	var shell: AppShell = await _open("10-saves")
+	var shell: AppShell = await _open("14-saves")
 	check_eq(_text(shell, AUTO), "第 2 週 江沐禾 64,000 元", "自動槽")
 	check_eq(_text(shell, ONE), "第 3 週 許知遠 68,000 元", "壹")
 	check(_text(shell, TWO).begins_with("存檔損壞"), "貳")
@@ -53,7 +53,7 @@ func test_shows_what_each_slot_contains() -> void:
 
 
 func test_saves_to_an_empty_slot() -> void:
-	var shell: AppShell = await _open("10-saves")
+	var shell: AppShell = await _open("14-saves")
 	_ticket(shell, THREE).pressed.emit()
 	check_eq(shell.screen.get_node("%NoticeTitle").text, "存好了", "提示")
 	check(_text(shell, THREE).begins_with("第 1 週 尚未簽約"), "畫面更新")
@@ -61,7 +61,7 @@ func test_saves_to_an_empty_slot() -> void:
 
 
 func test_overwriting_needs_confirmation() -> void:
-	var shell: AppShell = await _open("10-saves")
+	var shell: AppShell = await _open("14-saves")
 	_ticket(shell, ONE).pressed.emit()
 	check_eq(shell.screen.get_node("%NoticeTitle").text, "覆蓋存檔？", "先確認")
 	_press(shell, "NoticeCloseButton")
@@ -72,14 +72,14 @@ func test_overwriting_needs_confirmation() -> void:
 
 
 func test_overwriting_a_damaged_slot_does_not_promise_a_backup() -> void:
-	var shell: AppShell = await _open("10-saves")
+	var shell: AppShell = await _open("14-saves")
 	_ticket(shell, TWO).pressed.emit()
 	check(shell.screen.get_node("%NoticeBody").text.contains("已經損壞"), "說明存檔已損壞")
 	check(not shell.screen.get_node("%NoticeBody").text.contains("備份"), "不承諾保留備份")
 
 
 func test_autosave_slot_cannot_be_written_by_hand() -> void:
-	var shell: AppShell = await _open("10-saves")
+	var shell: AppShell = await _open("14-saves")
 	check(_ticket(shell, AUTO).disabled, "存檔時不可選自動槽")
 	_press(shell, "LoadTab")
 	check(not _ticket(shell, AUTO).disabled, "讀檔時可選自動槽")
@@ -87,7 +87,7 @@ func test_autosave_slot_cannot_be_written_by_hand() -> void:
 
 
 func test_loading_replaces_the_game_and_opens_the_office() -> void:
-	var shell: AppShell = await _open("10-saves")
+	var shell: AppShell = await _open("14-saves")
 	_press(shell, "LoadTab")
 	var before: GameSession = shell.context.service.session
 	_ticket(shell, ONE).pressed.emit()
@@ -99,7 +99,7 @@ func test_loading_replaces_the_game_and_opens_the_office() -> void:
 
 
 func test_recovered_save_is_explained_before_continuing() -> void:
-	var shell: AppShell = await _open("10-saves")
+	var shell: AppShell = await _open("14-saves")
 	_gallery.store.save(ONE, shell.context.service.inspect(AUTO).session)
 	var broken: FileAccess = FileAccess.open(_gallery.store.path(ONE), FileAccess.WRITE)
 	broken.store_string("broken")
@@ -120,7 +120,7 @@ func test_recovered_save_is_explained_before_continuing() -> void:
 
 ## 備份是第 2 週。中斷的存檔裡，備份是第 2 週、已寫好的新檔是第 3 週。
 func test_tickets_name_the_recovery_source() -> void:
-	var shell: AppShell = await _open("10-saves")
+	var shell: AppShell = await _open("14-saves")
 	_gallery.arrange_backup_recovery(TWO)
 	_gallery.arrange_interrupted_save(THREE)
 	_press(shell, "LoadTab")
@@ -133,13 +133,13 @@ func test_tickets_name_the_recovery_source() -> void:
 
 
 func test_backup_recovery_is_explained_and_can_be_cancelled() -> void:
-	var shell: AppShell = await _open("10-saves")
+	var shell: AppShell = await _open("14-saves")
 	_gallery.arrange_backup_recovery(THREE)
 	await _check_recovery(shell, "從備份恢復", "正式存檔無法使用，\n找到第 2 週的有效備份，是否讀取？", 2)
 
 
 func test_interrupted_save_is_not_described_as_an_older_backup() -> void:
-	var shell: AppShell = await _open("10-saves")
+	var shell: AppShell = await _open("14-saves")
 	_gallery.arrange_interrupted_save(THREE)
 	_press(shell, "LoadTab")
 	_ticket(shell, THREE).pressed.emit()
@@ -151,7 +151,7 @@ func test_interrupted_save_is_not_described_as_an_older_backup() -> void:
 
 ## 存檔在寫入新檔後中斷，而正式檔也損壞時，來源仍是中斷的存檔。
 func test_interrupted_save_beats_a_damaged_main_file() -> void:
-	var shell: AppShell = await _open("10-saves")
+	var shell: AppShell = await _open("14-saves")
 	_gallery.arrange_interrupted_save(THREE)
 	var broken: FileAccess = FileAccess.open(_gallery.store.path(THREE), FileAccess.WRITE)
 	broken.store_string("damaged")
@@ -211,9 +211,9 @@ func _files() -> Dictionary:
 
 
 func test_newer_save_is_protected_until_deleted() -> void:
-	var shell: AppShell = await _open("10-saves")
+	var shell: AppShell = await _open("14-saves")
 	var newer: FileAccess = FileAccess.open(_gallery.store.path(THREE), FileAccess.WRITE)
-	newer.store_string("{\"schema\":2,\"future\":true}")
+	newer.store_string("{\"schema\":%d,\"future\":true}" % (SaveMigrations.CURRENT_SCHEMA + 1))
 	newer.close()
 	shell.screen.refresh()
 	check(_text(shell, THREE).contains("請先更新遊戲"), "說明原因")
@@ -228,7 +228,7 @@ func test_newer_save_is_protected_until_deleted() -> void:
 
 
 func test_deleting_needs_confirmation() -> void:
-	var shell: AppShell = await _open("10-saves")
+	var shell: AppShell = await _open("14-saves")
 	_press(shell, "DeleteTab")
 	check(_ticket(shell, THREE).disabled, "空槽不可刪除")
 	_ticket(shell, ONE).pressed.emit()

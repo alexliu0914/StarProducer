@@ -1,0 +1,221 @@
+class_name StoryValidator
+extends RefCounted
+## 檢查 data/story.json：結構、唯一 ID、參照、白名單條件與效果，以及每條路線都會結束。
+
+const VERSION: int = 1
+const SCENE_FIELDS: Array[String] = ["id", "artist", "action", "when", "next_scene", "nodes"]
+const NODE_FIELDS: Array[String] = ["id", "speaker", "expression", "text", "when", "effects", "once", "choices", "next", "exit"]
+const CHOICE_FIELDS: Array[String] = ["id", "label", "next", "exit", "effects"]
+## 每種條件與效果除了 type 以外的必要欄位。條件另可加上 is。
+const CONDITION_FIELDS: Dictionary[String, Array] = {
+	"mark": ["artist", "mark"],
+	"chose": ["node", "option"],
+	"read": ["node"],
+	"signed": ["artist"],
+	"rival": ["artist"],
+}
+const EFFECT_FIELDS: Dictionary[String, Array] = {
+	"mark": ["artist", "mark"],
+	"reveal": ["artist", "ability"],
+}
+## 台詞中可用的代換文字。
+const PLACEHOLDERS: Array[String] = ["age", "sing", "act", "rival", "other"]
+const MAX_CHOICES: int = 3
+
+var _errors: PackedStringArray = []
+var _catalog: Catalog
+## 節點 ID 對應它的選項 ID。
+var _nodes: Dictionary[String, Array] = {}
+var _scenes: Dictionary[String, Dictionary] = {}
+
+
+## 回傳所有錯誤，空陣列代表通過。
+static func validate(content: Variant, catalog: Catalog) -> PackedStringArray:
+	var validator: StoryValidator = StoryValidator.new()
+	validator._catalog = catalog
+	validator._check_root(content)
+	return validator._errors
+
+
+func _check_root(content: Variant) -> void:
+	if not content is Dictionary or not (content as Dictionary).get("scenes") is Array:
+		_errors.append("根節點必須是物件，且包含 scenes 清單")
+		return
+	_unknown(content, ["version", "scenes"], "根節點")
+	var version: Variant = content.get("version")
+	if not (version is int or version is float) or version != VERSION:
+		_errors.append("version 必須是 %d" % VERSION)
+	# 先收集所有 ID，條件才能指向後面的節點。
+	for scene: Variant in content["scenes"]:
+		if _collect(scene):
+			_scenes[scene["id"]] = scene
+	if not _errors.is_empty():
+		return
+	for scene: Dictionary in _scenes.values():
+		_check_scene(scene)
+	if _errors.is_empty():
+		_check_scene_chains()
+		_check_actions()
+
+
+func _collect(scene: Variant) -> bool:
+	if not scene is Dictionary or not _is_text(scene.get("id")):
+		_errors.append("每個場景都必須是有 id 的物件")
+		return false
+	if _scenes.has(scene["id"]):
+		_errors.append("場景 ID 重複 %s" % scene["id"])
+	if not scene.get("nodes") is Array or (scene["nodes"] as Array).is_empty():
+		_errors.append("%s：nodes 必須是非空清單" % scene["id"])
+		return false
+	for node: Variant in scene["nodes"]:
+		if not node is Dictionary or not _is_text(node.get("id")):
+			_errors.append("%s：每個節點都必須是有 id 的物件" % scene["id"])
+			return false
+		if _nodes.has(node["id"]) or node["id"] == Story.END:
+			_errors.append("節點 ID 重複或不可使用 %s" % node["id"])
+		var options: Array = []
+		if node.has("choices"):
+			if not node["choices"] is Array or (node["choices"] as Array).size() < 2 or (node["choices"] as Array).size() > MAX_CHOICES:
+				_errors.append("%s：choices 必須有 2 到 %d 個選項" % [node["id"], MAX_CHOICES])
+				return false
+			for choice: Variant in node["choices"]:
+				if not choice is Dictionary or not _is_text(choice.get("id")) or choice["id"] in options:
+					_errors.append("%s：選項必須有不重複的 id" % node["id"])
+					return false
+				options.append(choice["id"])
+		_nodes[node["id"]] = options
+	return true
+
+
+func _check_scene(scene: Dictionary) -> void:
+	var label: String = scene["id"]
+	_unknown(scene, SCENE_FIELDS, label)
+	_check_artist(scene, label)
+	if not scene.get("action") is String or not scene["action"] in Story.ACTIONS:
+		_errors.append("%s：不支援的 action %s" % [label, scene.get("action")])
+	if scene.has("next_scene"):
+		if not scene["next_scene"] is String or not _scenes.has(scene["next_scene"]):
+			_errors.append("%s：next_scene 指向不存在的場景 %s" % [label, scene["next_scene"]])
+		elif str(_scenes[scene["next_scene"]].get("artist")) != str(scene.get("artist")):
+			_errors.append("%s：next_scene 必須是同一位新人" % label)
+	_check_conditions(scene, label)
+	var order: Array = scene["nodes"].map(func(node: Dictionary) -> String: return node["id"])
+	for index: int in order.size():
+		_check_node(scene["nodes"][index], index, order, scene)
+
+
+func _check_node(node: Dictionary, index: int, order: Array, scene: Dictionary) -> void:
+	var label: String = node["id"]
+	_unknown(node, NODE_FIELDS, label)
+	if not node.get("speaker") is String or not node["speaker"] in [Story.NARRATOR, str(scene.get("artist"))]:
+		_errors.append("%s：speaker 必須是 %s 或場景的新人" % [label, Story.NARRATOR])
+	if not node.get("expression") is String or not node["expression"] in Story.EXPRESSIONS:
+		_errors.append("%s：不支援的 expression %s" % [label, node.get("expression")])
+	if not _is_text(node.get("text")):
+		_errors.append("%s：text 必須是非空文字" % label)
+	else:
+		for found: RegExMatch in RegEx.create_from_string("\\{([^}]*)\\}").search_all(node["text"]):
+			if not found.get_string(1) in PLACEHOLDERS:
+				_errors.append("%s：未知的代換文字 {%s}" % [label, found.get_string(1)])
+	if node.has("once") and not node["once"] is bool:
+		_errors.append("%s：once 必須是布林值" % label)
+	_check_conditions(node, label)
+	_check_effects(node, label)
+	_check_target(node, index, order, label)
+	for choice: Dictionary in node.get("choices", []):
+		var choice_label: String = "%s.%s" % [label, choice["id"]]
+		_unknown(choice, CHOICE_FIELDS, choice_label)
+		if not _is_text(choice.get("label")):
+			_errors.append("%s：label 必須是非空文字" % choice_label)
+		_check_effects(choice, choice_label)
+		_check_target(choice, index, order, choice_label)
+
+
+## 只能往後跳，因此任何路線都不會循環。
+func _check_target(record: Dictionary, index: int, order: Array, label: String) -> void:
+	if record.has("next") and record.has("exit"):
+		_errors.append("%s：next 與 exit 只能擇一" % label)
+	if record.has("next") and record["next"] is String and record["next"] != Story.END:
+		if order.find(record["next"]) <= index:
+			_errors.append("%s：next 必須指向同一場景中後面的節點 %s" % [label, record["next"]])
+	elif record.has("next") and not record["next"] is String:
+		_errors.append("%s：next 必須是文字" % label)
+	if record.has("exit") and (not _is_text(record["exit"]) or not record["exit"] in Story.EXITS):
+		_errors.append("%s：不支援的 exit %s" % [label, record["exit"]])
+
+
+func _check_conditions(record: Dictionary, label: String) -> void:
+	for condition: Dictionary in _typed_list(record, "when", CONDITION_FIELDS, ["is"], label):
+		if condition.has("is") and not condition["is"] is bool:
+			_errors.append("%s：is 必須是布林值" % label)
+		if condition.has("node") and (not condition["node"] is String or not _nodes.has(condition["node"])):
+			_errors.append("%s：條件指向不存在的節點 %s" % [label, condition["node"]])
+		elif condition.has("option") and not condition["option"] in _nodes[condition["node"]]:
+			_errors.append("%s：條件指向不存在的選項 %s" % [label, condition["option"]])
+
+
+func _check_effects(record: Dictionary, label: String) -> void:
+	for effect: Dictionary in _typed_list(record, "effects", EFFECT_FIELDS, [], label):
+		if effect.has("ability") and (not effect["ability"] is String or not effect["ability"] in Catalog.ABILITIES):
+			_errors.append("%s：不存在的能力 %s" % [label, effect["ability"]])
+
+
+## 取出條件或效果，並檢查類型在白名單內、欄位完整、藝人與標記存在。
+func _typed_list(record: Dictionary, field: String, kinds: Dictionary[String, Array], optional: Array, label: String) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	if not record.has(field):
+		return result
+	if not record[field] is Array:
+		_errors.append("%s：%s 必須是清單" % [label, field])
+		return result
+	for item: Variant in record[field]:
+		if not item is Dictionary or not item.get("type") is String or not kinds.has(item["type"]):
+			_errors.append("%s：%s 有不支援的類型 %s" % [label, field, item])
+			continue
+		var required: Array = kinds[item["type"]]
+		_unknown(item, ["type"] + required + optional, label)
+		if not (item as Dictionary).has_all(required):
+			_errors.append("%s：%s 缺少必要欄位 %s" % [label, item["type"], required])
+			continue
+		if "artist" in required:
+			_check_artist(item, label)
+		if "mark" in required and (not item["mark"] is String or not item["mark"] in CandidateState.MARK_IDS.values()):
+			_errors.append("%s：不存在的標記 %s" % [label, item["mark"]])
+		result.append(item)
+	return result
+
+
+func _check_scene_chains() -> void:
+	for start: String in _scenes:
+		var seen: Array[String] = []
+		var current: String = start
+		while current:
+			if current in seen:
+				_errors.append("%s：next_scene 形成循環" % start)
+				break
+			seen.append(current)
+			current = _scenes[current].get("next_scene", "")
+
+
+## 每位新人的每種行動都要有場景，玩家才不會按了沒有反應。
+func _check_actions() -> void:
+	for artist: String in _catalog.artists:
+		for action: String in Story.ACTIONS:
+			if action != Story.CHAINED and not _scenes.values().any(func(scene: Dictionary) -> bool:
+					return scene["artist"] == artist and scene["action"] == action):
+				_errors.append("%s 沒有 %s 的場景" % [artist, action])
+
+
+func _check_artist(record: Dictionary, label: String) -> void:
+	if not record.get("artist") is String or not _catalog.artists.has(record["artist"]):
+		_errors.append("%s：不存在的新人 %s" % [label, record.get("artist")])
+
+
+func _unknown(record: Dictionary, known: Array, label: String) -> void:
+	for field: Variant in record:
+		if not field in known:
+			_errors.append("%s：未知欄位 %s" % [label, field])
+
+
+func _is_text(value: Variant) -> bool:
+	return value is String and not (value as String).strip_edges().is_empty()

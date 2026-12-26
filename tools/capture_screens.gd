@@ -1,11 +1,12 @@
 extends SceneTree
 ## 實際渲染每個主要畫面並存成圖片。需要顯示環境，不能搭配 --headless。
 ## 用法：godot --resolution 1600x720 --script res://tools/capture_screens.gd -- 輸出目錄 [畫面名稱片段] [選項]
-## 選項：--large 大字模式，--notch 模擬兩側瀏海，--main 只拍 13 個主要畫面，--jpg 存成 JPEG。
+## 選項：--large 大字模式，--notch 模擬兩側瀏海，--main 只拍主要畫面，--jpg 存成 JPEG。
 
 const MAIN: Array[String] = [
-	"01-title", "02-prologue", "03-office", "04-city-map", "05-riverside", "06-theatre", "07-dialogue-mu", "07b-dialogue-yuan",
-	"08-profile-mu", "08b-profile-yuan", "09-contract-mu", "09b-contract-yuan", "10-saves",
+	"03-office", "05-riverside", "05c-riverside-ready", "06b-theatre-talked", "07c-dialogue-choices", "08c-profile-mu-auditioned",
+	"08f-candidates-ready", "09b-audition-mu-reveal", "09c-audition-yuan-reveal", "11-contract-mu", "12-signed-mu", "13-office-mu",
+	"13b-office-yuan", "13f-rival-dialogue",
 ]
 
 

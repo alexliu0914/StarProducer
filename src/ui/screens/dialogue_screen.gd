@@ -1,104 +1,144 @@
 class_name DialogueScreen
 extends GameScreen
-## 人物對話。點一下先顯示完整句子，再點一下進到下一句。
+## 播放一段劇情。點一下先顯示完整句子，再點一下前進。流程與狀態都由 StoryPlayer 決定。
+##
+## 參數 artist 與 action 指定場景。then 為相遇後要前往的地點。
 
 const CHARACTERS_PER_SECOND: float = 32.0
 
-var location: PrototypeStory.Location
+var artist_id: String
 
-## 還沒播放的步驟。選項的回應會插到最前面。
-var _steps: Array = []
+var _player: StoryPlayer
 var _typing: Tween
+var _values: Dictionary = {}
 
 
 func _setup() -> void:
-	location = context.story.locations[params["location"]]
-	(%Background as ArtView).asset_id = location.background
-	%NameLabel.text = context.content.catalog.artists[location.artist_id].name
+	artist_id = params["artist"]
+	var session: GameSession = context.service.session
+	var story: Story = context.content.story
+	var in_studio: bool = session.is_signed(artist_id)
+	(%Background as ArtView).asset_id = context.world.prologue_background if in_studio else context.world.location_of(artist_id).background
 	%AdvanceButton.pressed.connect(advance)
 	%SkipButton.pressed.connect(_skip)
 	%AdvanceButton.grab_focus(true)
-	_steps = location.dialogue.duplicate()
-	_next()
+	_values = {
+		"age": session.catalog.artists[artist_id].age,
+		"rival": context.world.rival,
+		"other": session.catalog.artists[session.other_artist(artist_id)].name,
+	}
+	_player = StoryPlayer.new(story, session, story.scene_for(session, artist_id, params["action"]))
+	_show_step()
 
 
 func advance() -> void:
 	if _typing and _typing.is_running():
 		_typing.kill()
 		%LineLabel.visible_ratio = 1.0
-	elif not %Choices.visible:
-		_next()
+	elif not _player.is_waiting_for_choice():
+		_player.advance()
+		_show_step()
 
 
-func _next() -> void:
-	if _steps.is_empty():
-		_finish()
+## 快轉到下一個選項或結尾。途中的狀態照常記錄。
+func _skip() -> void:
+	_player.skip()
+	_show_step()
+	if _player.step and _typing:
+		_typing.kill()
+		%LineLabel.visible_ratio = 1.0
+
+
+func _show_step() -> void:
+	var step: Story.Step = _player.step
+	if step == null:
+		_leave()
 		return
-	var step: Dictionary = _steps.pop_front()
-	if step.has("choices"):
-		var labels: Array[String] = []
-		for choice: Dictionary in step["choices"]:
-			labels.append(choice["label"])
-		_offer(labels, func(index: int) -> void:
-			_steps = step["choices"][index]["lines"] + _steps
-			_next())
-		return
-	(%Character as CharacterView).show_character(location.artist_id, step["expression"])
-	_say(step["text"])
+	var session: GameSession = context.service.session
+	(%Character as CharacterView).show_character(artist_id, step.expression)
+	%NameTag.modulate.a = 0.0 if step.speaker == Story.NARRATOR else 1.0
+	%NameLabel.text = session.catalog.artists[artist_id].name
+	for ability: String in Catalog.ABILITIES:
+		var value: int = session.known_ability(artist_id, ability)
+		_values[ability] = StatMeter.HIDDEN_TEXT if value == GameSession.UNKNOWN else str(value)
+	_say(step.text.format(_values))
+	_show_reveal(step)
+	_offer(step)
 
 
 func _say(text: String) -> void:
 	var label: Label = %LineLabel
 	label.text = text
+	if _typing:
+		_typing.kill()
 	_typing = create_tween()
 	_typing.tween_property(label, "visible_ratio", 1.0, text.length() / CHARACTERS_PER_SECOND).from(0.0)
 
 
-func _offer(labels: Array[String], on_pick: Callable) -> void:
+## 揭露能力的節點，把數值以音量表顯示在畫面左側。
+func _show_reveal(step: Story.Step) -> void:
+	for child: Node in %Reveal.get_children():
+		%Reveal.remove_child(child)
+		child.queue_free()
+	for effect: Story.Effect in step.effects:
+		if effect.type == Story.EffectType.REVEAL:
+			var meter: StatMeter = StatMeter.new()
+			meter.setup(StatMeter.ABILITY_NAMES[effect.ability], context.service.session.known_ability(artist_id, effect.ability),
+				context.world.location_of(artist_id).accent)
+			%Reveal.add_child(meter)
+	%Reveal.visible = %Reveal.get_child_count() > 0
+
+
+func _offer(step: Story.Step) -> void:
 	for child: Node in %Choices.get_children():
 		%Choices.remove_child(child)
 		child.queue_free()
-	for index: int in labels.size():
+	for option: Story.Option in step.options:
 		var button: Button = Button.new()
-		button.name = "Choice%d" % index
+		button.name = "Choice_%s" % option.id
 		button.theme_type_variation = "ChoiceButton"
 		button.custom_minimum_size = Vector2(0, UiTokens.TOUCH)
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.text = labels[index]
-		button.pressed.connect(func() -> void:
-			%Choices.hide()
-			_hint_continue(true)
-			%AdvanceButton.grab_focus(true)
-			on_pick.call(index))
+		button.text = option.label
+		button.pressed.connect(_choose.bind(option.id))
 		%Choices.add_child(button)
-	%Choices.show()
-	_hint_continue(false)
-	%SkipButton.visible = not _steps.is_empty()
-	(%Choices.get_child(0) as Button).grab_focus(true)
+	var choosing: bool = not step.options.is_empty()
+	%Choices.visible = choosing
+	%SkipButton.visible = not choosing
+	# 只改透明度，保留位置，台詞才不會跟著跳動。
+	%ContinueLabel.modulate.a = 0.0 if choosing else 1.0
+	if choosing:
+		(%Choices.get_child(0) as Button).grab_focus(true)
+	elif not %SkipButton.has_focus():
+		%AdvanceButton.grab_focus(true)
 
 
-## 只改透明度，保留位置，台詞才不會跟著跳動。
-func _hint_continue(shown: bool) -> void:
-	%ContinueLabel.modulate.a = 1.0 if shown else 0.0
+func _choose(option_id: String) -> void:
+	_player.choose(option_id)
+	_show_step()
 
 
-func _finish() -> void:
-	context.prototype.talked[location.id] = true
-	_offer(["查看人物資料", "先聊到這裡"], func(index: int) -> void:
-		if index == 0:
-			go_to(Routes.PROFILE, params)
-		else:
-			go_back())
+func _leave() -> void:
+	# 換場期間保留最後一句台詞，並停止接受操作。
+	%AdvanceButton.disabled = true
+	%SkipButton.disabled = true
+	match _player.exit:
+		"profile":
+			replace_with(Routes.PROFILE, {"artist": artist_id})
+		"contract":
+			replace_with(Routes.CONTRACT, {"artist": artist_id})
+		"office":
+			restart_at(Routes.OFFICE)
+		_:
+			if params.has("then"):
+				replace_with(Routes.LOCATION, params["then"])
+			else:
+				back_requested.emit()
 
 
-## 略過到最後一句，保留結尾的選擇。
-func _skip() -> void:
-	var last: Dictionary = location.dialogue[-1]
-	_steps = []
-	%Choices.hide()
-	(%Character as CharacterView).show_character(location.artist_id, last["expression"])
-	%LineLabel.text = last["text"]
-	if _typing:
-		_typing.kill()
-	%LineLabel.visible_ratio = 1.0
-	_finish()
+## 簽約成功的劇情沒有上一個畫面，返回鍵直接回到工作室。
+func _on_back() -> void:
+	if params["action"] == Story.SIGNED:
+		restart_at(Routes.OFFICE)
+	else:
+		back_requested.emit()

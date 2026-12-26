@@ -8,7 +8,7 @@ tools/verify.sh
 |---|---|
 |匯入|全新 checkout 可匯入資源，腳本無編譯錯誤|
 |啟動|headless 開啟標題畫面 30 影格並印出「啟動完成」|
-|資料驗證|`data/opening.json` 通過，重複 ID 的樣本必須被拒|
+|資料驗證|`data/opening.json` 與 `data/story.json` 通過，重複 ID 的樣本必須被拒|
 |美術需求文件|`docs/ASSET_MANIFEST.md` 與 `data/art_manifest.json` 一致|
 |測試|`tests/test_*.gd` 全數通過，刻意失敗的樣本必須回傳非零|
 |測試金鑰|`tools/test_debug_keystore.sh`，18 種情境。需要 JDK，CI 缺少時視為失敗，本機缺少時標示未驗證|
@@ -35,7 +35,16 @@ $GODOT --headless --path . --script res://tools/bench_saves.gd  # 4、52、520�
 ```
 `tests/support/faulty_files.gd` 可在指定的檔案操作注入錯誤。修改存檔流程時，`test_save_store.gd` 會讓每一步各失敗一次。
 
-`tests/fixtures/saves/schema_1.json` 是正式格式的樣本，不可重新產生來讓測試通過。`schema_0_test_only.json` 只用來測試升級流程，從未發布。
+`tests/fixtures/saves/schema_1*.json` 與 `schema_2.json` 由當時發布的程式寫出，是正式格式的樣本，不可重新產生來讓測試通過。`schema_0_test_only.json` 只用來測試升級流程，從未發布。
+## 探索與劇情
+|檔案|確認內容|
+|---|---|
+|`test_scouting.gd`|探索順序、揭露、試演的一次性、簽約資格與對手歸屬，不經畫面|
+|`test_story.gd`|劇情資料檢查，走過所有選項組合，每個節點都能出現，略過與逐句閱讀結果相同|
+|`test_save_migration.gd`|第 1 版五種階段的存檔升級後，現金、能力、行程與帳本完全保留|
+|`test_scouting_flow.gd`|以按鈕操作走完兩條路線、比較、婉拒、返回、重複簽約、自動存檔失敗與重試、各階段存讀檔|
+
+`tests/support/scout.gd` 以正式劇情推進探索，供其他測試準備局面。
 ## 新增測試
 在 `tests/` 建立 `test_名稱.gd`，繼承 `TestCase`，方法以 `test_` 開頭，可使用 `await`。需要清理檔案時覆寫 `tear_down`，存檔測試改繼承 `SaveTestCase`。沒有執行任何斷言的測試視為失敗。
 ## 固定種子
@@ -43,7 +52,7 @@ $GODOT --headless --path . --script res://tools/bench_saves.gd  # 4、52、520�
 ## 畫面檢查
 `test_screen_layout.gd` 在五種解析度、大字模式與兩側瀏海下，檢查每個畫面的按鈕大小、重疊、文字截斷、安全區、臉部遮擋與背景比例。新增畫面時，加到 `tests/support/screen_gallery.gd` 就會納入檢查與截圖。
 
-重新產生 `docs/images/p1-3b/` 的截圖、總覽與美術檢查圖，需要 Xvfb、Python 3 與 Pillow：
+重新產生 `docs/images/p1-3c/` 的截圖與總覽，需要 Xvfb、Python 3 與 Pillow：
 ```bash
 tools/capture_all.sh
 ```

@@ -42,7 +42,7 @@ func _play(weeks: int) -> GameSession:
 	var catalog: Catalog = ContentLoader.load_catalog().catalog
 	catalog.final_week = weeks
 	var session: GameSession = GameSession.new_game(catalog, 42)
-	session.sign_artist("mu")
+	Scout.sign(session, "mu")
 	while session.state.phase != GameState.Phase.FINISHED:
 		for slot: int in [0, 3, 6, 9, 12, 15]:
 			session.set_slot(slot, "shift")

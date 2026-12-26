@@ -24,6 +24,12 @@ STORE = "src/services/saves/save_store.gd"
 ENVELOPE = "src/services/saves/save_envelope.gd"
 MIGRATIONS = "src/services/saves/save_migrations.gd"
 SERVICE = "src/services/game_service.gd"
+STATE = "src/domain/game_state.gd"
+CANDIDATE = "src/domain/candidate_state.gd"
+STORY = "src/domain/story.gd"
+PLAYER = "src/domain/story_player.gd"
+STORY_VALIDATOR = "src/services/story_validator.gd"
+METER = "src/ui/components/stat_meter.gd"
 SHELL = "src/ui/app_shell.gd"
 SCREEN = "src/ui/game_screen.gd"
 TITLE = "src/ui/screens/title_screen.gd"
@@ -124,23 +130,71 @@ MUTATIONS = [
     # 自動存檔
     (SERVICE, "\tif result.session:\n\t\t_use(result.session)", "\t_use(result.session)"),
     (SERVICE, "\t\tsession.progressed.disconnect(autosave)", "\t\tpass"),
-    (SESSION, "artists[artist_id])\n\tstate.phase = GameState.Phase.PLANNING\n\tprogressed.emit()", "artists[artist_id])\n\tprogressed.emit()\n\tstate.phase = GameState.Phase.PLANNING"),
     (SESSION, "\t\tstate = WeekRules.settle(catalog, state, plan)\n\t\tprogressed.emit()", "\t\tstate = WeekRules.settle(catalog, state, plan)"),
     (SESSION, "\t\tstate.phase = GameState.Phase.PLANNING\n\tprogressed.emit()", "\t\tstate.phase = GameState.Phase.PLANNING"),
-    # 畫面流程與原型隔離
-    (CONTRACT, "func _finish() -> void:\n", "func _finish() -> void:\n\tcontext.service.session.sign_artist(_artist.id)\n"),
+    # 探索、揭露與簽約
+    (SESSION, "\tif not knows(artist_id, CandidateState.Mark.AUDITIONED):\n", "\tif false:\n"),
+    (SESSION, "\tstate.rival_id = other_artist(artist_id)\n", ""),
+    (SESSION, "other_artist(artist_id)\n\tstate.phase = GameState.Phase.PLANNING\n\tprogressed.emit()", "other_artist(artist_id)\n\tprogressed.emit()\n\tstate.phase = GameState.Phase.PLANNING"),
+    (SESSION, "\tif not state.story.read.has(step.id):\n", "\tif true:\n"),
+    (SESSION, "state.candidates[artist_id].revealed.has(ability)", "true"),
+    (SESSION, "_holds(condition) == condition.expected", "_holds(condition)"),
+    (SESSION, "return state.phase == GameState.Phase.SCOUTING and knows(", "return knows("),
+    (SESSION, "\tstate.story.choices[step.id] = option.id\n", ""),
+    (SESSION, "\t\t\t\tstate.candidates[effect.artist].add(effect.mark)", "\t\t\t\tpass"),
+    (SESSION, "\t\treturn state.artist.abilities[ability]\n", "\t\treturn catalog.artists[artist_id].abilities[ability]\n"),
+    (STATE, "other.candidates[id] = candidates[id].copy()", "other.candidates[id] = candidates[id]"),
+    (STATE, "other.story = story.copy()", "other.story = story"),
+    (CANDIDATE, "\t\tadd(REQUIRES[mark])\n", "\t\tpass\n"),
+    (PLAYER, " or (step.once and _session.state.story.read.has(step.id))", ""),
+    (PLAYER, "\tif not _session.meets(step.when)", "\tif false"),
+    (PLAYER, "\tif scene.next_scene:\n", "\tif false:\n"),
+    (PLAYER, "\tif step and not is_waiting_for_choice():\n", "\tif step:\n"),
+    (PLAYER, "\t\t\t_session.choose(step, option)\n", ""),
+    (STORY, "scene.action == action and session.meets(scene.when)", "scene.action == action"),
+    (STORY_VALIDATOR, "order.find(record[\"next\"]) <= index", "false"),
+    (STORY_VALIDATOR, "or not item.get(\"type\") is String or not kinds.has(item[\"type\"])", "or not kinds.has(item.get(\"type\", \"\"))"),
+    (STORY_VALIDATOR, "\t\t_check_scene_chains()\n", ""),
+    (STORY_VALIDATOR, "\t\t_check_actions()\n", ""),
+    (STORY_VALIDATOR, "\t_unknown(node, NODE_FIELDS, label)\n", ""),
+    # 第 2 版存檔與遷移
+    (CODEC, "_check(state.rival_id == expected,", "_check(true,"),
+    (CODEC, "state.candidates[state.artist.id].has(CandidateState.Mark.AUDITIONED)", "true"),
+    (CODEC, "not CandidateState.REQUIRES.has(mark) or candidate.has(CandidateState.REQUIRES[mark])", "true"),
+    (CODEC, "not item in result", "true"),
+    (CODEC, "allowed.is_empty() or item in allowed", "true"),
+    (CODEC, "\t\tstate.story.choices[id] = choices[id]\n", ""),
+    (MIGRATIONS, "\t\tif not SCHEMA_1_ABILITIES.has(signed):\n", "\t\tif false:\n"),
+    (MIGRATIONS, "\t\t\tbody[\"rival_id\"] = id\n", ""),
+    (MIGRATIONS, "[\"met\", \"observed\", \"talked\", \"auditioned\"], \"revealed\": [SCHEMA_1_ABILITIES[id]]", "[\"met\"], \"revealed\": []"),
+    (MIGRATIONS, "\t\t\tscouting[id][\"marks\"] = [\"met\"]\n", ""),
+    # 畫面流程
+    (CONTRACT, "\tif context.service.session.sign_artist(artist_id) == GameSession.Outcome.OK:\n", "\tif true:\n"),
+    (CONTRACT, "%SignButton.disabled = not session.can_sign(artist_id)", "%SignButton.disabled = false"),
+    (CONTRACT, "100 - catalog.share_percent", "60"),
+    (CONTRACT, "UiTokens.money(catalog.rent)", "\"8,000\""),
+    (SHELL, "\t\tcontext.service.autosaved.connect(_on_autosaved)\n", "\t\tpass\n"),
+    (SHELL, "if _save_problem == null or _changing or", "if _save_problem == null or"),
+    (SHELL, "\tif context.service.autosave().status == SaveResult.Status.SAVED:\n", "\tif true:\n"),
+    (SHELL, "\t_history.pop_back()\n\topen(route, params)", "\topen(route, params)"),
+    (SCREEN, "not session.knows(location.artist_id, CandidateState.Mark.MET)", "true"),
+    (SCREEN, "session.state.phase == GameState.Phase.SCOUTING and not", "not"),
+    (LOCATION, "\tif session.is_signed(location.artist_id):\n", "\tif false:\n"),
+    (LOCATION, "\tif session.is_rival(location.artist_id):\n", "\tif false:\n"),
+    (LOCATION, "\t%NextButton.visible = talked\n", "\t%NextButton.visible = true\n"),
+    (DIALOGUE, "\tif params[\"action\"] == Story.SIGNED:\n", "\tif false:\n"),
+    (DIALOGUE, "\t%SkipButton.visible = not choosing\n", ""),
+    (PROFILE, "\t\t%SignButton.disabled = true\n", ""),
+    (PROFILE, "if person else \"外表　%s\"", "if true else \"外表　%s\""),
+    (METER, "HIDDEN_TEXT if amount == GameSession.UNKNOWN else str(amount)", "str(amount)"),
     (SHELL, "\tscreen.accepts_back = false\n", ""),
     (SHELL, "\t_changing = true\n", ""),
     (SHELL, "\t\tget_viewport().set_input_as_handled()", "\t\tpass"),
     (TITLE, "\tcontext.service.close_game()\n", ""),
-    (DIALOGUE, "\t\t\t%AdvanceButton.grab_focus(true)\n", ""),
     (SCREEN, "\tif modal.is_open():\n\t\tmodal.close()\n\telse:\n\t\t_on_back()", "\t_on_back()"),
     (SCREEN, "go_back.call_deferred()", "go_back()"),
     (TITLE, "\tif warning.is_empty():\n", "\tif true:\n"),
     (TITLE, "%LoadButton.disabled = SaveStore.Slot.values().all(_is_empty)", "%LoadButton.disabled = false"),
-    (TITLE, "\tcontext.prototype = PrototypeState.new()\n", ""),
-    (PROFILE, "\tif signed:\n", "\tif false:\n"),
-    (DIALOGUE, "context.prototype.talked[location.id] = true", "pass"),
     (SAVES, "\t\t\t\tLoadResult.Status.EMPTY:\n\t\t\t\t\t_save(slot)", "\t\t\t\tLoadResult.Status.EMPTY, LoadResult.Status.LOADED:\n\t\t\t\t\t_save(slot)"),
     (SAVES, "\t\t\t\tLoadResult.Status.DAMAGED:\n", "\t\t\t\tLoadResult.Status.NEWER_SCHEMA:\n"),
     (SAVES, "_tickets[slot].disabled = slot == SaveStore.Slot.AUTO", "_tickets[slot].disabled = false"),
@@ -162,7 +216,7 @@ MUTATIONS = [
     (SAFE, "UiTokens.EDGE_X + ceili(maxf(_applied.z, 0.0))", "UiTokens.EDGE_X"),
     (PIN, "Vector2(200, 158)", "Vector2(200, 240)"),
     (MAP_SCENE, "custom_minimum_size = Vector2(280, 112)", "custom_minimum_size = Vector2(280, 60)"),
-    (DIALOGUE_SCENE, "anchor = Vector2(0.7, 0.36)", "anchor = Vector2(0.3, 0.6)"),
+    (DIALOGUE_SCENE, "anchor = Vector2(0.7, 0.3)", "anchor = Vector2(0.3, 0.6)"),
     # 測試金鑰檢查
     (KEYSTORE, 'candidate="$workdir/candidate.keystore"', 'candidate="$KEYSTORE"'),
     (KEYSTORE, "trap 'rm -rf \"$workdir\"' EXIT", "true"),
@@ -193,11 +247,13 @@ FOCUSED = {
     RULES: "test_week_rules,test_game_session",
     REPORT: "test_week_rules,test_game_session",
     ENTRY: "test_week_rules,test_game_session",
-    SESSION: "test_week_rules,test_game_session,test_game_service",
-    CODEC: "test_save_codec",
+    SESSION: "test_week_rules,test_game_session,test_game_service,test_scouting,test_story",
+    **dict.fromkeys([STATE, CANDIDATE, STORY, PLAYER, STORY_VALIDATOR], "test_scouting,test_story"),
+    METER: "test_scouting_flow",
+    CODEC: "test_save_codec,test_save_migration",
     STORE: "test_save_store",
     ENVELOPE: "test_save_store",
-    MIGRATIONS: "test_save_store",
+    MIGRATIONS: "test_save_store,test_save_migration",
     SERVICE: "test_game_service",
     SAVES: "test_saves_screen",
     TICKET: "test_saves_screen",
@@ -205,12 +261,11 @@ FOCUSED = {
     ART_VIEW: "test_art_assets",
     PORTRAIT: "test_art_assets",
     THEME: "test_art_assets",
-    LOCATION: "test_screen_layout",
     SAFE: "test_screen_layout",
     PIN: "test_screen_layout",
     MAP_SCENE: "test_screen_layout",
     DIALOGUE_SCENE: "test_screen_layout",
-    **dict.fromkeys([SHELL, SCREEN, TITLE, PROFILE, DIALOGUE, CONTRACT], "test_screen_flow"),
+    **dict.fromkeys([SHELL, SCREEN, TITLE, PROFILE, DIALOGUE, CONTRACT, LOCATION], "test_scouting_flow,test_screen_flow"),
 }
 
 

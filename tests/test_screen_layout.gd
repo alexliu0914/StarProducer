@@ -60,6 +60,43 @@ func test_large_text_with_cutouts_on_both_sides() -> void:
 	await _check_all_screens(UiTokens.LARGE_TEXT_SCALE, Vector4(56, 0, 56, 0))
 
 
+## 每一句台詞在最擠的情況下都要放得下，包含選項與能力揭露。
+func test_every_story_line_fits_with_large_text_and_cutouts() -> void:
+	var insets: Vector4 = Vector4(56, 0, 56, 0)
+	SafeFrame.simulated_insets = insets
+	_viewport = SubViewport.new()
+	_viewport.size = _canvas(BASE, UiTokens.LARGE_TEXT_SCALE)
+	tree.root.add_child(_viewport)
+	_gallery = ScreenGallery.create(_viewport)
+	var lines: int = 0
+	for id: String in ["mu", "yuan"]:
+		for pick: int in 2:
+			_gallery.shell.context.service.start_new_game(42)
+			var session: GameSession = _gallery.shell.context.service.session
+			_gallery.shell.open(Routes.OFFICE, {}, true)
+			for action: String in [Story.MEET, Story.OBSERVE, Story.OBSERVE, Story.TALK, Story.TALK, Story.AUDITION, Story.INVITE, Story.TALK, "sign", Story.SIGNED, Story.TALK, "rival"]:
+				if action == "sign":
+					session.progressed.disconnect(_gallery.shell.context.service.autosave)
+					session.sign_artist(id)
+					continue
+				var artist: String = session.other_artist(id) if action == "rival" else id
+				_gallery.shell.open(Routes.DIALOGUE, {"artist": artist, "action": Story.TALK if action == "rival" else action})
+				while _gallery.shell.current_route() == Routes.DIALOGUE and (_gallery.shell.screen as DialogueScreen)._player.step:
+					var screen: DialogueScreen = _gallery.shell.screen
+					if screen._typing.is_running():
+						screen.advance()
+					await tree.process_frame
+					_where = screen._player.step.id
+					_check_screen(_viewport.size, insets)
+					lines += 1
+					if screen._player.is_waiting_for_choice():
+						# 邀請簽約時選擇再考慮，才能繼續走完其他台詞。
+						screen._choose(screen._player.step.options[1 if action == Story.INVITE else pick].id)
+					else:
+						screen.advance()
+	check(lines > 150, "檢查了 %d 句" % lines)
+
+
 func test_extreme_values_still_fit() -> void:
 	_viewport = SubViewport.new()
 	_viewport.size = _canvas(Vector2(1280, 720), UiTokens.LARGE_TEXT_SCALE)
@@ -166,6 +203,8 @@ func _check_standing(screen: GameScreen) -> void:
 	if not screen is LocationScreen:
 		return
 	var character: CharacterView = screen.get_node("%Character")
+	if character.character_id.is_empty():
+		return
 	var rect: Rect2 = character.figure_rect()
 	var head: float = rect.position.y + rect.size.y * 0.07
 	var bar: Rect2 = (screen.get_node("%TopBar") as Control).get_global_rect()

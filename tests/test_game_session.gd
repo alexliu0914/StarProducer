@@ -8,16 +8,16 @@ func _new_game() -> GameSession:
 
 func _session() -> GameSession:
 	var session: GameSession = _new_game()
-	session.sign_artist("mu")
+	Scout.sign(session, "mu")
 	return session
 
 
 func test_must_sign_before_planning() -> void:
 	var session: GameSession = _new_game()
 	check_eq(session.set_slot(0, "shift"), GameSession.Outcome.WRONG_PHASE, "簽約前不可排程")
-	check_eq(session.sign_artist("nobody"), GameSession.Outcome.UNKNOWN_ARTIST, "不存在的藝人")
-	check_eq(session.sign_artist("yuan"), GameSession.Outcome.OK, "簽約")
-	check_eq(session.sign_artist("mu"), GameSession.Outcome.WRONG_PHASE, "只能先簽一位")
+	check_eq(Scout.sign(session, "nobody"), GameSession.Outcome.UNKNOWN_ARTIST, "不存在的藝人")
+	check_eq(Scout.sign(session, "yuan"), GameSession.Outcome.OK, "簽約")
+	check_eq(Scout.sign(session, "mu"), GameSession.Outcome.WRONG_PHASE, "只能先簽一位")
 	check_eq(session.state.artist.id, "yuan", "保留第一位")
 	check_eq(session.state.artist.abilities, {"sing": 180, "act": 320} as Dictionary[String, int], "初始能力")
 

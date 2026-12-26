@@ -14,7 +14,11 @@ enum Outcome {
 	SLOT_OUT_OF_RANGE,
 	EVENT_ONLY,
 	WEEKLY_LIMIT,
+	NOT_AUDITIONED,
 }
+
+## 還沒揭露的能力。
+const UNKNOWN: int = -1
 
 var catalog: Catalog
 var state: GameState
@@ -30,6 +34,8 @@ func _init(game_catalog: Catalog, game_state: GameState, game_rng: SeededRng) ->
 static func new_game(game_catalog: Catalog, seed_value: int) -> GameSession:
 	var initial: GameState = GameState.new()
 	initial.cash = game_catalog.starting_cash
+	for id: String in game_catalog.artists:
+		initial.candidates[id] = CandidateState.new()
 	return GameSession.new(game_catalog, initial, SeededRng.new(seed_value))
 
 
@@ -38,10 +44,89 @@ func sign_artist(artist_id: String) -> Outcome:
 		return Outcome.WRONG_PHASE
 	if not catalog.artists.has(artist_id):
 		return Outcome.UNKNOWN_ARTIST
+	if not knows(artist_id, CandidateState.Mark.AUDITIONED):
+		return Outcome.NOT_AUDITIONED
 	state.artist = ArtistState.from_catalog(catalog.artists[artist_id])
+	state.rival_id = other_artist(artist_id)
 	state.phase = GameState.Phase.PLANNING
 	progressed.emit()
 	return Outcome.OK
+
+
+## 首月只有兩位新人，簽下一位後另一位加入競爭公司。
+func other_artist(artist_id: String) -> String:
+	for id: String in catalog.artists:
+		if id != artist_id:
+			return id
+	return ""
+
+
+func can_sign(artist_id: String) -> bool:
+	return state.phase == GameState.Phase.SCOUTING and knows(artist_id, CandidateState.Mark.AUDITIONED)
+
+
+func is_signed(artist_id: String) -> bool:
+	return state.artist != null and state.artist.id == artist_id
+
+
+func is_rival(artist_id: String) -> bool:
+	return state.rival_id != "" and state.rival_id == artist_id
+
+
+func knows(artist_id: String, mark: CandidateState.Mark) -> bool:
+	return state.candidates.has(artist_id) and state.candidates[artist_id].has(mark)
+
+
+## 玩家目前看得到的能力值，沒有揭露時為 UNKNOWN。已簽約的藝人全部公開，並反映訓練後的數值。
+func known_ability(artist_id: String, ability: String) -> int:
+	if is_signed(artist_id):
+		return state.artist.abilities[ability]
+	if state.candidates.has(artist_id) and state.candidates[artist_id].revealed.has(ability):
+		return catalog.artists[artist_id].abilities[ability]
+	return UNKNOWN
+
+
+## 全部成立才算符合。沒有條件時一律符合。
+func meets(conditions: Array[Story.Condition]) -> bool:
+	return conditions.all(func(condition: Story.Condition) -> bool: return _holds(condition) == condition.expected)
+
+
+## 記錄已讀。效果只在第一次讀到時執行，因此重看劇情不會重複獲得任何東西。
+func read_step(step: Story.Step) -> void:
+	if not state.story.read.has(step.id):
+		state.story.read[step.id] = true
+		_apply(step.effects)
+
+
+## 記錄選擇。重複選擇時以最近一次為準，效果都可以安全地重複執行。
+func choose(step: Story.Step, option: Story.Option) -> void:
+	state.story.choices[step.id] = option.id
+	_apply(option.effects)
+
+
+func _holds(condition: Story.Condition) -> bool:
+	match condition.type:
+		Story.ConditionType.MARK:
+			return knows(condition.target, condition.mark)
+		Story.ConditionType.CHOSE:
+			return state.story.choices.get(condition.target, "") == condition.option
+		Story.ConditionType.READ:
+			return state.story.read.has(condition.target)
+		Story.ConditionType.SIGNED:
+			return is_signed(condition.target)
+		Story.ConditionType.RIVAL:
+			return is_rival(condition.target)
+	return false
+
+
+## 劇情只能透過這些效果改變遊戲，不能動用金錢、能力或週次。
+func _apply(effects: Array[Story.Effect]) -> void:
+	for effect: Story.Effect in effects:
+		match effect.type:
+			Story.EffectType.MARK:
+				state.candidates[effect.artist].add(effect.mark)
+			Story.EffectType.REVEAL:
+				state.candidates[effect.artist].revealed[effect.ability] = true
 
 
 ## 填入目前這週的排程。填入休息等同清空該格。

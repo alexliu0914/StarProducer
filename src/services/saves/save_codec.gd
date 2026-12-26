@@ -23,6 +23,7 @@ const REASONS: Dictionary[LedgerEntry.Reason, String] = {
 const BODY_FIELDS: Array[String] = [
 	"catalog", "game_version", "saved_at", "seed", "rng_state",
 	"week", "phase", "cash", "debt_weeks", "roster", "plan", "ledger",
+	"rival_id", "scouting", "story",
 ]
 const ENTRY_FIELDS: Array[String] = [
 	"week", "slot", "reason", "planned_id", "action_id", "income", "artist_income", "expense",
@@ -42,6 +43,12 @@ static func encode(session: GameSession, saved_at: int, game_version: String) ->
 		var artist: Dictionary = {"id": state.artist.id, "fatigue": state.artist.fatigue}
 		artist.merge(state.artist.abilities)
 		roster.append(artist)
+	var scouting: Dictionary[String, Dictionary] = {}
+	for id: String in state.candidates:
+		scouting[id] = {
+			"marks": state.candidates[id].marks.keys().map(func(mark: CandidateState.Mark) -> String: return CandidateState.MARK_IDS[mark]),
+			"revealed": state.candidates[id].revealed.keys(),
+		}
 	var plan: Dictionary[String, String] = {}
 	for slot: int in state.plan.slots:
 		plan[str(slot)] = state.plan.slots[slot]
@@ -64,6 +71,9 @@ static func encode(session: GameSession, saved_at: int, game_version: String) ->
 		"roster": roster,
 		"plan": plan,
 		"ledger": ledger,
+		"rival_id": state.rival_id,
+		"scouting": scouting,
+		"story": {"read": state.story.read.keys(), "choices": state.story.choices.duplicate()},
 	}
 
 
@@ -113,6 +123,9 @@ func _decode(body: Dictionary) -> LoadResult:
 	_read_roster(body.get("roster"), state)
 	_read_plan(body.get("plan"), state)
 	_read_ledger(body.get("ledger"), state)
+	_read_scouting(body.get("scouting"), state)
+	_read_rival(body.get("rival_id"), state)
+	_read_story(body.get("story"), state)
 	if not _error:
 		_check_phase(state)
 	if _error:
@@ -142,6 +155,68 @@ func _read_roster(value: Variant, state: GameState) -> void:
 	for ability: String in Catalog.ABILITIES:
 		artist.abilities[ability] = _int(record, ability, 0, _catalog.artists[id].caps[ability])
 	state.artist = artist
+
+
+## 每位新人都必須有一筆，已簽約的藝人必須完成試演。
+func _read_scouting(value: Variant, state: GameState) -> void:
+	if not _check(value is Dictionary, "scouting 必須是物件"):
+		return
+	var ids: Array[String] = _catalog.artists.keys()
+	_check_fields(value, ids, "scouting ")
+	for id: String in _catalog.artists:
+		var record: Variant = value.get(id)
+		if _error or not _check(record is Dictionary, "scouting 的 %s 必須是物件" % id):
+			return
+		_check_fields(record, ["marks", "revealed"] as Array[String], "scouting 的 %s" % id)
+		var candidate: CandidateState = CandidateState.new()
+		for mark: String in _texts(record.get("marks"), "marks", CandidateState.MARK_IDS.values()):
+			candidate.marks[CandidateState.MARK_IDS.find_key(mark)] = true
+		for mark: CandidateState.Mark in candidate.marks:
+			_check(not CandidateState.REQUIRES.has(mark) or candidate.has(CandidateState.REQUIRES[mark]),
+				"%s 的 %s 缺少先前的步驟" % [id, CandidateState.MARK_IDS[mark]])
+		for ability: String in _texts(record.get("revealed"), "revealed", Catalog.ABILITIES):
+			candidate.revealed[ability] = true
+		state.candidates[id] = candidate
+	if state.artist:
+		_check(state.candidates[state.artist.id].has(CandidateState.Mark.AUDITIONED), "已簽約的藝人沒有完成試演")
+
+
+func _read_rival(value: Variant, state: GameState) -> void:
+	if not _check(value is String, "rival_id 必須是文字"):
+		return
+	state.rival_id = value
+	var expected: String = GameSession.new(_catalog, state, null).other_artist(state.artist.id) if state.artist else ""
+	_check(state.rival_id == expected, "rival_id 應為 %s，實際 %s" % [expected, state.rival_id])
+
+
+## 只檢查形狀。劇情改寫後可能不再有某個節點，這不應該讓玩家的存檔失效。
+func _read_story(value: Variant, state: GameState) -> void:
+	if not _check(value is Dictionary, "story 必須是物件"):
+		return
+	_check_fields(value, ["read", "choices"] as Array[String], "story ")
+	for id: String in _texts(value.get("read"), "read"):
+		state.story.read[id] = true
+	if not _check(value.get("choices") is Dictionary, "choices 必須是物件"):
+		return
+	var choices: Dictionary = value["choices"]
+	for id: String in choices:
+		if not _check(id and choices[id] is String and choices[id], "choices 的 %s 不正確" % id):
+			return
+		state.story.choices[id] = choices[id]
+
+
+## 讀取不重複的文字清單。allowed 不為空時，只接受其中的內容。
+func _texts(value: Variant, field: String, allowed: Array = []) -> Array[String]:
+	var result: Array[String] = []
+	if not _check(value is Array, "%s 必須是清單" % field):
+		return result
+	for item: Variant in value:
+		if not _check(item is String and item, "%s 只能包含文字" % field) \
+				or not _check(not item in result, "%s 重複 %s" % [field, item]) \
+				or not _check(allowed.is_empty() or item in allowed, "%s 有未知內容 %s" % [field, item]):
+			return result
+		result.append(item)
+	return result
 
 
 func _read_plan(value: Variant, state: GameState) -> void:

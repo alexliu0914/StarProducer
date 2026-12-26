@@ -10,7 +10,7 @@ func _catalog() -> Catalog:
 
 func _session(artist_id: String = "mu", catalog: Catalog = _catalog()) -> GameSession:
 	var session: GameSession = GameSession.new_game(catalog, 42)
-	check_eq(session.sign_artist(artist_id), GameSession.Outcome.OK, "簽約")
+	check_eq(Scout.sign(session, artist_id), GameSession.Outcome.OK, "簽約")
 	return session
 
 

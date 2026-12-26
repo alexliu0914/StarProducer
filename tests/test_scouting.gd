@@ -1,0 +1,171 @@
+extends TestCase
+## 探索、揭露、試演與簽約的規則。不經畫面。
+
+const MET: CandidateState.Mark = CandidateState.Mark.MET
+const OBSERVED: CandidateState.Mark = CandidateState.Mark.OBSERVED
+const TALKED: CandidateState.Mark = CandidateState.Mark.TALKED
+const AUDITIONED: CandidateState.Mark = CandidateState.Mark.AUDITIONED
+## 新人與他試演的能力。
+const MAIN: Dictionary[String, String] = {"mu": "sing", "yuan": "act"}
+
+var _content: ContentLoader = ContentLoader.load_all()
+var _story: Story = _content.story
+
+
+func _new_session() -> GameSession:
+	return GameSession.new_game(_content.catalog, 42)
+
+
+func _play(session: GameSession, artist_id: String, action: String, picks: Array = []) -> Array[String]:
+	return Scout.play(_story, session, artist_id, action, picks)
+
+
+func _marks(session: GameSession, artist_id: String) -> Array:
+	var marks: Array = session.state.candidates[artist_id].marks.keys()
+	marks.sort()
+	return marks
+
+
+## 週次、資金與能力等，探索不可改變的內容。
+func _money_and_time(session: GameSession) -> Array:
+	return [session.state.week, session.state.cash, session.state.debt_weeks, session.state.phase, session.state.ledger.size(), session.rng.to_save()]
+
+
+func test_full_route_for_both_artists() -> void:
+	for id: String in MAIN:
+		var session: GameSession = _new_session()
+		var other: String = session.other_artist(id)
+		var before: Array = _money_and_time(session)
+		check_eq(_marks(session, id), [], "尚未遇見")
+		_play(session, id, Story.MEET)
+		check_eq(_marks(session, id), [MET], "已遇見")
+		_play(session, id, Story.OBSERVE)
+		check_eq(_marks(session, id), [MET, OBSERVED], "已觀察")
+		_play(session, id, Story.TALK)
+		check_eq(_marks(session, id), [MET, OBSERVED, TALKED], "已交談")
+		check(not session.can_sign(id), "試演前不可簽約")
+		_play(session, id, Story.AUDITION)
+		check_eq(_marks(session, id), [MET, OBSERVED, TALKED, AUDITIONED], "已試演")
+		check(session.can_sign(id), "可簽約")
+		check_eq(_money_and_time(session), before, "探索不花錢也不過週")
+		check_eq(_marks(session, other), [], "另一位不受影響")
+		check_eq(session.sign_artist(id), GameSession.Outcome.OK, "簽約")
+		check(session.is_signed(id) and not session.is_rival(id), "加入玩家")
+		check(session.is_rival(other) and not session.is_signed(other), "另一位加入競爭公司")
+		check_eq([session.state.week, session.state.cash], [1, 60000], "簽約不花錢也不過週")
+
+
+func test_observing_and_talking_work_in_any_order() -> void:
+	for order: Array in [[Story.OBSERVE, Story.TALK], [Story.TALK, Story.OBSERVE], [Story.TALK]]:
+		var session: GameSession = _new_session()
+		_play(session, "mu", Story.MEET)
+		for action: String in order:
+			_play(session, "mu", action)
+		_play(session, "mu", Story.AUDITION)
+		check(session.can_sign("mu"), "順序 %s" % [order])
+		check_eq(session.knows("mu", OBSERVED), Story.OBSERVE in order, "沒觀察就不算觀察過")
+
+
+func test_audition_needs_a_conversation_first() -> void:
+	var session: GameSession = _new_session()
+	_play(session, "yuan", Story.MEET)
+	_play(session, "yuan", Story.OBSERVE)
+	check(_story.scene_for(session, "yuan", Story.AUDITION) == null, "只觀察過不能試演")
+	check(_story.scene_for(session, "yuan", Story.INVITE) == null, "也不能談簽約")
+
+
+func test_signing_is_refused_until_the_audition_is_done() -> void:
+	var session: GameSession = _new_session()
+	check_eq(session.sign_artist("mu"), GameSession.Outcome.NOT_AUDITIONED, "還沒遇見")
+	Scout.audition(_story, session, "yuan")
+	check_eq(session.sign_artist("mu"), GameSession.Outcome.NOT_AUDITIONED, "看過的是另一位")
+	check(session.state.artist == null and session.state.rival_id == "", "狀態不變")
+	check_eq(session.state.phase, GameState.Phase.SCOUTING, "仍在探索")
+
+
+func test_signing_happens_only_once() -> void:
+	var session: GameSession = _new_session()
+	for id: String in MAIN:
+		Scout.audition(_story, session, id)
+	var signals: Array[int] = [0]
+	session.progressed.connect(func() -> void: signals[0] += 1)
+	check_eq(session.sign_artist("yuan"), GameSession.Outcome.OK, "第一次")
+	var artist: ArtistState = session.state.artist
+	for id: String in ["yuan", "mu", "yuan"]:
+		check_eq(session.sign_artist(id), GameSession.Outcome.WRONG_PHASE, "再次簽約 %s" % id)
+	check(session.state.artist == artist and session.state.rival_id == "mu", "藝人與對手不變")
+	check_eq(signals[0], 1, "只觸發一次自動存檔")
+
+
+## 只有主能力在試演後揭露，其餘一直到簽約才知道。
+func test_abilities_stay_hidden_until_revealed() -> void:
+	for id: String in MAIN:
+		var session: GameSession = _new_session()
+		var main: String = MAIN[id]
+		var hidden: String = "act" if main == "sing" else "sing"
+		for action: String in [Story.MEET, Story.OBSERVE, Story.TALK]:
+			_play(session, id, action)
+			check_eq([session.known_ability(id, main), session.known_ability(id, hidden)], [GameSession.UNKNOWN, GameSession.UNKNOWN], "%s 後仍未知" % action)
+		_play(session, id, Story.AUDITION)
+		check_eq(session.known_ability(id, main), _content.catalog.artists[id].abilities[main], "揭露的數值來自 Catalog")
+		check_eq(session.known_ability(id, main), 320, "%s 目前的基準" % id)
+		check_eq(session.known_ability(id, hidden), GameSession.UNKNOWN, "另一項仍未知")
+		var other: String = session.other_artist(id)
+		Scout.audition(_story, session, other)
+		session.sign_artist(id)
+		check_eq([session.known_ability(id, main), session.known_ability(id, hidden)], [320, 180], "簽約後全部公開")
+		check_eq(session.known_ability(other, main), GameSession.UNKNOWN, "對手沒揭露的能力仍未知")
+	check_eq(_new_session().known_ability("nobody", "sing"), GameSession.UNKNOWN, "不存在的藝人")
+
+
+func test_revealed_ability_follows_the_catalog_and_training() -> void:
+	var content: ContentLoader = ContentLoader.load_all()
+	content.catalog.artists["mu"].abilities["sing"] = 333
+	var session: GameSession = GameSession.new_game(content.catalog, 42)
+	Scout.audition(content.story, session, "mu")
+	check_eq(session.known_ability("mu", "sing"), 333, "沒有寫死的數字")
+	session.sign_artist("mu")
+	session.set_slot(0, "vocal")
+	session.commit_week(session.state.plan)
+	check_eq(session.known_ability("mu", "sing"), 345, "簽約後反映訓練結果")
+
+
+func test_repeating_everything_changes_nothing() -> void:
+	var session: GameSession = _new_session()
+	Scout.audition(_story, session, "mu")
+	var marks: Array = _marks(session, "mu")
+	var before: Array = _money_and_time(session)
+	for repeat: int in 5:
+		for action: String in [Story.OBSERVE, Story.TALK, Story.AUDITION, Story.INVITE]:
+			_play(session, "mu", action, ["later"] if action == Story.INVITE else [])
+	check_eq(_marks(session, "mu"), marks, "標記相同")
+	check_eq(session.state.candidates["mu"].revealed, {"sing": true} as Dictionary[String, bool], "揭露的能力相同")
+	check_eq(_money_and_time(session), before, "沒有得到金錢或時間")
+	session.sign_artist("mu")
+	check_eq(session.state.artist.abilities, _content.catalog.artists["mu"].abilities, "能力沒有增加")
+
+
+## 效果跟著「第一次讀到」執行。即使日後加入不可重複的效果，重看也安全。
+func test_effects_run_only_on_the_first_reading() -> void:
+	var session: GameSession = _new_session()
+	Scout.audition(_story, session, "mu")
+	session.state.candidates["mu"].revealed.clear()
+	_play(session, "mu", Story.AUDITION)
+	check(session.state.candidates["mu"].revealed.is_empty(), "重看試演不再執行效果")
+
+
+func test_preview_and_settlement_keep_scouting_progress() -> void:
+	var session: GameSession = _new_session()
+	Scout.audition(_story, session, "yuan")
+	session.sign_artist("yuan")
+	var read: int = session.state.story.read.size()
+	var copy: GameState = session.state.copy()
+	copy.candidates["mu"].add(AUDITIONED)
+	copy.story.read["x"] = true
+	copy.story.choices["x"] = "y"
+	check_eq(_marks(session, "mu"), [], "副本不影響原本的探索紀錄")
+	check(not session.state.story.read.has("x") and not session.state.story.choices.has("x"), "副本不影響劇情紀錄")
+	session.commit_week(session.state.plan)
+	session.close_report()
+	check_eq(_marks(session, "yuan"), [MET, OBSERVED, TALKED, AUDITIONED], "結算後仍保留")
+	check_eq([session.state.rival_id, session.state.story.read.size()], ["mu", read], "對手與已讀紀錄仍保留")

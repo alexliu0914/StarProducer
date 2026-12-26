@@ -3,7 +3,7 @@
 ## 呼叫順序
 load_catalog → new_game(seed) → scout → sign(id) → set_slot(index, action_id) → preview(plan) → commit_week(plan, enter) → resolve_choice(event_id, option_id) → report。
 
-sign 在程式中為 `sign_artist`，因 `sign` 是引擎內建函式。plan 帶有週次，用來辨識舊週指令。commit_week 後進入 report 階段，`close_report` 才前進到下一週或結束。enter 於 P1.5 加入徵選時一併加入。
+scout 在程式中為播放劇情，由 `read_step` 與 `choose` 記錄，見 [SCOUTING_SYSTEM](SCOUTING_SYSTEM.md)。sign 在程式中為 `sign_artist`，因 `sign` 是引擎內建函式，且必須先完成試演。plan 帶有週次，用來辨識舊週指令。commit_week 後進入 report 階段，`close_report` 才前進到下一週或結束。enter 於 P1.5 加入徵選時一併加入。
 
 預覽在副本運作，完全禁止修改正式狀態或推進亂數。拒絕重複提交與舊週指令。每筆結果帶來源 ID、金額、能力前後值、原因。週報從紀錄彙總。
 
@@ -11,7 +11,7 @@ sign 在程式中為 `sign_artist`，因 `sign` 是引擎內建函式。plan 帶
 ## 存檔
 user:// 下三個手動槽及獨立自動槽，寫暫存、重讀驗證、保留前版備份後替換。每週結算與事件暫停時保存。讀檔先在副本完成版本遷移及驗證，未知新版拒讀且保留原檔。長整數亂數狀態以十進位字串寫入。
 
-流程與中斷恢復見 [SAVE_SYSTEM](SAVE_SYSTEM.md)，欄位見 [SAVE_FORMAT](SAVE_FORMAT.md)。畫面透過 `GameService` 存讀檔，不直接操作檔案。第 1 版只寫入目前已有的狀態，`rival_id`、`enter`、`pending_event`、`flags`、`career` 與藝人的 `fans` 在對應玩法完成時，隨存檔版本遷移加入。
+流程與中斷恢復見 [SAVE_SYSTEM](SAVE_SYSTEM.md)，欄位見 [SAVE_FORMAT](SAVE_FORMAT.md)。畫面透過 `GameService` 存讀檔，不直接操作檔案。第 2 版加入 `rival_id`、`scouting` 與 `story`。`enter`、`pending_event`、`career` 與藝人的 `fans` 在對應玩法完成時，隨存檔版本遷移加入。
 
 phase 目前為 scouting、planning、report、finished，choice 於 P1.5 加入。待選事件保存週次、選項與唯一鍵，讀回不得再次發錢。
 ## 事件資料
@@ -19,4 +19,4 @@ phase 目前為 scouting、planning、report、finished，choice 於 P1.5 加入
 ## 手機畫面
 以 1280×720 為基準，測 16:9 及 20:9 安全區。頂列週次、現金、租金，左側藝人與疲勞，中間七欄三列，底列預估與執行。點格開底部選單，長按僅提供捷徑。至少 48dp 觸控區。結算頁先列勝負與差距，點開才看明細。返回鍵先關面板，背景切換保存草稿。使用可離線顯示繁中的授權字型。
 
-實作方式見 [UI_DESIGN](UI_DESIGN.md)。`AppShell` 持有共用的 `UiContext`、目前畫面與返回紀錄。畫面只透過 `GameSession` 的指令、預覽與週報，以及 `GameService` 存讀檔，不自行計算規則。畫面原型的暫時資料放在 `PrototypeState` 與 `data/prototype_story.json`，不進入 `GameState` 與存檔。
+實作方式見 [UI_DESIGN](UI_DESIGN.md)。`AppShell` 持有共用的 `UiContext`、目前畫面與返回紀錄。畫面只透過 `GameSession` 的指令、預覽與週報，以及 `GameService` 存讀檔，不自行計算規則。劇情由 `StoryPlayer` 播放，見 [DIALOGUE_SYSTEM](DIALOGUE_SYSTEM.md)。

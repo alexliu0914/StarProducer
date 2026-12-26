@@ -1,0 +1,59 @@
+class_name CandidatesScreen
+extends GameScreen
+## 並排比較兩位新人目前已知的資訊。
+
+var _ids: Array[String] = []
+
+
+func _setup() -> void:
+	setup_top_bar(%TopBar)
+	(%TopBar as TopBar).show_place(context.art, "新人筆記", "icon_artist", UiTokens.AMBER)
+	_ids = context.content.catalog.artists.keys()
+	for index: int in _ids.size():
+		_fill(%Columns.get_child(index), _ids[index])
+	(%Columns.get_child(0).get_node("Button") as Button).grab_focus(true)
+
+
+func _fill(column: Control, id: String) -> void:
+	var session: GameSession = context.service.session
+	var location: World.Location = context.world.location_of(id)
+	var met: bool = session.knows(id, CandidateState.Mark.MET)
+	var button: Button = column.get_node("Button")
+	(column.get_node("Head/Portrait") as PortraitView).setup(context.art, id if met else "")
+	column.get_node("Head/Names/NameLabel").text = session.catalog.artists[id].name if met else "還沒遇見"
+	column.get_node("Head/Names/StageLabel").text = stage_text(session, id)
+	(column.get_node("Head/Names/StageLabel") as Label).add_theme_color_override("font_color", location.accent)
+	if met:
+		var lines: Array[String] = [ProfileScreen.role_text(context, id)]
+		lines.append_array(ProfileScreen.facts(context, id).slice(1))
+		column.get_node("Facts").text = "\n".join(lines)
+		button.text = "看資料"
+		button.pressed.connect(go_to.bind(Routes.PROFILE, {"artist": id}))
+	else:
+		column.get_node("Facts").text = "聽說%s今晚有演出。去看看是誰吧。" % location.name
+		button.text = "去%s" % location.name
+		button.pressed.connect(visit.bind(location))
+	for ability: String in Catalog.ABILITIES:
+		var meter: StatMeter = StatMeter.new()
+		meter.name = "Meter_%s" % ability
+		meter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		meter.setup(StatMeter.ABILITY_NAMES[ability], session.known_ability(id, ability), location.accent)
+		column.get_node("Abilities").add_child(meter)
+
+
+## 目前進展。觀察與交談沒有先後，因此分開顯示。
+static func stage_text(session: GameSession, id: String) -> String:
+	if session.is_signed(id):
+		return "已簽約"
+	if session.is_rival(id):
+		return "已加入競爭公司"
+	if session.can_sign(id):
+		return "試演完成，可以簽約"
+	var done: Array[String] = []
+	if session.knows(id, CandidateState.Mark.OBSERVED):
+		done.append("觀察過")
+	if session.knows(id, CandidateState.Mark.TALKED):
+		done.append("聊過")
+	if not done.is_empty():
+		return "、".join(done)
+	return "見過一面" if session.knows(id, CandidateState.Mark.MET) else "尚未遇見"

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """把截圖與素材拼成審查用的圖：總覽、前後比較、去背、臉部放大與地標定位。需要 Pillow。
 
-由 tools/capture_all.sh 執行，輸出到 docs/images/p1-3b/。「之前」的畫面取自 docs/images/p1-3a/。
+P1.3B 的美術檢查圖，輸出到 docs/images/p1-3b/，並使用該目錄中當時的截圖。日後交付新的人物素材時可再次執行。「之前」的畫面取自 docs/images/p1-3a/。
 """
 import json
 import pathlib
@@ -107,7 +107,7 @@ def details():
 
 
 def landmarks():
-    story = json.loads((ROOT / "data/prototype_story.json").read_text())
+    story = json.loads((ROOT / "data/world.json").read_text())
     places = [story["studio"]] + story["locations"]
     source = Image.open(ROOT / "assets/art/backgrounds/city_map.webp").convert("RGB")
     marked = source.copy()

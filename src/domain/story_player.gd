@@ -1,0 +1,73 @@
+class_name StoryPlayer
+extends RefCounted
+## 逐步播放一個場景。決定下一個節點，並透過 GameSession 記錄已讀、選項與效果。
+
+## 目前顯示的節點。場景結束後為 null。
+var step: Story.Step
+## 結束後要去的畫面，見 Story.EXITS。
+var exit: String
+var scene: Story.Scene
+
+var _story: Story
+var _session: GameSession
+
+
+func _init(story: Story, session: GameSession, first: Story.Scene) -> void:
+	_story = story
+	_session = session
+	_begin(first)
+
+
+func is_waiting_for_choice() -> bool:
+	return step != null and not step.options.is_empty()
+
+
+## 有選項的節點必須用 choose。
+func advance() -> void:
+	if step and not is_waiting_for_choice():
+		_leave(step.next, step.exit)
+
+
+func choose(option_id: String) -> void:
+	if not is_waiting_for_choice():
+		return
+	for option: Story.Option in step.options:
+		if option.id == option_id:
+			_session.choose(step, option)
+			_leave(option.next, option.exit)
+			return
+
+
+## 快轉到下一個選項或場景結束。途中每個節點照常記錄，因此不會遺失狀態。
+func skip() -> void:
+	while step and not is_waiting_for_choice():
+		advance()
+
+
+func _begin(next_scene: Story.Scene) -> void:
+	scene = next_scene
+	_enter(0)
+
+
+func _leave(next: String, next_exit: String) -> void:
+	if next_exit:
+		exit = next_exit
+		step = null
+		return
+	if next != Story.END:
+		for index: int in scene.steps.size():
+			if scene.steps[index].id == next:
+				_enter(index)
+				return
+	step = null
+	if scene.next_scene:
+		_begin(_story.scenes[scene.next_scene])
+
+
+## 進入節點。條件不符，或只顯示一次且已讀過時，直接前往它的下一個節點。
+func _enter(index: int) -> void:
+	step = scene.steps[index]
+	if not _session.meets(step.when) or (step.once and _session.state.story.read.has(step.id)):
+		_leave(step.next, step.exit)
+		return
+	_session.read_step(step)

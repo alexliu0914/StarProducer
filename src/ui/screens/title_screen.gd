@@ -5,7 +5,7 @@ extends GameScreen
 
 func _setup() -> void:
 	var version: String = ProjectSettings.get_setting("application/config/version")
-	%VersionLabel.text = "版本 %s　P1.3B 畫面原型" % version
+	%VersionLabel.text = "版本 %s　P1.3C 開發版" % version
 	%StartButton.pressed.connect(_ask_to_start)
 	%LoadButton.pressed.connect(go_to.bind(Routes.SAVES, {"saving": false}))
 	%SettingsButton.pressed.connect(modal.show_settings)
@@ -37,12 +37,12 @@ func _is_empty(slot: SaveStore.Slot) -> bool:
 
 
 func _ask_to_start() -> void:
-	var prototype: String = "這是畫面原型，可以從開場走到簽約確認。正式簽約與每週行程會在之後的版本開放。"
+	var note: String = "開發版本：目前可以探索城市、試演並簽下一位新人。每週行程還沒有開放。"
 	var warning: Array[String] = _autosave_warning()
 	if warning.is_empty():
-		modal.confirm("開發中", prototype, "開始新遊戲", _start, "返回")
+		modal.confirm("開發中", note, "開始新遊戲", _start, "返回")
 	else:
-		modal.confirm(warning[0], warning[1] + "\n\n" + prototype, "開始新遊戲", _start, "返回")
+		modal.confirm(warning[0], warning[1] + "\n\n" + note, "開始新遊戲", _start, "返回")
 
 
 ## 自動存檔只有一份，新遊戲簽約後就會取代它，因此先告知玩家。
@@ -61,6 +61,5 @@ func _autosave_warning() -> Array[String]:
 
 
 func _start() -> void:
-	context.prototype = PrototypeState.new()
 	context.service.start_new_game(int(Time.get_unix_time_from_system() * 1000.0))
 	restart_at(Routes.PROLOGUE)

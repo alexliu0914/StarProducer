@@ -1,9 +1,9 @@
 # 存檔格式
-目前版本為 1。實作在 `src/services/saves/save_envelope.gd` 與 `save_codec.gd`，正式樣本在 `tests/fixtures/saves/schema_1.json`。
+目前版本為 2。實作在 `src/services/saves/save_envelope.gd` 與 `save_codec.gd`，各版的正式樣本在 `tests/fixtures/saves/`。
 ## 外層
 每個存檔是一份 UTF-8 JSON 物件，開頭固定為：
 ```json
-{"schema":1,"checksum":"<64 個十六進位字元>","cash":60000, ...}
+{"schema":2,"checksum":"<64 個十六進位字元>","cash":60000, ...}
 ```
 * `{"schema":數字,` 永久不變。其他任何部分改版後，舊版遊戲仍能認出這是新版存檔。若換成支援的版本號後校驗碼完全吻合，代表損壞的是版本號本身，視為一般損壞。
 * `checksum` 是移除 `"checksum":"…",` 之後整個檔案的 SHA-256。用來發現意外損壞，不是防竄改機制。
@@ -19,9 +19,20 @@
 |`phase`|文字|`scouting`、`planning`、`report`、`finished`|
 |`cash`|整數|公司現金，可為負|
 |`debt_weeks`|整數|連續負債週數|
-|`roster`|陣列|已簽約藝人，每筆含 `id`、`sing`、`act`、`fatigue`。第 1 版最多一位，未簽約為空|
+|`roster`|陣列|已簽約藝人，每筆含 `id`、`sing`、`act`、`fatigue`。目前最多一位，未簽約為空|
 |`plan`|物件|`"0"`～`"20"` 對應動作 ID，未列出為休息。週報與結束階段保留已執行的行程|
 |`ledger`|陣列|全部結算紀錄，依週次與格子排列|
+|`rival_id`|文字|加入競爭公司的新人。簽約前為空字串。第 2 版新增|
+|`scouting`|物件|每位新人一筆，含 `marks` 與 `revealed`。第 2 版新增|
+|`story`|物件|`read` 為讀過的節點，`choices` 為各節點最近一次的選擇。第 2 版新增|
+
+```json
+"rival_id":"yuan",
+"scouting":{"mu":{"marks":["met","observed","talked","auditioned"],"revealed":["sing"]},
+            "yuan":{"marks":["met"],"revealed":[]}},
+"story":{"read":["mu_meet_crowd"],"choices":{"mu_dream_ask":"keep"}}
+```
+`marks` 為 `met`、`observed`、`talked`、`auditioned`。可簽約、已簽約與已入敵方由其他欄位推導，不另外記錄。
 
 帳本每週 22 筆，格子 0～20 後接一筆租金（`slot` 為 -1）。每筆必有以下欄位：
 ```json
@@ -39,7 +50,24 @@ Godot 的 JSON 解析器把所有數字讀成浮點數，超過 9007199254740991
 * 從開局現金與初始能力逐筆推算，結果必須等於存檔記錄的現金、能力、疲勞與負債週數。途中若已破產，就不可再有之後的週次。
 * 尚未執行的排程必須符合目前規則。週報與結束階段的行程只需與帳本相同，不重新套用每週上限。
 
+* `scouting` 必須剛好包含所有新人，標記不可缺少先決步驟，已簽約的藝人必須完成試演。
+* `rival_id` 必須是另一位新人，未簽約時必須為空。
+* `story` 只檢查形狀，不檢查節點是否存在，因此改寫劇情不會讓舊存檔失效。
+
 不檢查單筆收入是否等於目前的打工金額，因此日後調整平衡時不必改變這些檢查。
+## 版本
+|版本|發布於|改變|
+|---|---|---|
+|1|P1.2|首個格式|
+|2|P1.3C|新增 `rival_id`、`scouting`、`story`|
+### 第 1 版升級到第 2 版
+讀檔時在記憶體中補上三個欄位，其他內容原封不動。下次存檔才寫成新版，舊檔成為備份。
+|舊存檔|補上的內容|
+|---|---|
+|未簽約|空白的探索紀錄，從頭探索|
+|已簽約（排程中、週報、結束）|簽約的藝人視為完成全部探索並揭露主能力，另一位見過面並加入對手|
+
+步驟寫在 `SaveMigrations`，使用當時的固定資料，不讀取目前的遊戲內容，發布後不再修改。
 ## 擴充方式
 任何欄位的新增、移除或改義都要：
 1. 把 `SaveMigrations.CURRENT_SCHEMA` 加 1，並在 `SaveMigrations.released_steps()` 加入「前一版 → 新版」的步驟。
@@ -50,7 +78,7 @@ Godot 的 JSON 解析器把所有數字讀成浮點數，超過 9007199254740991
 |---|---|
 |多藝人|`roster` 增加筆數，帳本紀錄加入 `artist_id`|
 |徵選|帳本新增 `reason` 與來源 ID，現金推算方式不變|
-|劇情與待選事件|新增 `phase` 值 `choice` 與頂層 `pending_event`、`flags`|
+|待選事件|新增 `phase` 值 `choice` 與頂層 `pending_event`|
 |NPC 公司、關係、作品、生涯紀錄、設施|各自一個頂層欄位，遷移時補上空值|
 
 調整 `data/opening.json` 時，若只改平衡數值且舊存檔仍合理，`version` 不變。移除 ID，或改變開局現金、初始能力、能力上限、動作訓練的能力、`final_week`、`debt_grace_weeks`，都會讓部分舊存檔無法核對。這些改動須提高 `version`，並先決定舊存檔的處理方式。例如把遊戲延長到 4 週以後，已在第 4 週結束的存檔會不符合新的結束條件。

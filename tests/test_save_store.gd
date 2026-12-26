@@ -82,7 +82,7 @@ func test_damaged_main_file_recovers_from_backup() -> void:
 		"尾端多出資料": good + "x".to_utf8_buffer(),
 		"改動一個字元": flipped,
 		"非 UTF-8 內容": PackedByteArray([255, 254, 0, 1]),
-		"版本號多出零": good.get_string_from_utf8().replace("\"schema\":1,", "\"schema\":01,").to_utf8_buffer(),
+		"版本號多出零": good.get_string_from_utf8().replace("\"schema\":%d," % SaveMigrations.CURRENT_SCHEMA, "\"schema\":0%d," % SaveMigrations.CURRENT_SCHEMA).to_utf8_buffer(),
 		"整檔為零": PackedByteArray([0, 0, 0, 0, 0, 0, 0, 0]),
 	}
 	for label: String in damaged:
@@ -127,8 +127,8 @@ func test_saving_over_a_damaged_file_keeps_the_good_backup() -> void:
 
 func test_newer_schema_is_never_replaced_or_bypassed() -> void:
 	var newer: Array[String] = [
-		_text_with_schema(2, {"anything": [1, 2]}),
-		"{\"schema\":2,\"checksum\":\"different future layout",
+		_text_with_schema(SaveMigrations.CURRENT_SCHEMA + 1, {"anything": [1, 2]}),
+		"{\"schema\":%d,\"checksum\":\"different future layout" % (SaveMigrations.CURRENT_SCHEMA + 1),
 		"{\"schema\":999,\"whatever\":true}",
 	]
 	for text: String in newer:
@@ -160,7 +160,8 @@ func test_incompatible_catalog_is_protected() -> void:
 ## 這個舊版格式只用來測試遷移流程，從未發布。
 func test_migrates_an_older_schema_in_memory() -> void:
 	var fixture: PackedByteArray = read_bytes("res://tests/fixtures/saves/schema_0_test_only.json")
-	var steps: Dictionary[int, Callable] = {0: _migrate_test_schema_0}
+	var steps: Dictionary[int, Callable] = SaveMigrations.released_steps()
+	steps[0] = _migrate_test_schema_0
 	store = SaveStore.new(directory, SaveFiles.new(), SaveMigrations.new(steps))
 	write_bytes(store.path(ONE), fixture)
 	var result: LoadResult = store.load_slot(ONE, catalog())
@@ -187,7 +188,8 @@ func test_failed_migration_leaves_everything_untouched() -> void:
 	}
 	for label: String in broken:
 		var steps: Dictionary[int, Callable] = {}
-		steps.assign(broken[label])
+		steps.assign(SaveMigrations.released_steps())
+		steps.merge(broken[label])
 		store = SaveStore.new(directory, SaveFiles.new(), SaveMigrations.new(steps))
 		write_bytes(store.path(ONE), fixture)
 		write_bytes(store.path(ONE, SaveStore.BACKUP), _bytes_at(2))
@@ -223,6 +225,9 @@ func test_reads_the_recorded_schema_1_file() -> void:
 	check_eq(result.errors, PackedStringArray(), "讀取")
 	var expected: GameSession = session_at(2)
 	expected.set_slot(20, "vocal")
+	expected.state.candidates["mu"].add(CandidateState.Mark.OBSERVED)
+	expected.state.candidates["mu"].revealed["sing"] = true
+	expected.state.candidates["yuan"].add(CandidateState.Mark.MET)
 	check_same(result.session, expected, "內容")
 	check_eq(result.game_version, "0.0.1", "遊戲版本")
 
@@ -262,7 +267,7 @@ func test_unreadable_file_is_never_replaced_by_an_older_one() -> void:
 
 
 func test_corrupt_schema_number_is_damage_not_a_newer_save() -> void:
-	for digit: String in ["0", "3", "5", "9"]:
+	for digit: String in ["0", "1", "3", "5", "9"]:
 		var bytes: PackedByteArray = _bytes_at(3)
 		bytes[10] = digit.unicode_at(0)
 		_arrange({"": bytes, SaveStore.BACKUP: _bytes_at(2)})

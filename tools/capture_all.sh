@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# 產生 docs/images/p1-3b/ 的全部截圖、總覽與美術檢查圖。需要 Xvfb、Python 3 與 Pillow，在 Linux 以軟體繪圖執行。
+# 產生 docs/images/p1-3c/ 的全部截圖與總覽。需要 Xvfb、Python 3 與 Pillow，在 Linux 以軟體繪圖執行。
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 require_godot
-OUT="$ROOT/docs/images/p1-3b"
+OUT="$ROOT/docs/images/p1-3c"
 # 整個目錄都由這支腳本產生，先清空才不會留下過期的圖。
 rm -rf "$OUT"
 import_project
@@ -19,6 +19,7 @@ capture() { # 解析度 輸出目錄 選項...
 
 capture 1280x720 "$OUT/1280x720" &
 capture 2400x1080 "$OUT/2400x1080" --main &
-capture 3088x1440 "$OUT/3088x1440" --main &
 wait
-python3 "$ROOT/tools/art/build_review_sheets.py"
+python3 "$ROOT/tools/build_overview.py" "$OUT/1280x720" "$OUT/overview-scouting.jpg" 03-office 04 05 06 07 08
+python3 "$ROOT/tools/build_overview.py" "$OUT/1280x720" "$OUT/overview-signing.jpg" 09 10 11 12 13
+python3 "$ROOT/tools/build_overview.py" "$OUT/2400x1080" "$OUT/overview-2400x1080.jpg"
