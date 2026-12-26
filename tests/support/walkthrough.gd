@@ -14,7 +14,7 @@ signal stepped(label: String)
 
 var shell: AppShell
 ## 每一步開始的間隔秒數。
-var pace: float = 1.6
+var pace: float = 1.3
 ## 錄影時顯示點擊位置，遊戲本身沒有這個圓圈。
 var show_taps: bool = false
 
@@ -54,6 +54,8 @@ func run() -> void:
 		await tap("標題進入遊戲" if page == shell.context.world.prologue_pages.size() - 1 else "開場下一頁", "AdvanceButton")
 	for id: String in ["mu", "yuan"]:
 		Scout.play(shell.context.content.story, shell.context.service.session, id, Story.MEET)
+	# 換到隔天，才有新的一段可以聊。
+	shell.context.service.session.end_day()
 	await loop()
 
 
@@ -62,9 +64,8 @@ func loop() -> void:
 	await tap("工作室到地圖", "ExploreButton")
 	await tap("選擇地點", "Pins/Pin_riverside")
 	await tap("地圖到河岸廣場", "TravelButton")
-	await tap("河岸廣場到對話", "ObserveButton")
-	while shell.current_route() == Routes.DIALOGUE:
-		await tap("對話下一句", "AdvanceButton")
+	await tap("河岸廣場到對話", "TalkButton")
+	await _talk()
 	await tap("人物資料", "ProfileButton")
 	await tap("返回河岸廣場", "TopBar/BackButton")
 	await tap("返回地圖", "TopBar/BackButton")
@@ -73,6 +74,25 @@ func loop() -> void:
 	await tap("返回地圖", "TopBar/BackButton")
 	await tap("詢問結束今天", "EndDayButton")
 	await tap("結束今天", "NoticeConfirmButton")
+
+
+## 讀到第一個選擇，回答之後再聽兩句，然後按返回鍵離開。
+func _talk() -> void:
+	var choices: Node = shell.screen.get_node_or_null("%Choices")
+	for line: int in 30:
+		if shell.current_route() != Routes.DIALOGUE:
+			return
+		if choices.visible:
+			await tap("回答", "Choices/%s" % choices.get_child(0).name)
+			break
+		await tap("對話下一句", "AdvanceButton")
+	for line: int in 2:
+		if shell.current_route() == Routes.DIALOGUE and not choices.visible:
+			await tap("對話下一句", "AdvanceButton")
+	if shell.current_route() == Routes.DIALOGUE:
+		stepped.emit("返回鍵離開對話")
+		shell.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+		await _wait(pace)
 
 
 func tap(label: String, button_name: String) -> void:

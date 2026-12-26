@@ -147,6 +147,31 @@ func test_no_relationship_is_beyond_repair() -> void:
 		check(bottom.start_over() in [3, 4], "%s 由 0 分回來" % id)
 
 
+## 每天的回應不同，沒談過合約就不會提到合約，被拒絕過也不會像第一次看到合約。
+func test_starting_over_and_refusals_match_what_happened() -> void:
+	for id: String in IDS:
+		for refused_before: bool in [false, true]:
+			var journey: Playthrough = _play(id, Playthrough.by_score(-1))
+			if refused_before:
+				journey.play(Story.REFUSE)
+			else:
+				# 沒有談過簽約。
+				for node: String in journey.session.state.story.read.keys():
+					if node.begins_with("%s_pitch" % id) or node.begins_with("%s_invite" % id):
+						journey.session.state.story.read.erase(node)
+			var days: Array[Array] = []
+			while journey.session.is_refused(id):
+				journey.start_over(1)
+				days.append(journey.chapters[-1].texts)
+			check(days[0] != days[1] and days[1] != days[2], "%s 每天都不同" % id)
+			for texts: Array in days:
+				check(texts.size() >= 6, "%s 每天都有回應 %s" % [id, texts])
+			var mentions: bool = days[-1].any(func(text: String) -> bool: return text.contains("合約"))
+			check_eq(mentions, refused_before, "%s 談過合約才會提到" % id)
+			journey.play(Story.INVITE)
+			check_eq("%s_invite_remember" % id in journey.seen(), refused_before, "%s 記得看過" % id)
+
+
 ## 誠意每天只算一次，而且只在被拒絕時有用。單純拜訪、換日或中途離開都不會增加任何數值。
 func test_starting_over_cannot_be_farmed() -> void:
 	for id: String in IDS:
@@ -254,15 +279,22 @@ func test_every_line_can_be_reached() -> void:
 			for played: Playthrough in [journey, stranger]:
 				for node: String in played.seen():
 					seen[node] = true
-		# 冒犯到底，被拒絕後每天重新來過。
-		var worst: Playthrough = _play(id, Playthrough.by_score(-1))
-		worst.play(Story.REFUSE)
-		worst.policy = Playthrough.at_random(rng)
-		for day: int in 20:
-			worst.session.end_day()
-			worst.play(Story.TALK)
-		for node: String in worst.seen():
-			seen[node] = true
+		# 一路冒犯，每天都談簽約而被拒絕，最後重新來過。
+		for route: int in 8:
+			var worst: Playthrough = Playthrough.new(_content.story, GameSession.new_game(_content.catalog, 1), id, Playthrough.by_score(-1))
+			worst.play(Story.MEET)
+			for day: int in 24:
+				worst.session.end_day()
+				if _content.story.scene_for(worst.session, id, Story.TALK).id.ends_with("_start_over"):
+					worst.policy = Playthrough.at_random(rng)
+				worst.play(Story.TALK)
+				if worst.session.knows(id, CandidateState.Mark.TALKED) and not worst.session.can_sign(id):
+					worst.play(Story.AUDITION)
+				if worst.session.can_sign(id) and worst.session.is_refused(id):
+					worst.play(Story.REFUSE)
+					worst.play(Story.INVITE)
+			for node: String in worst.seen():
+				seen[node] = true
 	var missing: Array[String] = []
 	for step: Story.Step in _all_steps():
 		if not seen.has(step.id):

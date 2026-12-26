@@ -425,6 +425,29 @@ func test_only_an_included_exploration_counts_as_the_same_progress() -> void:
 	check(not service.would_replace_exploration(session_at(2)), "已簽約的進度不會寫入探索槽")
 
 
+## 「重新來過」可以重複，同一天只多了一件相處的事，讀過的台詞與選擇都不變。
+func test_starting_over_counts_as_progress() -> void:
+	var service: GameService = _service()
+	service.start_new_game(42)
+	for id: String in ["mu", "yuan"]:
+		Scout.qualify(service.session, id)
+	var start: Dictionary[String, int] = service.session.state.candidates["mu"].relationship.start
+	for axis: String in start:
+		start[axis] = 100 if axis == People.WARINESS else 0
+	service.save_game(ONE)
+	var effect: Story.Effect = Story.Effect.new()
+	effect.type = Story.EffectType.START_OVER
+	effect.artist = "mu"
+	service.session._apply([effect], "node")
+	check(service.has_unsaved_exploration(), "還沒寫入")
+	service.flush_exploration()
+	var earlier: GameSession = store.load_slot(ONE, catalog()).session
+	check(service.would_replace_exploration(earlier), "較早的手動存檔沒有這次進展，要先提醒")
+	service.load_game(ONE)
+	service.session.sign_artist("yuan")
+	check_eq(store.load_slot(EXPLORE, catalog()).status, LOADED, "簽下另一位時，不可清掉進展較多的探索")
+
+
 func test_a_failed_clean_up_is_retried_after_the_next_week() -> void:
 	var files: BrokenAutoFiles = BrokenAutoFiles.new()
 	files.target = "explore.json"

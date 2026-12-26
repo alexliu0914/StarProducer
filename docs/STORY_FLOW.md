@@ -462,9 +462,9 @@ flowchart LR
   mu_start_over_chair -->|"那我幫妳顧吉他盒。"| mu_start_over_watch1
   mu_start_over_chair -->|"我坐遠一點聽，唱完就走。"| mu_start_over_listen1
   mu_start_over_chair -->|"今天先不打擾妳。"| mu_start_over_leave1
-  mu_start_over_watch1["風把歌詞紙吹走。你跑去撿回來，…"]
+  mu_start_over_watch1["風又把歌詞紙吹起來。這一次，你…"]
   mu_start_over_watch1 --> mu_start_over_closed
-  mu_start_over_listen1["你從第一首坐到最後一首，沒有看…"]
+  mu_start_over_listen1["你坐在一樣的位置。第二首開始之…"]
   mu_start_over_listen1 --> mu_start_over_closed
   mu_start_over_leave1["嗯。路上小心。"]
   mu_start_over_leave1 --> mu_start_over_end
@@ -542,7 +542,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  mu_invite_back["合約的事，你想好了嗎？我也想了…<br/>⋯<br/>我想先看清楚，上面寫了什麼。"]
+  mu_invite_back["合約的事，你想好了嗎？我也想了…<br/>⋯<br/>讓我看清楚，上面寫了什麼。"]
   mu_invite_back -->|"條件都寫在合約裡，我們一起看。"| exit_contract
   mu_invite_back -->|"我想再考慮一下。"| mu_invite_wait
   mu_invite_wait["嗯，不急。這種事，本來就該想清…"]
@@ -941,13 +941,13 @@ flowchart LR
   yuan_start_over_lines -->|"我來念。從哪一頁開始？"| yuan_start_over_read1
   yuan_start_over_lines -->|"你練你的，椅子我來排。"| yuan_start_over_chairs1
   yuan_start_over_lines -->|"今天先不吵你。"| yuan_start_over_leave1
-  yuan_start_over_read1["你念錯了兩個字，自己停下來，回…"]
+  yuan_start_over_read1["今天你只念錯一個字。他沒有停下…"]
   yuan_start_over_read1 --> yuan_start_over_closed
-  yuan_start_over_chairs1["你把椅子一張一張排好。第六排那…"]
+  yuan_start_over_chairs1["你已經知道哪幾張會晃。排完的時…"]
   yuan_start_over_chairs1 --> yuan_start_over_closed
   yuan_start_over_leave1["慢走。地上有線。"]
   yuan_start_over_leave1 --> yuan_start_over_end
-  yuan_start_over_closed["他把劇本翻到下一頁。沒有趕你，…"]
+  yuan_start_over_closed["他把劇本往你這邊挪了一點。沒有…"]
   yuan_start_over_closed --> yuan_start_over_end
   yuan_start_over_end["舞台上只剩一盞燈。你走的時候，…"]
 ```

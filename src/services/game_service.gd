@@ -129,7 +129,7 @@ func _clear_finished_exploration() -> void:
 		delete_save(SaveStore.Slot.EXPLORE)
 
 
-## 同一局遊戲，而且 earlier 讀過的內容、做過的選擇與日期 later 都有。
+## 同一局遊戲，而且 earlier 讀過的內容、做過的選擇、日期與相處的每一件事 later 都有。
 static func _includes(later: GameSession, earlier: GameSession) -> bool:
 	return later.rng.to_save()["seed"] == earlier.rng.to_save()["seed"] \
 		and later.state.prep_day >= earlier.state.prep_day \
@@ -137,7 +137,9 @@ static func _includes(later: GameSession, earlier: GameSession) -> bool:
 		and earlier.state.story.choices.keys().all(func(node: String) -> bool:
 			return later.state.story.choices.get(node) == earlier.state.story.choices[node]) \
 		and earlier.state.candidates.keys().all(func(id: String) -> bool:
-			return earlier.state.candidates[id].visits.all(func(day: int) -> bool: return day in later.state.candidates[id].visits))
+			return earlier.state.candidates[id].visits.all(func(day: int) -> bool: return day in later.state.candidates[id].visits) \
+				and earlier.state.candidates[id].relationship.events.all(func(event: RelationshipState.Event) -> bool:
+					return later.state.candidates[id].relationship.has_event(event.source)))
 
 
 ## 探索內容的摘要。選擇可以在已讀過的節點改變，因此不能只看讀過幾句。

@@ -109,18 +109,82 @@ func test_crossfade_keeps_the_background_and_never_mixes_text() -> void:
 		await tree.process_frame
 
 
-## 人物與下緣暗角在途中互補，不會有一瞬間忽然變亮或沒有人。
+## 人物在途中互補。下緣暗角合成後的深度不低於兩端較淺的一邊，因此不會忽然變亮。
 func test_people_and_shade_never_blink() -> void:
-	var shell: AppShell = await _open("05-riverside")
-	shell.open(Routes.DIALOGUE, {"artist": "mu", "action": Story.OBSERVE})
-	var host: Node = _host(shell)
-	while shell.transition.is_blocking() and host.get_child_count() == 2:
-		await tree.process_frame
-		for layer: String in ["Character", "BottomScrim"]:
-			var total: float = 0.0
+	for sample: Array in [["05-riverside", {"artist": "mu", "action": Story.OBSERVE}, Routes.DIALOGUE], ["07-dialogue-mu", {"location": "riverside"}, Routes.LOCATION], ["11-contract-mu", {"artist": "mu", "action": Story.REFUSE}, Routes.DIALOGUE]]:
+		var shell: AppShell = await _open(sample[0])
+		shell.open(sample[2], sample[1])
+		var host: Node = _host(shell)
+		var ends: float = 1.0
+		for screen: Node in host.get_children():
+			ends = minf(ends, (screen.get_node("BottomScrim") as Scrim).strength)
+		while shell.transition.is_blocking() and host.get_child_count() == 2:
+			await tree.process_frame
+			var people: float = 0.0
+			var bright: float = 1.0
 			for screen: Node in host.get_children():
-				total += (screen.get_node(layer) as CanvasItem).modulate.a
-			check(total > 0.95 and total < 1.05, "%s 合計 %.2f" % [layer, total])
+				people += (screen.get_node("Character") as CanvasItem).modulate.a
+				var shade: Scrim = screen.get_node("BottomScrim")
+				bright *= 1.0 - shade.strength * shade.modulate.a
+			check(people > 0.95 and people < 1.05, "%s：人物合計 %.2f" % [sample[0], people])
+			check(1.0 - bright >= ends - 0.02, "%s：下緣遮蔽 %.2f，兩端至少 %.2f" % [sample[0], 1.0 - bright, ends])
+		check_eq((shell.screen.get_node("Background") as CanvasItem).z_index, 0, "背景恢復原本的層次")
+		tear_down()
+		await tree.process_frame
+
+
+## 手機載入較慢時，停頓不可吃掉動畫，也不可讓保護時間提早結束。
+func test_slow_loading_neither_skips_the_animation_nor_the_guard() -> void:
+	for sample: Array in [["人物資料", true], ["結束今天", true], ["關閉動畫", false]]:
+		var shell: AppShell = await _open("05-riverside")
+		shell.context.settings.soft_transitions = sample[1]
+		_host(shell).child_entered_tree.connect(func(_screen: Node) -> void: OS.delay_msec(260))
+		if sample[0] == "結束今天":
+			shell.screen.is_ending_day = true
+			shell.open(Routes.OFFICE, {}, true)
+		else:
+			shell.open(Routes.PROFILE, {"artist": "mu"})
+		if not sample[1]:
+			await tree.process_frame
+			check(shell.transition.is_blocking(), "載入完成後仍有保護時間")
+			shell.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+			await tree.process_frame
+			check_eq(shell.current_route(), Routes.PROFILE, "載入期間的返回鍵沒有落在新畫面")
+		var first: float = 0.0
+		while sample[1] and shell.transition.is_blocking() and first == 0.0:
+			await tree.process_frame
+			if sample[0] == "人物資料":
+				first = (shell.screen.get_node("Character") as CanvasItem).modulate.a
+			elif shell.current_route() == Routes.OFFICE and _host(shell).get_child_count() == 1 and shell.screen is OfficeScreen:
+				first = 1.0 - shell.transition._dark
+		check(first < 0.5, "%s：動畫的第一格是 %.2f" % [sample[0], first])
+		await ScreenGallery.settled(shell)
+		tear_down()
+		await tree.process_frame
+
+
+## 關閉視窗後的連點、確認鍵與返回鍵，都不會落在後面的畫面。
+func test_closing_a_window_is_guarded_too() -> void:
+	for soft: bool in [true, false]:
+		var shell: AppShell = await _open("07d-meet-mu")
+		shell.context.settings.soft_transitions = soft
+		var screen: DialogueScreen = shell.screen
+		screen._settle_until = 0
+		screen.modal.show_history(shell.context.history)
+		await tree.create_timer(0.3).timeout
+		var at: Vector2 = _center(shell, "HistoryCloseButton")
+		_click(at)
+		check(not screen.modal.is_open(), "關閉")
+		while screen.modal.is_settling():
+			_click(at)
+			_type(KEY_ENTER)
+			shell.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+			await tree.process_frame
+		check_eq([shell.current_route(), screen._player.step.id], [Routes.DIALOGUE, "mu_first_ask"], "柔和 %s：沒有替玩家選擇、前進或離開" % soft)
+		_type(KEY_ENTER)
+		check(screen._player.step.id != "mu_first_ask", "柔和 %s：之後恢復操作" % soft)
+		tear_down()
+		await tree.process_frame
 
 
 func test_the_next_line_has_no_transition() -> void:

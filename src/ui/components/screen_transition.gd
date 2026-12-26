@@ -35,6 +35,10 @@ func play(old: GameScreen, make: Callable, discard: Callable, kind: Motion.Kind,
 		if old:
 			discard.call()
 		make.call()
+		if guard_msec > 0:
+			# 載入可能比保護時間還久，因此從載入完成後才起算。
+			await get_tree().process_frame
+			unlock_at = Time.get_ticks_msec() + guard_msec
 	elif kind == Motion.Kind.END_DAY:
 		await _dim(make, discard, seconds)
 	else:
@@ -51,13 +55,20 @@ func _dim(make: Callable, discard: Callable, seconds: float) -> void:
 	await down.finished
 	discard.call()
 	make.call()
-	# 載入造成的停頓留在全暗的時候，不會吃掉亮起的動畫。
-	await get_tree().process_frame
+	await _loaded()
 	var up: Tween = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	up.tween_property(self, "_dark", 0.0, seconds * (1.0 - OUT_SHARE))
 	await up.finished
 
 
+## 等載入造成的停頓過去。停頓會算進下一格的時間，只等一格的話，動畫一開始就會被跳過大半。
+func _loaded() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+
+## 文字與按鈕先出後進。人物全程互相淡化，中間不會空無一人。
+## 暗角則先進後出，兩層半透明疊起來比單獨一層淺，同時淡化會讓畫面下緣忽然變亮。
 func _crossfade(old: GameScreen, make: Callable, discard: Callable, seconds: float) -> void:
 	var fresh: GameScreen = make.call()
 	var from: ArtView = old.get_node("Background")
@@ -69,23 +80,32 @@ func _crossfade(old: GameScreen, make: Callable, discard: Callable, seconds: flo
 		shown.append(layer.modulate.a)
 		layer.modulate.a = 0.0
 	to.modulate.a = 0.0
-	# 載入造成的停頓發生在動畫開始之前。
-	await get_tree().process_frame
+	await _loaded()
+	# 兩張背景都放到人物與暗角之下，新背景淡入時才不會先蓋掉舊的暗角。
+	from.z_index = -2
+	to.z_index = -1
 	var tween: Tween = create_tween().set_parallel()
 	tween.tween_interval(seconds)
 	var out: float = seconds * OUT_SHARE
 	for layer: CanvasItem in _layers(old):
-		tween.tween_property(layer, "modulate:a", 0.0, seconds if _is_scenery(layer) else out)
-	for index: int in entering.size():
-		if _is_scenery(entering[index]):
-			tween.tween_property(entering[index], "modulate:a", shown[index], seconds)
+		if layer is Scrim:
+			tween.tween_property(layer, "modulate:a", 0.0, seconds - out).set_delay(out)
 		else:
-			tween.tween_property(entering[index], "modulate:a", shown[index], seconds - out).set_delay(out)
+			tween.tween_property(layer, "modulate:a", 0.0, seconds if layer is CharacterView else out)
+	for index: int in entering.size():
+		var layer: CanvasItem = entering[index]
+		if layer is Scrim:
+			tween.tween_property(layer, "modulate:a", shown[index], out)
+		elif layer is CharacterView:
+			tween.tween_property(layer, "modulate:a", shown[index], seconds)
+		else:
+			tween.tween_property(layer, "modulate:a", shown[index], seconds - out).set_delay(out)
 	if not is_same:
 		tween.tween_property(to, "modulate:a", 1.0, seconds).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await tween.finished
 	# 背景相同時整段都沒有動過，此時才由新畫面接手，看不出差別。
 	to.modulate.a = 1.0
+	to.z_index = 0
 	discard.call()
 
 
@@ -96,11 +116,6 @@ func _layers(screen: GameScreen) -> Array[CanvasItem]:
 		if child is CanvasItem and child.name != &"Background":
 			result.append(child)
 	return result
-
-
-## 人物與暗角全程互相淡化，中間才不會忽然變亮或空無一人。文字與按鈕則先出後進。
-static func _is_scenery(layer: CanvasItem) -> bool:
-	return layer is CharacterView or layer is Scrim
 
 
 func _draw() -> void:

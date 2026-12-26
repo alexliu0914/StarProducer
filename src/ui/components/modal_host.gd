@@ -55,6 +55,16 @@ func is_open() -> bool:
 	return _current != null
 
 
+## 已經關閉，但還在擋住連點。
+func is_settling() -> bool:
+	return _current == null and visible
+
+
+func _input(event: InputEvent) -> void:
+	if is_settling() and not event is InputEventMouse and not event is InputEventScreenTouch and not event is InputEventScreenDrag:
+		get_viewport().set_input_as_handled()
+
+
 func notice(title: String, body: String, dismiss: String = "知道了") -> void:
 	_fill(title, body, dismiss)
 	_confirm.hide()
@@ -96,7 +106,7 @@ func show_history(history: DialogueHistory) -> void:
 		_history_scroll.scroll_vertical = int(_history_scroll.get_v_scroll_bar().max_value)
 
 
-## 立即關閉並交還操作，畫面上再淡出。淡出途中仍擋住觸控，但視窗裡的按鈕已不能按。
+## 立即關閉，畫面上再淡出。保護時間內仍擋住觸控、按鍵與返回鍵，連點的第二下才不會落在後面的畫面。
 func close() -> void:
 	_current = null
 	_center.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
@@ -108,13 +118,17 @@ func _fade_to(alpha: float) -> void:
 	if _fade:
 		_fade.kill()
 	var seconds: float = motion.seconds(Motion.Kind.WINDOW)
+	var blocked: float = motion.guard_msec() / 1000.0 - seconds if alpha <= 0.0 else 0.0
 	if seconds <= 0.0:
 		modulate.a = alpha
+	if seconds <= 0.0 and blocked <= 0.0:
 		visible = alpha > 0.0
 		return
 	_fade = create_tween()
-	_fade.tween_property(self, "modulate:a", alpha, seconds)
+	if seconds > 0.0:
+		_fade.tween_property(self, "modulate:a", alpha, seconds)
 	if alpha <= 0.0:
+		_fade.tween_interval(maxf(blocked, 0.0))
 		_fade.tween_callback(hide)
 
 

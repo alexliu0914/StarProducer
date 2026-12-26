@@ -63,7 +63,7 @@ func _on_back() -> void:
 
 ## 返回鍵先關閉彈出視窗。
 func go_back() -> void:
-	if not accepts_back:
+	if not accepts_back or modal.is_settling():
 		return
 	if modal.is_open():
 		modal.close()
