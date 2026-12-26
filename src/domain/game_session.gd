@@ -2,6 +2,9 @@ class_name GameSession
 extends RefCounted
 ## 持有當前遊戲狀態，並檢查每個指令是否合法。畫面只透過這裡改變遊戲。
 
+## 完成簽約、結算或關閉週報後發出，此時狀態已更新完畢。排程與預覽不會發出。
+signal progressed
+
 enum Outcome {
 	OK,
 	WRONG_PHASE,
@@ -37,6 +40,7 @@ func sign_artist(artist_id: String) -> Outcome:
 		return Outcome.UNKNOWN_ARTIST
 	state.artist = ArtistState.from_catalog(catalog.artists[artist_id])
 	state.phase = GameState.Phase.PLANNING
+	progressed.emit()
 	return Outcome.OK
 
 
@@ -88,6 +92,7 @@ func commit_week(plan: WeekPlan) -> Outcome:
 	var outcome: Outcome = check_plan(plan)
 	if outcome == Outcome.OK:
 		state = WeekRules.settle(catalog, state, plan)
+		progressed.emit()
 	return outcome
 
 
@@ -102,10 +107,11 @@ func close_report() -> Outcome:
 		return Outcome.WRONG_PHASE
 	if is_bankrupt() or state.week >= catalog.final_week:
 		state.phase = GameState.Phase.FINISHED
-		return Outcome.OK
-	state.week += 1
-	state.plan = WeekPlan.new(state.week)
-	state.phase = GameState.Phase.PLANNING
+	else:
+		state.week += 1
+		state.plan = WeekPlan.new(state.week)
+		state.phase = GameState.Phase.PLANNING
+	progressed.emit()
 	return Outcome.OK
 
 

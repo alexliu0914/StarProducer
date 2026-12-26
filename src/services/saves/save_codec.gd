@@ -1,0 +1,304 @@
+class_name SaveCodec
+extends RefCounted
+## 在遊戲狀態與存檔內容之間轉換。格式見 docs/SAVE_FORMAT.md。
+## 改動任何欄位都必須提高 SaveMigrations.CURRENT_SCHEMA 並加入遷移步驟。
+
+## JSON 數字能精確表示的最大整數。
+const MAX_INT: int = 9007199254740991
+const ENTRIES_PER_WEEK: int = WeekPlan.SLOT_COUNT + 1
+
+## 存檔使用固定的文字代號，因此 enum 可以重新排序。
+const PHASES: Dictionary[GameState.Phase, String] = {
+	GameState.Phase.SCOUTING: "scouting",
+	GameState.Phase.PLANNING: "planning",
+	GameState.Phase.REPORT: "report",
+	GameState.Phase.FINISHED: "finished",
+}
+const REASONS: Dictionary[LedgerEntry.Reason, String] = {
+	LedgerEntry.Reason.PLANNED: "planned",
+	LedgerEntry.Reason.EXHAUSTED: "exhausted",
+	LedgerEntry.Reason.NO_CASH: "no_cash",
+	LedgerEntry.Reason.RENT: "rent",
+}
+const BODY_FIELDS: Array[String] = [
+	"catalog", "game_version", "saved_at", "seed", "rng_state",
+	"week", "phase", "cash", "debt_weeks", "roster", "plan", "ledger",
+]
+const ENTRY_FIELDS: Array[String] = [
+	"week", "slot", "reason", "planned_id", "action_id", "income", "artist_income", "expense",
+	"cash_after", "stat", "ability_before", "ability_after", "fatigue_before", "fatigue_after",
+]
+
+var _catalog: Catalog
+## 第一個錯誤。之後的檢查結果不可靠，因此只回報一個。
+var _error: String
+
+
+static func encode(session: GameSession, saved_at: int, game_version: String) -> Dictionary:
+	var state: GameState = session.state
+	var random: Dictionary[String, String] = session.rng.to_save()
+	var roster: Array[Dictionary] = []
+	if state.artist:
+		var artist: Dictionary = {"id": state.artist.id, "fatigue": state.artist.fatigue}
+		artist.merge(state.artist.abilities)
+		roster.append(artist)
+	var plan: Dictionary[String, String] = {}
+	for slot: int in state.plan.slots:
+		plan[str(slot)] = state.plan.slots[slot]
+	var weeks: Array[int] = state.ledger.keys()
+	weeks.sort()
+	var ledger: Array[Dictionary] = []
+	for week: int in weeks:
+		for entry: LedgerEntry in state.ledger[week]:
+			ledger.append(_encode_entry(entry))
+	return {
+		"catalog": session.catalog.version,
+		"game_version": game_version,
+		"saved_at": saved_at,
+		"seed": random["seed"],
+		"rng_state": random["rng_state"],
+		"week": state.week,
+		"phase": PHASES[state.phase],
+		"cash": state.cash,
+		"debt_weeks": state.debt_weeks,
+		"roster": roster,
+		"plan": plan,
+		"ledger": ledger,
+	}
+
+
+## 全部檢查通過才會帶有 session。產生的狀態不與 body 共用任何物件。
+static func decode(body: Dictionary, catalog: Catalog) -> LoadResult:
+	var codec: SaveCodec = SaveCodec.new()
+	codec._catalog = catalog
+	return codec._decode(body)
+
+
+static func _encode_entry(entry: LedgerEntry) -> Dictionary:
+	return {
+		"week": entry.week,
+		"slot": entry.slot,
+		"reason": REASONS[entry.reason],
+		"planned_id": entry.planned_id,
+		"action_id": entry.action_id,
+		"income": entry.income,
+		"artist_income": entry.artist_income,
+		"expense": entry.expense,
+		"cash_after": entry.cash_after,
+		"stat": entry.stat,
+		"ability_before": entry.ability_before,
+		"ability_after": entry.ability_after,
+		"fatigue_before": entry.fatigue_before,
+		"fatigue_after": entry.fatigue_after,
+	}
+
+
+func _decode(body: Dictionary) -> LoadResult:
+	# 內容版本不同時，後面的 ID 與數值範圍都不能用目前的資料判斷。
+	if _is_int(body.get("catalog"), 1, MAX_INT) and int(body["catalog"]) != _catalog.version:
+		return LoadResult.failed(LoadResult.Status.INCOMPATIBLE_CATALOG,
+			"存檔的內容版本為 %d，目前為 %d" % [body["catalog"], _catalog.version])
+	var result: LoadResult = LoadResult.new()
+	var state: GameState = GameState.new()
+	var random: SeededRng = SeededRng.from_save(body)
+	_check_fields(body, BODY_FIELDS, "存檔")
+	_check(random != null, "亂數種子或狀態不正確")
+	_check(body.get("game_version") is String, "game_version 必須是文字")
+	_int(body, "catalog", 1, MAX_INT)
+	result.saved_at = _int(body, "saved_at", 0, MAX_INT)
+	state.week = _int(body, "week", 1, _catalog.final_week)
+	state.cash = _int(body, "cash", -MAX_INT, MAX_INT)
+	state.debt_weeks = _int(body, "debt_weeks", 0, MAX_INT)
+	state.phase = _id(body, "phase", PHASES)
+	_read_roster(body.get("roster"), state)
+	_read_plan(body.get("plan"), state)
+	_read_ledger(body.get("ledger"), state)
+	if not _error:
+		_check_phase(state)
+	if _error:
+		return LoadResult.failed(LoadResult.Status.DAMAGED, _error)
+	result.status = LoadResult.Status.LOADED
+	result.game_version = body["game_version"]
+	result.session = GameSession.new(_catalog, state, random)
+	return result
+
+
+func _read_roster(value: Variant, state: GameState) -> void:
+	if not _check(value is Array and (value as Array).size() <= 1, "roster 必須是最多一位藝人的清單") \
+			or (value as Array).is_empty():
+		return
+	var record: Variant = value[0]
+	if not _check(record is Dictionary, "roster 的藝人必須是物件"):
+		return
+	var id: Variant = record.get("id")
+	if not _check(id is String and _catalog.artists.has(id), "未知藝人 %s" % id):
+		return
+	var fields: Array[String] = ["id", "fatigue"]
+	fields.append_array(Catalog.ABILITIES)
+	_check_fields(record, fields, "藝人 %s" % id)
+	var artist: ArtistState = ArtistState.new()
+	artist.id = id
+	artist.fatigue = _int(record, "fatigue", 0, 100)
+	for ability: String in Catalog.ABILITIES:
+		artist.abilities[ability] = _int(record, ability, 0, _catalog.artists[id].caps[ability])
+	state.artist = artist
+
+
+func _read_plan(value: Variant, state: GameState) -> void:
+	state.plan = WeekPlan.new(state.week)
+	if not _check(value is Dictionary, "plan 必須是物件"):
+		return
+	for key: Variant in value:
+		var slot: int = str(key).to_int()
+		var action_id: Variant = value[key]
+		if not _check(str(slot) == key and WeekPlan.has_slot(slot), "plan 的格子 %s 不正確" % key) \
+				or not _check(action_id is String, "plan 第 %s 格必須是文字" % key) \
+				or not _check(_catalog.actions.has(action_id), "未知行程 %s" % action_id):
+			return
+		state.plan.slots[slot] = action_id
+
+
+## 依固定順序核對每一筆，因此重複、缺漏與順序錯誤都會被發現。
+## 同時從開局狀態逐筆推算，最後必須等於存檔記錄的現金、能力、疲勞與負債週數。
+func _read_ledger(value: Variant, state: GameState) -> void:
+	if not _check(value is Array, "ledger 必須是清單") or _error:
+		return
+	var records: Array = value
+	var settled: int = state.week if state.phase in [GameState.Phase.REPORT, GameState.Phase.FINISHED] else state.week - 1
+	if not _check(records.size() == settled * ENTRIES_PER_WEEK,
+			"帳本應有 %d 筆，實際 %d 筆" % [settled * ENTRIES_PER_WEEK, records.size()]):
+		return
+	if state.artist == null:
+		_check(state.phase == GameState.Phase.SCOUTING, "roster 沒有藝人，但遊戲已開始")
+		_check(state.cash == _catalog.starting_cash and state.debt_weeks == 0, "探索階段的現金與 debt_weeks 必須是開局狀態")
+		return
+
+	var expected: GameState = GameState.new()
+	expected.cash = _catalog.starting_cash
+	expected.artist = ArtistState.from_catalog(_catalog.artists[state.artist.id])
+	for week: int in range(1, settled + 1):
+		var page: Array[LedgerEntry] = []
+		for index: int in ENTRIES_PER_WEEK:
+			var slot: int = index if index < WeekPlan.SLOT_COUNT else LedgerEntry.NO_SLOT
+			var entry: LedgerEntry = _read_entry(records[(week - 1) * ENTRIES_PER_WEEK + index], week, slot, expected)
+			if _error:
+				return
+			page.append(entry)
+		page.make_read_only()
+		state.ledger[week] = page
+		expected.debt_weeks = expected.debt_weeks + 1 if expected.cash < 0 else 0
+	_check(expected.cash == state.cash, "現金 %d 與帳本 %d 不符" % [state.cash, expected.cash])
+	_check(expected.debt_weeks == state.debt_weeks, "debt_weeks 與帳本不符")
+	_check(expected.artist.abilities == state.artist.abilities, "藝人能力與帳本不符")
+	_check(expected.artist.fatigue == state.artist.fatigue, "藝人疲勞與帳本不符")
+
+
+func _read_entry(value: Variant, week: int, slot: int, expected: GameState) -> LedgerEntry:
+	var label: String = "帳本第 %d 週第 %d 格" % [week, slot]
+	if not _check(value is Dictionary, "%s必須是物件" % label):
+		return null
+	var record: Dictionary = value
+	_check_fields(record, ENTRY_FIELDS, label)
+	if _error:
+		return null
+	var entry: LedgerEntry = LedgerEntry.new()
+	entry.week = _int(record, "week", week, week)
+	entry.slot = _int(record, "slot", slot, slot)
+	entry.reason = _id(record, "reason", REASONS)
+	for field: String in ["planned_id", "action_id", "stat"]:
+		if _check(record[field] is String, "%s的 %s 必須是文字" % [label, field]):
+			entry.set(field, record[field])
+	entry.income = _int(record, "income", 0, MAX_INT)
+	entry.artist_income = _int(record, "artist_income", 0, MAX_INT)
+	entry.expense = _int(record, "expense", 0, MAX_INT)
+	entry.cash_after = _int(record, "cash_after", -MAX_INT, MAX_INT)
+	entry.ability_before = _int(record, "ability_before", 0, MAX_INT)
+	entry.ability_after = _int(record, "ability_after", 0, MAX_INT)
+	entry.fatigue_before = _int(record, "fatigue_before", 0, 100)
+	entry.fatigue_after = _int(record, "fatigue_after", 0, 100)
+	if _error:
+		_error = "%s：%s" % [label, _error]
+		return null
+	_check_entry(entry, label, expected)
+	return entry
+
+
+## 核對一筆紀錄與前一筆銜接，並把 expected 推進到這一筆之後。
+func _check_entry(entry: LedgerEntry, label: String, expected: GameState) -> void:
+	expected.cash += entry.income - entry.expense
+	_check(entry.cash_after == expected.cash, "%s：現金與收支不符" % label)
+	var artist: ArtistState = expected.artist
+	if entry.slot == LedgerEntry.NO_SLOT:
+		_check(entry.reason == LedgerEntry.Reason.RENT and entry.action_id == LedgerEntry.RENT_SOURCE
+			and not entry.planned_id and not entry.stat and entry.fatigue_before == 0 and entry.fatigue_after == 0,
+			"%s：租金紀錄不正確" % label)
+	else:
+		for id: String in [entry.planned_id, entry.action_id]:
+			_check(_catalog.actions.has(id), "%s：未知行程 %s" % [label, id])
+		match entry.reason:
+			LedgerEntry.Reason.PLANNED:
+				_check(entry.action_id == entry.planned_id, "%s：執行的動作與排程不同" % label)
+			LedgerEntry.Reason.EXHAUSTED, LedgerEntry.Reason.NO_CASH:
+				_check(entry.action_id == Catalog.REST, "%s：被迫休息的動作不正確" % label)
+			_:
+				_check(false, "%s：reason 不適用於行程" % label)
+		_check(entry.fatigue_before == artist.fatigue, "%s：疲勞與前一筆不連續" % label)
+		artist.fatigue = entry.fatigue_after
+	if not entry.stat:
+		_check(entry.ability_before == 0 and entry.ability_after == 0, "%s：沒有訓練卻有能力變化" % label)
+	elif _check(artist.abilities.has(entry.stat), "%s：未知能力 %s" % [label, entry.stat]):
+		_check(entry.ability_before == artist.abilities[entry.stat], "%s：能力與前一筆不連續" % label)
+		_check(entry.ability_after >= entry.ability_before, "%s：訓練後能力下降" % label)
+		artist.abilities[entry.stat] = entry.ability_after
+
+
+func _check_phase(state: GameState) -> void:
+	var session: GameSession = GameSession.new(_catalog, state, null)
+	match state.phase:
+		GameState.Phase.SCOUTING:
+			_check(state.artist == null and state.week == 1 and state.plan.slots.is_empty(), "探索階段不可有藝人、行程或進度")
+		GameState.Phase.PLANNING:
+			_check(not session.is_bankrupt(), "已破產的遊戲不可繼續排程")
+			_check(session.check_plan(state.plan) == GameSession.Outcome.OK, "plan 違反排程限制")
+		_:
+			if state.phase == GameState.Phase.FINISHED:
+				_check(state.week == _catalog.final_week or session.is_bankrupt(), "尚未達到結束條件")
+			for entry: LedgerEntry in state.ledger[state.week]:
+				if entry.slot != LedgerEntry.NO_SLOT:
+					_check(state.plan.action_at(entry.slot) == entry.planned_id, "plan 與已執行的帳本不同")
+
+
+## 不允許未知欄位，否則下次存檔會默默丟掉它們。
+func _check_fields(record: Dictionary, fields: Array[String], label: String) -> void:
+	for field: String in fields:
+		if not _check(record.has(field), "%s缺少欄位 %s" % [label, field]):
+			return
+	if record.size() != fields.size():
+		for field: Variant in record:
+			_check(field in fields, "%s有未知欄位 %s" % [label, field])
+
+
+func _int(record: Dictionary, field: String, minimum: int, maximum: int) -> int:
+	var value: Variant = record.get(field)
+	if _is_int(value, minimum, maximum):
+		return int(value)
+	_check(false, "%s 必須是 %d 到 %d 的整數" % [field, minimum, maximum])
+	return minimum
+
+
+func _is_int(value: Variant, minimum: int, maximum: int) -> bool:
+	return (value is int or value is float and value == floorf(value)) and value >= minimum and value <= maximum
+
+
+## 由文字代號找回 enum 值。
+func _id(record: Dictionary, field: String, ids: Dictionary) -> int:
+	var value: Variant = record.get(field)
+	var key: Variant = ids.find_key(value) if value is String else null
+	_check(key != null, "%s 的值 %s 不正確" % [field, value])
+	return key if key != null else 0
+
+
+func _check(condition: bool, message: String) -> bool:
+	if not condition and not _error:
+		_error = message
+	return condition

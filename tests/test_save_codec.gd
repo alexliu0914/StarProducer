@@ -1,0 +1,197 @@
+extends SaveTestCase
+## 遊戲狀態與存檔資料的轉換，以及內容檢查。
+
+
+func _decode(body: Dictionary, content: Catalog = catalog()) -> LoadResult:
+	return SaveCodec.decode(body, content)
+
+
+func test_every_situation_survives_a_json_round_trip() -> void:
+	var samples: Dictionary[String, GameSession] = sample_sessions()
+	for label: String in samples:
+		var original: GameSession = samples[label]
+		var result: LoadResult = _decode(body_of(original), original.catalog)
+		check_eq(result.errors, PackedStringArray(), label)
+		check_same(result.session, original, label)
+
+
+func test_samples_cover_every_phase_and_reason() -> void:
+	var phases: Dictionary[int, bool] = {}
+	var reasons: Dictionary[int, bool] = {}
+	var samples: Dictionary[String, GameSession] = sample_sessions()
+	for session: GameSession in samples.values():
+		phases[session.state.phase] = true
+		for page: Array in session.state.ledger.values():
+			for entry: LedgerEntry in page:
+				reasons[entry.reason] = true
+	check_eq(phases.size(), GameState.Phase.size(), "涵蓋所有階段")
+	check_eq(reasons.size(), LedgerEntry.Reason.size(), "涵蓋所有原因")
+	check(samples["破產"].is_bankrupt(), "破產樣本")
+	check(not samples["正常結束"].is_bankrupt(), "正常結束樣本")
+	check_eq(samples["負債救援期"].state.debt_weeks, 1, "救援期樣本")
+	check_eq(samples["負債救援期"].state.phase, GameState.Phase.PLANNING, "救援期仍可排程")
+
+
+func test_saved_layout_uses_stable_text_ids() -> void:
+	var session: GameSession = new_session()
+	session.set_slot(0, "shift")
+	session.set_slot(20, "vocal")
+	var body: Dictionary = SaveCodec.encode(session, 1700000000, "9.9.9")
+	body.erase("rng_state")
+	check_eq(body, {
+		"catalog": 1, "game_version": "9.9.9", "saved_at": 1700000000, "seed": "42",
+		"week": 1, "phase": "planning", "cash": 60000, "debt_weeks": 0,
+		"roster": [{"id": "mu", "sing": 320, "act": 180, "fatigue": 0}],
+		"plan": {"0": "shift", "20": "vocal"}, "ledger": [],
+	}, "存檔欄位")
+	session.commit_week(session.state.plan)
+	body = SaveCodec.encode(session, 0, "")
+	check_eq(body["phase"], "report", "階段代號")
+	check_eq(body["ledger"].size(), 22, "一週 22 筆")
+	check_eq(body["ledger"][0], {
+		"week": 1, "slot": 0, "reason": "planned", "planned_id": "shift", "action_id": "shift",
+		"income": 2000, "artist_income": 3000, "expense": 0, "cash_after": 62000, "stat": "",
+		"ability_before": 0, "ability_after": 0, "fatigue_before": 0, "fatigue_after": 12,
+	}, "帳本欄位")
+	check_eq([body["ledger"][21]["reason"], body["ledger"][21]["slot"]], ["rent", -1], "租金紀錄")
+
+
+func test_rng_continues_exactly_where_it_stopped() -> void:
+	for seed_value: int in [42, -5, 9223372036854775807]:
+		var session: GameSession = GameSession.new_game(catalog(), seed_value)
+		for count: int in 7:
+			session.rng.roll(0, 1000000)
+		var restored: GameSession = _decode(body_of(session)).session
+		for count: int in 20:
+			check_eq(restored.rng.roll(0, 1000000), session.rng.roll(0, 1000000), "種子 %d 第 %d 次" % [seed_value, count])
+
+
+func test_restored_games_share_nothing() -> void:
+	var original: GameSession = session_at(3)
+	var before: Dictionary = dump_session(original)
+	var body: Dictionary = SaveCodec.encode(original, 0, "")
+	var first: GameSession = _decode(body).session
+	var second: GameSession = _decode(body).session
+	first.state.artist.abilities["sing"] = 1
+	first.state.artist.fatigue = 99
+	first.state.plan.slots[5] = "drama"
+	first.state.cash = 1
+	(first.state.ledger[1][0] as LedgerEntry).income = 1
+	first.state.ledger.erase(2)
+	first.rng.roll(0, 9)
+	body["roster"][0]["sing"] = 2
+	body["ledger"][0]["income"] = 2
+	check_eq(dump_session(original), before, "原本的遊戲不變")
+	check_eq(dump_session(second), before, "另一份讀出的遊戲不變")
+
+
+func test_restored_reports_stay_isolated_from_the_ledger() -> void:
+	var original: GameSession = session_at(3)
+	var restored: GameSession = _decode(body_of(original)).session
+	for week: int in [1, 2]:
+		check(restored.state.ledger[week].is_read_only(), "第 %d 週帳本唯讀" % week)
+		check_eq(dump(restored.report(week)), dump(original.report(week)), "第 %d 週週報" % week)
+	var edited: WeekReport = restored.report(1)
+	edited.entries[0].cash_after = -999
+	edited.entries.clear()
+	check_eq(dump(restored.report(1)), dump(original.report(1)), "修改週報後重新取得")
+
+
+## 每一項都從合法存檔改壞一處。
+func test_rejects_illegal_content() -> void:
+	var planning: GameSession = session_at(3)
+	planning.set_slot(0, "shift")
+	var cases: Array[Array] = [
+		["缺少 cash", func(b: Dictionary) -> void: b.erase("cash"), "缺少欄位 cash"],
+		["未知欄位", func(b: Dictionary) -> void: b["extra"] = 1, "未知欄位 extra"],
+		["現金為文字", func(b: Dictionary) -> void: b["cash"] = "62000", "cash"],
+		["現金為小數", func(b: Dictionary) -> void: b["cash"] = 1.5, "cash"],
+		["現金超過精度", func(b: Dictionary) -> void: b["cash"] = 9007199254740992.0, "cash"],
+		["現金為無限大", func(b: Dictionary) -> void: b["cash"] = INF, "cash"],
+		["現金為布林", func(b: Dictionary) -> void: b["cash"] = true, "cash"],
+		["存檔時間為負", func(b: Dictionary) -> void: b["saved_at"] = -1.0, "saved_at"],
+		["遊戲版本型別", func(b: Dictionary) -> void: b["game_version"] = 1.0, "game_version"],
+		["種子為數字", func(b: Dictionary) -> void: b["seed"] = 42.0, "亂數"],
+		["亂數狀態超過 64 位元", func(b: Dictionary) -> void: b["rng_state"] = "9223372036854775808", "亂數"],
+		["第 0 週", func(b: Dictionary) -> void: b["week"] = 0.0, "week"],
+		["超過最後一週", func(b: Dictionary) -> void: b["week"] = 5.0, "week"],
+		["週次比帳本多", func(b: Dictionary) -> void: b["week"] = 4.0, "帳本"],
+		["週次比帳本少", func(b: Dictionary) -> void: b["week"] = 2.0, "帳本"],
+		["未知階段", func(b: Dictionary) -> void: b["phase"] = "sleeping", "phase"],
+		["階段為數字", func(b: Dictionary) -> void: b["phase"] = 1.0, "phase"],
+		["尚未到期卻結束", func(b: Dictionary) -> void:
+			b["phase"] = "finished"
+			b["week"] = 2.0
+			b["plan"] = {}, "結束"],
+		["已簽約卻在探索", func(b: Dictionary) -> void: b["phase"] = "scouting", "探索"],
+		["負債週數不符", func(b: Dictionary) -> void: b["debt_weeks"] = 1.0, "debt_weeks"],
+		["名單型別", func(b: Dictionary) -> void: b["roster"] = {}, "roster"],
+		["沒有藝人", func(b: Dictionary) -> void: b["roster"] = [], "roster"],
+		["兩位藝人", func(b: Dictionary) -> void: b["roster"].append(b["roster"][0]), "roster"],
+		["未知藝人", func(b: Dictionary) -> void: b["roster"][0]["id"] = "nobody", "未知藝人 nobody"],
+		["藝人缺欄位", func(b: Dictionary) -> void: b["roster"][0].erase("act"), "缺少欄位 act"],
+		["能力超過上限", func(b: Dictionary) -> void: b["roster"][0]["sing"] = 901.0, "sing"],
+		["能力為負", func(b: Dictionary) -> void: b["roster"][0]["sing"] = -1.0, "sing"],
+		["能力與帳本不符", func(b: Dictionary) -> void: b["roster"][0]["sing"] = 400.0, "帳本"],
+		["未訓練的能力改變", func(b: Dictionary) -> void: b["roster"][0]["act"] = 200.0, "帳本"],
+		["疲勞超過 100", func(b: Dictionary) -> void: b["roster"][0]["fatigue"] = 101.0, "fatigue"],
+		["疲勞與帳本不符", func(b: Dictionary) -> void: b["roster"][0]["fatigue"] = 50.0, "帳本"],
+		["行程型別", func(b: Dictionary) -> void: b["plan"] = [], "plan"],
+		["未知行程", func(b: Dictionary) -> void: b["plan"]["1"] = "fly", "未知行程 fly"],
+		["行程動作型別", func(b: Dictionary) -> void: b["plan"]["1"] = 5.0, "plan"],
+		["格子超出範圍", func(b: Dictionary) -> void: b["plan"]["21"] = "vocal", "plan"],
+		["格子不是數字", func(b: Dictionary) -> void: b["plan"]["x"] = "vocal", "plan"],
+		["格子寫法重複", func(b: Dictionary) -> void: b["plan"]["00"] = "vocal", "plan"],
+		["事件專用行程", func(b: Dictionary) -> void: b["plan"]["1"] = "joint", "plan"],
+		["打工超過上限", func(b: Dictionary) -> void:
+			for slot: int in 7:
+				b["plan"][str(slot)] = "shift", "plan"],
+		["現金與帳本不符", func(b: Dictionary) -> void: b["cash"] = 62001.0, "現金"],
+		["帳本型別", func(b: Dictionary) -> void: b["ledger"] = {}, "ledger"],
+		["帳本少一筆", func(b: Dictionary) -> void: b["ledger"].pop_back(), "帳本"],
+		["帳本中間少一筆", func(b: Dictionary) -> void: b["ledger"].remove_at(3), "帳本"],
+		["帳本少一整週", func(b: Dictionary) -> void: b["ledger"] = b["ledger"].slice(22), "帳本"],
+		["帳本整週重複", func(b: Dictionary) -> void: b["ledger"].append_array(b["ledger"].slice(22)), "帳本"],
+		["同週取代另一週", func(b: Dictionary) -> void: b["ledger"] = b["ledger"].slice(0, 22) + b["ledger"].slice(0, 22), "帳本"],
+		["帳本順序錯誤", func(b: Dictionary) -> void: b["ledger"].reverse(), "帳本"],
+		["紀錄不是物件", func(b: Dictionary) -> void: b["ledger"][4] = 1.0, "帳本"],
+		["紀錄缺欄位", func(b: Dictionary) -> void: b["ledger"][4].erase("stat"), "缺少欄位 stat"],
+		["紀錄未知欄位", func(b: Dictionary) -> void: b["ledger"][4]["note"] = "", "未知欄位 note"],
+		["紀錄未知動作", func(b: Dictionary) -> void:
+			b["ledger"][0]["action_id"] = "fly"
+			b["ledger"][0]["planned_id"] = "fly", "未知行程 fly"],
+		["紀錄未知原因", func(b: Dictionary) -> void: b["ledger"][0]["reason"] = "luck", "reason"],
+		["格子紀錄寫成租金", func(b: Dictionary) -> void: b["ledger"][0]["reason"] = "rent", "帳本"],
+		["照排程卻執行別的動作", func(b: Dictionary) -> void: b["ledger"][0]["planned_id"] = "vocal", "帳本"],
+		["紀錄金額被改", func(b: Dictionary) -> void: b["ledger"][0]["income"] = 9999.0, "現金"],
+		["紀錄金額為負", func(b: Dictionary) -> void: b["ledger"][0]["expense"] = -1.0, "expense"],
+		["紀錄能力跳號", func(b: Dictionary) -> void: b["ledger"][1]["ability_before"] = 1.0, "帳本"],
+		["紀錄能力倒退", func(b: Dictionary) -> void: b["ledger"][1]["ability_after"] = 1.0, "帳本"],
+		["紀錄未知能力", func(b: Dictionary) -> void: b["ledger"][1]["stat"] = "dance", "帳本"],
+		["紀錄疲勞跳號", func(b: Dictionary) -> void: b["ledger"][5]["fatigue_before"] = 77.0, "帳本"],
+	]
+	for sample: Array in cases:
+		var body: Dictionary = body_of(planning)
+		(sample[1] as Callable).call(body)
+		var result: LoadResult = _decode(body)
+		check_eq(result.status, LoadResult.Status.DAMAGED, sample[0])
+		check(result.session == null, "%s：不提供遊戲" % sample[0])
+		check("；".join(result.errors).contains(sample[2]), "%s：應提到「%s」，實際「%s」" % [sample[0], sample[2], "；".join(result.errors)])
+
+
+func test_rejects_a_report_whose_plan_was_not_executed() -> void:
+	var session: GameSession = new_session()
+	session.set_slot(0, "shift")
+	session.commit_week(session.state.plan)
+	var body: Dictionary = body_of(session)
+	body["plan"] = {"0": "vocal"}
+	check("；".join(_decode(body).errors).contains("plan"), "週報階段的行程需與帳本相同")
+
+
+func test_other_catalog_version_is_incompatible_not_damaged() -> void:
+	var body: Dictionary = body_of(new_session())
+	body["catalog"] = 2.0
+	body["roster"][0]["id"] = "someone_from_the_future"
+	var result: LoadResult = _decode(body)
+	check_eq(result.status, LoadResult.Status.INCOMPATIBLE_CATALOG, "內容版本不同")
+	check(result.session == null, "不提供遊戲")

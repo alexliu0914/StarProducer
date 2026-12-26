@@ -1,0 +1,147 @@
+class_name SaveTestCase
+extends TestCase
+## 存檔測試的共用工具。每項測試使用自己的目錄，結束後刪除。
+
+const ROOT: String = "user://test_saves"
+const AUTO: SaveStore.Slot = SaveStore.Slot.AUTO
+const ONE: SaveStore.Slot = SaveStore.Slot.MANUAL_1
+const TWO: SaveStore.Slot = SaveStore.Slot.MANUAL_2
+const THREE: SaveStore.Slot = SaveStore.Slot.MANUAL_3
+const LOADED: LoadResult.Status = LoadResult.Status.LOADED
+
+var directory: String = ROOT.path_join(str(Time.get_ticks_usec()))
+var store: SaveStore = SaveStore.new(directory)
+
+
+func tear_down() -> void:
+	if not DirAccess.dir_exists_absolute(directory):
+		return
+	for file: String in DirAccess.get_files_at(directory):
+		DirAccess.remove_absolute(directory.path_join(file))
+	DirAccess.remove_absolute(directory)
+	DirAccess.remove_absolute(ROOT)
+
+
+func catalog(starting_cash: int = 60000, final_week: int = 4) -> Catalog:
+	var result: Catalog = ContentLoader.load_catalog().catalog
+	result.starting_cash = starting_cash
+	result.final_week = final_week
+	return result
+
+
+func new_session(content: Catalog = catalog(), artist_id: String = "mu") -> GameSession:
+	var session: GameSession = GameSession.new_game(content, 42)
+	session.sign_artist(artist_id)
+	return session
+
+
+## 排入一週固定行程：六份打工、兩堂主課、兩格排練。
+func fill_week(session: GameSession) -> void:
+	var lesson: String = "vocal" if session.state.artist.id == "mu" else "drama"
+	for slot: int in [0, 3, 6, 9, 12, 15]:
+		session.set_slot(slot, "shift")
+	for slot: int in [1, 4]:
+		session.set_slot(slot, lesson)
+	for slot: int in [7, 10]:
+		session.set_slot(slot, "rehearse")
+
+
+## 以固定行程推進到指定週次的排程階段。
+func session_at(week: int, content: Catalog = catalog(), artist_id: String = "mu") -> GameSession:
+	var session: GameSession = new_session(content, artist_id)
+	while session.state.week < week:
+		fill_week(session)
+		session.commit_week(session.state.plan)
+		session.close_report()
+	return session
+
+
+## 每一種可存檔的局面。
+func sample_sessions() -> Dictionary[String, GameSession]:
+	var samples: Dictionary[String, GameSession] = {}
+	samples["未簽約"] = GameSession.new_game(catalog(), 42)
+	samples["歌手排程中"] = session_at(3)
+	fill_week(samples["歌手排程中"])
+	samples["演員排程中"] = session_at(2, catalog(), "yuan")
+	samples["不完整草稿"] = session_at(2)
+	samples["不完整草稿"].set_slot(20, "vocal")
+	samples["週報"] = session_at(2)
+	fill_week(samples["週報"])
+	samples["週報"].commit_week(samples["週報"].state.plan)
+	samples["被迫休息的週報"] = new_session(catalog(1000))
+	for slot: int in [0, 1, 2]:
+		samples["被迫休息的週報"].set_slot(slot, "vocal")
+	samples["被迫休息的週報"].commit_week(samples["被迫休息的週報"].state.plan)
+	samples["疲勞過高的週報"] = new_session()
+	for slot: int in WeekPlan.SLOT_COUNT:
+		samples["疲勞過高的週報"].set_slot(slot, "vocal")
+	samples["疲勞過高的週報"].commit_week(samples["疲勞過高的週報"].state.plan)
+	samples["正常結束"] = session_at(4)
+	finish(samples["正常結束"])
+	samples["負債救援期"] = new_session(catalog(5000))
+	rest_one_week(samples["負債救援期"])
+	samples["破產"] = new_session(catalog(5000))
+	finish(samples["破產"])
+	return samples
+
+
+func rest_one_week(session: GameSession) -> void:
+	session.commit_week(session.state.plan)
+	session.close_report()
+
+
+## 以全休息推進到結束。
+func finish(session: GameSession) -> void:
+	while session.state.phase != GameState.Phase.FINISHED:
+		rest_one_week(session)
+
+
+## 走訪所有腳本變數，得到可比較的完整內容。新增欄位會自動納入比較。
+func dump(value: Variant) -> Variant:
+	if value is Object:
+		var fields: Dictionary = {}
+		for field: Dictionary in (value as Object).get_property_list():
+			if field["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE:
+				fields[field["name"]] = dump((value as Object).get(field["name"]))
+		return fields
+	if value is Array:
+		return (value as Array).map(dump)
+	if value is Dictionary:
+		var result: Dictionary = {}
+		for key: Variant in value:
+			result[key] = dump(value[key])
+		return result
+	return value
+
+
+func dump_session(session: GameSession) -> Dictionary:
+	return {"state": dump(session.state), "rng": session.rng.to_save()}
+
+
+func check_same(actual: GameSession, expected: GameSession, label: String) -> void:
+	if actual == null:
+		check(false, "%s：沒有讀到遊戲" % label)
+		return
+	var left: Dictionary = dump_session(actual)
+	var right: Dictionary = dump_session(expected)
+	check(left == right, "%s：狀態不同\n實際 %s\n預期 %s" % [label, str(left).left(600), str(right).left(600)])
+
+
+func read_bytes(path: String) -> PackedByteArray:
+	return FileAccess.get_file_as_bytes(path) if FileAccess.file_exists(path) else PackedByteArray()
+
+
+func write_bytes(path: String, bytes: PackedByteArray) -> void:
+	DirAccess.make_dir_recursive_absolute(directory)
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	file.store_buffer(bytes)
+	file.close()
+
+
+func write_text(path: String, text: String) -> void:
+	write_bytes(path, text.to_utf8_buffer())
+
+
+## 存檔內容經過 JSON 轉換後的樣子。
+func body_of(session: GameSession) -> Dictionary:
+	return JSON.parse_string(JSON.stringify(SaveCodec.encode(session, 1000, "0.0.1")))

@@ -28,6 +28,8 @@ class Action extends RefCounted:
 	var event_only: bool
 
 
+## 內容版本。存檔只能搭配相同版本讀取。
+var version: int
 var starting_cash: int
 var rent: int
 var share_percent: int
@@ -44,6 +46,7 @@ var actions: Dictionary[String, Action] = {}
 static func from_data(data: Dictionary) -> Catalog:
 	var catalog: Catalog = Catalog.new()
 	var rules: Dictionary = data["rules"]
+	catalog.version = data["version"]
 	catalog.starting_cash = data["cash"]
 	catalog.rent = data["rent"]
 	catalog.share_percent = data["share_percent"]

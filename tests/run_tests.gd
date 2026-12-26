@@ -29,6 +29,7 @@ func _run_all() -> void:
 			var case: TestCase = script.new()
 			case.tree = self
 			await case.call(method_name)
+			case.tear_down()
 			if case.checks == 0:
 				case.failures.append("沒有執行任何斷言")
 			if case.failures.is_empty():

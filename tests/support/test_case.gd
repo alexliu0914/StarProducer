@@ -7,6 +7,11 @@ var checks: int = 0
 var failures: PackedStringArray = []
 
 
+## 每項測試結束後執行，用來清理檔案。
+func tear_down() -> void:
+	pass
+
+
 func check(condition: bool, message: String) -> void:
 	checks += 1
 	if not condition:
