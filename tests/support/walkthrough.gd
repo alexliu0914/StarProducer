@@ -59,6 +59,43 @@ func run() -> void:
 	await loop()
 
 
+## 談一份合約：聽條件、問顧慮、反提案一次，接受後簽約，回到工作室。
+## 先以正式劇情相處，錄影才會停在談判。
+func negotiate(artist_id: String) -> void:
+	var service: GameService = shell.context.service
+	service.start_new_game(42)
+	Playthrough.new(shell.context.content.story, service.session, artist_id, Playthrough.in_the_middle()).run()
+	service.session.visit(artist_id)
+	shell.open(Routes.LOCATION, {"location": shell.context.world.location_of(artist_id).id}, true)
+	await _wait(pace)
+	await tap("談談簽約", "NextButton")
+	await _read()
+	await tap("問顧慮", "ConcernButton")
+	await _read()
+	await tap("提高 5%", "MoreButton")
+	await tap("準備反提案", "CounterButton")
+	await tap("提出", "NoticeConfirmButton")
+	await _read()
+	await tap("接受", "AcceptButton")
+	await tap("簽下合約", "SignButton")
+	await tap("確認簽約", "NoticeConfirmButton")
+	await _read()
+
+
+## 一路讀完，選項選第一個。每一句停留的時間較短。
+func _read() -> void:
+	var normal: float = pace
+	pace *= 0.75
+	for line: int in 80:
+		if shell.current_route() != Routes.DIALOGUE:
+			break
+		if shell.screen.get_node("%Choices").visible:
+			await tap("回答", "Choices/%s" % shell.screen.get_node("%Choices").get_child(0).name)
+		else:
+			await tap("下一句", "AdvanceButton")
+	pace = normal
+
+
 ## 由工作室出發，結束今天後回到工作室，可以重複執行。
 func loop() -> void:
 	await tap("工作室到地圖", "ExploreButton")

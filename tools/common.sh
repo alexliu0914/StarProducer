@@ -32,6 +32,27 @@ run_godot() {
 	return "$status"
 }
 
+# 把測試分成幾組同時執行，每組使用自己的 user://，否則會互相刪除存檔。任何一組失敗就回傳非零。
+run_all_tests() {
+	local shards=3 home status=0 pids=() pid shard
+	home="$(mktemp -d)"
+	for ((shard = 1; shard <= shards; shard++)); do
+		mkdir -p "$home/$shard"
+		(
+			export XDG_DATA_HOME="$home/$shard"
+			# Windows 的 user:// 位於 APPDATA。
+			if command -v cygpath >/dev/null; then APPDATA="$(cygpath -w "$home/$shard")"; export APPDATA; fi
+			run_godot --headless --script res://tests/run_tests.gd -- "--shard=$shard/$shards" >"$home/$shard.log" 2>&1
+		) &
+		pids+=($!)
+	done
+	for pid in "${pids[@]}"; do wait "$pid" || status=1; done
+	cat "$home"/*.log
+	awk '/^測試 [0-9]+ 項/ { total += $2 } END { print "全部測試共", total, "項" }' "$home"/*.log
+	rm -rf "$home"
+	return "$status"
+}
+
 # 全新 checkout 時，主題會在字型匯入前載入而報錯，因此先暖好快取。
 # 這一輪的錯誤刻意忽略，真正的錯誤會在之後經 run_godot 再次出現。
 import_project() {

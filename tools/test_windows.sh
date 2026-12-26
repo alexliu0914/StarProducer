@@ -18,4 +18,4 @@ ROOT=.
 import_project
 run_godot --headless --import
 run_godot --headless --script res://tools/validate_data.gd
-run_godot --headless --script res://tests/run_tests.gd
+run_all_tests
