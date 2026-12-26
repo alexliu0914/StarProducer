@@ -1,0 +1,128 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://src/ui/screens/dialogue_screen.gd" id="1"]
+[ext_resource type="Script" path="res://src/ui/art/art_view.gd" id="2"]
+[ext_resource type="Script" path="res://src/ui/art/character_view.gd" id="3"]
+[ext_resource type="Script" path="res://src/ui/components/scrim.gd" id="4"]
+[ext_resource type="Script" path="res://src/ui/components/safe_frame.gd" id="5"]
+
+[node name="DialogueScreen" type="Control"]
+script = ExtResource("1")
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Background" type="Control" parent="."]
+unique_name_in_owner = true
+script = ExtResource("2")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+tint = Color(0.063, 0.086, 0.165, 0.42)
+
+[node name="Character" type="Control" parent="."]
+unique_name_in_owner = true
+script = ExtResource("3")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+framing = 1
+anchor = Vector2(0.7, 0.36)
+zoom = 0.27
+
+[node name="BottomScrim" type="Control" parent="."]
+script = ExtResource("4")
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.0
+anchor_top = 0.52
+anchor_right = 1.0
+anchor_bottom = 1.0
+from_side = "bottom"
+strength = 0.98
+
+[node name="AdvanceButton" type="Button" parent="."]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 96)
+theme_type_variation = &"BareButton"
+text = ""
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="SafeArea" type="MarginContainer" parent="."]
+unique_name_in_owner = true
+script = ExtResource("5")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Rows" type="VBoxContainer" parent="SafeArea"]
+layout_mode = 2
+theme_override_constants/separation = 12
+mouse_filter = 2
+
+[node name="SkipButton" type="Button" parent="SafeArea/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(150, 96)
+text = "略過"
+size_flags_horizontal = 8
+
+[node name="Fill" type="Control" parent="SafeArea/Rows"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="Choices" type="VBoxContainer" parent="SafeArea/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+visible = false
+size_flags_horizontal = 0
+custom_minimum_size = Vector2(470, 0)
+theme_override_constants/separation = 10
+
+[node name="NameTag" type="PanelContainer" parent="SafeArea/Rows"]
+layout_mode = 2
+theme_type_variation = &"TagPanel"
+size_flags_horizontal = 0
+mouse_filter = 2
+
+[node name="NameLabel" type="Label" parent="SafeArea/Rows/NameTag"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SpeakerLabel"
+
+[node name="Line" type="HBoxContainer" parent="SafeArea/Rows"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="LineLabel" type="Label" parent="SafeArea/Rows/Line"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"EmphasisLabel"
+autowrap_mode = 3
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 0.57
+theme_override_font_sizes/font_size = 31
+custom_minimum_size = Vector2(0, 96)
+visible_characters_behavior = 1
+
+[node name="FigureSpace" type="Control" parent="SafeArea/Rows/Line"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 0.43
+mouse_filter = 2
+
+[node name="ContinueLabel" type="Label" parent="SafeArea/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"CaptionLabel"
+text = "點一下繼續"
+size_flags_horizontal = 8

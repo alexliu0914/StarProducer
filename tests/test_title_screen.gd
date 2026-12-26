@@ -1,6 +1,8 @@
 extends TestCase
 
 const SETTINGS_PATH: String = "user://test_title_settings.json"
+## 不可讀取玩家真正的存檔。
+const SAVES_DIRECTORY: String = "user://test_title_saves"
 const MIN_TOUCH_HEIGHT: float = 96.0
 
 var _viewport: SubViewport
@@ -11,7 +13,7 @@ func _open_title(size: Vector2i = Vector2i(1280, 720)) -> TitleScreen:
 	_viewport.size = size
 	tree.root.add_child(_viewport)
 	var screen: TitleScreen = load("res://scenes/title.tscn").instantiate()
-	screen.settings = SettingsStore.new(SETTINGS_PATH)
+	screen.context = UiContext.new(SaveStore.new(SAVES_DIRECTORY), SettingsStore.new(SETTINGS_PATH))
 	_viewport.add_child(screen)
 	await tree.process_frame
 	await tree.process_frame

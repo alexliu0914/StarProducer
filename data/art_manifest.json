@@ -1,0 +1,1083 @@
+{
+ "version": 1,
+ "assets": [
+  {
+   "id": "bg_title",
+   "category": "background",
+   "file": "backgrounds/title.webp",
+   "placeholder": "backgrounds/title.svg",
+   "usage": "標題畫面，也用於開場前的第一印象",
+   "size": [
+    3200,
+    1440
+   ],
+   "min_size": [
+    2400,
+    1080
+   ],
+   "focus": [
+    0.5,
+    0.5
+   ],
+   "safe_area": [
+    0.1,
+    0,
+    0.8,
+    1
+   ],
+   "ui_occlusion": "左側 45% 放標題與選單，左下角最密集。右上角有版本文字",
+   "stance": "人物若出現在畫面中，請放在右側 60%～80%，以遠景背影為主",
+   "gaze": "遠景背影，看向城市",
+   "priority": "必要",
+   "note": "潮川市夜景、末班捷運、演唱會場館的光束。保留左側較暗、細節較少的區域"
+  },
+  {
+   "id": "bg_office",
+   "category": "background",
+   "file": "backgrounds/office.webp",
+   "placeholder": "backgrounds/office.svg",
+   "usage": "經紀公司主畫面、開場劇情與存讀檔的底圖",
+   "size": [
+    3200,
+    1440
+   ],
+   "min_size": [
+    2400,
+    1080
+   ],
+   "focus": [
+    0.5,
+    0.5
+   ],
+   "safe_area": [
+    0.1,
+    0,
+    0.8,
+    1
+   ],
+   "ui_occlusion": "上方 14% 資源列，下方 38% 功能列與提示文字",
+   "stance": "沒有人物。中央保留空地，日後可站立藝人，地面線約在高度 80%",
+   "gaze": "無人物",
+   "priority": "必要",
+   "note": "老唱片行樓上的小工作室。窗外看得到高架捷運，有唱片架、海報、書桌與檯燈"
+  },
+  {
+   "id": "bg_city_map",
+   "category": "background",
+   "file": "backgrounds/city_map.webp",
+   "placeholder": "backgrounds/city_map.svg",
+   "usage": "城市探索地圖的底圖",
+   "size": [
+    3200,
+    1440
+   ],
+   "min_size": [
+    2400,
+    1080
+   ],
+   "focus": [
+    0.5,
+    0.5
+   ],
+   "safe_area": [
+    0.12,
+    0.08,
+    0.76,
+    0.7
+   ],
+   "ui_occlusion": "上方 14% 資源列，下方 28% 地點說明。地標與名稱由程式疊加，圖中不可有文字",
+   "stance": "三個地標的底部中點：河岸廣場 (0.316, 0.61)、工作室 (0.5, 0.475)、小劇場 (0.6625, 0.465)。改變位置時需同步修改 data/prototype_story.json",
+   "gaze": "無人物",
+   "priority": "必要",
+   "note": "俯瞰的港城夜景，河道斜穿市區，有捷運路線。每個地標周圍 200 像素內保持單純"
+  },
+  {
+   "id": "bg_riverside",
+   "category": "background",
+   "file": "backgrounds/riverside.webp",
+   "placeholder": "backgrounds/riverside.svg",
+   "usage": "河岸廣場，以及江沐禾的對話、資料卡與簽約畫面底圖",
+   "size": [
+    3200,
+    1440
+   ],
+   "min_size": [
+    2400,
+    1080
+   ],
+   "focus": [
+    0.5,
+    0.5
+   ],
+   "safe_area": [
+    0.1,
+    0,
+    0.8,
+    1
+   ],
+   "ui_occlusion": "左側 40% 放行動按鈕，下方 34% 對話框",
+   "stance": "人物由獨立立繪疊加，站立點 (0.625, 0.88)，該處需有地面光圈，附近不放高物件",
+   "gaze": "圖中不畫主要人物，左下可有觀眾背影",
+   "priority": "必要",
+   "note": "上方 15% 請保持單純，會疊上資源列。夜晚河岸，對岸城市燈火與倒影、串燈、路燈、音箱與麥克風架"
+  },
+  {
+   "id": "bg_theatre",
+   "category": "background",
+   "file": "backgrounds/theatre.webp",
+   "placeholder": "backgrounds/theatre.svg",
+   "usage": "小劇場，以及許知遠的對話、資料卡與簽約畫面底圖",
+   "size": [
+    3200,
+    1440
+   ],
+   "min_size": [
+    2400,
+    1080
+   ],
+   "focus": [
+    0.5,
+    0.5
+   ],
+   "safe_area": [
+    0.1,
+    0,
+    0.8,
+    1
+   ],
+   "ui_occlusion": "左側 40% 放行動按鈕，下方 34% 對話框",
+   "stance": "人物由獨立立繪疊加，站立點 (0.625, 0.83)，該處需有聚光燈落點",
+   "gaze": "圖中不畫主要人物，下緣可有觀眾席椅背",
+   "priority": "必要",
+   "note": "上方 15% 請保持單純，會疊上資源列。散場後的黑盒子小劇場，紅色布幕、磚牆、木地板舞台、聚光燈"
+  },
+  {
+   "id": "char_mu_default_body",
+   "category": "character_body",
+   "character": "mu",
+   "outfit": "default",
+   "file": "characters/mu/default/body.webp",
+   "placeholder": "characters/mu/default/body.svg",
+   "usage": "江沐禾全身立繪，預設服裝。23 歲女性，街頭歌手與吉他手。及肩長髮、寬鬆外套、牛仔褲，背著木吉他",
+   "size": [
+    2048,
+    3072
+   ],
+   "min_size": [
+    1024,
+    1536
+   ],
+   "pivot": [
+    0.5,
+    0.9635
+   ],
+   "face": [
+    0.42,
+    0.08,
+    0.16,
+    0.145
+   ],
+   "safe_area": [
+    0.15,
+    0.05,
+    0.7,
+    0.93
+   ],
+   "ui_occlusion": "對話畫面只顯示腰部以上，腰部以下會被對話框蓋住。臉部不會被遮擋",
+   "stance": "正面站立，雙腳完整入鏡，腳底中點對齊 Pivot",
+   "gaze": "略看向畫面左側，接近正視",
+   "priority": "必要",
+   "note": "臉部不畫五官，或保留平靜表情。五官由表情圖層覆蓋"
+  },
+  {
+   "id": "char_mu_default_face_neutral",
+   "category": "character_face",
+   "character": "mu",
+   "outfit": "default",
+   "expression": "neutral",
+   "file": "characters/mu/default/face_neutral.webp",
+   "placeholder": "characters/mu/default/face_neutral.svg",
+   "usage": "江沐禾表情：平靜",
+   "size": [
+    2048,
+    3072
+   ],
+   "min_size": [
+    1024,
+    1536
+   ],
+   "pivot": [
+    0.5,
+    0.9635
+   ],
+   "safe_area": [
+    0.15,
+    0.05,
+    0.7,
+    0.93
+   ],
+   "ui_occlusion": "臉部不會被遮擋",
+   "stance": "與 body 完全對齊",
+   "gaze": "略看向畫面左側，接近正視",
+   "priority": "必要",
+   "note": "與 body 同尺寸，其餘部分透明。也可提供整張換好表情的全身圖，會直接蓋過 body"
+  },
+  {
+   "id": "char_mu_default_face_smile",
+   "category": "character_face",
+   "character": "mu",
+   "outfit": "default",
+   "expression": "smile",
+   "file": "characters/mu/default/face_smile.webp",
+   "placeholder": "characters/mu/default/face_smile.svg",
+   "usage": "江沐禾表情：微笑",
+   "size": [
+    2048,
+    3072
+   ],
+   "min_size": [
+    1024,
+    1536
+   ],
+   "pivot": [
+    0.5,
+    0.9635
+   ],
+   "safe_area": [
+    0.15,
+    0.05,
+    0.7,
+    0.93
+   ],
+   "ui_occlusion": "臉部不會被遮擋",
+   "stance": "與 body 完全對齊",
+   "gaze": "略看向畫面左側，接近正視",
+   "priority": "必要",
+   "note": "與 body 同尺寸，其餘部分透明。也可提供整張換好表情的全身圖，會直接蓋過 body"
+  },
+  {
+   "id": "char_mu_default_face_surprised",
+   "category": "character_face",
+   "character": "mu",
+   "outfit": "default",
+   "expression": "surprised",
+   "file": "characters/mu/default/face_surprised.webp",
+   "placeholder": "characters/mu/default/face_surprised.svg",
+   "usage": "江沐禾表情：驚訝",
+   "size": [
+    2048,
+    3072
+   ],
+   "min_size": [
+    1024,
+    1536
+   ],
+   "pivot": [
+    0.5,
+    0.9635
+   ],
+   "safe_area": [
+    0.15,
+    0.05,
+    0.7,
+    0.93
+   ],
+   "ui_occlusion": "臉部不會被遮擋",
+   "stance": "與 body 完全對齊",
+   "gaze": "略看向畫面左側，接近正視",
+   "priority": "建議",
+   "note": "與 body 同尺寸，其餘部分透明。也可提供整張換好表情的全身圖，會直接蓋過 body"
+  },
+  {
+   "id": "char_mu_default_face_troubled",
+   "category": "character_face",
+   "character": "mu",
+   "outfit": "default",
+   "expression": "troubled",
+   "file": "characters/mu/default/face_troubled.webp",
+   "placeholder": "characters/mu/default/face_troubled.svg",
+   "usage": "江沐禾表情：為難",
+   "size": [
+    2048,
+    3072
+   ],
+   "min_size": [
+    1024,
+    1536
+   ],
+   "pivot": [
+    0.5,
+    0.9635
+   ],
+   "safe_area": [
+    0.15,
+    0.05,
+    0.7,
+    0.93
+   ],
+   "ui_occlusion": "臉部不會被遮擋",
+   "stance": "與 body 完全對齊",
+   "gaze": "略看向畫面左側，接近正視",
+   "priority": "建議",
+   "note": "與 body 同尺寸，其餘部分透明。也可提供整張換好表情的全身圖，會直接蓋過 body"
+  },
+  {
+   "id": "char_mu_default_face_determined",
+   "category": "character_face",
+   "character": "mu",
+   "outfit": "default",
+   "expression": "determined",
+   "file": "characters/mu/default/face_determined.webp",
+   "placeholder": "characters/mu/default/face_determined.svg",
+   "usage": "江沐禾表情：堅定",
+   "size": [
+    2048,
+    3072
+   ],
+   "min_size": [
+    1024,
+    1536
+   ],
+   "pivot": [
+    0.5,
+    0.9635
+   ],
+   "safe_area": [
+    0.15,
+    0.05,
+    0.7,
+    0.93
+   ],
+   "ui_occlusion": "臉部不會被遮擋",
+   "stance": "與 body 完全對齊",
+   "gaze": "略看向畫面左側，接近正視",
+   "priority": "必要",
+   "note": "與 body 同尺寸，其餘部分透明。也可提供整張換好表情的全身圖，會直接蓋過 body"
+  },
+  {
+   "id": "portrait_mu",
+   "category": "portrait",
+   "character": "mu",
+   "file": "portraits/mu.webp",
+   "placeholder": "portraits/mu.svg",
+   "usage": "江沐禾頭像，用於存檔票根與藝人列表",
+   "size": [
+    1024,
+    1024
+   ],
+   "min_size": [
+    512,
+    512
+   ],
+   "safe_area": [
+    0.15,
+    0.08,
+    0.7,
+    0.8
+   ],
+   "ui_occlusion": "四角會被圓形遮罩裁掉",
+   "stance": "胸部以上，臉部中心約在 (0.5, 0.43)",
+   "gaze": "正視或略看左側",
+   "priority": "必要",
+   "note": "可由全身立繪裁切，背景使用該角色的代表色"
+  },
+  {
+   "id": "char_yuan_default_body",
+   "category": "character_body",
+   "character": "yuan",
+   "outfit": "default",
+   "file": "characters/yuan/default/body.webp",
+   "placeholder": "characters/yuan/default/body.svg",
+   "usage": "許知遠全身立繪，預設服裝。26 歲男性，小劇場替補演員。微亂短髮、長大衣、高領上衣，手拿捲起的劇本",
+   "size": [
+    2048,
+    3072
+   ],
+   "min_size": [
+    1024,
+    1536
+   ],
+   "pivot": [
+    0.5,
+    0.9635
+   ],
+   "face": [
+    0.42,
+    0.08,
+    0.16,
+    0.145
+   ],
+   "safe_area": [
+    0.15,
+    0.05,
+    0.7,
+    0.93
+   ],
+   "ui_occlusion": "對話畫面只顯示腰部以上，腰部以下會被對話框蓋住。臉部不會被遮擋",
+   "stance": "正面站立，雙腳完整入鏡，腳底中點對齊 Pivot",
+   "gaze": "略看向畫面左側，接近正視",
+   "priority": "必要",
+   "note": "臉部不畫五官，或保留平靜表情。五官由表情圖層覆蓋"
+  },
+  {
+   "id": "char_yuan_default_face_neutral",
+   "category": "character_face",
+   "character": "yuan",
+   "outfit": "default",
+   "expression": "neutral",
+   "file": "characters/yuan/default/face_neutral.webp",
+   "placeholder": "characters/yuan/default/face_neutral.svg",
+   "usage": "許知遠表情：平靜",
+   "size": [
+    2048,
+    3072
+   ],
+   "min_size": [
+    1024,
+    1536
+   ],
+   "pivot": [
+    0.5,
+    0.9635
+   ],
+   "safe_area": [
+    0.15,
+    0.05,
+    0.7,
+    0.93
+   ],
+   "ui_occlusion": "臉部不會被遮擋",
+   "stance": "與 body 完全對齊",
+   "gaze": "略看向畫面左側，接近正視",
+   "priority": "必要",
+   "note": "與 body 同尺寸，其餘部分透明。也可提供整張換好表情的全身圖，會直接蓋過 body"
+  },
+  {
+   "id": "char_yuan_default_face_smile",
+   "category": "character_face",
+   "character": "yuan",
+   "outfit": "default",
+   "expression": "smile",
+   "file": "characters/yuan/default/face_smile.webp",
+   "placeholder": "characters/yuan/default/face_smile.svg",
+   "usage": "許知遠表情：微笑",
+   "size": [
+    2048,
+    3072
+   ],
+   "min_size": [
+    1024,
+    1536
+   ],
+   "pivot": [
+    0.5,
+    0.9635
+   ],
+   "safe_area": [
+    0.15,
+    0.05,
+    0.7,
+    0.93
+   ],
+   "ui_occlusion": "臉部不會被遮擋",
+   "stance": "與 body 完全對齊",
+   "gaze": "略看向畫面左側，接近正視",
+   "priority": "必要",
+   "note": "與 body 同尺寸，其餘部分透明。也可提供整張換好表情的全身圖，會直接蓋過 body"
+  },
+  {
+   "id": "char_yuan_default_face_surprised",
+   "category": "character_face",
+   "character": "yuan",
+   "outfit": "default",
+   "expression": "surprised",
+   "file": "characters/yuan/default/face_surprised.webp",
+   "placeholder": "characters/yuan/default/face_surprised.svg",
+   "usage": "許知遠表情：驚訝",
+   "size": [
+    2048,
+    3072
+   ],
+   "min_size": [
+    1024,
+    1536
+   ],
+   "pivot": [
+    0.5,
+    0.9635
+   ],
+   "safe_area": [
+    0.15,
+    0.05,
+    0.7,
+    0.93
+   ],
+   "ui_occlusion": "臉部不會被遮擋",
+   "stance": "與 body 完全對齊",
+   "gaze": "略看向畫面左側，接近正視",
+   "priority": "建議",
+   "note": "與 body 同尺寸，其餘部分透明。也可提供整張換好表情的全身圖，會直接蓋過 body"
+  },
+  {
+   "id": "char_yuan_default_face_troubled",
+   "category": "character_face",
+   "character": "yuan",
+   "outfit": "default",
+   "expression": "troubled",
+   "file": "characters/yuan/default/face_troubled.webp",
+   "placeholder": "characters/yuan/default/face_troubled.svg",
+   "usage": "許知遠表情：為難",
+   "size": [
+    2048,
+    3072
+   ],
+   "min_size": [
+    1024,
+    1536
+   ],
+   "pivot": [
+    0.5,
+    0.9635
+   ],
+   "safe_area": [
+    0.15,
+    0.05,
+    0.7,
+    0.93
+   ],
+   "ui_occlusion": "臉部不會被遮擋",
+   "stance": "與 body 完全對齊",
+   "gaze": "略看向畫面左側，接近正視",
+   "priority": "建議",
+   "note": "與 body 同尺寸，其餘部分透明。也可提供整張換好表情的全身圖，會直接蓋過 body"
+  },
+  {
+   "id": "char_yuan_default_face_determined",
+   "category": "character_face",
+   "character": "yuan",
+   "outfit": "default",
+   "expression": "determined",
+   "file": "characters/yuan/default/face_determined.webp",
+   "placeholder": "characters/yuan/default/face_determined.svg",
+   "usage": "許知遠表情：堅定",
+   "size": [
+    2048,
+    3072
+   ],
+   "min_size": [
+    1024,
+    1536
+   ],
+   "pivot": [
+    0.5,
+    0.9635
+   ],
+   "safe_area": [
+    0.15,
+    0.05,
+    0.7,
+    0.93
+   ],
+   "ui_occlusion": "臉部不會被遮擋",
+   "stance": "與 body 完全對齊",
+   "gaze": "略看向畫面左側，接近正視",
+   "priority": "必要",
+   "note": "與 body 同尺寸，其餘部分透明。也可提供整張換好表情的全身圖，會直接蓋過 body"
+  },
+  {
+   "id": "portrait_yuan",
+   "category": "portrait",
+   "character": "yuan",
+   "file": "portraits/yuan.webp",
+   "placeholder": "portraits/yuan.svg",
+   "usage": "許知遠頭像，用於存檔票根與藝人列表",
+   "size": [
+    1024,
+    1024
+   ],
+   "min_size": [
+    512,
+    512
+   ],
+   "safe_area": [
+    0.15,
+    0.08,
+    0.7,
+    0.8
+   ],
+   "ui_occlusion": "四角會被圓形遮罩裁掉",
+   "stance": "胸部以上，臉部中心約在 (0.5, 0.43)",
+   "gaze": "正視或略看左側",
+   "priority": "必要",
+   "note": "可由全身立繪裁切，背景使用該角色的代表色"
+  },
+  {
+   "id": "icon_cash",
+   "category": "icon",
+   "file": "icons/cash.svg",
+   "placeholder": "icons/cash.svg",
+   "usage": "資金",
+   "size": [
+    96,
+    96
+   ],
+   "min_size": [
+    96,
+    96
+   ],
+   "safe_area": [
+    0.1,
+    0.1,
+    0.8,
+    0.8
+   ],
+   "ui_occlusion": "無",
+   "stance": "無",
+   "gaze": "無",
+   "priority": "可沿用",
+   "note": "單色白色線條，由程式上色。線寬 6 像素"
+  },
+  {
+   "id": "icon_week",
+   "category": "icon",
+   "file": "icons/week.svg",
+   "placeholder": "icons/week.svg",
+   "usage": "週次",
+   "size": [
+    96,
+    96
+   ],
+   "min_size": [
+    96,
+    96
+   ],
+   "safe_area": [
+    0.1,
+    0.1,
+    0.8,
+    0.8
+   ],
+   "ui_occlusion": "無",
+   "stance": "無",
+   "gaze": "無",
+   "priority": "可沿用",
+   "note": "單色白色線條，由程式上色。線寬 6 像素"
+  },
+  {
+   "id": "icon_map",
+   "category": "icon",
+   "file": "icons/map.svg",
+   "placeholder": "icons/map.svg",
+   "usage": "城市探索",
+   "size": [
+    96,
+    96
+   ],
+   "min_size": [
+    96,
+    96
+   ],
+   "safe_area": [
+    0.1,
+    0.1,
+    0.8,
+    0.8
+   ],
+   "ui_occlusion": "無",
+   "stance": "無",
+   "gaze": "無",
+   "priority": "可沿用",
+   "note": "單色白色線條，由程式上色。線寬 6 像素"
+  },
+  {
+   "id": "icon_artist",
+   "category": "icon",
+   "file": "icons/artist.svg",
+   "placeholder": "icons/artist.svg",
+   "usage": "藝人",
+   "size": [
+    96,
+    96
+   ],
+   "min_size": [
+    96,
+    96
+   ],
+   "safe_area": [
+    0.1,
+    0.1,
+    0.8,
+    0.8
+   ],
+   "ui_occlusion": "無",
+   "stance": "無",
+   "gaze": "無",
+   "priority": "可沿用",
+   "note": "單色白色線條，由程式上色。線寬 6 像素"
+  },
+  {
+   "id": "icon_schedule",
+   "category": "icon",
+   "file": "icons/schedule.svg",
+   "placeholder": "icons/schedule.svg",
+   "usage": "行程",
+   "size": [
+    96,
+    96
+   ],
+   "min_size": [
+    96,
+    96
+   ],
+   "safe_area": [
+    0.1,
+    0.1,
+    0.8,
+    0.8
+   ],
+   "ui_occlusion": "無",
+   "stance": "無",
+   "gaze": "無",
+   "priority": "可沿用",
+   "note": "單色白色線條，由程式上色。線寬 6 像素"
+  },
+  {
+   "id": "icon_save",
+   "category": "icon",
+   "file": "icons/save.svg",
+   "placeholder": "icons/save.svg",
+   "usage": "存檔",
+   "size": [
+    96,
+    96
+   ],
+   "min_size": [
+    96,
+    96
+   ],
+   "safe_area": [
+    0.1,
+    0.1,
+    0.8,
+    0.8
+   ],
+   "ui_occlusion": "無",
+   "stance": "無",
+   "gaze": "無",
+   "priority": "可沿用",
+   "note": "單色白色線條，由程式上色。線寬 6 像素"
+  },
+  {
+   "id": "icon_settings",
+   "category": "icon",
+   "file": "icons/settings.svg",
+   "placeholder": "icons/settings.svg",
+   "usage": "設定",
+   "size": [
+    96,
+    96
+   ],
+   "min_size": [
+    96,
+    96
+   ],
+   "safe_area": [
+    0.1,
+    0.1,
+    0.8,
+    0.8
+   ],
+   "ui_occlusion": "無",
+   "stance": "無",
+   "gaze": "無",
+   "priority": "可沿用",
+   "note": "單色白色線條，由程式上色。線寬 6 像素"
+  },
+  {
+   "id": "icon_back",
+   "category": "icon",
+   "file": "icons/back.svg",
+   "placeholder": "icons/back.svg",
+   "usage": "返回",
+   "size": [
+    96,
+    96
+   ],
+   "min_size": [
+    96,
+    96
+   ],
+   "safe_area": [
+    0.1,
+    0.1,
+    0.8,
+    0.8
+   ],
+   "ui_occlusion": "無",
+   "stance": "無",
+   "gaze": "無",
+   "priority": "可沿用",
+   "note": "單色白色線條，由程式上色。線寬 6 像素"
+  },
+  {
+   "id": "icon_lock",
+   "category": "icon",
+   "file": "icons/lock.svg",
+   "placeholder": "icons/lock.svg",
+   "usage": "尚未開放",
+   "size": [
+    96,
+    96
+   ],
+   "min_size": [
+    96,
+    96
+   ],
+   "safe_area": [
+    0.1,
+    0.1,
+    0.8,
+    0.8
+   ],
+   "ui_occlusion": "無",
+   "stance": "無",
+   "gaze": "無",
+   "priority": "可沿用",
+   "note": "單色白色線條，由程式上色。線寬 6 像素"
+  },
+  {
+   "id": "icon_check",
+   "category": "icon",
+   "file": "icons/check.svg",
+   "placeholder": "icons/check.svg",
+   "usage": "完成",
+   "size": [
+    96,
+    96
+   ],
+   "min_size": [
+    96,
+    96
+   ],
+   "safe_area": [
+    0.1,
+    0.1,
+    0.8,
+    0.8
+   ],
+   "ui_occlusion": "無",
+   "stance": "無",
+   "gaze": "無",
+   "priority": "可沿用",
+   "note": "單色白色線條，由程式上色。線寬 6 像素"
+  },
+  {
+   "id": "icon_warning",
+   "category": "icon",
+   "file": "icons/warning.svg",
+   "placeholder": "icons/warning.svg",
+   "usage": "警告",
+   "size": [
+    96,
+    96
+   ],
+   "min_size": [
+    96,
+    96
+   ],
+   "safe_area": [
+    0.1,
+    0.1,
+    0.8,
+    0.8
+   ],
+   "ui_occlusion": "無",
+   "stance": "無",
+   "gaze": "無",
+   "priority": "可沿用",
+   "note": "單色白色線條，由程式上色。線寬 6 像素"
+  },
+  {
+   "id": "icon_star",
+   "category": "icon",
+   "file": "icons/star.svg",
+   "placeholder": "icons/star.svg",
+   "usage": "亮點",
+   "size": [
+    96,
+    96
+   ],
+   "min_size": [
+    96,
+    96
+   ],
+   "safe_area": [
+    0.1,
+    0.1,
+    0.8,
+    0.8
+   ],
+   "ui_occlusion": "無",
+   "stance": "無",
+   "gaze": "無",
+   "priority": "可沿用",
+   "note": "單色白色線條，由程式上色。線寬 6 像素"
+  },
+  {
+   "id": "icon_stage",
+   "category": "icon",
+   "file": "icons/stage.svg",
+   "placeholder": "icons/stage.svg",
+   "usage": "河岸廣場地標",
+   "size": [
+    96,
+    96
+   ],
+   "min_size": [
+    96,
+    96
+   ],
+   "safe_area": [
+    0.1,
+    0.1,
+    0.8,
+    0.8
+   ],
+   "ui_occlusion": "無",
+   "stance": "無",
+   "gaze": "無",
+   "priority": "可沿用",
+   "note": "單色白色線條，由程式上色。線寬 6 像素"
+  },
+  {
+   "id": "icon_mask",
+   "category": "icon",
+   "file": "icons/mask.svg",
+   "placeholder": "icons/mask.svg",
+   "usage": "小劇場地標",
+   "size": [
+    96,
+    96
+   ],
+   "min_size": [
+    96,
+    96
+   ],
+   "safe_area": [
+    0.1,
+    0.1,
+    0.8,
+    0.8
+   ],
+   "ui_occlusion": "無",
+   "stance": "無",
+   "gaze": "無",
+   "priority": "可沿用",
+   "note": "單色白色線條，由程式上色。線寬 6 像素"
+  },
+  {
+   "id": "icon_home",
+   "category": "icon",
+   "file": "icons/home.svg",
+   "placeholder": "icons/home.svg",
+   "usage": "工作室地標",
+   "size": [
+    96,
+    96
+   ],
+   "min_size": [
+    96,
+    96
+   ],
+   "safe_area": [
+    0.1,
+    0.1,
+    0.8,
+    0.8
+   ],
+   "ui_occlusion": "無",
+   "stance": "無",
+   "gaze": "無",
+   "priority": "可沿用",
+   "note": "單色白色線條，由程式上色。線寬 6 像素"
+  },
+  {
+   "id": "icon_eye",
+   "category": "icon",
+   "file": "icons/eye.svg",
+   "placeholder": "icons/eye.svg",
+   "usage": "觀察",
+   "size": [
+    96,
+    96
+   ],
+   "min_size": [
+    96,
+    96
+   ],
+   "safe_area": [
+    0.1,
+    0.1,
+    0.8,
+    0.8
+   ],
+   "ui_occlusion": "無",
+   "stance": "無",
+   "gaze": "無",
+   "priority": "可沿用",
+   "note": "單色白色線條，由程式上色。線寬 6 像素"
+  },
+  {
+   "id": "icon_talk",
+   "category": "icon",
+   "file": "icons/talk.svg",
+   "placeholder": "icons/talk.svg",
+   "usage": "交談",
+   "size": [
+    96,
+    96
+   ],
+   "min_size": [
+    96,
+    96
+   ],
+   "safe_area": [
+    0.1,
+    0.1,
+    0.8,
+    0.8
+   ],
+   "ui_occlusion": "無",
+   "stance": "無",
+   "gaze": "無",
+   "priority": "可沿用",
+   "note": "單色白色線條，由程式上色。線寬 6 像素"
+  },
+  {
+   "id": "icon_sign",
+   "category": "icon",
+   "file": "icons/sign.svg",
+   "placeholder": "icons/sign.svg",
+   "usage": "簽約",
+   "size": [
+    96,
+    96
+   ],
+   "min_size": [
+    96,
+    96
+   ],
+   "safe_area": [
+    0.1,
+    0.1,
+    0.8,
+    0.8
+   ],
+   "ui_occlusion": "無",
+   "stance": "無",
+   "gaze": "無",
+   "priority": "可沿用",
+   "note": "單色白色線條，由程式上色。線寬 6 像素"
+  }
+ ]
+}

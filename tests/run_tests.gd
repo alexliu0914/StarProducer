@@ -45,5 +45,8 @@ func _run_all() -> void:
 				for failure: String in case.failures:
 					print("     %s" % failure)
 
+	# 讓排定的釋放完成，否則結束時會誤報資源外洩。
+	await process_frame
+	await process_frame
 	print("測試 %d 項，失敗 %d 項" % [total, failed])
 	quit(1 if failed > 0 or total == 0 else 0)

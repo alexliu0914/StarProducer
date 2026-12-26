@@ -9,6 +9,7 @@ tools/verify.sh
 |匯入|全新 checkout 可匯入資源，腳本無編譯錯誤|
 |啟動|headless 開啟標題畫面 30 影格並印出「啟動完成」|
 |資料驗證|`data/opening.json` 通過，重複 ID 的樣本必須被拒|
+|美術需求文件|`docs/ASSET_MANIFEST.md` 與 `data/art_manifest.json` 一致|
 |測試|`tests/test_*.gd` 全數通過，刻意失敗的樣本必須回傳非零|
 |測試金鑰|`tools/test_debug_keystore.sh`，18 種情境。需要 JDK，CI 缺少時視為失敗，本機缺少時標示未驗證|
 
@@ -40,10 +41,15 @@ $GODOT --headless --path . --script res://tools/bench_saves.gd  # 4、52、520�
 ## 固定種子
 `test_seeded_rng.gd` 記錄種子 42 的前八個結果。升級引擎後若此測試失敗，代表舊存檔的後續亂數會改變，須先決定存檔相容做法，不可直接改掉數字。
 ## 畫面檢查
-需要顯示環境，雲端以 Xvfb 執行。輸出目錄須先存在。
+`test_screen_layout.gd` 在五種解析度、大字模式與兩側瀏海下，檢查每個畫面的按鈕大小、重疊、文字截斷、安全區、臉部遮擋與背景比例。新增畫面時，加到 `tests/support/screen_gallery.gd` 就會納入檢查與截圖。
+
+重新產生 `docs/images/p1-3a/` 的截圖與總覽圖，需要 Xvfb：
 ```bash
-mkdir -p /tmp/shots
-xvfb-run -a -s "-screen 0 1700x800x24" $GODOT --path . --audio-driver Dummy \
-  --rendering-driver opengl3 --resolution 1600x720 \
-  --script res://tools/capture_title.gd -- /tmp/shots 20x9
+tools/capture_all.sh
 ```
+只看單一畫面：
+```bash
+xvfb-run -a -s "-screen 0 1600x720x24" $GODOT --path . --audio-driver Dummy --rendering-driver opengl3 \
+  --resolution 1600x720 --script res://tools/capture_screens.gd -- /tmp/shots 07-dialogue --large --notch
+```
+截圖由遊戲實際渲染，但使用軟體繪圖，顏色與手機可能略有差異。

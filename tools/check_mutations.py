@@ -24,6 +24,20 @@ STORE = "src/services/saves/save_store.gd"
 ENVELOPE = "src/services/saves/save_envelope.gd"
 MIGRATIONS = "src/services/saves/save_migrations.gd"
 SERVICE = "src/services/game_service.gd"
+SHELL = "src/ui/app_shell.gd"
+SCREEN = "src/ui/game_screen.gd"
+TITLE = "src/ui/screens/title_screen.gd"
+SAVES = "src/ui/screens/saves_screen.gd"
+CONTRACT = "src/ui/screens/contract_screen.gd"
+PROFILE = "src/ui/screens/profile_screen.gd"
+DIALOGUE = "src/ui/screens/dialogue_screen.gd"
+ART = "src/ui/art/art_library.gd"
+ART_VIEW = "src/ui/art/art_view.gd"
+SAFE = "src/ui/components/safe_frame.gd"
+PIN = "src/ui/components/map_pin.gd"
+TICKET = "src/ui/components/save_ticket.gd"
+MAP_SCENE = "scenes/screens/city_map.tscn"
+DIALOGUE_SCENE = "scenes/screens/dialogue.tscn"
 
 # (檔案, 原文, 改壞後)。前 17 項為 P1.1 首次審查時的項目，不可移除。
 MUTATIONS = [
@@ -110,6 +124,38 @@ MUTATIONS = [
     (SESSION, "artists[artist_id])\n\tstate.phase = GameState.Phase.PLANNING\n\tprogressed.emit()", "artists[artist_id])\n\tprogressed.emit()\n\tstate.phase = GameState.Phase.PLANNING"),
     (SESSION, "\t\tstate = WeekRules.settle(catalog, state, plan)\n\t\tprogressed.emit()", "\t\tstate = WeekRules.settle(catalog, state, plan)"),
     (SESSION, "\t\tstate.phase = GameState.Phase.PLANNING\n\tprogressed.emit()", "\t\tstate.phase = GameState.Phase.PLANNING"),
+    # 畫面流程與原型隔離
+    (CONTRACT, "func _finish() -> void:\n", "func _finish() -> void:\n\tcontext.service.session.sign_artist(_artist.id)\n"),
+    (SHELL, "\tscreen.accepts_back = false\n", ""),
+    (SHELL, "\t_changing = true\n", ""),
+    (SHELL, "\t\tget_viewport().set_input_as_handled()", "\t\tpass"),
+    (TITLE, "\tcontext.service.close_game()\n", ""),
+    (DIALOGUE, "\t\t\t%AdvanceButton.grab_focus(true)\n", ""),
+    (SCREEN, "\tif modal.is_open():\n\t\tmodal.close()\n\telse:\n\t\t_on_back()", "\t_on_back()"),
+    (SCREEN, "go_back.call_deferred()", "go_back()"),
+    (TITLE, "\tif warning.is_empty():\n", "\tif true:\n"),
+    (TITLE, "%LoadButton.disabled = SaveStore.Slot.values().all(_is_empty)", "%LoadButton.disabled = false"),
+    (TITLE, "\tcontext.prototype = PrototypeState.new()\n", ""),
+    (PROFILE, "\tif signed:\n", "\tif false:\n"),
+    (DIALOGUE, "context.prototype.talked[location.id] = true", "pass"),
+    (SAVES, "\t\t\t\tLoadResult.Status.EMPTY:\n\t\t\t\t\t_save(slot)", "\t\t\t\tLoadResult.Status.EMPTY, LoadResult.Status.LOADED:\n\t\t\t\t\t_save(slot)"),
+    (SAVES, "\t\t\t\tLoadResult.Status.DAMAGED:\n", "\t\t\t\tLoadResult.Status.NEWER_SCHEMA:\n"),
+    (SAVES, "_tickets[slot].disabled = slot == SaveStore.Slot.AUTO", "_tickets[slot].disabled = false"),
+    (SAVES, "\tif found.status == LoadResult.Status.RECOVERED:\n", "\tif false:\n"),
+    (SAVES, "RECOVERY_TEXTS[found.source][0]", "RECOVERY_TEXTS[LoadResult.Source.BACKUP][0]"),
+    (SAVES, "SaveTicket.RECOVERY_NAMES[found.source]", "SaveTicket.RECOVERY_NAMES[LoadResult.Source.BACKUP]"),
+    (SAVES, "\t\tif loss:\n", "\t\tif false:\n"),
+    (TICKET, "RECOVERY_NAMES[result.source]", "RECOVERY_NAMES[LoadResult.Source.BACKUP]"),
+    # 美術載入與版面
+    (ART, "return official if official else", "return"),
+    (ART, " and (has_official(face) or not needs_official)", ""),
+    (ART, "return png if not ResourceLoader.exists(asset.file) and ResourceLoader.exists(png) else asset.file", "return asset.file"),
+    (ART, "if assets.has(body_id(character_id, outfit)) else DEFAULT_OUTFIT", ""),
+    (ART_VIEW, "maxf(view.x / image.x, view.y / image.y)", "minf(view.x / image.x, view.y / image.y)"),
+    (SAFE, "UiTokens.EDGE_X + ceili(maxf(_applied.z, 0.0))", "UiTokens.EDGE_X"),
+    (PIN, "Vector2(200, 158)", "Vector2(200, 240)"),
+    (MAP_SCENE, "custom_minimum_size = Vector2(280, 112)", "custom_minimum_size = Vector2(280, 60)"),
+    (DIALOGUE_SCENE, "anchor = Vector2(0.7, 0.36)", "anchor = Vector2(0.3, 0.6)"),
     # 測試金鑰檢查
     (KEYSTORE, 'candidate="$workdir/candidate.keystore"', 'candidate="$KEYSTORE"'),
     (KEYSTORE, "trap 'rm -rf \"$workdir\"' EXIT", "true"),
@@ -146,6 +192,15 @@ FOCUSED = {
     ENVELOPE: "test_save_store",
     MIGRATIONS: "test_save_store",
     SERVICE: "test_game_service",
+    SAVES: "test_saves_screen",
+    TICKET: "test_saves_screen",
+    ART: "test_art_assets",
+    ART_VIEW: "test_art_assets",
+    SAFE: "test_screen_layout",
+    PIN: "test_screen_layout",
+    MAP_SCENE: "test_screen_layout",
+    DIALOGUE_SCENE: "test_screen_layout",
+    **dict.fromkeys([SHELL, SCREEN, TITLE, PROFILE, DIALOGUE, CONTRACT], "test_screen_flow"),
 }
 
 

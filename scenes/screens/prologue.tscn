@@ -1,0 +1,115 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/ui/screens/prologue_screen.gd" id="1"]
+[ext_resource type="Script" path="res://src/ui/art/art_view.gd" id="2"]
+[ext_resource type="Script" path="res://src/ui/components/scrim.gd" id="3"]
+[ext_resource type="Script" path="res://src/ui/components/safe_frame.gd" id="4"]
+
+[node name="PrologueScreen" type="Control"]
+script = ExtResource("1")
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Background" type="Control" parent="."]
+unique_name_in_owner = true
+script = ExtResource("2")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+tint = Color(0.047, 0.067, 0.133, 0.5)
+
+[node name="BarTop" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.0
+anchor_top = 0.0
+anchor_right = 1.0
+anchor_bottom = 0.11
+color = Color(0.03, 0.043, 0.086, 1)
+mouse_filter = 2
+
+[node name="BarBottom" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.0
+anchor_top = 0.89
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.03, 0.043, 0.086, 1)
+mouse_filter = 2
+
+[node name="BottomScrim" type="Control" parent="."]
+script = ExtResource("3")
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.0
+anchor_top = 0.35
+anchor_right = 1.0
+anchor_bottom = 0.89
+from_side = "bottom"
+strength = 0.92
+
+[node name="AdvanceButton" type="Button" parent="."]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 96)
+theme_type_variation = &"BareButton"
+text = ""
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="SafeArea" type="MarginContainer" parent="."]
+unique_name_in_owner = true
+script = ExtResource("4")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Rows" type="VBoxContainer" parent="SafeArea"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="SkipButton" type="Button" parent="SafeArea/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(150, 96)
+text = "略過"
+size_flags_horizontal = 8
+
+[node name="Fill" type="Control" parent="SafeArea/Rows"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="StoryLabel" type="Label" parent="SafeArea/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+autowrap_mode = 3
+vertical_alignment = 2
+custom_minimum_size = Vector2(0, 130)
+theme_override_constants/line_spacing = 10
+
+[node name="Footer" type="HBoxContainer" parent="SafeArea/Rows"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 72)
+mouse_filter = 2
+
+[node name="PageLabel" type="Label" parent="SafeArea/Rows/Footer"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"CaptionLabel"
+size_flags_horizontal = 3
+size_flags_vertical = 8
+
+[node name="HintLabel" type="Label" parent="SafeArea/Rows/Footer"]
+layout_mode = 2
+theme_type_variation = &"CaptionLabel"
+text = "點一下繼續"
+size_flags_vertical = 8

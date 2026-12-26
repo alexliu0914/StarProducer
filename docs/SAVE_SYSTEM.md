@@ -27,7 +27,8 @@ var result: LoadResult = service.load_game(SaveStore.Slot.AUTO)
 |狀態|意義|建議畫面|
 |---|---|---|
 |`LOADED`|正常|進入遊戲|
-|`RECOVERED`|正式檔不可用，改用中斷的新檔或備份，見 `source` 與 `errors`|進入遊戲並說明進度可能較舊|
+|`RECOVERED`，來源 `BACKUP`|正式檔損壞或遺失，改用先前的有效備份|「從備份恢復」，先確認再讀取|
+|`RECOVERED`，來源 `INTERRUPTED`|上次替換正式檔時中斷，但新檔已完整寫入並通過驗證|「中斷存檔恢復」，先確認再讀取。通常是**最新**進度，不可說成備份或較舊的進度|
 |`EMPTY`|沒有存檔|顯示空槽|
 |`DAMAGED`|所有檔案都損壞|說明無法讀取|
 |`UNREADABLE`|檔案存在但暫時讀不到，例如被其他程式鎖住|請玩家稍後再試，不要直接開新遊戲|

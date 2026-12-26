@@ -1,0 +1,25 @@
+class_name Routes
+extends RefCounted
+## 畫面代號與場景。流程圖見 docs/SCREEN_FLOW.md。
+
+const TITLE: StringName = &"title"
+const PROLOGUE: StringName = &"prologue"
+const OFFICE: StringName = &"office"
+const CITY_MAP: StringName = &"city_map"
+const LOCATION: StringName = &"location"
+const DIALOGUE: StringName = &"dialogue"
+const PROFILE: StringName = &"profile"
+const CONTRACT: StringName = &"contract"
+const SAVES: StringName = &"saves"
+
+const SCENES: Dictionary[StringName, String] = {
+	TITLE: "res://scenes/title.tscn",
+	PROLOGUE: "res://scenes/screens/prologue.tscn",
+	OFFICE: "res://scenes/screens/office.tscn",
+	CITY_MAP: "res://scenes/screens/city_map.tscn",
+	LOCATION: "res://scenes/screens/location.tscn",
+	DIALOGUE: "res://scenes/screens/dialogue.tscn",
+	PROFILE: "res://scenes/screens/profile.tscn",
+	CONTRACT: "res://scenes/screens/contract.tscn",
+	SAVES: "res://scenes/screens/saves.tscn",
+}

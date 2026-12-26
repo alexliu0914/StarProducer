@@ -1,0 +1,102 @@
+class_name CharacterView
+extends Control
+## 人物立繪。由服裝與表情圖層疊成，依腳底或臉部定位，因此換圖不必調整畫面。
+
+enum Framing {
+	FULL, ## anchor 為腳底位置，zoom 為全身高度占畫面高度的比例
+	BUST, ## anchor 為臉部中心，zoom 為臉部高度占畫面高度的比例
+}
+
+@export var framing: Framing = Framing.FULL
+## 畫面比例座標。
+@export var anchor: Vector2 = Vector2(0.65, 0.9)
+@export var zoom: float = 0.8
+
+var library: ArtLibrary
+var character_id: String
+var outfit: String = ArtLibrary.DEFAULT_OUTFIT
+var expression: String = ArtLibrary.DEFAULT_EXPRESSION
+
+## 必須保留參照。繪圖指令只記錄貼圖編號，沒有其他參照時貼圖會被釋放而變成白色。
+var _layers: Array[Texture2D] = []
+
+
+func _init() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clip_contents = true
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	resized.connect(queue_redraw)
+
+
+func show_character(id: String, new_expression: String = ArtLibrary.DEFAULT_EXPRESSION) -> void:
+	character_id = id
+	expression = new_expression
+	_layers.clear()
+	for layer: String in library.character_layers(character_id, outfit, expression):
+		var texture: Texture2D = library.texture(layer)
+		if texture:
+			_layers.append(texture)
+	queue_redraw()
+
+
+func figure_rect() -> Rect2:
+	var asset: ArtAsset = _body()
+	if asset == null:
+		return Rect2()
+	var ratio: float = asset.size.x / asset.size.y
+	var height: float = size.y * zoom
+	var reference: Vector2 = asset.pivot
+	if framing == Framing.BUST:
+		height /= asset.face.size.y
+		reference = asset.face.get_center()
+	var figure: Vector2 = Vector2(height * ratio, height)
+	return Rect2(anchor * size - reference * figure, figure)
+
+
+## 臉部在這個元件內的範圍，介面不可遮住。
+func face_rect() -> Rect2:
+	var asset: ArtAsset = _body()
+	if asset == null:
+		return Rect2()
+	var figure: Rect2 = figure_rect()
+	return Rect2(figure.position + asset.face.position * figure.size, asset.face.size * figure.size)
+
+
+func _body() -> ArtAsset:
+	if library == null or not character_id:
+		return null
+	return library.assets.get(library.character_layers(character_id, outfit, expression)[0])
+
+
+func _draw() -> void:
+	if _body() == null:
+		return
+	var rect: Rect2 = figure_rect()
+	if framing == Framing.FULL:
+		_draw_shadow(rect)
+	for texture: Texture2D in _layers:
+		draw_texture_rect(texture, rect, false)
+	if _layers.is_empty():
+		_draw_silhouette(rect)
+
+
+## 腳下的影子，讓人物站在場景的地面上。
+func _draw_shadow(rect: Rect2) -> void:
+	draw_set_transform(anchor * size, 0.0, Vector2(1.0, 0.16))
+	draw_circle(Vector2.ZERO, rect.size.x * 0.24, Color(UiTokens.INK, 0.5), true, -1, true)
+	draw_set_transform(Vector2.ZERO)
+
+
+## 完全沒有圖片時的剪影，維持相同的站位與高度。
+func _draw_silhouette(rect: Rect2) -> void:
+	var face: Rect2 = face_rect()
+	var color: Color = UiTokens.DUSK
+	draw_circle(face.get_center(), face.size.y * 0.6, color)
+	var shoulder: float = rect.size.x * 0.16
+	var center: float = face.get_center().x
+	var top: float = face.end.y + face.size.y * 0.2
+	draw_colored_polygon([
+		Vector2(center - shoulder, top), Vector2(center + shoulder, top),
+		Vector2(center + shoulder * 0.8, rect.position.y + rect.size.y * 0.96),
+		Vector2(center - shoulder * 0.8, rect.position.y + rect.size.y * 0.96),
+	], color)

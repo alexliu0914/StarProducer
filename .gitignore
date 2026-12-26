@@ -19,3 +19,4 @@ export_credentials.cfg
 # 個人存檔與紀錄
 *.save
 *.log
+__pycache__/

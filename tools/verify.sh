@@ -30,6 +30,9 @@ step "資料驗證"
 run_godot --headless --script res://tools/validate_data.gd
 must_fail "重複 ID 資料" run_godot --headless --script res://tools/validate_data.gd -- res://tests/fixtures/content/duplicate_id.json
 
+step "美術需求文件"
+run_godot --headless --script res://tools/build_asset_doc.gd -- --check
+
 step "規則與介面測試"
 run_godot --headless --script res://tests/run_tests.gd
 must_fail "刻意失敗的測試" run_godot --headless --script res://tests/run_tests.gd -- --suite-dir=res://tests/fixtures/failing_suite
