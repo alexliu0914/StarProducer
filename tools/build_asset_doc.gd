@@ -24,9 +24,9 @@ const CATEGORIES: Dictionary[String, Dictionary] = {
 		"import": "Compress Mode：Lossless。Mipmaps：開啟。Fix Alpha Border：開啟",
 	},
 	"character_face": {
-		"title": "人物表情圖層",
+		"title": "人物表情",
 		"alpha": "是",
-		"display": "與全身立繪相同，直接疊在上方",
+		"display": "換好表情的整張全身圖，顯示時取代全身立繪",
 		"anchor": "與全身立繪相同，不另外定位",
 		"format": "WebP 無損，含透明背景。也接受同名的 .png",
 		"import": "Compress Mode：Lossless。Mipmaps：開啟。Fix Alpha Border：開啟",
@@ -51,9 +51,10 @@ const CATEGORIES: Dictionary[String, Dictionary] = {
 const INTRO: String = """# 美術素材需求清單
 此文件由 `tools/build_asset_doc.gd` 依 `data/art_manifest.json` 產生，請勿直接修改。風格與構圖說明見 [ART_DIRECTION](ART_DIRECTION.md)。
 ## 交付方式
-1. 依下表的檔名放到 `assets/art/` 底下。例如標題背景為 `assets/art/backgrounds/title.webp`。
-2. 不需要修改任何程式或場景。遊戲優先使用正式素材。還沒交付的表情顯示全身圖原本的神情，頭像由全身圖裁切，圖示沿用目前版本。
-3. 執行 `tools/verify.sh`，會檢查寬高比是否符合規格。
+1. 背景、頭像與圖示依下表的檔名放到 `assets/art/` 底下。例如標題背景為 `assets/art/backgrounds/title.webp`。
+2. **人物與表情不可直接放入 `assets/art/`**。請以 1024×1536 的原圖放到 `art_sources/p13b/characters/`，加入 `SHA256SUMS`，再執行 `tools/art/build_official_art.py` 對齊到規格畫布。
+3. 不需要修改任何程式或場景。遊戲優先使用正式素材。還沒交付的表情顯示全身圖原本的神情，頭像由全身圖裁切，圖示沿用目前版本。
+4. 執行 `tools/build_asset_doc.gd` 更新本文件，再執行 `tools/verify.sh`，會檢查尺寸與對齊。
 
 * 解析度可以高於或低於建議值，但**寬高比必須相同**，且不低於最低解析度。
 * 所有比例座標以圖片左上角為 (0, 0)、右下角為 (1, 1)。

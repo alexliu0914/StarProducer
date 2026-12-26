@@ -56,16 +56,20 @@ static func portrait_id(character_id: String) -> String:
 	return "portrait_%s" % character_id
 
 
-## 由下往上疊放的圖層 ID。沒有該服裝時用預設服裝，沒有該表情時依序用平靜表情、全身圖原本的神情。
-func character_layers(character_id: String, outfit: String, expression: String) -> Array[String]:
-	var worn: String = outfit if assets.has(body_id(character_id, outfit)) else DEFAULT_OUTFIT
-	var layers: Array[String] = [body_id(character_id, worn)]
+## 該服裝的全身圖 ID，也是定位依據。沒有該服裝時用預設服裝。
+func worn_body(character_id: String, outfit: String) -> String:
+	return body_id(character_id, outfit if assets.has(body_id(character_id, outfit)) else DEFAULT_OUTFIT)
+
+
+## 要顯示的立繪 ID。表情是換好神情的整張全身圖，直接取代全身圖，不疊放。
+## 沒有該表情時依序用平靜表情、全身圖原本的神情。
+func figure(character_id: String, outfit: String, expression: String) -> String:
+	var body: String = worn_body(character_id, outfit)
 	for wanted: String in [expression, DEFAULT_EXPRESSION]:
-		var face: String = face_id(character_id, worn, wanted)
+		var face: String = "%s_face_%s" % [body.trim_suffix("_body"), wanted]
 		if has_official(face):
-			layers.append(face)
-			break
-	return layers
+			return face
+	return body
 
 
 ## 清單指定的檔名優先，其次是同名的 png。

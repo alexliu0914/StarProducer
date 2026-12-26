@@ -32,9 +32,9 @@ const TOUCH: float = 96.0
 const EDGE_X: int = 40
 const EDGE_Y: int = 24
 const LARGE_TEXT_SCALE: float = 1.15
-## 斜切角度，取自舞台光束。所有可按的元件共用。
 ## 場景上亮色文字的描邊寬度。
 const TEXT_OUTLINE: int = 6
+## 斜切角度，取自舞台光束。所有可按的元件共用。
 const SKEW: float = 0.16
 
 

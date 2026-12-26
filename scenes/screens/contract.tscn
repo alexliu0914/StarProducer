@@ -32,8 +32,8 @@ anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 framing = 1
-anchor = Vector2(0.2, 0.35)
-zoom = 0.185
+anchor = Vector2(0.16, 0.4)
+zoom = 0.165
 
 [node name="BottomScrim" type="Control" parent="."]
 script = ExtResource("4")

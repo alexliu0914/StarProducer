@@ -57,7 +57,9 @@ func test_approved_sources_are_untouched_and_not_packaged() -> void:
 	var folder: String = ProjectSettings.globalize_path(SOURCES)
 	check(FileAccess.file_exists(folder.path_join(".gdignore")), "原圖目錄不可匯入")
 	var lines: PackedStringArray = FileAccess.get_file_as_string(folder.path_join("SHA256SUMS")).strip_edges().split("\n")
-	check_eq(lines.size(), APPROVED.size(), "原圖數量")
+	for file: String in ["title", "office", "city_map", "riverside", "theatre"].map(func(name: String) -> String: return "backgrounds/%s.png" % name) \
+			+ ["characters/mu/reference.png", "characters/yuan/reference.png"]:
+		check(Array(lines).any(func(line: String) -> bool: return line.ends_with("  " + file)), "%s 列在校驗碼清單" % file)
 	for line: String in lines:
 		var parts: PackedStringArray = line.split(" ", false)
 		check_eq(FileAccess.get_sha256(folder.path_join(parts[1].strip_edges())), parts[0], "%s 與核准版本相同" % parts[1])
@@ -81,9 +83,7 @@ func test_official_characters_are_cut_out_and_aligned() -> void:
 	var library: ArtLibrary = ArtLibrary.new()
 	for character: String in ["mu", "yuan"]:
 		var asset: ArtAsset = library.assets[ArtLibrary.body_id(character, "default")]
-		var image: Image = library.texture(asset.id).get_image()
-		image.clear_mipmaps()
-		image.convert(Image.FORMAT_RGBA8)
+		var image: Image = _pixels(library, asset.id)
 		var size: Vector2 = image.get_size()
 		var used: Rect2 = image.get_used_rect()
 		check(absf(used.position.y / size.y - 0.07) < 0.01, "%s 頭頂在 %.3f" % [character, used.position.y / size.y])
@@ -137,28 +137,63 @@ func test_missing_art_returns_null_and_keeps_the_same_framing() -> void:
 
 func test_unknown_outfit_or_expression_falls_back() -> void:
 	var library: ArtLibrary = ArtLibrary.new(FIXTURE_ROOT)
-	check_eq(library.character_layers("mu", "default", "smile"),
-		["char_mu_default_body", "char_mu_default_face_smile"] as Array[String], "指定表情")
-	check_eq(library.character_layers("mu", "no_such_outfit", "smile"),
-		["char_mu_default_body", "char_mu_default_face_smile"] as Array[String], "沒有的服裝改用預設")
-	check_eq(library.character_layers("mu", "default", "crying"),
-		["char_mu_default_body", "char_mu_default_face_neutral"] as Array[String], "沒有的表情改用平靜")
+	check_eq(library.figure("mu", "default", "smile"), "char_mu_default_face_smile", "指定表情")
+	check_eq(library.figure("mu", "no_such_outfit", "smile"), "char_mu_default_face_smile", "沒有的服裝改用預設")
+	check_eq(library.figure("mu", "default", "crying"), "char_mu_default_face_neutral", "沒有的表情改用平靜")
+	check_eq(library.worn_body("mu", "no_such_outfit"), "char_mu_default_body", "定位依據為預設服裝")
 
 
-## 正式全身圖已含五官。還沒交付的表情不可疊上任何圖層，否則會出現雙重五官。
-func test_undelivered_faces_never_cover_the_body() -> void:
-	var partial: ArtLibrary = ArtLibrary.new(FIXTURE_ROOT)
-	check_eq(partial.character_layers("mu", "default", "determined"),
-		["char_mu_default_body", "char_mu_default_face_neutral"] as Array[String], "未交付的表情改用正式的平靜表情")
+## 正式全身圖已含五官。還沒交付的表情只能顯示原圖，不可出現占位五官。
+func test_undelivered_expressions_show_the_painted_face() -> void:
+	check_eq(ArtLibrary.new(FIXTURE_ROOT).figure("mu", "default", "determined"), "char_mu_default_face_neutral", "先用正式的平靜表情")
 	var library: ArtLibrary = ArtLibrary.new()
 	for character: String in ["mu", "yuan"]:
 		for expression: String in ["neutral", "smile", "surprised", "troubled", "determined"]:
-			var expected: Array[String] = [ArtLibrary.body_id(character, "default")]
-			for wanted: String in [expression, "neutral"]:
+			var expected: String = ArtLibrary.body_id(character, "default")
+			for wanted: String in ["neutral", expression]:
 				if library.has_official(ArtLibrary.face_id(character, "default", wanted)):
-					expected.append(ArtLibrary.face_id(character, "default", wanted))
-					break
-			check_eq(library.character_layers(character, "default", expression), expected, "%s 的 %s" % [character, expression])
+					expected = ArtLibrary.face_id(character, "default", wanted)
+			check_eq(library.figure(character, "default", expression), expected, "%s 的 %s" % [character, expression])
+
+
+## 表情必須與全身圖對齊，否則換表情時人物會跳動。直接放入未處理的原圖會在這裡擋下。
+func test_delivered_expressions_line_up_with_the_body() -> void:
+	var library: ArtLibrary = ArtLibrary.new()
+	var body: Image = _pixels(library, "char_mu_default_body")
+	check(_lines_up(body, body), "同一張圖")
+	var source: Image = Image.load_from_file(ProjectSettings.globalize_path(SOURCES.path_join("characters/mu/reference.png")))
+	check(not _lines_up(body, source), "未處理的原圖尺寸不同")
+	var shifted: Image = Image.create_empty(body.get_width(), body.get_height(), false, Image.FORMAT_RGBA8)
+	for offset: Vector2i in [Vector2i(12, 0), Vector2i(0, 12)]:
+		shifted.fill(Color.TRANSPARENT)
+		shifted.blit_rect(body, Rect2i(Vector2i.ZERO, body.get_size()), offset)
+		check(not _lines_up(body, shifted), "位置偏移 %s" % offset)
+	for asset: ArtAsset in library.assets.values():
+		if asset.category == "character_face" and library.has_official(asset.id):
+			var own_body: String = asset.id.get_slice("_face_", 0) + "_body"
+			check(_lines_up(_pixels(library, own_body), _pixels(library, asset.id)), "%s 沒有對齊 %s" % [asset.id, own_body])
+
+
+## 除了去背與平移，人物的每個可見像素都與核准的原圖相同。
+func test_characters_keep_every_approved_pixel() -> void:
+	var library: ArtLibrary = ArtLibrary.new()
+	var offsets: Dictionary[String, Vector2i] = {"mu": Vector2i(115, 113), "yuan": Vector2i(121, 117)}
+	for character: String in offsets:
+		var source: Image = Image.load_from_file(ProjectSettings.globalize_path(SOURCES.path_join("characters/%s/reference.png" % character)))
+		source.convert(Image.FORMAT_RGBA8)
+		var area: Rect2i = Rect2i(offsets[character], source.get_size())
+		# 直接讀檔。Godot 匯入時會修補近乎透明的像素，不能用來比對。
+		var derived: Image = Image.load_from_file(ProjectSettings.globalize_path(library.assets[ArtLibrary.body_id(character, "default")].file))
+		derived.convert(Image.FORMAT_RGBA8)
+		check(area.encloses(derived.get_used_rect()), "%s 沒有多出原圖以外的內容" % character)
+		derived = derived.get_region(area)
+		var visible: Array[PackedByteArray] = []
+		for image: Image in [source, derived]:
+			var canvas: Image = Image.create_empty(source.get_width(), source.get_height(), false, Image.FORMAT_RGBA8)
+			canvas.blit_rect_mask(image, derived, Rect2i(Vector2i.ZERO, source.get_size()), Vector2i.ZERO)
+			canvas.convert(Image.FORMAT_RGB8)
+			visible.append(canvas.get_data())
+		check(visible[0] == visible[1], "%s 的顏色與原圖相同" % character)
 
 
 func test_portrait_uses_the_delivered_file_or_crops_the_body() -> void:
@@ -273,6 +308,25 @@ func test_theme_file_matches_the_design_tokens() -> void:
 				var found: StyleBoxFlat = actual.get_stylebox(item, type) as StyleBoxFlat
 				check(found != null and found.bg_color.is_equal_approx(wanted.bg_color) and found.skew.is_equal_approx(wanted.skew),
 					"%s 的 %s，請重新執行 tools/build_theme.gd" % [type, item])
+
+
+func _pixels(library: ArtLibrary, id: String) -> Image:
+	var image: Image = library.texture(id).get_image()
+	image.clear_mipmaps()
+	image.convert(Image.FORMAT_RGBA8)
+	return image
+
+
+## 尺寸相同，而且輪廓外框相差不超過 4 像素。
+func _lines_up(body: Image, face: Image) -> bool:
+	if body.get_size() != face.get_size():
+		return false
+	var first: Rect2i = body.get_used_rect()
+	var second: Rect2i = face.get_used_rect()
+	for gap: Vector2i in [first.position - second.position, first.end - second.end]:
+		if maxi(absi(gap.x), absi(gap.y)) > 4:
+			return false
+	return true
 
 
 func _opaque_share(image: Image, area: Rect2i) -> float:

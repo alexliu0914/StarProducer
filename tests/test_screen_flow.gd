@@ -224,9 +224,9 @@ func test_only_the_current_screen_keeps_its_large_art() -> void:
 		"01-title": ["bg_title"],
 		"03-office": ["bg_office"],
 		"04-city-map": ["bg_city_map"],
-		"05-riverside": ["bg_riverside", "char_mu_default_body"],
-		"06-theatre": ["bg_theatre", "char_yuan_default_body"],
-		"08-profile-mu": ["bg_riverside", "char_mu_default_body"],
+		"05-riverside": ["bg_riverside", library.figure("mu", "default", "neutral")],
+		"06-theatre": ["bg_theatre", library.figure("yuan", "default", "neutral")],
+		"08-profile-mu": ["bg_riverside", library.figure("mu", "default", "smile")],
 	}
 	for screen_name: String in expected:
 		_gallery.show(screen_name)
