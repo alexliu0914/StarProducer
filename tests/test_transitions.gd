@@ -159,6 +159,9 @@ func test_slow_loading_neither_skips_the_animation_nor_the_guard() -> void:
 				first = 1.0 - shell.transition._dark
 		check(first < 0.5, "%s：動畫的第一格是 %.2f" % [sample[0], first])
 		await ScreenGallery.settled(shell)
+		if sample[1]:
+			var guarded: int = Time.get_ticks_msec() - shell.transition._loaded_at
+			check(guarded >= Motion.GUARD_MSEC, "%s：載入完成後保護了 %d 毫秒" % [sample[0], guarded])
 		tear_down()
 		await tree.process_frame
 
@@ -171,7 +174,7 @@ func test_closing_a_window_is_guarded_too() -> void:
 		var screen: DialogueScreen = shell.screen
 		screen._settle_until = 0
 		screen.modal.show_history(shell.context.history)
-		await tree.create_timer(0.3).timeout
+		await _wait_msec(300)
 		var at: Vector2 = _center(shell, "HistoryCloseButton")
 		_click(at)
 		check(not screen.modal.is_open(), "關閉")
@@ -211,7 +214,7 @@ func test_changing_place_inside_a_dialogue_blends_the_background() -> void:
 	check(view._previous != null and view.asset_id == "bg_office", "開始淡化")
 	view.crossfade_to("bg_theatre", 0.1)
 	check_eq(view._previous_id, "bg_office", "連續更換時只保留最近一張")
-	await tree.create_timer(0.3).timeout
+	await _wait_msec(300)
 	check(view._previous == null and view._blend and not view._blend.is_running(), "結束後釋放")
 	view.crossfade_to("bg_office", 0.0)
 	check(view._previous == null, "關閉動畫時直接更換")
@@ -303,10 +306,66 @@ func test_windows_fade_without_letting_clicks_through() -> void:
 	check(not modal.is_open() and modal.visible, "立即關閉，畫面上還在淡出")
 	_click(_center(shell, "ExploreButton"))
 	check_eq(shell.current_route(), Routes.OFFICE, "沒有點到後面的按鈕")
-	await tree.create_timer(0.3).timeout
+	await _wait_msec(300)
 	check(not modal.visible, "淡出後隱藏")
 	_click(_center(shell, "ExploreButton"))
 	check_eq(shell.current_route(), Routes.CITY_MAP, "恢復操作")
+
+
+## 確認之後接著出現的結果通知，不會被連點的第二下關掉。取消與返回鍵仍立即有效。
+func test_a_result_notice_survives_a_double_tap() -> void:
+	for soft: bool in [true, false]:
+		var shell: AppShell = await _open("03-office")
+		shell.context.settings.soft_transitions = soft
+		var modal: ModalHost = shell.screen.modal
+		modal.confirm("標題", "內容", "確認", func() -> void: modal.notice("沒有存檔", "原因"))
+		await _wait_msec(300)
+		var at: Vector2 = _center(shell, "NoticeConfirmButton")
+		_click(at)
+		await tree.process_frame
+		await tree.process_frame
+		_click(_center(shell, "NoticeCloseButton"))
+		_type(KEY_ENTER)
+		check(modal.is_open() and shell.screen.get_node("%NoticeTitle").text == "沒有存檔", "柔和 %s：通知還在" % soft)
+		await _wait_msec(300)
+		_click(_center(shell, "NoticeCloseButton"))
+		check(not modal.is_open(), "柔和 %s：之後可以關閉" % soft)
+		await _wait_msec(300)
+		modal.confirm("標題", "內容", "確認", func() -> void: pass)
+		shell.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+		check(not modal.is_open(), "柔和 %s：返回鍵可以立即取消" % soft)
+		tear_down()
+		await tree.process_frame
+
+
+## 手把的 A 為確認、B 為返回，換場途中同樣不接受。
+func test_a_gamepad_can_confirm_and_go_back() -> void:
+	var shell: AppShell = await _open("03-office")
+	(shell.screen.get_node("%ExploreButton") as Button).grab_focus()
+	for press: int in 3:
+		_pad(JOY_BUTTON_A)
+	check_eq(shell.current_route(), Routes.CITY_MAP, "A 進入地圖")
+	_pad(JOY_BUTTON_B)
+	await ScreenGallery.settled(shell)
+	check_eq(shell.current_route(), Routes.CITY_MAP, "換場途中的 B 沒有作用")
+	_pad(JOY_BUTTON_B)
+	await ScreenGallery.settled(shell)
+	check_eq(shell.current_route(), Routes.OFFICE, "B 返回")
+
+
+## 以實際時鐘等待。計時器會把載入造成的停頓算進去而提早結束。
+func _wait_msec(msec: int) -> void:
+	var until: int = Time.get_ticks_msec() + msec
+	while Time.get_ticks_msec() < until:
+		await tree.process_frame
+
+
+func _pad(button: JoyButton) -> void:
+	for pressed: bool in [true, false]:
+		var event: InputEventJoypadButton = InputEventJoypadButton.new()
+		event.button_index = button
+		event.pressed = pressed
+		_viewport.push_input(event)
 
 
 ## 反覆切換不會累積畫面、節點或動畫。

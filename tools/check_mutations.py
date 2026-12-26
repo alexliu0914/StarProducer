@@ -368,6 +368,8 @@ MUTATIONS = [
     (TRANSITION, "seconds if layer is CharacterView else out", "out"),
     (TRANSITION, "\tto.modulate.a = 1.0\n", ""),
     (ART_VIEW, "\t_blend.tween_callback(func() -> void: _previous = null)\n", ""),
+    (MODAL, "_confirm.visible or Time.get_ticks_msec() >= _settle_until", "true"),
+    (TRANSITION, "\t\tunlock_at = _loaded_at + guard_msec\n", "\t\tpass\n"),
     (MODAL, "_current != _notice or Time.get_ticks_msec() < _settle_until", "_current != _notice"),
     (MODAL, "\tif _current != _notice or Time", "\tif Time"),
     (MODAL, "\t_center.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED\n", ""),

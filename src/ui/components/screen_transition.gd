@@ -13,6 +13,8 @@ var _dark: float = 0.0:
 	set(value):
 		_dark = value
 		queue_redraw()
+## 新畫面載入完成的時刻，保護時間由此起算。
+var _loaded_at: int = 0
 
 
 func _init() -> void:
@@ -43,6 +45,8 @@ func play(old: GameScreen, make: Callable, discard: Callable, kind: Motion.Kind,
 		await _dim(make, discard, seconds)
 	else:
 		await _crossfade(old, make, discard, seconds)
+	if seconds > 0.0 and old:
+		unlock_at = _loaded_at + guard_msec
 	while Time.get_ticks_msec() < unlock_at:
 		await get_tree().process_frame
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -65,6 +69,7 @@ func _dim(make: Callable, discard: Callable, seconds: float) -> void:
 func _loaded() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
+	_loaded_at = Time.get_ticks_msec()
 
 
 ## 文字與按鈕先出後進。人物全程互相淡化，中間不會空無一人。

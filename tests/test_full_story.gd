@@ -172,6 +172,18 @@ func test_starting_over_and_refusals_match_what_happened() -> void:
 			check_eq("%s_invite_remember" % id in journey.seen(), refused_before, "%s 記得看過" % id)
 
 
+## 被拒絕的新人成為對手之後，筆記不再暗示還有機會簽約。
+func test_impressions_of_a_rival_offer_no_false_hope() -> void:
+	for id: String in IDS:
+		var journey: Playthrough = _play(id, Playthrough.by_score(-1))
+		journey.start_over(1)
+		check(journey.session.is_refused(id), "%s 仍被拒絕" % id)
+		var hopeful: String = _content.story.impression_of(journey.session, id)
+		Scout.sign(journey.session, "yuan" if id == "mu" else "mu")
+		check(journey.session.is_rival(id), "%s 成為對手" % id)
+		check(_content.story.impression_of(journey.session, id) != hopeful, "%s 的印象「%s」不再出現" % [id, hopeful])
+
+
 ## 誠意每天只算一次，而且只在被拒絕時有用。單純拜訪、換日或中途離開都不會增加任何數值。
 func test_starting_over_cannot_be_farmed() -> void:
 	for id: String in IDS:

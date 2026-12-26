@@ -162,6 +162,12 @@ func _open(panel: Control, first_focus: Control) -> void:
 	first_focus.grab_focus(true)
 
 
+## 只有一個按鈕的通知是在說明結果，剛出現時的連點不可直接關掉。取消與返回鍵仍立即生效。
+func _dismiss_notice() -> void:
+	if _confirm.visible or Time.get_ticks_msec() >= _settle_until:
+		close()
+
+
 func _accept() -> void:
 	if _current != _notice or Time.get_ticks_msec() < _settle_until:
 		return
@@ -180,7 +186,7 @@ func _build_notice(parent: Control) -> void:
 	var buttons: HBoxContainer = HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 20)
 	rows.add_child(buttons)
-	_dismiss = _button(buttons, "NoticeCloseButton", close)
+	_dismiss = _button(buttons, "NoticeCloseButton", _dismiss_notice)
 	_confirm = _button(buttons, "NoticeConfirmButton", _accept)
 
 
