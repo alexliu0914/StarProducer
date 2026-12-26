@@ -7,7 +7,7 @@ extends RefCounted
 ##
 ## 步驟描述的是已發布的舊格式，寫成後不再修改，也不讀取目前的遊戲內容。
 
-const CURRENT_SCHEMA: int = 3
+const CURRENT_SCHEMA: int = 4
 ## 第 1 版只可能出現的兩位新人，以及各自試演會揭露的能力。
 const SCHEMA_1_ABILITIES: Dictionary[String, String] = {"mu": "sing", "yuan": "act"}
 ## 第 3 版發布時兩位新人認識玩家之前的關係數值。
@@ -21,6 +21,8 @@ const SCHEMA_2_FAMILIARITY: Dictionary[String, int] = {"met": 5, "observed": 5, 
 const SCHEMA_2_CHAPTERS: Dictionary[String, String] = {"met": "first_end", "talked": "again_close", "auditioned": "audition_end"}
 ## 第 2 版交談時已經說過的事。
 const SCHEMA_2_FACTS: Dictionary[String, String] = {"mu": "had_offer", "yuan": "credit_wish"}
+## 第 3 版以前的合約一律是公司 40%。
+const SCHEMA_3_SHARE: int = 40
 
 var _steps: Dictionary[int, Callable]
 
@@ -31,7 +33,7 @@ func _init(steps: Dictionary[int, Callable] = released_steps()) -> void:
 
 ## 正式發布過的格式所需的步驟。
 static func released_steps() -> Dictionary[int, Callable]:
-	return {1: _add_scouting, 2: _add_relationships}
+	return {1: _add_scouting, 2: _add_relationships, 3: _add_contracts}
 
 
 ## 缺少步驟或任何一步失敗時回傳空字典。不修改傳入的內容。
@@ -96,4 +98,22 @@ static func _add_relationships(body: Dictionary) -> Dictionary:
 	story["read"] = read
 	story["skipped"] = []
 	body["prep_day"] = 1
+	return body
+
+
+## 第 3 版沒有談判與合約內容。已簽約的藝人維持公司 40%，帳本原封不動，也不必重新簽約。
+## 未簽約的保留全部探索成果，談判從頭開始。
+static func _add_contracts(body: Dictionary) -> Dictionary:
+	var roster: Variant = body.get("roster")
+	var scouting: Variant = body.get("scouting")
+	if not roster is Array or not scouting is Dictionary:
+		return {}
+	for artist: Variant in roster:
+		if not artist is Dictionary:
+			return {}
+		artist["contract"] = {"company_share": SCHEMA_3_SHARE, "signed_day": body.get("prep_day"), "promises": []}
+	for id: Variant in scouting:
+		if not scouting[id] is Dictionary:
+			return {}
+		scouting[id]["talks"] = {"moves": [], "basis": 0}
 	return body

@@ -50,7 +50,7 @@ func _show_candidate(session: GameSession) -> void:
 	# 聊過才能邀請試演，試演過才能談簽約。
 	%NextButton.visible = talked
 	if session.can_sign(id):
-		%NextButton.text = "談談簽約"
+		%NextButton.text = "接著談合約" if session.state.candidates[id].talks.is_open() else "談談簽約"
 		%NextButton.icon = context.art.texture("icon_sign")
 		%NextButton.pressed.connect(_play.bind(Story.INVITE))
 	else:

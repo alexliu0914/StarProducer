@@ -1,9 +1,9 @@
 # 存檔格式
-目前版本為 3。實作在 `src/services/saves/save_envelope.gd` 與 `save_codec.gd`，各版的正式樣本在 `tests/fixtures/saves/`。
+目前版本為 4。實作在 `src/services/saves/save_envelope.gd` 與 `save_codec.gd`，各版的正式樣本在 `tests/fixtures/saves/`。
 ## 外層
 每個存檔是一份 UTF-8 JSON 物件，開頭固定為：
 ```json
-{"schema":3,"checksum":"<64 個十六進位字元>","cash":60000, ...}
+{"schema":4,"checksum":"<64 個十六進位字元>","cash":60000, ...}
 ```
 * `{"schema":數字,` 永久不變。其他任何部分改版後，舊版遊戲仍能認出這是新版存檔。若換成支援的版本號後校驗碼完全吻合，代表損壞的是版本號本身，視為一般損壞。
 * `checksum` 是移除 `"checksum":"…",` 之後整個檔案的 SHA-256。用來發現意外損壞，不是防竄改機制。
@@ -19,11 +19,11 @@
 |`phase`|文字|`scouting`、`planning`、`report`、`finished`|
 |`cash`|整數|公司現金，可為負|
 |`debt_weeks`|整數|連續負債週數|
-|`roster`|陣列|已簽約藝人，每筆含 `id`、`sing`、`act`、`fatigue`。目前最多一位，未簽約為空|
+|`roster`|陣列|已簽約藝人，每筆含 `id`、`sing`、`act`、`fatigue`，第 4 版加入 `contract`。目前最多一位，未簽約為空|
 |`plan`|物件|`"0"`～`"20"` 對應動作 ID，未列出為休息。週報與結束階段保留已執行的行程|
 |`ledger`|陣列|全部結算紀錄，依週次與格子排列|
 |`rival_id`|文字|加入競爭公司的新人。簽約前為空字串。第 2 版新增|
-|`scouting`|物件|每位新人一筆，含 `marks` 與 `revealed`。第 2 版新增。第 3 版加入 `visits`、`facts`、`relationship`|
+|`scouting`|物件|每位新人一筆，含 `marks` 與 `revealed`。第 2 版新增。第 3 版加入 `visits`、`facts`、`relationship`，第 4 版加入 `talks`|
 |`prep_day`|整數|準備期第幾天，從 1 開始。簽約後不再改變。第 3 版新增|
 |`story`|物件|`read` 為讀過的節點與讀到的準備期日期，第 2 版只有節點清單。`choices` 為各節點最近一次的選擇，會留下記憶的場景則為第一次。`skipped` 為這類場景當時略過的節點，第 3 版新增。第 2 版新增|
 
@@ -31,7 +31,8 @@
 "rival_id":"yuan",
 "scouting":{"mu":{"marks":["met","observed","talked","auditioned"],"revealed":["sing"],"visits":[1,2],"facts":["cafe_job"],
                   "relationship":{"start":{"trust":25,"preference":30,"respect":35,"familiarity":0,"affinity":30,"wariness":60},
-                                  "events":[{"source":"mu_first_ask","approach":"quiet_watch","change":{"trust":6,"wariness":-6},"setback":false}]}},
+                                  "events":[{"source":"mu_first_ask","approach":"quiet_watch","change":{"trust":6,"wariness":-6},"setback":false}]},
+                  "talks":{"basis":45,"moves":[{"day":2,"kind":"opened","asked":0,"offer":30},{"day":2,"kind":"accepted","asked":35,"offer":35}]}},
             "yuan":{ ... }},
 "prep_day":2,
 "story":{"read":{"mu_first_open1":1},"choices":{"mu_first_ask":"song"},"skipped":[]}
@@ -41,6 +42,10 @@
 `visits` 為由地圖前往他所在地點的日期，由早到晚且不重複。
 
 `relationship` 保存認識之前的數值，以及依序發生的每一件事。`change` 是當時實際套用的變化，`setback` 記錄這件事是否讓對方失望，因為信任見底時無法再下降，不能由 `change` 推斷。目前數值由起點與變化相加，因此日後調整人格資料不會改變已發生的事。
+
+`talks` 保存談判的每一步：日期、步驟、玩家要求的公司分成（沒有提案時為 0）、之後對方同意的公司分成。初始報價、目前提案、剩餘反提案次數、耐心與是否破裂都由 `moves` 推導，因此不會互相矛盾，也不會因為讀檔而回復。`basis` 是談過的最高接受上限，用來判斷關係加深後是否重新開價。暫時拒絕由 `relationship` 推導。規則見 [CONTRACT_SYSTEM](CONTRACT_SYSTEM.md)。
+
+`contract` 為 `{"company_share":45,"signed_day":2,"promises":["offer_credit"]}`。
 
 帳本每週 22 筆，格子 0～20 後接一筆租金（`slot` 為 -1）。每筆必有以下欄位：
 ```json
@@ -60,6 +65,8 @@ Godot 的 JSON 解析器把所有數字讀成浮點數，超過 9007199254740991
 
 * `scouting` 必須剛好包含所有新人，標記不可缺少先決步驟，已簽約的藝人必須完成試演。
 * 關係事件的 `source` 不可重複，逐一累加的每一步都必須在 0 到 100。不檢查做法與情報是否仍存在。
+* 談判的步驟必須由開價開始，破裂或結束之後只能重新接觸或重新開價，日期由早到晚，分成必須是 5 的倍數。
+* 合約的分成必須等於談判最後的條件，由第 3 版升級而沒有談判紀錄的合約除外。`signed_day` 等於 `prep_day`。
 * `visits` 與 `read` 的日期都不可晚於 `prep_day`。
 * `rival_id` 必須是另一位新人，未簽約時必須為空。
 * `story` 只檢查形狀，不檢查節點是否存在，因此改寫劇情不會讓舊存檔失效。
@@ -71,6 +78,7 @@ Godot 的 JSON 解析器把所有數字讀成浮點數，超過 9007199254740991
 |1|P1.2|首個格式|
 |2|P1.3C|新增 `rival_id`、`scouting`、`story`|
 |3|P1.3E|`scouting` 的每位新人新增 `visits`、`facts`、`relationship`，`story` 新增 `skipped` 並記錄讀到的日期，頂層新增 `prep_day`|
+|4|P1.3E-3|`roster` 的藝人新增 `contract`，`scouting` 的每位新人新增 `talks`|
 ### 第 1 版升級到第 2 版
 讀檔時在記憶體中補上三個欄位，其他內容原封不動。下次存檔才寫成新版，舊檔成為備份。
 |舊存檔|補上的內容|
@@ -88,6 +96,14 @@ Godot 的 JSON 解析器把所有數字讀成浮點數，超過 9007199254740991
 |`facts`|交談過的補上當時已說過的一項：江沐禾有公司想改她的歌名，許知遠的媽媽想在片尾看到他的名字|
 |`story.skipped`|空白|
 |`relationship`|兩人各自的起點，熟悉度依進度增加：見面 5、觀察 5、交談 10、試演 10。沒有事件|
+
+### 第 3 版升級到第 4 版
+|欄位|補上的內容|
+|---|---|
+|`contract`|公司 40%，簽約日為 `prep_day`，沒有約定。已簽約的玩家不必重新簽約，之後的收入也維持 40%|
+|`talks`|空白。已試演的玩家不必重做任何事，可以直接開始談|
+
+帳本、現金、關係與劇情都不改變。
 
 步驟寫在 `SaveMigrations`，使用當時的固定資料，不讀取目前的遊戲內容，發布後不再修改。
 ## 擴充方式

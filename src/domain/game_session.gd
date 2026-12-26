@@ -19,6 +19,16 @@ enum Outcome {
 	NOT_AUDITIONED,
 	## 對方暫時不願意簽約。
 	REFUSED,
+	## 還沒開始談，或這次談判已經破裂、結束。
+	TALKS_CLOSED,
+	## 談判今天才破裂或結束，要隔天才能重新接觸。
+	TOO_SOON,
+	## 不是合法的分成，或和目前的條件相同。
+	INVALID_SHARE,
+	## 這一輪的反提案次數用完了。
+	NO_COUNTERS,
+	## 指令依據的是舊的談判進度，例如連點或過期的畫面。
+	STALE_TALKS,
 }
 
 ## 還沒揭露的能力。
@@ -44,7 +54,8 @@ static func new_game(game_catalog: Catalog, seed_value: int) -> GameSession:
 	return GameSession.new(game_catalog, initial, SeededRng.new(seed_value))
 
 
-func sign_artist(artist_id: String) -> Outcome:
+## 以雙方談定的公司分成簽約。share 必須等於對方目前同意的條件。
+func sign_artist(artist_id: String, share: int) -> Outcome:
 	if state.phase != GameState.Phase.SCOUTING:
 		return Outcome.WRONG_PHASE
 	if not catalog.artists.has(artist_id):
@@ -53,11 +64,129 @@ func sign_artist(artist_id: String) -> Outcome:
 		return Outcome.NOT_AUDITIONED
 	if is_refused(artist_id):
 		return Outcome.REFUSED
-	state.artist = ArtistState.from_catalog(catalog.artists[artist_id])
+	var talks: ContractTalks = state.candidates[artist_id].talks
+	if not talks.is_open():
+		return Outcome.TALKS_CLOSED
+	if share != talks.offer():
+		return Outcome.INVALID_SHARE
+	var contract: Contract = Contract.new()
+	contract.company_share = share
+	contract.signed_day = state.prep_day
+	contract.promises = promises_to(artist_id)
+	state.artist = ArtistState.from_catalog(catalog.artists[artist_id], contract)
 	state.rival_id = other_artist(artist_id)
 	state.phase = GameState.Phase.PLANNING
 	progressed.emit()
 	return Outcome.OK
+
+
+## 玩家親口答應過的事，依答應的先後。
+func promises_to(artist_id: String) -> Array[String]:
+	var result: Array[String] = []
+	for event: RelationshipState.Event in state.candidates[artist_id].relationship.events:
+		if catalog.people.persons[artist_id].promises.has(event.approach) and not event.approach in result:
+			result.append(event.approach)
+	return result
+
+
+## 坐下來談合約。第一次、或關係加深到願意接受更高的分成時，對方會重新開價，次數也重新計算。
+## 其他時候都接著上次的進度，次數不會回復。
+func open_talks(artist_id: String) -> Outcome:
+	if state.phase != GameState.Phase.SCOUTING:
+		return Outcome.WRONG_PHASE
+	if not catalog.artists.has(artist_id):
+		return Outcome.UNKNOWN_ARTIST
+	if not knows(artist_id, CandidateState.Mark.AUDITIONED):
+		return Outcome.NOT_AUDITIONED
+	if is_refused(artist_id):
+		return Outcome.REFUSED
+	var talks: ContractTalks = state.candidates[artist_id].talks
+	if talks.is_closed() and talks.moves[-1].day == state.prep_day:
+		return Outcome.TOO_SOON
+	var before: int = talks.moves.size()
+	var ceiling: int = share_ceiling(artist_id)
+	if ceiling > talks.basis:
+		# 重新開價不會比已經同意過的條件差。
+		var offer: int = mini(maxi(talks.offer(), ContractRules.opening(catalog.people, artist_id, state.candidates[artist_id].relationship, ceiling)), ceiling)
+		_add_move(artist_id, ContractTalks.Kind.OPENED, offer)
+	elif talks.is_closed():
+		_add_move(artist_id, ContractTalks.Kind.REOPENED, mini(talks.offer(), ceiling))
+	_review_offer(artist_id, true)
+	if talks.moves.size() != before:
+		explored.emit()
+	return Outcome.OK
+
+
+## 聽完對方開出的條件。之後回到談判桌時不再重複。
+func hear_terms(artist_id: String) -> void:
+	var talks: ContractTalks = state.candidates[artist_id].talks
+	if state.phase == GameState.Phase.SCOUTING and talks.is_open() and talks.moves[-1].kind == ContractTalks.Kind.OPENED:
+		_add_move(artist_id, ContractTalks.Kind.HEARD, talks.offer())
+		explored.emit()
+
+
+## 提出另一個公司分成。高於目前條件時用掉一次機會，低於時為主動讓利，一定會被接受。
+## turn 為玩家看到的談判進度（talks.moves.size()），因此連點不會重複提案。回應由 talks.last_reply 取得。
+func propose(artist_id: String, share: int, turn: int) -> Outcome:
+	if state.phase != GameState.Phase.SCOUTING:
+		return Outcome.WRONG_PHASE
+	if not catalog.artists.has(artist_id):
+		return Outcome.UNKNOWN_ARTIST
+	if is_refused(artist_id):
+		return Outcome.REFUSED
+	var talks: ContractTalks = state.candidates[artist_id].talks
+	if not talks.is_open():
+		return Outcome.TALKS_CLOSED
+	if turn != talks.moves.size():
+		return Outcome.STALE_TALKS
+	if not ContractRules.is_share(catalog.people, share) or share == talks.offer():
+		return Outcome.INVALID_SHARE
+	if share > talks.offer() and counters_left(artist_id) == 0:
+		return Outcome.NO_COUNTERS
+	var move: ContractTalks.Move = ContractRules.respond(catalog.people, artist_id, talks, share_ceiling(artist_id), share, has_explained_plan(artist_id), state.prep_day)
+	if move.kind == ContractTalks.Kind.BROKE:
+		RelationshipRules.act(catalog.people, artist_id, state.candidates[artist_id].relationship, People.OVERREACH, "talks@%d" % talks.moves.size())
+		# 傷了感情之後，願意保留的條件也可能變低。變成暫時拒絕時先留著，重新接觸時再決定。
+		if not is_refused(artist_id):
+			move.offer = mini(move.offer, share_ceiling(artist_id))
+	talks.moves.append(move)
+	explored.emit()
+	return Outcome.OK
+
+
+## 玩家決定不談了。條件與剩餘次數都保留，隔天可以重新提起。
+func end_talks(artist_id: String) -> Outcome:
+	if state.phase != GameState.Phase.SCOUTING:
+		return Outcome.WRONG_PHASE
+	if not state.candidates.has(artist_id) or not state.candidates[artist_id].talks.is_open():
+		return Outcome.TALKS_CLOSED
+	_add_move(artist_id, ContractTalks.Kind.ENDED, state.candidates[artist_id].talks.offer())
+	explored.emit()
+	return Outcome.OK
+
+
+func counters_left(artist_id: String) -> int:
+	return ContractRules.counters_left(catalog.people, state.candidates[artist_id].talks)
+
+
+## 說明過公司打算怎麼培養對方。
+func has_explained_plan(artist_id: String) -> bool:
+	return state.candidates[artist_id].relationship.events.any(func(event: RelationshipState.Event) -> bool: return catalog.people.has_tag(event.approach, People.PLAN))
+
+
+func _add_move(artist_id: String, kind: ContractTalks.Kind, offer: int) -> void:
+	state.candidates[artist_id].talks.moves.append(ContractTalks.Move.new(state.prep_day, kind, offer))
+
+
+## 對方同意的條件不會超過現在願意接受的上限。談判中說錯話而降低時，收回一部分。
+## 在談判桌上說對話而提高時只記下來，次數不會因此回復。平常相處而提高時不記，下次坐下來就會重新開價。
+func _review_offer(artist_id: String, is_at_table: bool) -> void:
+	var talks: ContractTalks = state.candidates[artist_id].talks
+	var ceiling: int = share_ceiling(artist_id)
+	if ceiling != People.REFUSED and talks.offer() > ceiling:
+		_add_move(artist_id, ContractTalks.Kind.LOWERED, ceiling)
+	if is_at_table:
+		talks.basis = maxi(talks.basis, ceiling)
 
 
 ## 首月只有兩位新人，簽下一位後另一位加入競爭公司。
@@ -68,6 +197,7 @@ func other_artist(artist_id: String) -> String:
 	return ""
 
 
+## 可以坐下來談合約。能不能談成由關係與談判決定。
 func can_sign(artist_id: String) -> bool:
 	return state.phase == GameState.Phase.SCOUTING and knows(artist_id, CandidateState.Mark.AUDITIONED)
 
@@ -155,7 +285,7 @@ func read_step(step: Story.Step) -> bool:
 	if state.story.read.has(step.id):
 		return false
 	state.story.read[step.id] = state.prep_day
-	_apply(step.effects, step.id)
+	_apply(step.effects, step.id, step.is_at_table)
 	return not step.effects.is_empty()
 
 
@@ -171,7 +301,7 @@ func choose(step: Story.Step, option: Story.Option) -> bool:
 	if decided_option(step):
 		return false
 	state.story.choices[step.id] = option.id
-	_apply(option.effects, step.id)
+	_apply(option.effects, step.id, step.is_at_table)
 	return true
 
 
@@ -220,8 +350,46 @@ func _holds(condition: Story.Condition) -> bool:
 			return is_refused(condition.target)
 		Story.ConditionType.START_OVER:
 			return can_start_over(condition.target)
+		Story.ConditionType.OFFER:
+			return state.candidates[condition.target].talks.offer() >= condition.at_least
+		Story.ConditionType.ASKED:
+			var reply: ContractTalks.Move = state.candidates[condition.target].talks.last_reply()
+			return reply != null and reply.asked >= condition.at_least
+		Story.ConditionType.LAST_MOVE:
+			var talks: ContractTalks = state.candidates[condition.target].talks
+			return talks.is_started() and talks.moves[-1].kind == condition.move
+		Story.ConditionType.TALKS:
+			return _is_in_talks(condition)
 		Story.ConditionType.AWAY:
 			return days_since_visit(condition.target) >= condition.at_least
+	return false
+
+
+func _is_in_talks(condition: Story.Condition) -> bool:
+	var talks: ContractTalks = state.candidates[condition.target].talks
+	match condition.talks:
+		Story.TalksState.STARTED:
+			return talks.is_started()
+		Story.TalksState.OPEN:
+			return talks.is_open()
+		Story.TalksState.CLOSED_TODAY:
+			return talks.is_closed() and talks.moves[-1].day == state.prep_day
+		Story.TalksState.AGAIN:
+			return talks.rounds() > 1
+		Story.TalksState.LAST_COUNTER:
+			return talks.is_open() and counters_left(condition.target) == 1
+		Story.TalksState.FINAL:
+			return talks.is_open() and counters_left(condition.target) == 0
+		Story.TalksState.STRAINED:
+			return talks.is_open() and ContractRules.strain(talks) > 0
+		Story.TalksState.BROKEN_BEFORE:
+			return talks.moves.any(func(move: ContractTalks.Move) -> bool: return move.kind == ContractTalks.Kind.BROKE)
+		Story.TalksState.PLAN_EXPLAINED:
+			return has_explained_plan(condition.target)
+		Story.TalksState.CANNOT_COVER_RENT:
+			return talks.is_started() and ContractRules.cannot_cover_rent(catalog, talks.offer())
+		Story.TalksState.SAME_AGAIN:
+			return talks.is_started() and talks.this_round().filter(func(move: ContractTalks.Move) -> bool: return move.kind == talks.moves[-1].kind).size() > 1
 	return false
 
 
@@ -230,7 +398,7 @@ func _relationship(condition: Story.Condition) -> RelationshipState:
 
 
 ## 劇情只能透過這些效果改變遊戲，不能動用金錢、能力或週次。source 為所在的節點。
-func _apply(effects: Array[Story.Effect], source: String) -> void:
+func _apply(effects: Array[Story.Effect], source: String, is_at_table: bool = false) -> void:
 	for effect: Story.Effect in effects:
 		match effect.type:
 			Story.EffectType.MARK:
@@ -239,6 +407,8 @@ func _apply(effects: Array[Story.Effect], source: String) -> void:
 				state.candidates[effect.artist].revealed[effect.ability] = true
 			Story.EffectType.ACT:
 				RelationshipRules.act(catalog.people, effect.artist, state.candidates[effect.artist].relationship, effect.approach, source)
+				if state.candidates[effect.artist].talks.is_open() and state.phase == GameState.Phase.SCOUTING:
+					_review_offer(effect.artist, is_at_table)
 			Story.EffectType.LEARN:
 				state.candidates[effect.artist].facts[effect.fact] = true
 			Story.EffectType.START_OVER:

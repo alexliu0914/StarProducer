@@ -1,6 +1,6 @@
 extends SceneTree
 ## 實際渲染每個主要畫面並存成圖片。需要顯示環境，不能搭配 --headless。
-## 用法：godot --resolution 1600x720 --script res://tools/capture_screens.gd -- 輸出目錄 [畫面名稱片段] [選項]
+## 用法：godot --resolution 1600x720 --script res://tools/capture_screens.gd -- 輸出目錄 [畫面名稱片段，以逗號分隔] [選項]
 ## 選項：--large 大字模式，--notch 模擬兩側瀏海，--main 只拍主要畫面，--jpg 存成 JPEG。
 
 const MAIN: Array[String] = [
@@ -25,7 +25,7 @@ func _capture_all() -> void:
 	if "--large" in arguments:
 		root.content_scale_factor = UiTokens.LARGE_TEXT_SCALE
 	for screen_name: String in ScreenGallery.NAMES:
-		if (wanted and not screen_name.contains(wanted)) or ("--main" in arguments and not screen_name in MAIN):
+		if (wanted and not Array(wanted.split(",")).any(func(part: String) -> bool: return screen_name.contains(part))) or ("--main" in arguments and not screen_name in MAIN):
 			continue
 		gallery.show(screen_name)
 		for frame: int in 4:

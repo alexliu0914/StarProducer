@@ -117,7 +117,7 @@ func test_crossfade_keeps_the_background_and_never_mixes_text() -> void:
 
 ## 人物在途中互補。下緣暗角合成後的深度不低於兩端較淺的一邊，因此不會忽然變亮。
 func test_people_and_shade_never_blink() -> void:
-	for sample: Array in [["05-riverside", {"artist": "mu", "action": Story.OBSERVE}, Routes.DIALOGUE], ["07-dialogue-mu", {"location": "riverside"}, Routes.LOCATION], ["11-contract-mu", {"artist": "mu", "action": Story.REFUSE}, Routes.DIALOGUE]]:
+	for sample: Array in [["05-riverside", {"artist": "mu", "action": Story.OBSERVE}, Routes.DIALOGUE], ["07-dialogue-mu", {"location": "riverside"}, Routes.LOCATION], ["13c-profile-signed", {"artist": "mu", "action": Story.TALK}, Routes.DIALOGUE]]:
 		var shell: AppShell = await _open(sample[0])
 		shell.open(sample[2], sample[1])
 		var host: Node = _host(shell)

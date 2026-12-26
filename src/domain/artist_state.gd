@@ -5,12 +5,14 @@ extends RefCounted
 var id: String
 var abilities: Dictionary[String, int] = {}
 var fatigue: int = 0
+var contract: Contract
 
 
-static func from_catalog(artist: Catalog.Artist) -> ArtistState:
+static func from_catalog(artist: Catalog.Artist, signed: Contract) -> ArtistState:
 	var state: ArtistState = ArtistState.new()
 	state.id = artist.id
 	state.abilities = artist.abilities.duplicate()
+	state.contract = signed
 	return state
 
 
@@ -19,4 +21,6 @@ func copy() -> ArtistState:
 	other.id = id
 	other.abilities = abilities.duplicate()
 	other.fatigue = fatigue
+	# 合約簽下後不再修改，因此直接共用。
+	other.contract = contract
 	return other

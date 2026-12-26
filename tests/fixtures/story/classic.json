@@ -175,5 +175,33 @@
   {"id": "yuan_signed_hello", "speaker": "yuan", "expression": "smile", "text": "許知遠，正式演出。這次不是替補。"},
   {"id": "yuan_signed_rival", "speaker": "narrator", "expression": "neutral", "text": "同一個晚上，{rival}的車停在河堤邊。{other}收好吉他，上了車。"},
   {"id": "yuan_signed_promise", "speaker": "yuan", "expression": "determined", "text": "她的歌很好聽。下次同台，我可不能忘詞。", "exit": "office"}
- ]}
+ ]},
+ {"id": "mu_terms", "artist": "mu", "action": "terms", "nodes": [{"id": "mu_terms_line", "speaker": "mu", "expression": "neutral", "text": "公司{offer}，我{theirs}。", "exit": "table"}]},
+ {"id": "mu_concern", "artist": "mu", "action": "concern", "nodes": [{"id": "mu_concern_line", "speaker": "mu", "expression": "neutral", "text": "我在意的事。", "exit": "table"}]},
+ {"id": "mu_direction", "artist": "mu", "action": "direction", "nodes": [{"id": "mu_direction_line", "speaker": "mu", "expression": "neutral", "text": "我聽完了。", "exit": "table"}]},
+ {"id": "mu_reply_accepted", "artist": "mu", "action": "reply", "when": [{"type": "last_move", "artist": "mu", "move": "accepted"}], "nodes": [{"id": "mu_reply_accepted_line", "speaker": "mu", "expression": "neutral", "text": "你說{asked}。", "exit": "table"}]},
+ {"id": "mu_reply_asked_why", "artist": "mu", "action": "reply", "when": [{"type": "last_move", "artist": "mu", "move": "asked_why"}], "nodes": [{"id": "mu_reply_asked_why_line", "speaker": "mu", "expression": "neutral", "text": "你說{asked}。", "exit": "table"}]},
+ {"id": "mu_reply_countered", "artist": "mu", "action": "reply", "when": [{"type": "last_move", "artist": "mu", "move": "countered"}], "nodes": [{"id": "mu_reply_countered_line", "speaker": "mu", "expression": "neutral", "text": "你說{asked}。", "exit": "table"}]},
+ {"id": "mu_reply_held", "artist": "mu", "action": "reply", "when": [{"type": "last_move", "artist": "mu", "move": "held"}], "nodes": [{"id": "mu_reply_held_line", "speaker": "mu", "expression": "neutral", "text": "你說{asked}。", "exit": "table"}]},
+ {"id": "mu_reply_strained", "artist": "mu", "action": "reply", "when": [{"type": "last_move", "artist": "mu", "move": "strained"}], "nodes": [{"id": "mu_reply_strained_line", "speaker": "mu", "expression": "neutral", "text": "你說{asked}。", "exit": "table"}]},
+ {"id": "mu_reply_broke", "artist": "mu", "action": "reply", "when": [{"type": "last_move", "artist": "mu", "move": "broke"}], "nodes": [{"id": "mu_reply_broke_line", "speaker": "mu", "expression": "neutral", "text": "你說{asked}。"}]},
+ {"id": "mu_reply_conceded", "artist": "mu", "action": "reply", "when": [{"type": "last_move", "artist": "mu", "move": "conceded"}], "nodes": [{"id": "mu_reply_conceded_line", "speaker": "mu", "expression": "neutral", "text": "你說{asked}。", "exit": "table"}]},
+ {"id": "mu_pause", "artist": "mu", "action": "pause", "nodes": [{"id": "mu_pause_line", "speaker": "mu", "expression": "neutral", "text": "先到這裡。"}]},
+ {"id": "mu_end_talks", "artist": "mu", "action": "end_talks", "nodes": [{"id": "mu_end_talks_line", "speaker": "mu", "expression": "neutral", "text": "不談了。"}]},
+ {"id": "yuan_terms", "artist": "yuan", "action": "terms", "nodes": [{"id": "yuan_terms_line", "speaker": "yuan", "expression": "neutral", "text": "公司{offer}，我{theirs}。", "exit": "table"}]},
+ {"id": "yuan_concern", "artist": "yuan", "action": "concern", "nodes": [{"id": "yuan_concern_line", "speaker": "yuan", "expression": "neutral", "text": "我在意的事。", "exit": "table"}]},
+ {"id": "yuan_direction", "artist": "yuan", "action": "direction", "nodes": [{"id": "yuan_direction_line", "speaker": "yuan", "expression": "neutral", "text": "我聽完了。", "exit": "table"}]},
+ {"id": "yuan_reply_accepted", "artist": "yuan", "action": "reply", "when": [{"type": "last_move", "artist": "yuan", "move": "accepted"}], "nodes": [{"id": "yuan_reply_accepted_line", "speaker": "yuan", "expression": "neutral", "text": "你說{asked}。", "exit": "table"}]},
+ {"id": "yuan_reply_asked_why", "artist": "yuan", "action": "reply", "when": [{"type": "last_move", "artist": "yuan", "move": "asked_why"}], "nodes": [{"id": "yuan_reply_asked_why_line", "speaker": "yuan", "expression": "neutral", "text": "你說{asked}。", "exit": "table"}]},
+ {"id": "yuan_reply_countered", "artist": "yuan", "action": "reply", "when": [{"type": "last_move", "artist": "yuan", "move": "countered"}], "nodes": [{"id": "yuan_reply_countered_line", "speaker": "yuan", "expression": "neutral", "text": "你說{asked}。", "exit": "table"}]},
+ {"id": "yuan_reply_held", "artist": "yuan", "action": "reply", "when": [{"type": "last_move", "artist": "yuan", "move": "held"}], "nodes": [{"id": "yuan_reply_held_line", "speaker": "yuan", "expression": "neutral", "text": "你說{asked}。", "exit": "table"}]},
+ {"id": "yuan_reply_strained", "artist": "yuan", "action": "reply", "when": [{"type": "last_move", "artist": "yuan", "move": "strained"}], "nodes": [{"id": "yuan_reply_strained_line", "speaker": "yuan", "expression": "neutral", "text": "你說{asked}。", "exit": "table"}]},
+ {"id": "yuan_reply_broke", "artist": "yuan", "action": "reply", "when": [{"type": "last_move", "artist": "yuan", "move": "broke"}], "nodes": [{"id": "yuan_reply_broke_line", "speaker": "yuan", "expression": "neutral", "text": "你說{asked}。"}]},
+ {"id": "yuan_reply_conceded", "artist": "yuan", "action": "reply", "when": [{"type": "last_move", "artist": "yuan", "move": "conceded"}], "nodes": [{"id": "yuan_reply_conceded_line", "speaker": "yuan", "expression": "neutral", "text": "你說{asked}。", "exit": "table"}]},
+ {"id": "yuan_pause", "artist": "yuan", "action": "pause", "nodes": [{"id": "yuan_pause_line", "speaker": "yuan", "expression": "neutral", "text": "先到這裡。"}]},
+ {"id": "yuan_end_talks", "artist": "yuan", "action": "end_talks", "nodes": [{"id": "yuan_end_talks_line", "speaker": "yuan", "expression": "neutral", "text": "不談了。"}]}
+],
+ "stances": [
+  {"artist": "mu", "text": "公司{offer}。"},
+  {"artist": "yuan", "text": "公司{offer}。"}
 ]}

@@ -52,7 +52,10 @@ static func stage_text(session: GameSession, id: String) -> String:
 	if session.is_rival(id):
 		return "已加入競爭公司"
 	if session.can_sign(id):
-		return "試演完成，可以談簽約"
+		var talks: ContractTalks = session.state.candidates[id].talks
+		if talks.is_open():
+			return "合約談到公司 %d%%" % talks.offer()
+		return "合約沒有談成，隔天可以重談" if talks.is_closed() else "試演完成，可以談簽約"
 	var done: Array[String] = []
 	if session.knows(id, CandidateState.Mark.OBSERVED):
 		done.append("觀察過")

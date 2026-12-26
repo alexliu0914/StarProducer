@@ -14,7 +14,11 @@ const BREACH: String = "breach"
 const REPAIR: String = "repair"
 ## 暫時拒絕時重新拿出誠意，不是劇情選項可以指定的做法。
 const START_OVER: String = "start_over"
-const TAGS: Array[String] = [PROMISE, BREACH, REPAIR]
+## 談判破裂，不是劇情選項可以指定的做法。
+const OVERREACH: String = "overreach"
+## 說明公司打算怎麼培養對方。談判時一次要求提高較多分成，必須先說明過。
+const PLAN: String = "plan"
+const TAGS: Array[String] = [PROMISE, BREACH, REPAIR, PLAN]
 ## 每位人物都要填寫的設定。
 const PROFILE_FIELDS: Array[String] = [
 	"traits", "speech", "background", "pressure", "dream", "likes", "dislikes", "priorities",
@@ -37,6 +41,19 @@ class Reaction extends RefCounted:
 	var change: Dictionary[String, int] = {}
 
 
+## 談合約的個性。
+class TalkStyle extends RefCounted:
+	## 這項關係數值達到 gap_until 時，開價比上限低 gap，否則低 wide_gap。
+	var gap_axis: String
+	var gap_until: int
+	var gap: int
+	var wide_gap: int
+	## 願意折衷時，一次往上讓多少。
+	var meet_step: int
+	## 要求超出上限這麼多時，視為離譜。
+	var greedy_over: int
+
+
 class Person extends RefCounted:
 	var initial: Dictionary[String, int] = {}
 	## PROFILE_FIELDS 對應的文字清單。
@@ -44,6 +61,9 @@ class Person extends RefCounted:
 	## 玩家可以得知的情報，ID 對應筆記文字。
 	var facts: Dictionary[String, String] = {}
 	var reactions: Dictionary[String, Array] = {}
+	var talk_style: TalkStyle = TalkStyle.new()
+	## 玩家答應這種做法之後，寫在合約上的約定。
+	var promises: Dictionary[String, String] = {}
 
 
 ## 各項數值佔評價的百分比，總和為 100。
@@ -58,6 +78,12 @@ var repair_percent: int
 var setback_trust: int
 ## 對方暫時拒絕時，每天一次的誠意帶來的變化。
 var start_over: Dictionary[String, int] = {}
+## 每次開價後，玩家可以提出更高分成的次數。
+var max_counters: int
+## 談判破裂後重新接觸時，多給的次數。
+var second_chance: int
+## 失去的耐心累積到這裡就談判破裂。
+var patience: int
 ## 依 score 由高到低。
 var bands: Array[Band] = []
 ## 做法 ID 對應給開發者看的名稱。
@@ -75,6 +101,9 @@ static func from_data(data: Dictionary) -> People:
 	people.repair_percent = data["repair_percent"]
 	people.setback_trust = data["setback_trust"]
 	people.start_over = _numbers(data["start_over"])
+	people.max_counters = data["talks"]["counters"]
+	people.second_chance = data["talks"]["second_chance"]
+	people.patience = data["talks"]["patience"]
 	for record: Dictionary in data["share_bands"]:
 		var band: Band = Band.new()
 		band.score = record["score"]
@@ -98,6 +127,14 @@ static func from_data(data: Dictionary) -> People:
 				reaction.change = _numbers(item["change"])
 				reactions.append(reaction)
 			person.reactions[approach] = reactions
+		person.promises.assign(record["promises"])
+		var style: Dictionary = record["talk_style"]
+		person.talk_style.gap_axis = style["gap_axis"]
+		person.talk_style.gap_until = style["gap_until"]
+		person.talk_style.gap = style["gap"]
+		person.talk_style.wide_gap = style["wide_gap"]
+		person.talk_style.meet_step = style["meet_step"]
+		person.talk_style.greedy_over = style["greedy_over"]
 		people.persons[record["artist"]] = person
 	return people
 

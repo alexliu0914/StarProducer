@@ -46,15 +46,16 @@ func test_saved_layout_uses_stable_text_ids() -> void:
 	check_eq(body, {
 		"catalog": 1, "game_version": "9.9.9", "saved_at": 1700000000, "seed": "42",
 		"week": 1, "phase": "planning", "cash": 60000, "debt_weeks": 0,
-		"roster": [{"id": "mu", "sing": 320, "act": 180, "fatigue": 0}],
+		"roster": [{"id": "mu", "sing": 320, "act": 180, "fatigue": 0, "contract": {"company_share": 40, "signed_day": 1, "promises": []}}],
 		"plan": {"0": "shift", "20": "vocal"}, "ledger": [],
 		"rival_id": "yuan",
 		"scouting": {
 			"mu": {"marks": ["met", "talked", "auditioned"], "revealed": [], "visits": [], "facts": [], "relationship": {
-				"start": {"trust": 25, "preference": 30, "respect": 35, "familiarity": 0, "affinity": 30, "wariness": 60}, "events": []}},
+				"start": {"trust": 100, "preference": 100, "respect": 100, "familiarity": 100, "affinity": 100, "wariness": 0}, "events": []},
+				"talks": {"basis": 60, "moves": [{"day": 1, "kind": "opened", "asked": 0, "offer": 40}]}},
 			"yuan": {"marks": [], "revealed": [], "visits": [1, 3], "facts": ["saved_show"], "relationship": {
 				"start": {"trust": 30, "preference": 30, "respect": 30, "familiarity": 0, "affinity": 35, "wariness": 45},
-				"events": [{"source": "node", "approach": "pity", "change": {"trust": -5, "preference": -6, "respect": -8, "affinity": -4, "wariness": 8}, "setback": true}]}},
+				"events": [{"source": "node", "approach": "pity", "change": {"trust": -5, "preference": -6, "respect": -8, "affinity": -4, "wariness": 8}, "setback": true}]}, "talks": {"basis": 0, "moves": []}},
 		},
 		"story": {"read": {}, "choices": {}, "skipped": []}, "prep_day": 4,
 	}, "存檔欄位")
@@ -294,3 +295,51 @@ func test_other_catalog_version_is_incompatible_not_damaged() -> void:
 	var result: LoadResult = _decode(body)
 	check_eq(result.status, LoadResult.Status.INCOMPATIBLE_CATALOG, "內容版本不同")
 	check(result.session == null, "不提供遊戲")
+
+
+## 談判中的每一步都原樣保存，讀回來後次數、條件與狀態完全相同。
+func test_talks_are_restored_at_every_step() -> void:
+	var session: GameSession = GameSession.new_game(catalog(), 42)
+	Scout.agree(session, "mu", 40)
+	var talks: ContractTalks = session.state.candidates["mu"].talks
+	var steps: Array[Callable] = [
+		func() -> void: session.hear_terms("mu"), func() -> void: session.propose("mu", 45, talks.moves.size()),
+		func() -> void: session.propose("mu", 35, talks.moves.size()), func() -> void: session.end_talks("mu"),
+		func() -> void: session.end_day(), func() -> void: session.open_talks("mu"),
+	]
+	for step: Callable in steps:
+		step.call()
+		var restored: GameSession = _decode(body_of(session)).session
+		var copy: ContractTalks = restored.state.candidates["mu"].talks
+		check(copy.continues(talks) and talks.continues(copy), "每一步都相同")
+		check_eq([copy.offer(), copy.opening(), copy.basis, copy.is_open(), restored.counters_left("mu")], [talks.offer(), talks.opening(), talks.basis, talks.is_open(), session.counters_left("mu")], "目前的條件與次數")
+	for kind: ContractTalks.Kind in ContractTalks.Kind.values():
+		check(ContractTalks.KIND_IDS.has(kind), "每一種步驟都有存檔代號")
+
+
+func test_illegal_talks_and_contracts_are_refused() -> void:
+	var talks: Callable = func(body: Dictionary) -> Dictionary: return body["scouting"]["mu"]["talks"]
+	var broken: Dictionary[String, Callable] = {
+		"沒有開價就接受": func(body: Dictionary) -> void: talks.call(body)["moves"][0]["kind"] = "accepted",
+		"未知步驟": func(body: Dictionary) -> void: talks.call(body)["moves"][0]["kind"] = "bribed",
+		"分成不是 5 的倍數": func(body: Dictionary) -> void: talks.call(body)["moves"][0]["offer"] = 41,
+		"公司拿走全部": func(body: Dictionary) -> void: talks.call(body)["moves"][0]["offer"] = 100,
+		"沒有提案卻有要求": func(body: Dictionary) -> void: talks.call(body)["moves"][0]["asked"] = 45,
+		"日期在未來": func(body: Dictionary) -> void: talks.call(body)["moves"][0]["day"] = 9,
+		"沒有中斷就重談": func(body: Dictionary) -> void: talks.call(body)["moves"].append({"day": 1, "kind": "reopened", "asked": 0, "offer": 40}),
+		"結束後還在提案": func(body: Dictionary) -> void: talks.call(body)["moves"].append_array([{"day": 1, "kind": "ended", "asked": 0, "offer": 40}, {"day": 1, "kind": "accepted", "asked": 45, "offer": 45}]),
+		"多出欄位": func(body: Dictionary) -> void: talks.call(body)["note"] = "x",
+		"沒有基準": func(body: Dictionary) -> void: talks.call(body)["basis"] = 0,
+		"合約與談判不同": func(body: Dictionary) -> void: body["roster"][0]["contract"]["company_share"] = 45,
+		"合約分成不合法": func(body: Dictionary) -> void: body["roster"][0]["contract"]["company_share"] = 0,
+		"簽約日期不同": func(body: Dictionary) -> void: body["roster"][0]["contract"]["signed_day"] = 2,
+		"沒有合約": func(body: Dictionary) -> void: body["roster"][0].erase("contract"),
+	}
+	for label: String in broken:
+		var body: Dictionary = body_of(new_session())
+		check(_decode(body).session != null, "原本可以讀取")
+		broken[label].call(body)
+		check(_decode(body).session == null, "%s 應被拒絕" % label)
+	var early: Dictionary = body_of(GameSession.new_game(catalog(), 42))
+	early["scouting"]["mu"]["talks"] = {"basis": 40, "moves": [{"day": 1, "kind": "opened", "asked": 0, "offer": 40}]}
+	check(_decode(early).session == null, "還沒試演不可能談過")

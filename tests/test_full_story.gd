@@ -108,7 +108,7 @@ func test_a_refused_contract_cannot_be_signed() -> void:
 		var journey: Playthrough = _play(id, Playthrough.by_score(-1))
 		var session: GameSession = journey.session
 		check(session.can_sign(id) and session.is_refused(id), "%s 肯看合約，但評價 %d 太低" % [id, journey.score()])
-		check_eq(session.sign_artist(id), GameSession.Outcome.REFUSED, "%s 不能簽約" % id)
+		check_eq(Scout.deal(session, id), GameSession.Outcome.REFUSED, "%s 不能簽約" % id)
 		check(session.state.artist == null and session.state.phase == GameState.Phase.SCOUTING, "%s 仍在準備期" % id)
 		journey.play(Story.REFUSE)
 		check(not journey.chapters[-1].lines.is_empty(), "%s 說明拒絕" % id)
@@ -127,7 +127,7 @@ func test_even_the_worst_relationship_can_start_over() -> void:
 		var days: int = journey.start_over()
 		check(days >= 1 and days <= 4, "%s 用了 %d 天" % [id, days])
 		check_eq(session.share_ceiling(id), 25, "%s 只回到最低的分成" % id)
-	check_eq(session.sign_artist("yuan"), GameSession.Outcome.OK, "可以簽約")
+	check_eq(Scout.deal(session, "yuan"), GameSession.Outcome.OK, "可以簽約")
 
 
 ## 關係在每個可能的低點都回得來，包含所有項目都見底。
@@ -284,7 +284,7 @@ func test_every_line_can_be_reached() -> void:
 			if session.can_sign(id) and session.is_refused(id):
 				journey.play(Story.REFUSE)
 			elif session.can_sign(id):
-				session.sign_artist(id)
+				Scout.deal(session, id)
 				for action: String in [Story.SIGNED, Story.TALK]:
 					journey.play(action)
 				stranger.play(Story.TALK)
@@ -292,6 +292,10 @@ func test_every_line_can_be_reached() -> void:
 			for played: Playthrough in [journey, stranger]:
 				for node: String in played.seen():
 					seen[node] = true
+		for route: int in 240:
+			var talker: Playthrough = _talk_at_random(id, route, rng)
+			for node: String in talker.seen():
+				seen[node] = true
 		# 一路冒犯，每天都談簽約而被拒絕，最後重新來過。
 		for route: int in 8:
 			var worst: Playthrough = Playthrough.new(_content.story, GameSession.new_game(_content.catalog, 1), id, Playthrough.by_score(-1))
@@ -313,6 +317,58 @@ func test_every_line_can_be_reached() -> void:
 		if not seen.has(step.id):
 			missing.append(step.id)
 	check_eq(missing, [] as Array[String], "走不到的台詞")
+
+
+## 以不同的相處方式坐上談判桌，再隨意提案、問話、暫緩、結束與重新接觸。
+func _talk_at_random(id: String, route: int, rng: SeededRng) -> Playthrough:
+	# 大多用心，偶爾說錯話，也不提規劃，才走得到熟悉之後仍被拒絕的說法。
+	var mostly_kind: Callable = func(player: Playthrough, options: Array[Story.Option]) -> Story.Option:
+		var quiet: Array[Story.Option] = options.filter(func(option: Story.Option) -> bool:
+			return not option.effects.any(func(effect: Story.Effect) -> bool: return _content.catalog.people.has_tag(effect.approach, People.PLAN)))
+		return Playthrough.by_score(1).call(player, quiet) if rng.roll(0, 5) else Playthrough.at_random(rng).call(player, options)
+	var picker: Callable = [Playthrough.by_score(1), mostly_kind, Playthrough.at_random(rng), Playthrough.by_score(-1)][route % 4]
+	var journey: Playthrough = Playthrough.new(_content.story, GameSession.new_game(_content.catalog, 1), id, picker)
+	for action: String in [Story.MEET, Story.OBSERVE]:
+		journey.play(action)
+	@warning_ignore("integer_division")
+	for day: int in [2, 6, 14, 20][route / 4 % 4]:
+		if day == 4 and route % 5 == 0:
+			# 還沒很熟就先談過一次，之後對方才會重新開價。
+			journey.play(Story.AUDITION)
+			journey.sit_down()
+		journey.session.end_day()
+		journey.session.visit(id)
+		journey.play(Story.TALK)
+	journey.play(Story.AUDITION)
+	journey.policy = mostly_kind if route % 3 else Playthrough.at_random(rng)
+	for day: int in 7:
+		journey.play(Story.INVITE)
+		journey.sit_down()
+		for step: int in 5:
+			if not journey.talks().is_open() or journey.session.is_refused(id):
+				break
+			match rng.roll(0, 7):
+				0, 1:
+					journey.play(Story.CONCERN)
+				2:
+					journey.play(Story.DIRECTION)
+				3:
+					journey.play(Story.PAUSE)
+				4:
+					journey.session.end_talks(id)
+					journey.play(Story.END_TALKS)
+				_:
+					journey.propose(clampi(journey.talks().offer() + [-10, 5, 5, 10, 10, 15, 25][rng.roll(0, 6)], 25, 60))
+		journey.play(Story.INVITE)
+		for passed: int in [1, 1, 4][rng.roll(0, 2)]:
+			journey.session.end_day()
+		journey.session.visit(id)
+		if day % 2:
+			journey.play(Story.TALK)
+	journey.play(Story.INVITE)
+	if journey.sit_down() == GameSession.Outcome.OK:
+		journey.sign()
+	return journey
 
 
 ## 成為對手後，不會忘記曾經為玩家好好唱過或演過。
@@ -403,7 +459,7 @@ func test_signing_drops_an_unfinished_chapter() -> void:
 		session.end_day()
 		var chapter: Story.Scene = _content.story.scene_for(session, id, Story.TALK)
 		check(chapter.is_daily and not _walk_until(session, chapter, SeededRng.new(1), 2), "%s 看到一半" % id)
-		session.sign_artist(id)
+		Scout.deal(session, id)
 		check_eq(_content.story.scene_for(session, id, Story.TALK).id, "%s_partner" % id, "%s 簽約後的對話" % id)
 
 

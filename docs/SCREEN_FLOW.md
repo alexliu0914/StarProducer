@@ -21,9 +21,14 @@ flowchart TD
     Profile -->|談談簽約| Invite[簽約邀請]
     Location -->|談談簽約| Invite
     Invite -->|再考慮一下| Location
-    Invite --> Contract[合約]
+    Invite --> Terms[對方開出條件]
+    Invite -->|關係太差| Refuse[暫時拒絕]
+    Terms --> Talks[談判桌]
+    Talks -->|問顧慮、談方向、提案| Reply[對話] --> Talks
+    Talks -->|暫緩、結束、破裂| Location
+    Talks -->|接受| Contract[正式合約]
+    Contract -->|再想一下| Talks
     Contract -->|確認簽約，自動存檔| Signed[簽約成功劇情]
-    Contract -->|關係太差| Refuse[暫時拒絕]
     Refuse -->|回到談簽約之前| Location
     Signed --> Office
 ```
@@ -38,6 +43,9 @@ Android 返回鍵、畫面左上角的返回鍵與桌面的 Esc 行為相同。
 |開場劇情|回到標題|
 |經紀公司|先確認，再回到標題。未存檔的遊戲隨之結束|
 |對話途中|回到上一個畫面。已讀的部分保留，沒讀完的階段不算完成|
+|談判桌|回到談簽約之前的地方，條件與次數保留|
+|談判途中的對話|回到談判桌，提案的回應已經生效。沒聽完的顧慮與方向，下次接著聽|
+|正式合約|回到談判桌|
 |簽約成功劇情|直接回到工作室，不會回到合約|
 |其他畫面|回到上一個畫面。播放完的對話不會重播|
 ## 結束今日探索

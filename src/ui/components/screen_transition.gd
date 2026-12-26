@@ -72,6 +72,12 @@ func _loaded() -> void:
 	_loaded_at = Time.get_ticks_msec()
 
 
+## 同一個人站在同一個位置，例如談判桌與對話之間。
+static func _has_same_character(old: GameScreen, fresh: GameScreen) -> bool:
+	return old.has_node("Character") and fresh.has_node("Character") \
+		and (old.get_node("Character") as CharacterView).looks_like(fresh.get_node("Character"))
+
+
 ## 文字與按鈕先出後進。人物全程互相淡化，中間不會空無一人。
 ## 暗角則先進後出，兩層半透明疊起來比單獨一層淺，同時淡化會讓畫面下緣忽然變亮。
 func _crossfade(old: GameScreen, make: Callable, discard: Callable, seconds: float) -> void:
@@ -80,6 +86,7 @@ func _crossfade(old: GameScreen, make: Callable, discard: Callable, seconds: flo
 	var to: ArtView = fresh.get_node("Background")
 	var is_same: bool = from.asset_id == to.asset_id and from.tint == to.tint
 	var entering: Array[CanvasItem] = _layers(fresh)
+	var stays: bool = is_same and _has_same_character(old, fresh)
 	var shown: Array[float] = []
 	for layer: CanvasItem in entering:
 		shown.append(layer.modulate.a)
@@ -93,6 +100,8 @@ func _crossfade(old: GameScreen, make: Callable, discard: Callable, seconds: flo
 	tween.tween_interval(seconds)
 	var out: float = seconds * OUT_SHARE
 	for layer: CanvasItem in _layers(old):
+		if stays and layer is CharacterView:
+			continue
 		if layer is Scrim:
 			tween.tween_property(layer, "modulate:a", 0.0, seconds - out).set_delay(out)
 		else:
@@ -101,6 +110,8 @@ func _crossfade(old: GameScreen, make: Callable, discard: Callable, seconds: flo
 		var layer: CanvasItem = entering[index]
 		if layer is Scrim:
 			tween.tween_property(layer, "modulate:a", shown[index], out)
+		elif layer is CharacterView and stays:
+			tween.tween_callback(layer.set_indexed.bind("modulate:a", shown[index])).set_delay(seconds)
 		elif layer is CharacterView:
 			tween.tween_property(layer, "modulate:a", shown[index], seconds)
 		else:

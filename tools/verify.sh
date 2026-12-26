@@ -38,6 +38,8 @@ python3 "$ROOT/tools/build_story_script.py" --check
 routes="$(mktemp)"
 run_godot --headless --script res://tools/story_routes.gd -- "$routes"
 cmp "$routes" "$ROOT/docs/STORY_ROUTES.md"
+run_godot --headless --script res://tools/negotiation_routes.gd -- "$routes"
+cmp "$routes" "$ROOT/docs/NEGOTIATION_ROUTES.md"
 rm -f "$routes"
 
 step "規則與介面測試"

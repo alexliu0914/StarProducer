@@ -40,6 +40,9 @@ static func notes(ui: UiContext, id: String) -> Array[String]:
 	var session: GameSession = ui.service.session
 	var profile: World.Profile = ui.world.profiles[id]
 	var lines: Array[String] = []
+	if session.is_signed(id):
+		var contract: Contract = session.state.artist.contract
+		lines.append("合約　公司 %d%%，藝人 %d%%" % [contract.company_share, contract.artist_share()])
 	var impression: String = ui.content.story.impression_of(session, id)
 	if impression:
 		lines.append("目前印象　%s" % impression)
@@ -83,6 +86,8 @@ func _setup_buttons(session: GameSession) -> void:
 		%SignButton.icon = context.art.texture("icon_talk")
 		%SignButton.pressed.connect(_play.bind(Story.TALK))
 	elif session.can_sign(artist_id):
+		if session.state.candidates[artist_id].talks.is_open():
+			%SignButton.text = "接著談合約"
 		%SignButton.pressed.connect(_play.bind(Story.INVITE))
 	else:
 		%SignButton.disabled = true

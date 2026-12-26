@@ -27,10 +27,9 @@ func _initialize() -> void:
 
 func _play(share: int, slots: Array, weeks: int) -> GameSession:
 	var catalog: Catalog = ContentLoader.load_catalog().catalog
-	catalog.share_percent = share
 	catalog.final_week = weeks
 	var session: GameSession = GameSession.new_game(catalog, 42)
-	Scout.sign(session, "mu")
+	Scout.sign(session, "mu", share)
 	while session.state.phase != GameState.Phase.FINISHED:
 		for index: int in slots.size():
 			for slot: int in slots[index]:

@@ -3,8 +3,10 @@ extends RefCounted
 ## 檢查 data/people.json：權重、分成門檻、做法清單，以及每位新人的人格是否完整。
 
 const VERSION: int = 1
-const ROOT_FIELDS: Array[String] = ["version", "score_weights", "repeat_percent", "taper_room", "repair_percent", "setback_trust", "start_over", "share_bands", "approaches", "people"]
-const PERSON_FIELDS: Array[String] = ["artist", "initial", "profile", "facts", "reactions"]
+const ROOT_FIELDS: Array[String] = ["version", "score_weights", "repeat_percent", "taper_room", "repair_percent", "setback_trust", "start_over", "talks", "share_bands", "approaches", "people"]
+const PERSON_FIELDS: Array[String] = ["artist", "initial", "profile", "facts", "reactions", "promises", "talk_style"]
+const TALKS_FIELDS: Array[String] = ["counters", "second_chance", "patience"]
+const STYLE_FIELDS: Array[String] = ["gap_axis", "gap_until", "gap", "wide_gap", "meet_step", "greedy_over"]
 const REACTION_FIELDS: Array[String] = ["after", "setback", "change"]
 ## 單次互動的最大變化，避免一句話就決定整段關係。
 const MAX_CHANGE: int = 30
@@ -16,6 +18,8 @@ const SHARE_MAX: int = 60
 
 var _errors: PackedStringArray = []
 var _approaches: Array[String] = []
+## 帶有 promise 分類的做法。
+var _promises: Array[String] = []
 
 
 ## 回傳所有錯誤，空陣列代表通過。artists 為 opening.json 的新人 ID。
@@ -40,6 +44,9 @@ func _check_root(content: Variant, artists: Array[String]) -> void:
 	_check_int(root["repair_percent"], 0, 100, "repair_percent")
 	_check_int(root["setback_trust"], 1, People.AXIS_MAX, "setback_trust")
 	_check_start_over(root)
+	if _has_fields(root["talks"], TALKS_FIELDS, [], "talks"):
+		for field: String in TALKS_FIELDS:
+			_check_int(root["talks"][field], 1, 10, "talks 的 %s" % field)
 	_check_bands(root["share_bands"])
 	_check_approaches(root["approaches"])
 	var found: Array[String] = []
@@ -103,10 +110,14 @@ func _check_approaches(value: Variant) -> void:
 		if approach.has("tags"):
 			for tag: Variant in _list(approach["tags"], "%s 的 tags" % approach["id"]):
 				_check(tag is String and tag in People.TAGS, "%s：不存在的分類 %s" % [approach["id"], tag])
+			if People.PROMISE in approach["tags"]:
+				_promises.append(approach["id"])
+	_check(People.OVERREACH in _approaches, "approaches 缺少談判破裂使用的 %s" % People.OVERREACH)
 
 
 func _check_person(person: Dictionary) -> void:
 	var label: String = str(person["artist"])
+	_check_talks(person, label)
 	_check_axes(person["initial"], 0, People.AXIS_MAX, true, "%s 的 initial" % label)
 	if _has_fields(person["profile"], People.PROFILE_FIELDS, [], "%s 的 profile" % label):
 		for field: String in People.PROFILE_FIELDS:
@@ -121,6 +132,21 @@ func _check_person(person: Dictionary) -> void:
 	if _has_fields(person["reactions"], _approaches, [], "%s 的 reactions" % label):
 		for approach: String in _approaches:
 			_check_reactions(person["reactions"][approach], "%s 對 %s" % [label, approach])
+
+
+## 每一種承諾都要有寫在合約上的說法。
+func _check_talks(person: Dictionary, label: String) -> void:
+	if _has_fields(person["promises"], _promises, [], "%s 的 promises" % label):
+		for approach: String in _promises:
+			_check(_is_text(person["promises"][approach]), "%s 的 promises 必須是文字" % label)
+	if not _has_fields(person["talk_style"], STYLE_FIELDS, [], "%s 的 talk_style" % label):
+		return
+	var style: Dictionary = person["talk_style"]
+	_check(style["gap_axis"] is String and style["gap_axis"] in People.AXES and style["gap_axis"] != People.WARINESS, "%s 的 gap_axis 必須是越高越好的關係數值" % label)
+	_check_int(style["gap_until"], 0, People.AXIS_MAX, "%s 的 gap_until" % label)
+	for field: String in ["gap", "wide_gap", "meet_step", "greedy_over"]:
+		if _check_int(style[field], SHARE_STEP, SHARE_MAX - SHARE_MIN, "%s 的 %s" % [label, field]):
+			_check(int(style[field]) % SHARE_STEP == 0, "%s 的 %s 必須是 %d 的倍數" % [label, field, SHARE_STEP])
 
 
 func _check_reactions(value: Variant, label: String) -> void:

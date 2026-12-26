@@ -1,0 +1,234 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://src/ui/screens/talks_screen.gd" id="1"]
+[ext_resource type="Script" path="res://src/ui/art/art_view.gd" id="2"]
+[ext_resource type="Script" path="res://src/ui/art/character_view.gd" id="3"]
+[ext_resource type="Script" path="res://src/ui/components/scrim.gd" id="4"]
+[ext_resource type="Script" path="res://src/ui/components/safe_frame.gd" id="5"]
+[ext_resource type="Script" path="res://src/ui/components/top_bar.gd" id="6"]
+[ext_resource type="Script" path="res://src/ui/components/contract_paper.gd" id="7"]
+[ext_resource type="Script" path="res://src/ui/components/share_bar.gd" id="8"]
+
+[node name="TalksScreen" type="Control"]
+script = ExtResource("1")
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Background" type="Control" parent="."]
+unique_name_in_owner = true
+script = ExtResource("2")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+tint = Color(0.063, 0.086, 0.165, 0.42)
+
+[node name="Character" type="Control" parent="."]
+unique_name_in_owner = true
+script = ExtResource("3")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+framing = 1
+anchor = Vector2(0.8, 0.3)
+zoom = 0.19
+
+[node name="BottomScrim" type="Control" parent="."]
+script = ExtResource("4")
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.0
+anchor_top = 0.6
+anchor_right = 1.0
+anchor_bottom = 1.0
+from_side = "bottom"
+strength = 0.85
+
+[node name="SafeArea" type="MarginContainer" parent="."]
+unique_name_in_owner = true
+script = ExtResource("5")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Rows" type="VBoxContainer" parent="SafeArea"]
+layout_mode = 2
+theme_override_constants/separation = 8
+mouse_filter = 2
+
+[node name="TopBar" type="HBoxContainer" parent="SafeArea/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("6")
+mouse_filter = 2
+
+[node name="Body" type="HBoxContainer" parent="SafeArea/Rows"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 20
+mouse_filter = 2
+
+[node name="Column" type="VBoxContainer" parent="SafeArea/Rows/Body"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.62
+theme_override_constants/separation = 8
+mouse_filter = 2
+
+[node name="Paper" type="MarginContainer" parent="SafeArea/Rows/Body/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("7")
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="Terms" type="VBoxContainer" parent="SafeArea/Rows/Body/Column/Paper"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 3
+mouse_filter = 2
+
+[node name="Head" type="HBoxContainer" parent="SafeArea/Rows/Body/Column/Paper/Terms"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="PartyLabel" type="Label" parent="SafeArea/Rows/Body/Column/Paper/Terms/Head"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"PanelEmphasis"
+size_flags_horizontal = 3
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="CountersLabel" type="Label" parent="SafeArea/Rows/Body/Column/Paper/Terms/Head"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"PanelEmphasis"
+
+[node name="Adjust" type="HBoxContainer" parent="SafeArea/Rows/Body/Column/Paper/Terms"]
+layout_mode = 2
+theme_override_constants/separation = 12
+mouse_filter = 2
+
+[node name="LessButton" type="Button" parent="SafeArea/Rows/Body/Column/Paper/Terms/Adjust"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(96, 96)
+theme_type_variation = &"PanelButton"
+text = "−"
+
+[node name="ShareBar" type="Control" parent="SafeArea/Rows/Body/Column/Paper/Terms/Adjust"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("8")
+custom_minimum_size = Vector2(0, 60)
+size_flags_horizontal = 3
+size_flags_vertical = 4
+
+[node name="MoreButton" type="Button" parent="SafeArea/Rows/Body/Column/Paper/Terms/Adjust"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(96, 96)
+theme_type_variation = &"PanelButton"
+text = "＋"
+
+[node name="DraftLabel" type="Label" parent="SafeArea/Rows/Body/Column/Paper/Terms"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"PanelEmphasis"
+autowrap_mode = 3
+
+[node name="SampleLabel" type="Label" parent="SafeArea/Rows/Body/Column/Paper/Terms"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"PanelLabel"
+autowrap_mode = 3
+
+[node name="WarningLabel" type="Label" parent="SafeArea/Rows/Body/Column/Paper/Terms"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"PanelLabel"
+theme_override_colors/font_color = Color(0.722, 0.176, 0.118, 1)
+autowrap_mode = 3
+
+[node name="Topics" type="HBoxContainer" parent="SafeArea/Rows/Body/Column"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="ConcernButton" type="Button" parent="SafeArea/Rows/Body/Column/Topics"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(150, 96)
+text = "問顧慮"
+size_flags_horizontal = 3
+
+[node name="DirectionButton" type="Button" parent="SafeArea/Rows/Body/Column/Topics"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(150, 96)
+text = "談培養方向"
+size_flags_horizontal = 3
+
+[node name="EndButton" type="Button" parent="SafeArea/Rows/Body/Column/Topics"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(150, 96)
+text = "結束談判"
+size_flags_horizontal = 3
+
+[node name="Buttons" type="HBoxContainer" parent="SafeArea/Rows/Body/Column"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="PauseButton" type="Button" parent="SafeArea/Rows/Body/Column/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(150, 96)
+text = "暫緩"
+size_flags_horizontal = 3
+
+[node name="CounterButton" type="Button" parent="SafeArea/Rows/Body/Column/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(150, 96)
+text = "反提案"
+size_flags_horizontal = 3
+
+[node name="AcceptButton" type="Button" parent="SafeArea/Rows/Body/Column/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(150, 96)
+theme_type_variation = &"PrimaryButton"
+text = "接受"
+size_flags_horizontal = 3
+theme_override_constants/icon_max_width = 40
+
+[node name="Speech" type="VBoxContainer" parent="SafeArea/Rows/Body"]
+layout_mode = 2
+size_flags_horizontal = 3
+alignment = 2
+theme_override_constants/separation = 8
+mouse_filter = 2
+
+[node name="NameTag" type="PanelContainer" parent="SafeArea/Rows/Body/Speech"]
+layout_mode = 2
+theme_type_variation = &"TagPanel"
+size_flags_horizontal = 0
+mouse_filter = 2
+
+[node name="NameLabel" type="Label" parent="SafeArea/Rows/Body/Speech/NameTag"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"SpeakerLabel"
+
+[node name="StanceLabel" type="Label" parent="SafeArea/Rows/Body/Speech"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"EmphasisLabel"
+custom_minimum_size = Vector2(0, 150)
+autowrap_mode = 3

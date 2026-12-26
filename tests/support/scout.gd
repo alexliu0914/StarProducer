@@ -8,10 +8,29 @@ static func qualify(session: GameSession, artist_id: String) -> void:
 	session.state.candidates[artist_id].add(CandidateState.Mark.AUDITIONED)
 
 
-static func sign(session: GameSession, artist_id: String) -> GameSession.Outcome:
-	if session.catalog.artists.has(artist_id):
-		qualify(session, artist_id)
-	return session.sign_artist(artist_id)
+## 不經談判，直接讓雙方談妥指定的公司分成。評價不夠時一併補上，因此只供不關心談判的測試使用。
+static func agree(session: GameSession, artist_id: String, share: int = Contract.ORIGINAL_SHARE) -> void:
+	qualify(session, artist_id)
+	var candidate: CandidateState = session.state.candidates[artist_id]
+	if session.share_ceiling(artist_id) < share:
+		candidate.relationship.events.clear()
+		for axis: String in People.AXES:
+			candidate.relationship.start[axis] = 0 if axis == People.WARINESS else People.AXIS_MAX
+	candidate.talks.moves.append(ContractTalks.Move.new(session.state.prep_day, ContractTalks.Kind.OPENED, share))
+	candidate.talks.basis = session.share_ceiling(artist_id)
+
+
+## 原始規則的基準為公司 40%。
+static func sign(session: GameSession, artist_id: String, share: int = Contract.ORIGINAL_SHARE) -> GameSession.Outcome:
+	if session.catalog.artists.has(artist_id) and session.state.phase == GameState.Phase.SCOUTING:
+		agree(session, artist_id, share)
+	return session.sign_artist(artist_id, share)
+
+
+## 坐下來，直接接受對方目前的條件。
+static func deal(session: GameSession, artist_id: String) -> GameSession.Outcome:
+	var outcome: GameSession.Outcome = session.open_talks(artist_id)
+	return outcome if outcome != GameSession.Outcome.OK else session.sign_artist(artist_id, session.state.candidates[artist_id].talks.offer())
 
 
 ## 播放一種行動到結束。找不到場景時會出錯，等同測試失敗。

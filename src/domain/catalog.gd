@@ -33,6 +33,7 @@ class Action extends RefCounted:
 var version: int
 var starting_cash: int
 var rent: int
+## 原始規則的基準分成。新合約由談判決定，見 Contract，這裡只供對照與測試。
 var share_percent: int
 var final_week: int
 var debt_grace_weeks: int

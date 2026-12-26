@@ -217,7 +217,7 @@ func test_signing_moves_the_progress_to_the_formal_autosave() -> void:
 	service.start_new_game(42)
 	for action: String in [Story.MEET, Story.TALK, Story.AUDITION]:
 		_play(service, "mu", action)
-	service.session.sign_artist("mu")
+	Scout.deal(service.session, "mu")
 	check_same(_autosaved_session(), service.session, "簽約後寫入自動槽")
 	check_eq(store.load_slot(EXPLORE, catalog()).status, LoadResult.Status.EMPTY, "探索存檔已併入正式進度")
 	var saves: int = _autosaves.size()
@@ -237,7 +237,7 @@ func test_exploration_survives_a_failed_signing_autosave() -> void:
 	for action: String in [Story.MEET, Story.TALK, Story.AUDITION]:
 		_play(service, "mu", action)
 	files.broken = true
-	service.session.sign_artist("mu")
+	Scout.deal(service.session, "mu")
 	check_eq(_autosaves[-1].status, SaveResult.Status.IO_ERROR, "自動存檔失敗")
 	check(store.load_slot(EXPLORE, catalog()).session.can_sign("mu"), "仍可由探索存檔繼續")
 	files.broken = false
@@ -277,9 +277,9 @@ func test_loaded_exploration_continues_in_the_same_slot() -> void:
 	_play(service, "mu", Story.TALK)
 	service.flush_exploration()
 	check_same(store.load_slot(EXPLORE, catalog()).session, service.session, "接著寫入同一個槽")
-	service.session.sign_artist("yuan")
+	Scout.deal(service.session, "yuan")
 	_play(service, "mu", Story.AUDITION)
-	service.session.sign_artist("mu")
+	Scout.deal(service.session, "mu")
 	check_eq(store.load_slot(EXPLORE, catalog()).status, LoadResult.Status.EMPTY, "簽約後併入正式進度")
 
 
@@ -380,7 +380,7 @@ func test_signing_clears_the_same_game_loaded_from_another_slot() -> void:
 	service.save_game(ONE)
 	service.load_game(ONE)
 	check(not service.would_replace_exploration(service.session), "同一份進度不需要提醒")
-	service.session.sign_artist("mu")
+	Scout.deal(service.session, "mu")
 	check_eq(store.load_slot(EXPLORE, catalog()).status, LoadResult.Status.EMPTY, "不留下已簽約的探索進度")
 
 
@@ -390,11 +390,12 @@ func test_signing_keeps_an_exploration_that_went_further() -> void:
 	service.start_new_game(42)
 	for action: String in [Story.MEET, Story.TALK, Story.AUDITION]:
 		_play(service, "mu", action)
+	service.session.open_talks("mu")
 	service.save_game(ONE)
 	_play(service, "yuan", Story.MEET)
 	service.load_game(ONE)
 	check(service.would_replace_exploration(service.session), "讀取較舊的進度需要提醒")
-	service.session.sign_artist("mu")
+	service.session.sign_artist("mu", service.session.state.candidates["mu"].talks.offer())
 	check(store.load_slot(EXPLORE, catalog()).session.knows("yuan", CandidateState.Mark.MET), "保留較新的探索")
 
 
@@ -434,6 +435,7 @@ func test_starting_over_counts_as_progress() -> void:
 	var start: Dictionary[String, int] = service.session.state.candidates["mu"].relationship.start
 	for axis: String in start:
 		start[axis] = 100 if axis == People.WARINESS else 0
+	Scout.agree(service.session, "yuan")
 	service.save_game(ONE)
 	var effect: Story.Effect = Story.Effect.new()
 	effect.type = Story.EffectType.START_OVER
@@ -444,8 +446,26 @@ func test_starting_over_counts_as_progress() -> void:
 	var earlier: GameSession = store.load_slot(ONE, catalog()).session
 	check(service.would_replace_exploration(earlier), "較早的手動存檔沒有這次進展，要先提醒")
 	service.load_game(ONE)
-	service.session.sign_artist("yuan")
+	service.session.sign_artist("yuan", 40)
 	check_eq(store.load_slot(EXPLORE, catalog()).status, LOADED, "簽下另一位時，不可清掉進展較多的探索")
+
+
+## 每一步談判都立即存檔，因此強制關閉後讀回來，次數不會回復。較早的手動存檔會先提醒。
+func test_each_negotiation_step_is_saved_at_once() -> void:
+	var service: GameService = _service()
+	service.start_new_game(42)
+	Scout.agree(service.session, "mu", 40)
+	service.session.hear_terms("mu")
+	service.save_game(ONE)
+	var talks: ContractTalks = service.session.state.candidates["mu"].talks
+	service.session.propose("mu", 45, talks.moves.size())
+	check(service.is_exploration_saved(), "提案後已自動存檔")
+	var stored: GameSession = store.load_slot(EXPLORE, catalog()).session
+	check_eq([stored.state.candidates["mu"].talks.offer(), stored.counters_left("mu")], [45, 2], "讀回來仍是用掉之後的次數")
+	check(service.would_replace_exploration(store.load_slot(ONE, catalog()).session), "較早的手動存檔沒有這次提案，要先提醒")
+	check(not service.would_replace_exploration(service.session), "目前的進度不必提醒")
+	service.session.end_talks("mu")
+	check(not store.load_slot(EXPLORE, catalog()).session.state.candidates["mu"].talks.is_open(), "結束談判也已存檔")
 
 
 func test_a_failed_clean_up_is_retried_after_the_next_week() -> void:
@@ -457,7 +477,7 @@ func test_a_failed_clean_up_is_retried_after_the_next_week() -> void:
 	for action: String in [Story.MEET, Story.TALK, Story.AUDITION]:
 		_play(service, "mu", action)
 	files.broken = true
-	service.session.sign_artist("mu")
+	Scout.deal(service.session, "mu")
 	check_eq(_autosaves[-1].status, SaveResult.Status.SAVED, "正式存檔成功")
 	check(store.load_slot(EXPLORE, catalog()).session != null, "探索存檔暫時刪不掉")
 	files.broken = false

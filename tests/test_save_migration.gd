@@ -70,7 +70,7 @@ func test_signed_players_do_not_have_to_sign_again() -> void:
 		check_eq(session.state.candidates[signed].revealed.keys(), [MAIN[signed]], "%s：主能力" % sample)
 		check(session.knows(rival, CandidateState.Mark.MET), "%s：見過另一位" % sample)
 		check_eq(session.known_ability(rival, MAIN[rival]), GameSession.UNKNOWN, "%s：沒有替玩家揭露另一位的能力" % sample)
-		check_eq(session.sign_artist(rival), GameSession.Outcome.WRONG_PHASE, "%s：不可重新簽約" % sample)
+		check_eq(Scout.deal(session, rival), GameSession.Outcome.WRONG_PHASE, "%s：不可重新簽約" % sample)
 
 
 func test_unsigned_player_explores_from_the_beginning() -> void:
@@ -80,7 +80,7 @@ func test_unsigned_player_explores_from_the_beginning() -> void:
 		check(session.state.candidates[id].marks.is_empty(), "%s 尚未遇見" % id)
 	var story: Story = Stories.classic()
 	Scout.audition(story, session, "yuan")
-	check_eq(session.sign_artist("yuan"), GameSession.Outcome.OK, "可以走完探索與簽約")
+	check_eq(Scout.deal(session, "yuan"), GameSession.Outcome.OK, "可以走完探索與簽約")
 
 
 ## 升級後繼續玩並存檔：新檔為目前版本，舊檔原封不動成為備份。
@@ -128,10 +128,12 @@ func test_reads_the_recorded_schema_2_file() -> void:
 	check(state.story.read.size() > 20 and state.story.choices.size() >= 3, "樣本包含劇情進度")
 	var written: Dictionary = JSON.parse_string(JSON.stringify(SaveCodec.encode(result.session, result.saved_at, result.game_version)))
 	for id: String in written["scouting"]:
-		for field: String in ["visits", "facts", "relationship"]:
+		for field: String in ["visits", "facts", "relationship", "talks"]:
 			written["scouting"][id].erase(field)
 	check_eq(written["prep_day"], 1.0, "視為準備期第 1 天")
 	written.erase("prep_day")
+	check_eq(written["roster"][0]["contract"], {"company_share": 40.0, "signed_day": 1.0, "promises": []}, "維持公司 40%")
+	written["roster"][0].erase("contract")
 	written["story"].erase("skipped")
 	# 第 3 版改以節點對應日期，並補上兩人已完成的章節。
 	written["story"]["read"] = written["story"]["read"].keys().filter(func(node: String) -> bool: return node in body["story"]["read"])
@@ -205,4 +207,60 @@ func test_reads_the_recorded_schema_3_file() -> void:
 	check("scam_fee" in mu.facts, "情報")
 	check_eq(result.session.days_since_read("mu_first_end"), 2, "讀到的日期")
 	check(result.session.can_sign("mu"), "可以接著簽約")
-	check_eq(JSON.parse_string(JSON.stringify(SaveCodec.encode(result.session, result.saved_at, result.game_version))), body, "重新寫出的內容完全相同")
+	check_eq(_without_contracts(result), body, "除了第 4 版新增的欄位，重新寫出的內容完全相同")
+
+
+## 重新寫出的內容，去掉第 4 版新增的合約與談判。
+func _without_contracts(result: LoadResult) -> Dictionary:
+	var written: Dictionary = JSON.parse_string(JSON.stringify(SaveCodec.encode(result.session, result.saved_at, result.game_version)))
+	for artist: Dictionary in written["roster"]:
+		artist.erase("contract")
+	for id: String in written["scouting"]:
+		check_eq(written["scouting"][id]["talks"], {"moves": [], "basis": 0.0}, "%s 還沒談過" % id)
+		written["scouting"][id].erase("talks")
+	return written
+
+
+## 第 3 版正式版本寫出的已簽約存檔：兩位新人各一份，其中一份已結算兩週。
+func test_schema_3_contracts_stay_at_forty_percent() -> void:
+	for sample: Array in [["schema_3_signed", "yuan", 0], ["schema_3_report", "mu", 2]]:
+		var bytes: PackedByteArray = read_bytes("res://tests/fixtures/saves/%s.json" % sample[0])
+		write_bytes(store.path(ONE), bytes)
+		var result: LoadResult = store.load_slot(ONE, catalog())
+		check_eq(result.status, LOADED, "%s：%s" % [sample[0], "；".join(result.errors)])
+		if result.session == null:
+			continue
+		var session: GameSession = result.session
+		check(session.is_signed(sample[1]), "不必重新簽約")
+		check_eq(session.state.artist.contract.company_share, 40, "維持公司 40%")
+		check_eq(_without_contracts(result), SaveEnvelope.unpack(bytes, 3).body, "%s：帳本、現金與劇情都不變" % sample[0])
+		check_eq(session.state.ledger.size(), sample[2], "已結算的週數")
+		if session.state.phase == GameState.Phase.REPORT:
+			session.close_report()
+		session.set_slot(0, "shift")
+		session.commit_week(session.state.plan)
+		check_eq(session.state.ledger[session.state.week][0].income, 2000, "之後的收入仍以 40% 計算")
+
+
+## 第 3 版已完成試演的玩家，不必重做任何事就能談合約。
+func test_schema_3_players_can_negotiate_right_away() -> void:
+	var bytes: PackedByteArray = read_bytes("res://tests/fixtures/saves/schema_3_ready.json")
+	write_bytes(store.path(ONE), bytes)
+	var result: LoadResult = store.load_slot(ONE, catalog())
+	check_eq(result.status, LOADED, "；".join(result.errors))
+	check_eq(_without_contracts(result), SaveEnvelope.unpack(bytes, 3).body, "探索成果都不變")
+	var journey: Playthrough = Playthrough.new(ContentLoader.load_all().story, result.session, "mu", Playthrough.by_score(1))
+	check_eq(journey.sit_down(), GameSession.Outcome.OK, "坐下來談")
+	journey.bargain()
+	check_eq(journey.sign(), GameSession.Outcome.OK, "簽約")
+	check(result.session.state.artist.contract.company_share > 40, "相處得好，可以談到比 40% 高")
+
+
+func test_damaged_schema_3_content_is_refused() -> void:
+	for break_it: Callable in [
+		func(body: Dictionary) -> void: body["roster"] = {}, func(body: Dictionary) -> void: body["roster"] = [1],
+		func(body: Dictionary) -> void: body["scouting"] = [], func(body: Dictionary) -> void: body["scouting"]["mu"] = 1,
+	]:
+		var body: Dictionary = SaveEnvelope.unpack(read_bytes("res://tests/fixtures/saves/schema_3_signed.json"), 3).body
+		break_it.call(body)
+		check_eq(SaveMigrations.new().upgrade(body, 3), {}, "無法升級")

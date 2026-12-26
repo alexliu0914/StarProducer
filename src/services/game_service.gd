@@ -139,10 +139,11 @@ static func _includes(later: GameSession, earlier: GameSession) -> bool:
 		and earlier.state.candidates.keys().all(func(id: String) -> bool:
 			return earlier.state.candidates[id].visits.all(func(day: int) -> bool: return day in later.state.candidates[id].visits) \
 				and earlier.state.candidates[id].relationship.events.all(func(event: RelationshipState.Event) -> bool:
-					return later.state.candidates[id].relationship.has_event(event.source)))
+					return later.state.candidates[id].relationship.has_event(event.source)) \
+				and later.state.candidates[id].talks.continues(earlier.state.candidates[id].talks))
 
 
 ## 探索內容的摘要。選擇可以在已讀過的節點改變，因此不能只看讀過幾句。
 static func _progress_of(game: GameSession) -> int:
 	return hash([game.state.prep_day, game.state.story.read.keys(), game.state.story.choices, game.state.story.skipped.keys(),
-		game.state.candidates.values().map(func(candidate: CandidateState) -> Array: return [candidate.visits, candidate.relationship.events.size()])])
+		game.state.candidates.values().map(func(candidate: CandidateState) -> Array: return [candidate.visits, candidate.relationship.events.size(), candidate.talks.moves.size()])])
