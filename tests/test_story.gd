@@ -274,6 +274,18 @@ func test_ordinary_choices_can_be_made_again() -> void:
 	check_eq([player.exit, session.state.story.choices["mu_invite_ask"]], ["contract", "contract"], "可以改成簽約")
 
 
+## 節點或選項上的 act 或 learn，任何一個都會讓整個場景只發生一次。
+func test_any_memory_effect_makes_the_scene_remembered() -> void:
+	check(_story.scenes.values().all(func(scene: Story.Scene) -> bool: return not scene.is_remembered), "目前的劇情都可以重選")
+	for effect: Dictionary in [{"type": "learn", "artist": "mu", "fact": "cafe_job"}, {"type": "act", "artist": "mu", "approach": "listen"}]:
+		for on_choice: bool in [false, true]:
+			var data: Dictionary = _data()
+			var ask: Dictionary = _node(data, "mu_talk_ask")
+			(ask["choices"][0] if on_choice else _node(data, "mu_talk_age"))["effects"] = [effect]
+			var scene: Story.Scene = Story.from_data(data).scenes["mu_talk"]
+			check(scene.is_remembered and scene.steps.all(func(step: Story.Step) -> bool: return step.is_final), "%s，寫在選項上：%s" % [effect["type"], on_choice])
+
+
 ## 想讓提案影響關係、簽約又能反悔時，把提案寫成會留下記憶的場景，再接續一般場景。
 func test_a_remembered_pitch_can_lead_into_a_contract_question() -> void:
 	var data: Dictionary = _data()

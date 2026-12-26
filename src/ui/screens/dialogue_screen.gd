@@ -98,8 +98,9 @@ func _offer(step: Story.Step) -> void:
 	for child: Node in %Choices.get_children():
 		%Choices.remove_child(child)
 		child.queue_free()
+	# 重看已決定的選擇時不再詢問，整個選項區會隱藏。
 	var choosing: bool = _player.is_waiting_for_choice()
-	for option: Story.Option in step.options if choosing else [] as Array[Story.Option]:
+	for option: Story.Option in step.options:
 		var button: Button = Button.new()
 		button.name = "Choice_%s" % option.id
 		button.theme_type_variation = "ChoiceButton"

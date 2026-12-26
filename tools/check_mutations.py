@@ -215,7 +215,7 @@ MUTATIONS = [
     (RELATIONSHIP_RULES, "\t\tif event.change.get(\"trust\", 0) >= 0:\n\t\t\tcontinue\n\t\tresult.has_setback = true\n", "\t\tif event.change.get(\"trust\", 0) < 0:\n\t\t\tresult.has_setback = true\n"),
     (SERVICE, "later.state.candidates[id].revisits >= earlier.state.candidates[id].revisits", "true"),
     (PLAYER, "\t\t_leave(decided.next, decided.exit)\n", "\t\t_leave(step.next, step.exit)\n"),
-    (DIALOGUE, "step.options if choosing else [] as Array[Story.Option]", "step.options"),
+    (DIALOGUE, "var choosing: bool = _player.is_waiting_for_choice()", "var choosing: bool = not step.options.is_empty()"),
     (SESSION, "return first >= 0 and first < then", "return first < then"),
     (SESSION, "return first >= 0 and first < then", "return first >= 0 and then >= 0"),
     (SESSION, ".value(condition.axis) >= condition.at_least", ".value(condition.axis) > condition.at_least"),
