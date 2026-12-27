@@ -1,0 +1,28 @@
+{
+ "version":1,
+ "generation":1,
+ "grades":[
+ {"id":"F","from":0},{"id":"E","from":100},{"id":"D","from":200},{"id":"C","from":300},{"id":"B","from":400},
+ {"id":"A","from":550},{"id":"S","from":700},{"id":"SS","from":850},{"id":"SSS","from":950}],
+ "aptitudes":[
+ {"id":"ordinary","name":"普通人","weight":45,"rolls":2,"keep":"lowest"},
+ {"id":"promising","name":"可造之材","weight":30,"rolls":1,"keep":"highest"},
+ {"id":"rising","name":"明日之星","weight":15,"rolls":2,"keep":"highest"},
+ {"id":"genius","name":"天才","weight":8,"rolls":4,"keep":"highest"},
+ {"id":"legend","name":"百年難得一見","weight":2,"rolls":9,"keep":"highest"}],
+ "templates":[
+ {"id":"songwriter","name":"創作型歌手","signature":["sing","create"],"ranges":{
+ "sing":{"start":[300,340],"cap":[880,1000]},
+ "act":{"start":[80,200],"cap":[550,850]},
+ "dance":{"start":[100,220],"cap":[600,880]},
+ "charm":{"start":[220,320],"cap":[750,980]},
+ "speech":{"start":[120,240],"cap":[600,900]},
+ "create":{"start":[310,390],"cap":[900,1000]}}},
+ {"id":"stage_actor","name":"實力派演員","signature":["act","speech"],"ranges":{
+ "sing":{"start":[80,220],"cap":[550,880]},
+ "act":{"start":[300,340],"cap":[900,1000]},
+ "dance":{"start":[100,250],"cap":[600,900]},
+ "charm":{"start":[240,340],"cap":[800,990]},
+ "speech":{"start":[240,340],"cap":[800,990]},
+ "create":{"start":[150,280],"cap":[650,950]}}}]
+}

@@ -229,6 +229,11 @@ func test_reads_the_recorded_schema_1_file() -> void:
 	expected.state.candidates["mu"].add(CandidateState.Mark.OBSERVED)
 	expected.state.candidates["mu"].revealed["sing"] = true
 	expected.state.candidates["yuan"].add(CandidateState.Mark.MET)
+	# 升級到第 6 版補上的內容由 test_save_migration.gd 檢查，這裡只比較其餘部分。
+	for id: String in expected.state.candidates:
+		expected.state.candidates[id].potential = result.session.state.candidates[id].potential
+	for ability: String in ["dance", "charm", "speech", "create"]:
+		expected.state.artist.abilities[ability] = result.session.state.candidates["mu"].potential.start[ability]
 	# 依序升級到第 3 版時補上的內容。
 	for id: String in ["mu", "yuan"]:
 		expected.state.candidates[id].relationship.start["familiarity"] = {"mu": 30, "yuan": 5}[id]

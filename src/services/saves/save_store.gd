@@ -100,6 +100,8 @@ func save(slot: Slot, session: GameSession) -> SaveResult:
 		if existing.status in PROTECTED:
 			return SaveResult.new(SaveResult.Status.PROTECTED, "；".join(existing.errors))
 		statuses[suffix] = existing.status
+		if _keep_original(slot, suffix, existing) != OK:
+			return SaveResult.new(SaveResult.Status.IO_ERROR, "無法保留舊版存檔")
 	if _finish_interrupted_save(slot, statuses) != OK:
 		return SaveResult.new(SaveResult.Status.IO_ERROR, "無法整理上次中斷的存檔")
 
@@ -116,6 +118,32 @@ func save(slot: Slot, session: GameSession) -> SaveResult:
 	# 既然回報失敗，就不留下可能被讀成新進度的檔案。
 	_remove_if_exists(temporary)
 	return failure
+
+
+## 舊格式的原檔在第一次被新格式取代前另存一份，之後不再改動，刪除存檔槽時也不移除。
+## 檔名含內容的指紋，因此不會蓋掉另一份原檔，重複執行也只有一份。
+func _keep_original(slot: Slot, suffix: String, existing: LoadResult) -> Error:
+	if existing.status != LoadResult.Status.LOADED or existing.schema >= SaveMigrations.CURRENT_SCHEMA:
+		return OK
+	var original: SaveFiles.FileContent = _files.read(path(slot, suffix))
+	if original.error != OK:
+		return original.error
+	var archive: String = path(slot, ".v%d.%s" % [existing.schema, _sha256(original.bytes).left(16)])
+	if _files.exists(archive):
+		if _files.read(archive).bytes == original.bytes:
+			return OK
+		_files.remove(archive)
+	var error: Error = _files.write(archive, original.bytes)
+	return error if error != OK or _files.read(archive).bytes == original.bytes else ERR_FILE_CORRUPT
+
+
+## 遊戲自動清除存檔槽之前使用。玩家沒有要求刪除，因此舊格式的原檔必須先保留，保留不下來就不清除。
+func clear(slot: Slot, catalog: Catalog) -> Error:
+	for suffix: String in SOURCES:
+		var error: Error = _keep_original(slot, suffix, _examine(path(slot, suffix), catalog, true))
+		if error != OK:
+			return error
+	return delete(slot)
 
 
 ## 刪除整個存檔槽。由舊到新刪除，中斷時不會冒出更早的進度。
@@ -138,16 +166,21 @@ func _examine(file: String, catalog: Catalog, status_only: bool = false) -> Load
 	if status_only and not content.bytes.is_empty() and _verified.has(_fingerprint(content.bytes, catalog)):
 		var known: LoadResult = LoadResult.new()
 		known.status = LoadResult.Status.LOADED
+		known.schema = SaveMigrations.CURRENT_SCHEMA
 		return known
 	return _parse(content.bytes, catalog, name)
 
 
 ## 由完整內容計算，任何一個位元組不同就必須重新驗證。
 func _fingerprint(bytes: PackedByteArray, catalog: Catalog) -> String:
+	return "%d:%s" % [catalog.get_instance_id(), _sha256(bytes)]
+
+
+func _sha256(bytes: PackedByteArray) -> String:
 	var hashing: HashingContext = HashingContext.new()
 	hashing.start(HashingContext.HASH_SHA256)
 	hashing.update(bytes)
-	return "%d:%s" % [catalog.get_instance_id(), hashing.finish().hex_encode()]
+	return hashing.finish().hex_encode()
 
 
 func _parse(bytes: PackedByteArray, catalog: Catalog, name: String) -> LoadResult:
@@ -166,7 +199,9 @@ func _parse(bytes: PackedByteArray, catalog: Catalog, name: String) -> LoadResul
 	# 校驗碼正確但升級後不合法，較可能是遷移程式有錯，因此保護原檔。
 	if is_old and result.status == LoadResult.Status.DAMAGED:
 		result.status = LoadResult.Status.MIGRATION_FAILED
-	if result.status == LoadResult.Status.LOADED:
+	result.schema = envelope.schema
+	# 舊格式的檔案不記住，存檔時才知道要先保留原檔。
+	if result.status == LoadResult.Status.LOADED and not is_old:
 		_verified.append(_fingerprint(bytes, catalog))
 		if _verified.size() > VERIFIED_LIMIT:
 			_verified.remove_at(0)

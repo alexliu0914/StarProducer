@@ -1,9 +1,9 @@
 # 存檔格式
-目前版本為 5。實作在 `src/services/saves/save_envelope.gd` 與 `save_codec.gd`，各版的正式樣本在 `tests/fixtures/saves/`。
+目前版本為 6。實作在 `src/services/saves/save_envelope.gd` 與 `save_codec.gd`，各版的正式樣本在 `tests/fixtures/saves/`。
 ## 外層
 每個存檔是一份 UTF-8 JSON 物件，開頭固定為：
 ```json
-{"schema":5,"checksum":"<64 個十六進位字元>","cash":60000, ...}
+{"schema":6,"checksum":"<64 個十六進位字元>","cash":60000, ...}
 ```
 * `{"schema":數字,` 永久不變。其他任何部分改版後，舊版遊戲仍能認出這是新版存檔。若換成支援的版本號後校驗碼完全吻合，代表損壞的是版本號本身，視為一般損壞。
 * `checksum` 是移除 `"checksum":"…",` 之後整個檔案的 SHA-256。用來發現意外損壞，不是防竄改機制。
@@ -19,17 +19,20 @@
 |`phase`|文字|`scouting`、`planning`、`report`、`finished`|
 |`cash`|整數|公司現金，可為負|
 |`debt_weeks`|整數|連續負債週數|
-|`roster`|陣列|已簽約藝人，每筆含 `id`、`sing`、`act`、`fatigue`，第 4 版加入 `contract`，第 5 版加入 `loyalty`。目前最多一位，未簽約為空|
+|`roster`|陣列|已簽約藝人，每筆含 `id`、六項能力（`sing`、`act`、`dance`、`charm`、`speech`、`create`）、`fatigue`，第 4 版加入 `contract`，第 5 版加入 `loyalty`，第 6 版加入後四項能力。目前最多一位，未簽約為空|
 |`plan`|物件|`"0"`～`"20"` 對應動作 ID，未列出為休息。週報與結束階段保留已執行的行程|
 |`ledger`|陣列|全部結算紀錄，依週次與格子排列|
 |`rival_id`|文字|加入競爭公司的新人。簽約前為空字串。第 2 版新增|
-|`scouting`|物件|每位新人一筆，含 `marks` 與 `revealed`。第 2 版新增。第 3 版加入 `visits`、`facts`、`relationship`，第 4 版加入 `talks`|
+|`scouting`|物件|每位新人一筆，含 `marks` 與 `revealed`。第 2 版新增。第 3 版加入 `visits`、`facts`、`relationship`，第 4 版加入 `talks`，第 6 版加入 `potential`|
 |`prep_day`|整數|準備期第幾天，從 1 開始。簽約後不再改變。第 3 版新增|
 |`story`|物件|`read` 為讀過的節點與讀到的準備期日期，第 2 版只有節點清單。`choices` 為各節點最近一次的選擇，會留下記憶的場景則為第一次。`skipped` 為這類場景當時略過的節點，第 3 版新增。第 2 版新增|
 
 ```json
 "rival_id":"yuan",
-"scouting":{"mu":{"marks":["met","observed","talked","auditioned"],"revealed":["sing"],"visits":[1,2],"facts":["cafe_job"],
+"scouting":{"mu":{"potential":{"generation":1,"aptitude":"rising",
+                               "start":{"sing":326,"act":190,"dance":156,"charm":270,"speech":126,"create":310},
+                               "caps":{"sing":993,"act":739,"dance":821,"charm":975,"speech":808,"create":962}},
+                  "marks":["met","observed","talked","auditioned"],"revealed":["sing"],"visits":[1,2],"facts":["cafe_job"],
                   "relationship":{"start":{"trust":25,"preference":30,"respect":35,"familiarity":0,"affinity":30,"wariness":60},
                                   "events":[{"source":"mu_first_ask","approach":"quiet_watch","change":{"trust":6,"wariness":-6},"setback":false}]},
                   "talks":{"terms":"rookie","basis":75,"moves":[{"day":2,"kind":"opened","asked":0,"offer":65},{"day":2,"kind":"accepted","asked":70,"offer":70}]}},
@@ -38,6 +41,8 @@
 "story":{"read":{"mu_first_open1":1},"choices":{"mu_first_ask":"song"},"skipped":[]}
 ```
 `marks` 為 `met`、`observed`、`talked`、`auditioned`。可簽約、已簽約與已入敵方由其他欄位推導，不另外記錄。
+
+`potential` 是開新遊戲時決定的先天條件，之後不變：`start` 為初始能力，`caps` 為潛力上限，`aptitude` 為隱藏資質，`generation` 為產生規則的版本，0 代表由舊存檔補上。保存的是結果而不只是種子，因此日後調整規則不會改變既有的人物。規則見 [ABILITY_SYSTEM](ABILITY_SYSTEM.md)。
 
 `visits` 為由地圖前往他所在地點的日期，由早到晚且不重複。
 
@@ -62,7 +67,8 @@ Godot 的 JSON 解析器把所有數字讀成浮點數，超過 9007199254740991
 * 欄位必須完全相符，缺少或多出都拒絕。允許未知欄位會讓下次存檔默默丟掉它們。
 * 藝人、動作、階段與原因的 ID 必須存在，數值必須在範圍內。
 * 帳本依固定順序逐筆核對，因此缺漏、重複與順序錯誤都會被發現。
-* 從開局現金與初始能力逐筆推算，結果必須等於存檔記錄的現金、能力、疲勞與負債週數。途中若已破產，就不可再有之後的週次。
+* `potential` 必須剛好有六項，初始值不高於上限，上限不超過 1000，資質必須存在。不與目前模板的範圍比較。
+* 從開局現金與 `potential.start` 逐筆推算，結果必須等於存檔記錄的現金、能力、疲勞與負債週數。途中若已破產，就不可再有之後的週次。
 * 尚未執行的排程必須符合目前規則。週報與結束階段的行程只需與帳本相同，不重新套用每週上限。
 
 * `scouting` 必須剛好包含所有新人，標記不可缺少先決步驟，已簽約的藝人必須完成試演。
@@ -83,6 +89,7 @@ Godot 的 JSON 解析器把所有數字讀成浮點數，超過 9007199254740991
 |3|P1.3E|`scouting` 的每位新人新增 `visits`、`facts`、`relationship`，`story` 新增 `skipped` 並記錄讀到的日期，頂層新增 `prep_day`|
 |4|P1.3E-3|`roster` 的藝人新增 `contract`，`scouting` 的每位新人新增 `talks`|
 |5|P1.3E-3 修訂 1|`contract` 與 `talks` 新增 `terms`，`roster` 的藝人新增 `loyalty`|
+|6|P1.3F-1|`scouting` 的每位新人新增 `potential`，`roster` 的藝人新增四項能力|
 ### 第 1 版升級到第 2 版
 讀檔時在記憶體中補上三個欄位，其他內容原封不動。下次存檔才寫成新版，舊檔成為備份。
 |舊存檔|補上的內容|
@@ -117,6 +124,17 @@ Godot 的 JSON 解析器把所有數字讀成浮點數，超過 9007199254740991
 
 帳本、現金、關係、劇情與談判經過都不改變。舊條款何時改用新的，見 [CONTRACT_SYSTEM](CONTRACT_SYSTEM.md)。
 
+### 第 5 版升級到第 6 版
+|欄位|補上的內容|
+|---|---|
+|`potential` 的 `sing`、`act`|初始值與上限維持更新前的固定數字：江沐禾 320、180，上限 900、500，許知遠相反。目前能力若高於上限則以目前能力為準|
+|`potential` 的其餘四項|以存檔的 `seed` 與第 1 版產生規則決定|
+|`potential.aptitude`|同上|
+|`potential.generation`|0|
+|`roster` 的四項能力|等於補上的初始值|
+
+歌藝、演技、已取得的成長、合約、忠誠度、現金、帳本、關係、談判、日期與行程都不改變。只取決於存檔的種子，因此每次讀取都相同。所需的範圍與資質寫死在 `SaveMigrations`，不受 `abilities.json` 影響。`SeededRng.derive` 與 `AbilityRules.generate` 的第 1 版演算法也因此不可改變，由 `test_added_potential_is_frozen` 檢查。
+
 步驟寫在 `SaveMigrations`，使用當時的固定資料，不讀取目前的遊戲內容，發布後不再修改。
 ## 擴充方式
 任何欄位的新增、移除或改義都要：
@@ -131,4 +149,4 @@ Godot 的 JSON 解析器把所有數字讀成浮點數，超過 9007199254740991
 |待選事件|新增 `phase` 值 `choice` 與頂層 `pending_event`|
 |NPC 公司、作品、生涯紀錄、設施|各自一個頂層欄位，遷移時補上空值|
 
-調整 `data/opening.json` 時，若只改平衡數值且舊存檔仍合理，`version` 不變。移除 ID，或改變開局現金、初始能力、能力上限、動作訓練的能力、`final_week`、`debt_grace_weeks`，都會讓部分舊存檔無法核對。這些改動須提高 `version`，並先決定舊存檔的處理方式。例如把遊戲延長到 4 週以後，已在第 4 週結束的存檔會不符合新的結束條件。
+調整 `data/abilities.json` 的範圍只影響新遊戲，見 [ABILITY_SYSTEM](ABILITY_SYSTEM.md)，但不可移除已發布的資質。調整 `data/opening.json` 時，若只改平衡數值且舊存檔仍合理，`version` 不變。移除 ID，或改變開局現金、動作訓練的能力、`final_week`、`debt_grace_weeks`，都會讓部分舊存檔無法核對。這些改動須提高 `version`，並先決定舊存檔的處理方式。例如把遊戲延長到 4 週以後，已在第 4 週結束的存檔會不符合新的結束條件。

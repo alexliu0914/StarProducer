@@ -11,7 +11,12 @@ func _setup() -> void:
 	_ids = context.content.catalog.artists.keys()
 	for index: int in _ids.size():
 		_fill(%Columns.get_child(index), _ids[index])
-	(%Columns.get_child(0).get_node("Button") as Button).grab_focus(true)
+	# 兩欄的文字區也能取得焦點，因此明確指定左右方向鍵在兩位新人之間移動。
+	var first: Button = %Columns.get_child(0).get_node("Button")
+	var second: Button = %Columns.get_child(1).get_node("Button")
+	first.focus_neighbor_right = first.get_path_to(second)
+	second.focus_neighbor_left = second.get_path_to(first)
+	first.grab_focus(true)
 
 
 func _fill(column: Control, id: String) -> void:
@@ -30,16 +35,17 @@ func _fill(column: Control, id: String) -> void:
 		var impression: String = context.content.story.impression_of(session, id)
 		if impression:
 			lines.append(impression)
-		column.get_node("Facts").text = "\n".join(lines)
+		column.get_node("Notes/Facts").text = "\n".join(lines)
 		button.text = "看資料"
 		button.pressed.connect(go_to.bind(Routes.PROFILE, {"artist": id}))
 	else:
-		column.get_node("Facts").text = "聽說%s今晚有演出。去看看是誰吧。" % location.name
+		column.get_node("Notes/Facts").text = "聽說%s今晚有演出。去看看是誰吧。" % location.name
 		button.text = "去%s" % location.name
 		button.pressed.connect(visit.bind(location))
-	for ability: String in Catalog.ABILITIES:
+	for ability: String in Abilities.IDS:
 		var meter: StatMeter = StatMeter.new()
 		meter.name = "Meter_%s" % ability
+		meter.make_compact()
 		meter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		meter.setup(StatMeter.ABILITY_NAMES[ability], session.known_ability(id, ability), location.accent)
 		column.get_node("Abilities").add_child(meter)

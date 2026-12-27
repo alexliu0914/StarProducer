@@ -52,6 +52,7 @@ static func encode(session: GameSession, saved_at: int, game_version: String) ->
 	for id: String in state.candidates:
 		scouting[id] = {
 			"marks": state.candidates[id].marks.keys().map(func(mark: CandidateState.Mark) -> String: return CandidateState.MARK_IDS[mark]),
+			"potential": _encode_potential(state.candidates[id].potential),
 			"revealed": state.candidates[id].revealed.keys(),
 			"visits": state.candidates[id].visits.duplicate(),
 			"facts": state.candidates[id].facts.keys(),
@@ -92,6 +93,10 @@ static func decode(body: Dictionary, catalog: Catalog) -> LoadResult:
 	var codec: SaveCodec = SaveCodec.new()
 	codec._catalog = catalog
 	return codec._decode(body)
+
+
+static func _encode_potential(potential: Potential) -> Dictionary:
+	return {"generation": potential.generation, "aptitude": potential.aptitude, "start": potential.start.duplicate(), "caps": potential.caps.duplicate()}
 
 
 static func _encode_relationship(relationship: RelationshipState) -> Dictionary:
@@ -152,10 +157,10 @@ func _decode(body: Dictionary) -> LoadResult:
 	state.cash = _int(body, "cash", -MAX_INT, MAX_INT)
 	state.debt_weeks = _int(body, "debt_weeks", 0, MAX_INT)
 	state.phase = _id(body, "phase", PHASES)
+	_read_scouting(body.get("scouting"), state)
 	_read_roster(body.get("roster"), state)
 	_read_plan(body.get("plan"), state)
 	_read_ledger(body.get("ledger"), state)
-	_read_scouting(body.get("scouting"), state)
 	_read_rival(body.get("rival_id"), state)
 	_read_story(body.get("story"), state)
 	if not _error:
@@ -170,7 +175,7 @@ func _decode(body: Dictionary) -> LoadResult:
 
 func _read_roster(value: Variant, state: GameState) -> void:
 	if not _check(value is Array and (value as Array).size() <= 1, "roster 必須是最多一位藝人的清單") \
-			or (value as Array).is_empty():
+			or (value as Array).is_empty() or _error:
 		return
 	var record: Variant = value[0]
 	if not _check(record is Dictionary, "roster 的藝人必須是物件"):
@@ -179,16 +184,21 @@ func _read_roster(value: Variant, state: GameState) -> void:
 	if not _check(id is String and _catalog.artists.has(id), "未知藝人 %s" % _describe(id)):
 		return
 	var fields: Array[String] = ["id", "fatigue", "contract", "loyalty"]
-	fields.append_array(Catalog.ABILITIES)
+	fields.append_array(Abilities.IDS)
 	_check_fields(record, fields, "藝人 %s" % id)
 	var artist: ArtistState = ArtistState.new()
 	artist.id = id
 	artist.fatigue = _int(record, "fatigue", 0, 100)
-	for ability: String in Catalog.ABILITIES:
-		artist.abilities[ability] = _int(record, ability, 0, _catalog.artists[id].caps[ability])
+	for ability: String in Abilities.IDS:
+		artist.abilities[ability] = _int(record, ability, 0, state.candidates[id].potential.caps[ability])
 	artist.loyalty = _int(record, "loyalty", 0, LoyaltyRules.MAXIMUM)
 	artist.contract = _read_contract(record.get("contract"), state)
 	state.artist = artist
+	_check(state.candidates[id].has(CandidateState.Mark.AUDITIONED), "已簽約的藝人沒有完成試演")
+	# 由第 3 版升級的合約沒有談判紀錄。
+	var talks: ContractTalks = state.candidates[id].talks
+	_check(artist.contract.company_share == (talks.offer() if talks.is_open() else Contract.ORIGINAL_SHARE) and not talks.is_closed(), "合約的分成與談判結果不同")
+	_check(artist.contract.terms == talks.terms or not talks.is_started(), "合約的條款與談判不同")
 
 
 ## 分成依簽約時的條款判斷，因此舊合約不受新合約的範圍限制。
@@ -218,7 +228,7 @@ func _share(record: Dictionary, field: String, terms: String) -> int:
 	return share
 
 
-## 每位新人都必須有一筆，已簽約的藝人必須完成試演。
+## 每位新人都必須有一筆。
 func _read_scouting(value: Variant, state: GameState) -> void:
 	if not _check(value is Dictionary, "scouting 必須是物件"):
 		return
@@ -228,14 +238,15 @@ func _read_scouting(value: Variant, state: GameState) -> void:
 		var record: Variant = value.get(id)
 		if _error or not _check(record is Dictionary, "scouting 的 %s 必須是物件" % id):
 			return
-		_check_fields(record, ["marks", "revealed", "visits", "facts", "relationship", "talks"] as Array[String], "scouting 的 %s" % id)
+		_check_fields(record, ["potential", "marks", "revealed", "visits", "facts", "relationship", "talks"] as Array[String], "scouting 的 %s" % id)
 		var candidate: CandidateState = CandidateState.new()
+		candidate.potential = _read_potential(record.get("potential"), id)
 		for mark: String in _texts(record.get("marks"), "marks", CandidateState.MARK_IDS.values()):
 			candidate.marks[CandidateState.MARK_IDS.find_key(mark)] = true
 		for mark: CandidateState.Mark in candidate.marks:
 			_check(not CandidateState.REQUIRES.has(mark) or candidate.has(CandidateState.REQUIRES[mark]),
 				"%s 的 %s 缺少先前的步驟" % [id, CandidateState.MARK_IDS[mark]])
-		for ability: String in _texts(record.get("revealed"), "revealed", Catalog.ABILITIES):
+		for ability: String in _texts(record.get("revealed"), "revealed", Abilities.IDS):
 			candidate.revealed[ability] = true
 		candidate.visits = _days(record.get("visits"), id, state.prep_day)
 		for fact: String in _texts(record.get("facts"), "facts"):
@@ -243,12 +254,23 @@ func _read_scouting(value: Variant, state: GameState) -> void:
 		_read_relationship(record.get("relationship"), candidate.relationship, id)
 		_read_talks(record.get("talks"), candidate, id, state.prep_day)
 		state.candidates[id] = candidate
-	if state.artist:
-		_check(state.candidates[state.artist.id].has(CandidateState.Mark.AUDITIONED), "已簽約的藝人沒有完成試演")
-		# 由第 3 版升級的合約沒有談判紀錄。
-		var talks: ContractTalks = state.candidates[state.artist.id].talks
-		_check(state.artist.contract.company_share == (talks.offer() if talks.is_open() else Contract.ORIGINAL_SHARE) and not talks.is_closed(), "合約的分成與談判結果不同")
-		_check(state.artist.contract.terms == talks.terms or not talks.is_started(), "合約的條款與談判不同")
+
+
+## 一律使用存檔記錄的數值，不重新產生，也不與目前的範圍比較，因此日後調整產生規則不會改變既有的人物。
+func _read_potential(value: Variant, id: String) -> Potential:
+	var potential: Potential = Potential.new()
+	if not _check(value is Dictionary and value.get("start") is Dictionary and value.get("caps") is Dictionary, "%s 的 potential 不正確" % id):
+		return potential
+	_check_fields(value, ["generation", "aptitude", "start", "caps"] as Array[String], "%s 的 potential " % id)
+	_check_fields(value["start"], Abilities.IDS, "%s 的 start " % id)
+	_check_fields(value["caps"], Abilities.IDS, "%s 的 caps " % id)
+	potential.generation = _int(value, "generation", Potential.FROM_OLD_SAVE, _catalog.abilities.generation)
+	if _check(value.get("aptitude") is String and _catalog.abilities.aptitude(value["aptitude"]) != null, "%s 的資質 %s 不存在" % [id, _describe(value.get("aptitude"))]):
+		potential.aptitude = value["aptitude"]
+	for ability: String in Abilities.IDS:
+		potential.caps[ability] = _int(value["caps"], ability, 0, Abilities.MAXIMUM)
+		potential.start[ability] = _int(value["start"], ability, 0, potential.caps[ability])
+	return potential
 
 
 ## 數值由起點與事件推導，每一步都必須在範圍內。
@@ -299,7 +321,7 @@ func _read_talks(value: Variant, candidate: CandidateState, id: String, today: i
 	else:
 		_check(value.get("terms") is String and value["terms"] == "", "%s 還沒談過，不可有條款" % id)
 	# 舊條款談完的那幾輪留在紀錄裡，只有最後一輪屬於目前的條款。
-	var latest: int = (value["moves"] as Array).rfind_custom(func(record: Variant) -> bool: return record is Dictionary and record.get("kind") == ContractTalks.KIND_IDS[ContractTalks.Kind.OPENED])
+	var latest: int = (value["moves"] as Array).rfind_custom(func(record: Variant) -> bool: return record is Dictionary and record.get("kind") is String and record["kind"] == ContractTalks.KIND_IDS[ContractTalks.Kind.OPENED])
 	for record: Variant in value["moves"]:
 		var terms: String = talks.terms if talks.moves.size() >= latest else ""
 		if _error or not _check(record is Dictionary, "%s 的談判紀錄必須是物件" % id):
@@ -411,7 +433,7 @@ func _read_ledger(value: Variant, state: GameState) -> void:
 
 	var expected: GameState = GameState.new()
 	expected.cash = _catalog.starting_cash
-	expected.artist = ArtistState.from_catalog(_catalog.artists[state.artist.id], state.artist.contract, state.artist.loyalty)
+	expected.artist = ArtistState.begin(state.artist.id, state.candidates[state.artist.id].potential, state.artist.contract, state.artist.loyalty)
 	for week: int in range(1, settled + 1):
 		var page: Array[LedgerEntry] = []
 		for index: int in ENTRIES_PER_WEEK:

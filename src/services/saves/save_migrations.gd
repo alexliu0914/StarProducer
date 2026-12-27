@@ -7,7 +7,7 @@ extends RefCounted
 ##
 ## 步驟描述的是已發布的舊格式，寫成後不再修改，也不讀取目前的遊戲內容。
 
-const CURRENT_SCHEMA: int = 5
+const CURRENT_SCHEMA: int = 6
 ## 第 1 版只可能出現的兩位新人，以及各自試演會揭露的能力。
 const SCHEMA_1_ABILITIES: Dictionary[String, String] = {"mu": "sing", "yuan": "act"}
 ## 第 3 版發布時兩位新人認識玩家之前的關係數值。
@@ -27,6 +27,33 @@ const SCHEMA_3_SHARE: int = 40
 const SCHEMA_4_TERMS: String = "trial"
 ## 第 4 版沒有忠誠度，已簽約的藝人一律從基準開始，不追溯讓利。
 const SCHEMA_4_LOYALTY: int = 50
+## 第 5 版以前每位新人固定的初始能力與個人上限。
+const SCHEMA_5_START: Dictionary[String, Dictionary] = {"mu": {"sing": 320, "act": 180}, "yuan": {"sing": 180, "act": 320}}
+const SCHEMA_5_CAPS: Dictionary[String, Dictionary] = {"mu": {"sing": 900, "act": 500}, "yuan": {"sing": 500, "act": 900}}
+## 第 6 版發布時的產生規則，用來補上舊存檔沒有的能力、潛力與資質。之後調整 abilities.json 時，這裡不變。
+const SCHEMA_5_ABILITIES: Dictionary = {
+	"generation": 1,
+	"grades": [],
+	"aptitudes": [
+		{"id": "ordinary", "name": "", "weight": 45, "rolls": 2, "keep": "lowest"},
+		{"id": "promising", "name": "", "weight": 30, "rolls": 1, "keep": "highest"},
+		{"id": "rising", "name": "", "weight": 15, "rolls": 2, "keep": "highest"},
+		{"id": "genius", "name": "", "weight": 8, "rolls": 4, "keep": "highest"},
+		{"id": "legend", "name": "", "weight": 2, "rolls": 9, "keep": "highest"},
+	],
+	"templates": [
+		{"id": "mu", "name": "", "signature": [], "ranges": {
+			"sing": {"start": [300, 340], "cap": [880, 1000]}, "act": {"start": [80, 200], "cap": [550, 850]},
+			"dance": {"start": [100, 220], "cap": [600, 880]}, "charm": {"start": [220, 320], "cap": [750, 980]},
+			"speech": {"start": [120, 240], "cap": [600, 900]}, "create": {"start": [310, 390], "cap": [900, 1000]},
+		}},
+		{"id": "yuan", "name": "", "signature": [], "ranges": {
+			"sing": {"start": [80, 220], "cap": [550, 880]}, "act": {"start": [300, 340], "cap": [900, 1000]},
+			"dance": {"start": [100, 250], "cap": [600, 900]}, "charm": {"start": [240, 340], "cap": [800, 990]},
+			"speech": {"start": [240, 340], "cap": [800, 990]}, "create": {"start": [150, 280], "cap": [650, 950]},
+		}},
+	],
+}
 
 var _steps: Dictionary[int, Callable]
 
@@ -37,7 +64,7 @@ func _init(steps: Dictionary[int, Callable] = released_steps()) -> void:
 
 ## 正式發布過的格式所需的步驟。
 static func released_steps() -> Dictionary[int, Callable]:
-	return {1: _add_scouting, 2: _add_relationships, 3: _add_contracts, 4: _add_terms}
+	return {1: _add_scouting, 2: _add_relationships, 3: _add_contracts, 4: _add_terms, 5: _add_potential}
 
 
 ## 缺少步驟或任何一步失敗時回傳空字典。不修改傳入的內容。
@@ -139,4 +166,38 @@ static func _add_terms(body: Dictionary) -> Dictionary:
 		if not scouting[id] is Dictionary or not scouting[id].get("talks") is Dictionary or not scouting[id]["talks"].get("moves") is Array:
 			return {}
 		scouting[id]["talks"]["terms"] = "" if (scouting[id]["talks"]["moves"] as Array).is_empty() else SCHEMA_4_TERMS
+	return body
+
+
+## 第 5 版只有歌藝與演技，而且每一局都相同。兩項的初始值、目前數值與個人上限都不變。
+## 其餘四項、它們的上限與資質，由存檔自己的種子以第 1 版產生規則決定，因此每次讀檔都得到同樣的結果。
+## 已簽約的藝人還沒有練過新的四項，目前數值等於初始值。
+static func _add_potential(body: Dictionary) -> Dictionary:
+	var roster: Variant = body.get("roster")
+	var scouting: Variant = body.get("scouting")
+	var random: SeededRng = SeededRng.from_save(body)
+	if not roster is Array or not scouting is Dictionary or random == null:
+		return {}
+	var rules: Abilities = Abilities.from_data(SCHEMA_5_ABILITIES)
+	for id: String in SCHEMA_5_START:
+		if not scouting.get(id) is Dictionary or scouting[id].has("potential"):
+			return {}
+		var potential: Potential = AbilityRules.generate(rules, id, (body["seed"] as String).to_int(), id)
+		var start: Dictionary = potential.start.duplicate()
+		var caps: Dictionary = potential.caps.duplicate()
+		start.merge(SCHEMA_5_START[id], true)
+		caps.merge(SCHEMA_5_CAPS[id], true)
+		for artist: Variant in roster:
+			if not artist is Dictionary:
+				return {}
+			if artist.get("id") is String and artist["id"] == id:
+				for ability: String in start:
+					# 第 5 版只有歌藝與演技。缺少或多出能力的內容不合法，不可默默補成正常的存檔。
+					if artist.has(ability) != SCHEMA_5_START[id].has(ability):
+						return {}
+				for ability: String in SCHEMA_5_CAPS[id]:
+					if artist[ability] is float:
+						caps[ability] = maxi(caps[ability], int(artist[ability]))
+				artist.merge(start)
+		scouting[id]["potential"] = {"generation": Potential.FROM_OLD_SAVE, "aptitude": potential.aptitude, "start": start, "caps": caps}
 	return body

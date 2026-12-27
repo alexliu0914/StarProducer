@@ -1,10 +1,11 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://src/ui/screens/candidates_screen.gd" id="1"]
 [ext_resource type="Script" path="res://src/ui/art/art_view.gd" id="2"]
 [ext_resource type="Script" path="res://src/ui/components/safe_frame.gd" id="3"]
 [ext_resource type="Script" path="res://src/ui/components/top_bar.gd" id="4"]
 [ext_resource type="Script" path="res://src/ui/components/portrait_view.gd" id="5"]
+[ext_resource type="Script" path="res://src/ui/components/scroll_text.gd" id="6"]
 
 [node name="CandidatesScreen" type="Control"]
 script = ExtResource("1")
@@ -82,20 +83,24 @@ theme_type_variation = &"HeadingLabel"
 layout_mode = 2
 theme_type_variation = &"EmphasisLabel"
 
-[node name="Facts" type="Label" parent="SafeArea/Rows/Columns/First"]
+[node name="Notes" type="ScrollContainer" parent="SafeArea/Rows/Columns/First"]
+script = ExtResource("6")
 layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Facts" type="Label" parent="SafeArea/Rows/Columns/First/Notes"]
+layout_mode = 2
+size_flags_horizontal = 3
 theme_type_variation = &"Label"
 theme_override_font_sizes/font_size = 24
 autowrap_mode = 3
 
-[node name="Abilities" type="HBoxContainer" parent="SafeArea/Rows/Columns/First"]
+[node name="Abilities" type="GridContainer" parent="SafeArea/Rows/Columns/First"]
 layout_mode = 2
-theme_override_constants/separation = 32
-mouse_filter = 2
-
-[node name="Fill" type="Control" parent="SafeArea/Rows/Columns/First"]
-layout_mode = 2
-size_flags_vertical = 3
+theme_override_constants/h_separation = 32
+theme_override_constants/v_separation = 6
+columns = 3
 mouse_filter = 2
 
 [node name="Button" type="Button" parent="SafeArea/Rows/Columns/First"]
@@ -135,20 +140,24 @@ theme_type_variation = &"HeadingLabel"
 layout_mode = 2
 theme_type_variation = &"EmphasisLabel"
 
-[node name="Facts" type="Label" parent="SafeArea/Rows/Columns/Second"]
+[node name="Notes" type="ScrollContainer" parent="SafeArea/Rows/Columns/Second"]
+script = ExtResource("6")
 layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Facts" type="Label" parent="SafeArea/Rows/Columns/Second/Notes"]
+layout_mode = 2
+size_flags_horizontal = 3
 theme_type_variation = &"Label"
 theme_override_font_sizes/font_size = 24
 autowrap_mode = 3
 
-[node name="Abilities" type="HBoxContainer" parent="SafeArea/Rows/Columns/Second"]
+[node name="Abilities" type="GridContainer" parent="SafeArea/Rows/Columns/Second"]
 layout_mode = 2
-theme_override_constants/separation = 32
-mouse_filter = 2
-
-[node name="Fill" type="Control" parent="SafeArea/Rows/Columns/Second"]
-layout_mode = 2
-size_flags_vertical = 3
+theme_override_constants/h_separation = 32
+theme_override_constants/v_separation = 6
+columns = 3
 mouse_filter = 2
 
 [node name="Button" type="Button" parent="SafeArea/Rows/Columns/Second"]

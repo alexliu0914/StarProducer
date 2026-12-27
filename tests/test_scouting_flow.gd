@@ -128,6 +128,7 @@ func test_full_game_from_title_to_signed_studio() -> void:
 		var session: GameSession = _session(shell)
 		check(_texts(shell.screen).contains("還沒有簽下任何人"), "尚未簽約的提示")
 
+		var drawn: Array = _potentials(session)
 		_travel(shell, id)
 		check_eq(shell.current_route(), Routes.DIALOGUE, "第一次造訪先遇見")
 		_read(shell)
@@ -148,7 +149,7 @@ func test_full_game_from_title_to_signed_studio() -> void:
 		_press(shell, "NextButton")
 		_read(shell)
 		check_eq(shell.current_route(), Routes.PROFILE, "試演後看人物資料")
-		check(_texts(shell.screen).contains(str(catalog.artists[id].abilities[main])), "揭露主能力")
+		check(_texts(shell.screen).contains(str(session.state.candidates[id].potential.start[main])), "揭露主能力")
 		_press(shell, "SignButton")
 		_read(shell, ["plan", "contract"])
 		check_eq(shell.current_route(), Routes.TALKS, "聽完條件後坐上談判桌")
@@ -167,9 +168,11 @@ func test_full_game_from_title_to_signed_studio() -> void:
 		_read(shell)
 		check_eq(shell.current_route(), Routes.OFFICE, "回到工作室")
 		var office: String = _texts(shell.screen)
-		for expected: String in [catalog.artists[id].name, "歌藝 %d" % catalog.artists[id].abilities["sing"], "演技 %d" % catalog.artists[id].abilities["act"],
-				"疲勞 0", "60,000 元", "第 1 週", shell.context.world.rival, catalog.artists[other].name, "還沒有開放"]:
+		for expected: String in [catalog.artists[id].name, "疲勞 0", "60,000 元", "第 1 週", shell.context.world.rival, catalog.artists[other].name, "還沒有開放"]:
 			check(office.contains(expected), "工作室應顯示「%s」" % expected)
+		for ability: String in Abilities.IDS:
+			check(office.contains("%s %d" % [StatMeter.ABILITY_NAMES[ability], session.state.candidates[id].potential.start[ability]]), "工作室應顯示六項能力的 %s" % ability)
+		check_eq(_potentials(session), drawn, "走過所有畫面後，兩人的先天條件都不變")
 		check(_button(shell, "ScheduleButton").disabled and _button(shell, "ScheduleButton").text.contains("未開放"), "行程標示未開放")
 		check_eq([session.state.week, session.state.cash], [1, catalog.starting_cash], "探索與簽約不花錢也不過週")
 		tear_down()
@@ -215,8 +218,9 @@ func test_visiting_both_people_before_deciding() -> void:
 	_press(shell, "ArtistButton")
 	check_eq(shell.current_route(), Routes.CANDIDATES, "比較兩位新人")
 	var notes: String = _texts(shell.screen)
-	check_eq(notes.count("320"), 2, "兩位各揭露一項")
-	check_eq(notes.count("？"), 2, "另一項能力仍未知")
+	for id: String in ["mu", "yuan"]:
+		check(notes.contains(str(_session(shell).known_ability(id, "sing" if id == "mu" else "act"))), "%s 揭露一項" % id)
+	check_eq(notes.count("？"), 10, "兩位其餘五項能力仍未知")
 	check_eq(notes.count("可以談簽約"), 2, "兩位都可以談簽約")
 	(shell.screen.get_node("%Columns").get_child(1).get_node("Button") as Button).pressed.emit()
 	_press(shell, "SignButton")
@@ -232,17 +236,48 @@ func test_unknown_abilities_never_appear_on_screen() -> void:
 	var shell: AppShell = await _open()
 	for screen_name: String in ["05-riverside", "05b-riverside-observed", "08-profile-mu-unknown", "08b-profile-mu-talked", "08e-candidates-partial", "09-audition-mu"]:
 		_gallery.show(screen_name)
-		for number: String in ["320", "180", "900", "500"]:
-			check(not _texts(shell.screen).contains(number), "%s 不應出現 %s" % [screen_name, number])
+		_check_no_leak(shell, screen_name, [] as Array[String])
 	for screen_name: String in ["08c-profile-mu-auditioned", "08f-candidates-ready", "09b-audition-mu-reveal", "11-contract-mu", "12-signed-mu", "13-office-mu"]:
 		_gallery.show(screen_name)
-		for number: String in ["900", "500"]:
-			check(RegEx.create_from_string("(?<![\\d,])%s(?!\\d)" % number).search(_texts(shell.screen)) == null, "%s 不應出現上限 %s" % [screen_name, number])
+		var signed: bool = _session(shell).is_signed("mu")
+		_check_no_leak(shell, screen_name, Abilities.IDS if signed else (["sing"] as Array[String]))
 	_gallery.show("08c-profile-mu-auditioned")
-	check(_texts(shell.screen).contains("320") and not _texts(shell.screen).contains("180"), "試演只揭露主能力")
+	check(_texts(shell.screen).contains(str(_session(shell).known_ability("mu", "sing"))), "試演揭露主能力")
 	_gallery.show("08-profile-mu-unknown")
 	var unknown: String = _texts(shell.screen)
 	check(not unknown.contains("23") and not unknown.contains("歌手") and unknown.contains("外表"), "交談前只知道外表")
+
+
+func _potentials(session: GameSession) -> Array:
+	return session.state.candidates.values().map(func(candidate: CandidateState) -> Array:
+		return [candidate.potential.generation, candidate.potential.aptitude, candidate.potential.start.duplicate(), candidate.potential.caps.duplicate()])
+
+
+## 新人筆記的文字區可以捲動，但左右方向鍵仍直接在兩位新人之間移動。
+func test_arrow_keys_move_between_the_two_candidates() -> void:
+	var shell: AppShell = await _open()
+	_gallery.show("08f-candidates-ready")
+	await tree.process_frame
+	var columns: Node = shell.screen.get_node("%Columns")
+	for step: Array in [[KEY_RIGHT, 1], [KEY_LEFT, 0]]:
+		_type(step[0])
+		check(columns.get_child(step[1]).get_node("Button").has_focus(), "焦點移到第 %d 位" % (step[1] + 1))
+
+
+## 畫面上不可有江沐禾未公開的能力、任何潛力上限或資質。known 為已經公開的能力。
+func _check_no_leak(shell: AppShell, screen_name: String, known: Array[String]) -> void:
+	var potential: Potential = _session(shell).state.candidates["mu"].potential
+	var text: String = _texts(shell.screen)
+	var shown: Array = known.map(func(ability: String) -> int: return potential.start[ability])
+	for ability: String in Abilities.IDS:
+		var hidden: Array[int] = [potential.caps[ability]]
+		if not ability in known:
+			hidden.append(potential.start[ability])
+		for number: int in hidden:
+			if not number in shown:
+				check(RegEx.create_from_string("(?<![\\d,])%d(?!\\d)" % number).search(text) == null, "%s 不應出現 %s 的 %d" % [screen_name, ability, number])
+	for aptitude: Abilities.Aptitude in shell.context.content.catalog.abilities.aptitudes:
+		check(not text.contains(aptitude.name), "%s 不應出現資質" % screen_name)
 
 
 ## 沒讀過的台詞不能快轉。第二次遊玩時，快轉停在選擇與第一句沒讀過的台詞。
@@ -637,7 +672,7 @@ func test_replaying_the_audition_does_not_pile_up_screens() -> void:
 		_press(shell, "AgainButton")
 		_read(shell)
 		check_eq(shell.current_route(), Routes.PROFILE, "第 %d 次重看後回到資料" % (replay + 1))
-	check_eq(_session(shell).known_ability("mu", "sing"), 320, "能力沒有增加")
+	check_eq(_session(shell).known_ability("mu", "sing"), _session(shell).state.candidates["mu"].potential.start["sing"], "能力沒有增加")
 	await _back(shell)
 	check_eq(shell.current_route(), Routes.LOCATION, "返回一次就離開")
 

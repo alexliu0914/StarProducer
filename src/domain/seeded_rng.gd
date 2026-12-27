@@ -12,6 +12,12 @@ func _init(seed_value: int) -> void:
 	_generator.seed = seed_value
 
 
+## 由遊戲種子與一組名稱推導出獨立的亂數來源。同樣的內容一定得到同樣的結果，也不會動用其他來源。
+## 以 SHA-256 計算，因此不受平台或引擎的雜湊實作影響。
+static func derive(seed_value: int, names: Array[String]) -> SeededRng:
+	return SeededRng.new(("%d/%s" % [seed_value, "/".join(names)]).sha256_buffer().decode_s64(0))
+
+
 ## 回傳含兩端的整數。
 func roll(minimum: int, maximum: int) -> int:
 	return _generator.randi_range(minimum, maximum)

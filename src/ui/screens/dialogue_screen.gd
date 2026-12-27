@@ -144,7 +144,7 @@ func _background_of(scene: Story.Scene) -> String:
 ## 代換台詞中的數值與日期。
 func _text_of(step: Story.Step) -> String:
 	var session: GameSession = context.service.session
-	for ability: String in Catalog.ABILITIES:
+	for ability: String in Abilities.IDS:
 		var value: int = session.known_ability(artist_id, ability)
 		_values[ability] = StatMeter.HIDDEN_TEXT if value == GameSession.UNKNOWN else str(value)
 	return SpokenText.fill(step.text, session, artist_id).format(_values)

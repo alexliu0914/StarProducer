@@ -46,14 +46,16 @@ func test_saved_layout_uses_stable_text_ids() -> void:
 	check_eq(body, {
 		"catalog": 1, "game_version": "9.9.9", "saved_at": 1700000000, "seed": "42",
 		"week": 1, "phase": "planning", "cash": 60000, "debt_weeks": 0,
-		"roster": [{"id": "mu", "sing": 320, "act": 180, "fatigue": 0, "contract": {"terms": "trial", "company_share": 40, "signed_day": 1, "promises": []}, "loyalty": 50}],
+		"roster": [{"id": "mu", "sing": 320, "act": 180, "dance": 160, "charm": 270, "speech": 180, "create": 350, "fatigue": 0, "contract": {"terms": "trial", "company_share": 40, "signed_day": 1, "promises": []}, "loyalty": 50}],
 		"plan": {"0": "shift", "20": "vocal"}, "ledger": [],
 		"rival_id": "yuan",
 		"scouting": {
-			"mu": {"marks": ["met", "talked", "auditioned"], "revealed": [], "visits": [], "facts": [], "relationship": {
+			"mu": {"potential": {"generation": 1, "aptitude": "promising", "start": {"sing": 320, "act": 180, "dance": 160, "charm": 270, "speech": 180, "create": 350}, "caps": {"sing": 900, "act": 500, "dance": 740, "charm": 865, "speech": 750, "create": 950}},
+				"marks": ["met", "talked", "auditioned"], "revealed": [], "visits": [], "facts": [], "relationship": {
 				"start": {"trust": 100, "preference": 100, "respect": 100, "familiarity": 100, "affinity": 100, "wariness": 0}, "events": []},
 				"talks": {"terms": "trial", "basis": 60, "moves": [{"day": 1, "kind": "opened", "asked": 0, "offer": 40}]}},
-			"yuan": {"marks": [], "revealed": [], "visits": [1, 3], "facts": ["saved_show"], "relationship": {
+			"yuan": {"potential": {"generation": 1, "aptitude": "promising", "start": {"sing": 180, "act": 320, "dance": 170, "charm": 290, "speech": 290, "create": 215}, "caps": {"sing": 500, "act": 900, "dance": 750, "charm": 895, "speech": 895, "create": 800}},
+				"marks": [], "revealed": [], "visits": [1, 3], "facts": ["saved_show"], "relationship": {
 				"start": {"trust": 30, "preference": 30, "respect": 30, "familiarity": 0, "affinity": 35, "wariness": 45},
 				"events": [{"source": "node", "approach": "pity", "change": {"trust": -5, "preference": -6, "respect": -8, "affinity": -4, "wariness": 8}, "setback": true}]}, "talks": {"terms": "", "basis": 0, "moves": []}},
 		},
@@ -73,7 +75,7 @@ func test_saved_layout_uses_stable_text_ids() -> void:
 
 func test_rng_continues_exactly_where_it_stopped() -> void:
 	for seed_value: int in [42, -5, 9223372036854775807]:
-		var session: GameSession = GameSession.new_game(catalog(), seed_value)
+		var session: GameSession = Baseline.new_game(catalog(), seed_value)
 		for count: int in 7:
 			session.rng.roll(0, 1000000)
 		var restored: GameSession = _decode(body_of(session)).session
@@ -236,7 +238,17 @@ func test_rejects_illegal_content() -> void:
 		["事件的失望標示型別", func(b: Dictionary) -> void: b["scouting"]["yuan"]["relationship"]["events"] = [{"source": "a", "approach": "listen", "change": {}, "setback": 1.0}], "內容不正確"],
 		["事件超過上限", func(b: Dictionary) -> void: b["scouting"]["yuan"]["relationship"]["events"] = [_event({"trust": 71.0})], "超出範圍"],
 		["事件低於下限", func(b: Dictionary) -> void: b["scouting"]["yuan"]["relationship"]["events"] = [_event({"trust": -31.0})], "超出範圍"],
-		["未知的揭露能力", func(b: Dictionary) -> void: b["scouting"]["yuan"]["revealed"] = ["dance"], "dance"],
+		["未知的揭露能力", func(b: Dictionary) -> void: b["scouting"]["yuan"]["revealed"] = ["luck"], "luck"],
+		["缺少潛力", func(b: Dictionary) -> void: b["scouting"]["yuan"].erase("potential"), "potential"],
+		["潛力型別", func(b: Dictionary) -> void: b["scouting"]["yuan"]["potential"] = 1.0, "potential"],
+		["潛力多出欄位", func(b: Dictionary) -> void: b["scouting"]["yuan"]["potential"]["luck"] = 1.0, "luck"],
+		["缺少一項上限", func(b: Dictionary) -> void: b["scouting"]["yuan"]["potential"]["caps"].erase("dance"), "dance"],
+		["缺少一項初始值", func(b: Dictionary) -> void: b["scouting"]["yuan"]["potential"]["start"].erase("create"), "create"],
+		["上限超過系統最大值", func(b: Dictionary) -> void: b["scouting"]["yuan"]["potential"]["caps"]["act"] = 1001.0, "act"],
+		["初始值高於上限", func(b: Dictionary) -> void: b["scouting"]["yuan"]["potential"]["start"]["dance"] = 751.0, "dance"],
+		["初始值為負", func(b: Dictionary) -> void: b["scouting"]["yuan"]["potential"]["start"]["dance"] = -1.0, "dance"],
+		["未知資質", func(b: Dictionary) -> void: b["scouting"]["yuan"]["potential"]["aptitude"] = "god", "god"],
+		["未來的產生版本", func(b: Dictionary) -> void: b["scouting"]["yuan"]["potential"]["generation"] = 2.0, "generation"],
 		["劇情紀錄型別", func(b: Dictionary) -> void: b["story"] = [], "story"],
 		["已讀型別", func(b: Dictionary) -> void: b["story"]["read"] = [], "read"],
 		["選擇型別", func(b: Dictionary) -> void: b["story"]["choices"] = [], "choices"],
@@ -254,7 +266,7 @@ func test_rejects_illegal_content() -> void:
 
 func test_rejects_malformed_artist_before_signing() -> void:
 	for artist: Dictionary in [{"id": []}, {"id": [1.0, 2.0], "junk": 1.0}, {"id": null}, {}]:
-		var body: Dictionary = body_of(GameSession.new_game(catalog(), 42))
+		var body: Dictionary = body_of(Baseline.new_game(catalog(), 42))
 		body["roster"] = [artist]
 		var result: LoadResult = _decode(body)
 		check_eq(result.status, LoadResult.Status.DAMAGED, "探索階段的名單 %s" % artist)
@@ -299,7 +311,7 @@ func test_other_catalog_version_is_incompatible_not_damaged() -> void:
 
 ## 談判中的每一步都原樣保存，讀回來後次數、條件與狀態完全相同。
 func test_talks_are_restored_at_every_step() -> void:
-	var session: GameSession = GameSession.new_game(catalog(), 42)
+	var session: GameSession = Baseline.new_game(catalog(), 42)
 	Scout.agree(session, "mu", 40)
 	var talks: ContractTalks = session.state.candidates["mu"].talks
 	var steps: Array[Callable] = [
@@ -362,7 +374,7 @@ func test_illegal_talks_and_contracts_are_refused() -> void:
 	var migrated: Dictionary = body_of(new_session())
 	talks.call(migrated).merge({"terms": "", "basis": 0, "moves": []}, true)
 	check(_decode(migrated).session != null, "沒有談判紀錄的 40% 合約可以讀取")
-	var early: Dictionary = body_of(GameSession.new_game(catalog(), 42))
+	var early: Dictionary = body_of(Baseline.new_game(catalog(), 42))
 	early["scouting"]["mu"]["talks"] = {"terms": "trial", "basis": 40, "moves": [{"day": 1, "kind": "opened", "asked": 0, "offer": 40}]}
 	check(_decode(early).session == null, "還沒試演不可能談過")
 

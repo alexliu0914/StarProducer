@@ -50,6 +50,7 @@ static func new_game(game_catalog: Catalog, seed_value: int) -> GameSession:
 	initial.cash = game_catalog.starting_cash
 	for id: String in game_catalog.artists:
 		initial.candidates[id] = CandidateState.new()
+		initial.candidates[id].potential = AbilityRules.generate(game_catalog.abilities, game_catalog.artists[id].template, seed_value, id)
 		initial.candidates[id].relationship = RelationshipRules.begin(game_catalog.people.persons[id])
 	return GameSession.new(game_catalog, initial, SeededRng.new(seed_value))
 
@@ -75,7 +76,7 @@ func sign_artist(artist_id: String, share: int) -> Outcome:
 	contract.signed_day = state.prep_day
 	contract.promises = promises_to(artist_id)
 	# 唯一結算忠誠度的地方。簽約只會成功一次，因此不會重複增加。
-	state.artist = ArtistState.from_catalog(catalog.artists[artist_id], contract, LoyaltyRules.at_signing(catalog.people, share_ceiling(artist_id), share))
+	state.artist = ArtistState.begin(artist_id, state.candidates[artist_id].potential, contract, LoyaltyRules.at_signing(catalog.people, share_ceiling(artist_id), share))
 	state.rival_id = other_artist(artist_id)
 	state.phase = GameState.Phase.PLANNING
 	progressed.emit()
@@ -259,7 +260,7 @@ func known_ability(artist_id: String, ability: String) -> int:
 	if is_signed(artist_id):
 		return state.artist.abilities[ability]
 	if state.candidates.has(artist_id) and state.candidates[artist_id].revealed.has(ability):
-		return catalog.artists[artist_id].abilities[ability]
+		return state.candidates[artist_id].potential.start[ability]
 	return UNKNOWN
 
 

@@ -42,10 +42,13 @@ func test_rejects_duplicate_ids_in_every_list() -> void:
 		_check_rejected(content, "%s：ID 重複" % list_name)
 
 
-func test_rejects_ability_over_cap() -> void:
+## 能力由每一局產生，人物資料只指定模板。
+func test_rejects_fixed_abilities_and_missing_template() -> void:
 	var content: Dictionary = _opening()
-	content["artists"][0]["sing"] = 901
-	_check_rejected(content, "sing 超過上限")
+	content["artists"][0]["sing"] = 320
+	content["artists"][1].erase("template")
+	_check_rejected(content, "未知欄位 sing")
+	_check_rejected(content, "template 必須是非空字串")
 
 
 func test_rejects_minor_artist() -> void:
@@ -56,9 +59,9 @@ func test_rejects_minor_artist() -> void:
 
 func test_rejects_unknown_stat_and_partial_training() -> void:
 	var content: Dictionary = _opening()
-	content["actions"][2]["stat"] = "dance"
+	content["actions"][2]["stat"] = "luck"
 	content["actions"][3].erase("gain")
-	_check_rejected(content, "不存在的能力 dance")
+	_check_rejected(content, "不存在的能力 luck")
 	_check_rejected(content, "stat、gain、gain_tired 必須同時存在")
 
 

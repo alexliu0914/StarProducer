@@ -19,7 +19,9 @@ const REQUIRES: Dictionary[Mark, Mark] = {
 }
 
 var marks: Dictionary[Mark, bool] = {}
-## 已揭露的能力。數值一律由 Catalog 或已簽約的藝人取得。
+## 這一局的先天條件，開新遊戲時決定。
+var potential: Potential
+## 已揭露的能力。數值一律由 potential 或已簽約的藝人取得。
 var revealed: Dictionary[String, bool] = {}
 ## 拜訪過的日期，為準備期第幾天。同一天只記一次，由早到晚。
 var visits: Array[int] = []
@@ -43,6 +45,7 @@ func add(mark: Mark) -> void:
 func copy() -> CandidateState:
 	var other: CandidateState = CandidateState.new()
 	other.marks = marks.duplicate()
+	other.potential = potential
 	other.revealed = revealed.duplicate()
 	other.visits = visits.duplicate()
 	other.facts = facts.duplicate()

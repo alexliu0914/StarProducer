@@ -40,7 +40,7 @@ const EFFECT_FIELDS: Dictionary[String, Array] = {
 	"start_over": ["artist"],
 }
 ## 台詞中可用的代換文字。另有 {ago:節點}，換成讀到該節點是多久以前。
-const PLACEHOLDERS: Array[String] = ["age", "sing", "act", "rival", "other"]
+const PLACEHOLDERS: Array[String] = ["age", "rival", "other", "sing", "act", "dance", "charm", "speech", "create"]
 ## 談判中的分成。開始談之前沒有意義，因此只能用在這些行動。
 const SHARE_WORDS: Array[String] = [SpokenText.OFFER, SpokenText.THEIRS]
 const TALKS_ACTIONS: Array[String] = [Story.TERMS, Story.CONCERN, Story.DIRECTION, Story.REPLY, Story.PAUSE, Story.END_TALKS]
@@ -239,7 +239,7 @@ func _check_conditions(record: Dictionary, label: String) -> void:
 
 func _check_effects(record: Dictionary, label: String) -> void:
 	for effect: Dictionary in _typed_list(record, "effects", EFFECT_FIELDS, [], label):
-		if effect.has("ability") and (not effect["ability"] is String or not effect["ability"] in Catalog.ABILITIES):
+		if effect.has("ability") and (not effect["ability"] is String or not effect["ability"] in Abilities.IDS):
 			_errors.append("%s：不存在的能力 %s" % [label, effect["ability"]])
 
 

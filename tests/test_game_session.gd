@@ -3,7 +3,7 @@ extends TestCase
 
 
 func _new_game() -> GameSession:
-	return GameSession.new_game(ContentLoader.load_catalog().catalog, 42)
+	return Baseline.new_game(ContentLoader.load_catalog().catalog, 42)
 
 
 func _session() -> GameSession:
@@ -19,7 +19,7 @@ func test_must_sign_before_planning() -> void:
 	check_eq(Scout.sign(session, "yuan"), GameSession.Outcome.OK, "簽約")
 	check_eq(Scout.sign(session, "mu"), GameSession.Outcome.WRONG_PHASE, "只能先簽一位")
 	check_eq(session.state.artist.id, "yuan", "保留第一位")
-	check_eq(session.state.artist.abilities, {"sing": 180, "act": 320} as Dictionary[String, int], "初始能力")
+	check_eq(session.state.artist.abilities, {"sing": 180, "act": 320, "dance": 170, "charm": 290, "speech": 290, "create": 215} as Dictionary[String, int], "初始能力")
 
 
 func test_schedule_rejects_seventh_shift() -> void:
