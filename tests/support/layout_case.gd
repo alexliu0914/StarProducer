@@ -1,7 +1,7 @@
 class_name LayoutCase
 extends TestCase
 ## 在各種螢幕、大字模式與瀏海下檢查每個畫面：觸控大小、重疊、截斷、臉部遮擋與背景比例。
-## 這些檢查較慢，因此分成三個 test_screen_layout 檔案，由不同的測試組執行。
+## 這些檢查較慢，因此分成三個 test_screen_layout 檔案，各自一個程序執行。
 
 ## 規格要求的實體解析度。
 const SCREENS: Array[Vector2] = [

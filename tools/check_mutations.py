@@ -657,7 +657,7 @@ FOCUSED = {
 
 
 def run_all(project: Path, file: str) -> bool:
-    """與 tools/common.sh 相同，分組執行，整套測試才不會超過單次時間上限。"""
+    """分組執行，整套測試才不會超過單次時間上限。"""
     if file == KEYSTORE:
         return run_tests(project, file)
     return all(run_tests(project, file, f"--shard={shard}/{SHARDS}") for shard in range(1, SHARDS + 1))

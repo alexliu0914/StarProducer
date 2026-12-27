@@ -446,6 +446,24 @@ func test_good_answers_at_the_table_do_not_reset_the_talks() -> void:
 		check_eq([_talks(session).rounds(), session.counters_left("mu")], [1, 2] if is_at_table else [2, 3], "在談判桌上 %s" % is_at_table)
 
 
+## 正式劇情也一樣：坐在談判桌上聊到對方更信任你，再離開回來，次數與開價都不會重新計算。
+func test_real_talk_at_the_table_does_not_reset_the_talks() -> void:
+	for id: String in IDS:
+		var session: GameSession = GameSession.new_game(_content.catalog, 42)
+		Scout.qualify(session, id)
+		session.state.candidates[id].relationship.start = _relationship_at(74).start
+		var journey: Playthrough = Playthrough.new(_content.story, session, id, Playthrough.by_score(1))
+		journey.sit_down()
+		journey.propose(journey.talks().offer() + 5)
+		for topic: String in [Story.CONCERN, Story.CONCERN, Story.DIRECTION]:
+			journey.play(topic)
+		check(session.share_ceiling(id) > 70, "%s 聊過之後願意接受更高的分成" % id)
+		session.end_talks(id)
+		session.end_day()
+		session.open_talks(id)
+		check_eq([journey.talks().rounds(), session.counters_left(id)], [1, 2], "%s 沒有重新開價，次數也沒有回復" % id)
+
+
 func _act(approach: String) -> Story.Effect:
 	var effect: Story.Effect = Story.Effect.new()
 	effect.type = Story.EffectType.ACT
