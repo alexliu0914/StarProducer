@@ -26,6 +26,7 @@ var visits: Array[int] = []
 ## 已得知的情報 ID，文字在人格資料。
 var facts: Dictionary[String, bool] = {}
 var relationship: RelationshipState = RelationshipState.new()
+var talks: ContractTalks = ContractTalks.new()
 
 
 func has(mark: Mark) -> bool:
@@ -46,4 +47,5 @@ func copy() -> CandidateState:
 	other.visits = visits.duplicate()
 	other.facts = facts.duplicate()
 	other.relationship = relationship.copy()
+	other.talks = talks.copy()
 	return other

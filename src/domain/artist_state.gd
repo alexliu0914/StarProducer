@@ -5,12 +5,17 @@ extends RefCounted
 var id: String
 var abilities: Dictionary[String, int] = {}
 var fatigue: int = 0
+var contract: Contract
+## 對公司的認同，0 到 100。簽約時結算一次後保存，不可顯示給玩家，也不影響簽約前的評價。
+var loyalty: int
 
 
-static func from_catalog(artist: Catalog.Artist) -> ArtistState:
+static func from_catalog(artist: Catalog.Artist, signed: Contract, signed_loyalty: int) -> ArtistState:
 	var state: ArtistState = ArtistState.new()
 	state.id = artist.id
 	state.abilities = artist.abilities.duplicate()
+	state.contract = signed
+	state.loyalty = signed_loyalty
 	return state
 
 
@@ -19,4 +24,7 @@ func copy() -> ArtistState:
 	other.id = id
 	other.abilities = abilities.duplicate()
 	other.fatigue = fatigue
+	# 合約簽下後不再修改，因此直接共用。
+	other.contract = contract
+	other.loyalty = loyalty
 	return other

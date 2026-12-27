@@ -1,21 +1,27 @@
 class_name PeopleValidator
 extends RefCounted
-## 檢查 data/people.json：權重、分成門檻、做法清單，以及每位新人的人格是否完整。
+## 檢查 data/people.json：權重、合約條款、忠誠度、做法清單，以及每位新人的人格是否完整。
 
 const VERSION: int = 1
-const ROOT_FIELDS: Array[String] = ["version", "score_weights", "repeat_percent", "taper_room", "repair_percent", "setback_trust", "start_over", "share_bands", "approaches", "people"]
-const PERSON_FIELDS: Array[String] = ["artist", "initial", "profile", "facts", "reactions"]
+const ROOT_FIELDS: Array[String] = ["version", "score_weights", "repeat_percent", "taper_room", "repair_percent", "setback_trust", "start_over", "talks", "current_terms", "contract_terms", "loyalty", "approaches", "people"]
+const PERSON_FIELDS: Array[String] = ["artist", "initial", "profile", "facts", "reactions", "promises"]
+const TALKS_FIELDS: Array[String] = ["counters", "second_chance", "patience"]
+const TERMS_FIELDS: Array[String] = ["id", "label", "share_bands", "talk_styles"]
+const STYLE_FIELDS: Array[String] = ["gaps", "open_axis", "open_until", "meet_step", "meet_step_planned", "plan_step", "vague_strain", "greedy_over"]
 const REACTION_FIELDS: Array[String] = ["after", "setback", "change"]
 ## 單次互動的最大變化，避免一句話就決定整段關係。
 const MAX_CHANGE: int = 30
 const SHARE_STEP: int = 5
 ## 一次誠意最多增加的評價。
 const MAX_START_OVER: int = 10
-const SHARE_MIN: int = 25
-const SHARE_MAX: int = 60
+## 雙方都要分得到。
+const SHARE_MIN: int = 5
+const SHARE_MAX: int = 95
 
 var _errors: PackedStringArray = []
 var _approaches: Array[String] = []
+## 帶有 promise 分類的做法。
+var _promises: Array[String] = []
 
 
 ## 回傳所有錯誤，空陣列代表通過。artists 為 opening.json 的新人 ID。
@@ -40,7 +46,11 @@ func _check_root(content: Variant, artists: Array[String]) -> void:
 	_check_int(root["repair_percent"], 0, 100, "repair_percent")
 	_check_int(root["setback_trust"], 1, People.AXIS_MAX, "setback_trust")
 	_check_start_over(root)
-	_check_bands(root["share_bands"])
+	if _has_fields(root["talks"], TALKS_FIELDS, [], "talks"):
+		for field: String in TALKS_FIELDS:
+			_check_int(root["talks"][field], 1, 10, "talks 的 %s" % field)
+	_check_terms(root, artists)
+	_check_loyalty(root["loyalty"])
 	_check_approaches(root["approaches"])
 	var found: Array[String] = []
 	for person: Variant in _list(root["people"], "people"):
@@ -74,22 +84,61 @@ func _check_start_over(root: Dictionary) -> void:
 	_check(gain >= 100 and gain <= MAX_START_OVER * 100, "start_over 必須讓評價增加 1 到 %d 分" % MAX_START_OVER)
 
 
-## 必須由高到低並包含 0 分，任何評價才都有結果。
-func _check_bands(value: Variant) -> void:
+func _check_terms(root: Dictionary, artists: Array[String]) -> void:
+	var found: Array[String] = []
+	var refusals: Dictionary[int, bool] = {}
+	for terms: Variant in _list(root["contract_terms"], "contract_terms"):
+		if not _has_fields(terms, TERMS_FIELDS, [], "contract_terms") \
+				or not _check(_is_text(terms["id"]) and _is_text(terms["label"]), "contract_terms 的 id 與 label 必須是文字"):
+			continue
+		_check(not terms["id"] in found, "條款重複 %s" % terms["id"])
+		found.append(terms["id"])
+		var willing: int = _check_bands(terms["share_bands"])
+		refusals[willing] = true
+		if _has_fields(terms["talk_styles"], artists, [], "%s 的 talk_styles" % terms["id"]):
+			for artist: String in artists:
+				_check_style(terms["talk_styles"][artist], root["talks"], "%s 的 %s" % [terms["id"], artist])
+	_check(root["current_terms"] is String and root["current_terms"] in found, "current_terms 不存在 %s" % str(root["current_terms"]))
+	# 改用新條款時，願意談的人才不會忽然變成拒絕。
+	_check(refusals.size() <= 1, "每套條款開始願意談的評價必須相同")
+
+
+## 讓利越多，忠誠度越高。必須包含沒有讓利的情況。
+func _check_loyalty(value: Variant) -> void:
+	if not _has_fields(value, ["initial", "concessions"], [], "loyalty") or not _check_int(value["initial"], 0, LoyaltyRules.MAXIMUM, "loyalty 的 initial"):
+		return
+	var gap: int = SHARE_MAX + 1
+	var bonus: int = LoyaltyRules.MAXIMUM - int(value["initial"]) + 1
+	for item: Variant in _list(value["concessions"], "concessions"):
+		if not _has_fields(item, ["gap", "bonus"], [], "concessions") or not _check_int(item["gap"], 0, SHARE_MAX, "concessions 的 gap") \
+				or not _check_int(item["bonus"], 0, LoyaltyRules.MAXIMUM, "concessions 的 bonus"):
+			return
+		_check(int(item["gap"]) < gap and int(item["bonus"]) < bonus, "concessions 必須由多到少，而且加上 initial 不可超過 %d" % LoyaltyRules.MAXIMUM)
+		gap = int(item["gap"])
+		bonus = int(item["bonus"])
+	_check(gap == 0, "concessions 最後一項的 gap 必須是 0")
+
+
+## 必須由高到低並包含 0 分，任何評價才都有結果。回傳開始願意談的評價。
+func _check_bands(value: Variant) -> int:
 	var score: int = People.AXIS_MAX + 1
 	var share: int = SHARE_MAX + 1
+	var willing: int = 0
 	for band: Variant in _list(value, "share_bands"):
 		if not _has_fields(band, ["score", "company_share"], [], "share_bands") \
 				or not _check_int(band["score"], 0, People.AXIS_MAX, "share_bands 的 score") \
 				or not _check_int(band["company_share"], 0, SHARE_MAX, "share_bands 的 company_share"):
-			return
+			return willing
 		var next: int = int(band["company_share"])
 		_check(int(band["score"]) < score and next < share, "share_bands 必須由高到低")
 		_check(next == People.REFUSED or (next >= SHARE_MIN and next % SHARE_STEP == 0),
 			"分成 %d 必須是 0，或 %d 到 %d 之間 %d 的倍數" % [next, SHARE_MIN, SHARE_MAX, SHARE_STEP])
 		score = int(band["score"])
 		share = next
+		if next != People.REFUSED:
+			willing = score
 	_check(score == 0, "share_bands 最後一項的 score 必須是 0")
+	return willing
 
 
 func _check_approaches(value: Variant) -> void:
@@ -103,10 +152,14 @@ func _check_approaches(value: Variant) -> void:
 		if approach.has("tags"):
 			for tag: Variant in _list(approach["tags"], "%s 的 tags" % approach["id"]):
 				_check(tag is String and tag in People.TAGS, "%s：不存在的分類 %s" % [approach["id"], tag])
+			if People.PROMISE in approach["tags"]:
+				_promises.append(approach["id"])
+	_check(People.OVERREACH in _approaches, "approaches 缺少談判破裂使用的 %s" % People.OVERREACH)
 
 
 func _check_person(person: Dictionary) -> void:
 	var label: String = str(person["artist"])
+	_check_talks(person, label)
 	_check_axes(person["initial"], 0, People.AXIS_MAX, true, "%s 的 initial" % label)
 	if _has_fields(person["profile"], People.PROFILE_FIELDS, [], "%s 的 profile" % label):
 		for field: String in People.PROFILE_FIELDS:
@@ -121,6 +174,38 @@ func _check_person(person: Dictionary) -> void:
 	if _has_fields(person["reactions"], _approaches, [], "%s 的 reactions" % label):
 		for approach: String in _approaches:
 			_check_reactions(person["reactions"][approach], "%s 對 %s" % [label, approach])
+
+
+## 每一種承諾都要有寫在合約上的說法。
+func _check_talks(person: Dictionary, label: String) -> void:
+	if _has_fields(person["promises"], _promises, [], "%s 的 promises" % label):
+		for approach: String in _promises:
+			_check(_is_text(person["promises"][approach]), "%s 的 promises 必須是文字" % label)
+
+
+## 開價離上限再遠，說明規劃之後也必須能在一輪的次數內談到上限。
+func _check_style(value: Variant, talks: Variant, label: String) -> void:
+	if not _has_fields(value, STYLE_FIELDS, [], label):
+		return
+	var style: Dictionary = value
+	_check(style["open_axis"] is String and style["open_axis"] in People.AXES and style["open_axis"] != People.WARINESS, "%s 的 open_axis 必須是越高越好的關係數值" % label)
+	_check_int(style["open_until"], 0, People.AXIS_MAX, "%s 的 open_until" % label)
+	_check_steps(style["meet_step"], "%s 的 meet_step" % label)
+	_check_steps(style["meet_step_planned"], "%s 的 meet_step_planned" % label)
+	_check_steps(style["plan_step"], "%s 的 plan_step" % label)
+	_check_int(style["vague_strain"], 0, 10, "%s 的 vague_strain" % label)
+	_check_steps(style["greedy_over"], "%s 的 greedy_over" % label)
+	var previous: int = 0
+	for gap: Variant in _list(style["gaps"], "%s 的 gaps" % label):
+		if _check_steps(gap, "%s 的 gaps" % label):
+			_check(int(gap) >= previous, "%s 的 gaps 必須由小到大" % label)
+			previous = int(gap)
+	if _errors.is_empty():
+		_check(previous <= int(style["plan_step"]) * int(talks["counters"]), "%s 說明規劃之後仍談不到上限" % label)
+
+
+func _check_steps(value: Variant, label: String) -> bool:
+	return _check_int(value, SHARE_STEP, SHARE_MAX, label) and _check(int(value) % SHARE_STEP == 0, "%s 必須是 %d 的倍數" % [label, SHARE_STEP])
 
 
 func _check_reactions(value: Variant, label: String) -> void:

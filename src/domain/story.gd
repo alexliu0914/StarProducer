@@ -2,7 +2,9 @@ class_name Story
 extends RefCounted
 ## 型別化的劇情。只接受已通過 StoryValidator 的資料，格式見 docs/DIALOGUE_SYSTEM.md。
 
-enum ConditionType { MARK, CHOSE, READ, SIGNED, RIVAL, DID, ORDER, SETBACK, REPAIRED, RELATION, FACT, VISITS, PASSED, AWAY, HURT_BY, REFUSED, START_OVER }
+enum ConditionType { MARK, CHOSE, READ, SIGNED, RIVAL, DID, ORDER, SETBACK, REPAIRED, RELATION, FACT, VISITS, PASSED, AWAY, HURT_BY, REFUSED, START_OVER, OFFER, ASKED, LAST_MOVE, TALKS, LOYALTY }
+## 合約談判的進度，供劇情選擇說法。都是玩家已經知道的事，不含隱藏的上限。
+enum TalksState { STARTED, OPEN, CLOSED_TODAY, AGAIN, LAST_COUNTER, FINAL, STRAINED, BROKEN_BEFORE, PLAN_EXPLAINED, CANNOT_COVER_RENT, SAME_AGAIN, TODAY }
 enum EffectType { MARK, REVEAL, ACT, LEARN, START_OVER }
 
 const CONDITION_IDS: Dictionary[String, ConditionType] = {
@@ -23,6 +25,25 @@ const CONDITION_IDS: Dictionary[String, ConditionType] = {
 	"hurt_by": ConditionType.HURT_BY,
 	"refused": ConditionType.REFUSED,
 	"can_start_over": ConditionType.START_OVER,
+	"offer": ConditionType.OFFER,
+	"asked": ConditionType.ASKED,
+	"last_move": ConditionType.LAST_MOVE,
+	"talks": ConditionType.TALKS,
+	"loyalty": ConditionType.LOYALTY,
+}
+const TALKS_IDS: Dictionary[String, TalksState] = {
+	"started": TalksState.STARTED,
+	"open": TalksState.OPEN,
+	"closed_today": TalksState.CLOSED_TODAY,
+	"again": TalksState.AGAIN,
+	"last_counter": TalksState.LAST_COUNTER,
+	"final": TalksState.FINAL,
+	"strained": TalksState.STRAINED,
+	"broken_before": TalksState.BROKEN_BEFORE,
+	"plan_explained": TalksState.PLAN_EXPLAINED,
+	"cannot_cover_rent": TalksState.CANNOT_COVER_RENT,
+	"same_again": TalksState.SAME_AGAIN,
+	"today": TalksState.TODAY,
 }
 const EFFECT_IDS: Dictionary[String, EffectType] = {
 	"mark": EffectType.MARK,
@@ -40,11 +61,25 @@ const INVITE: String = "invite"
 const SIGNED: String = "signed"
 ## 看完合約後暫時不願意簽。
 const REFUSE: String = "refuse"
+## 對方說出疑慮，並開出條件。
+const TERMS: String = "terms"
+## 詢問對方在意的事。
+const CONCERN: String = "concern"
+## 說明公司打算怎麼培養對方。
+const DIRECTION: String = "direction"
+## 對提案的回應，以 last_move 條件區分。
+const REPLY: String = "reply"
+## 今天先談到這裡，條件保留。
+const PAUSE: String = "pause"
+## 玩家結束談判。
+const END_TALKS: String = "end_talks"
 ## 只由其他場景接續，玩家不能直接開始。
 const CHAINED: String = "chained"
-const ACTIONS: Array[String] = [MEET, OBSERVE, TALK, AUDITION, INVITE, REFUSE, SIGNED, CHAINED]
-## 場景結束後要去的畫面。空字串代表回到原處。
-const EXITS: Array[String] = ["", "profile", "contract", "office"]
+const ACTIONS: Array[String] = [MEET, OBSERVE, TALK, AUDITION, INVITE, REFUSE, TERMS, CONCERN, DIRECTION, REPLY, PAUSE, END_TALKS, SIGNED, CHAINED]
+## 談判桌上的對話，結束後一定回到談判桌。談判破裂的回應除外。
+const TABLE_ACTIONS: Array[String] = [TERMS, CONCERN, DIRECTION, REPLY]
+## 場景結束後要去的畫面。空字串代表回到原處。contract 開始或接續談判，table 直接回到談判桌。
+const EXITS: Array[String] = ["", "profile", "contract", "table", "office"]
 const NARRATOR: String = "narrator"
 ## 玩家自己說的話。
 const PLAYER: String = "player"
@@ -67,6 +102,8 @@ class Condition extends RefCounted:
 	var axis: String
 	var fact: String
 	var at_least: int
+	var move: ContractTalks.Kind
+	var talks: TalksState
 	## 為 false 時條件反轉。
 	var expected: bool = true
 
@@ -110,6 +147,8 @@ class Step extends RefCounted:
 	var is_offstage: bool
 	## 位於會留下記憶的場景時為真：第一次的選擇就是最後決定。
 	var is_final: bool
+	## 談判桌上的對話。這時讓關係變好不會重新開價，見 GameSession.open_talks。
+	var is_at_table: bool
 
 
 class Scene extends RefCounted:
@@ -140,6 +179,8 @@ const STUDIO: String = "studio"
 
 var scenes: Dictionary[String, Scene] = {}
 var impressions: Array[Impression] = []
+## 談判桌上，對方目前的態度。依序使用第一個符合條件的。
+var stances: Array[Impression] = []
 
 
 static func from_data(data: Dictionary) -> Story:
@@ -166,26 +207,41 @@ static func from_data(data: Dictionary) -> Story:
 			scene.is_remembered = scene.is_remembered or _leaves_memory(step)
 		for step: Step in scene.steps:
 			step.is_final = scene.is_remembered
+			step.is_at_table = scene.action in TABLE_ACTIONS
 		story.scenes[scene.id] = scene
-	for record: Dictionary in data.get("impressions", []):
+	story.impressions = _remarks(data.get("impressions", []))
+	story.stances = _remarks(data.get("stances", []))
+	return story
+
+
+static func _remarks(records: Array) -> Array[Impression]:
+	var result: Array[Impression] = []
+	for record: Dictionary in records:
 		var impression: Impression = Impression.new()
 		impression.artist = record["artist"]
 		impression.when = _conditions(record)
 		impression.text = record["text"]
-		story.impressions.append(impression)
-	return story
+		result.append(impression)
+	return result
 
 
 ## 先接續還沒看完的段落，否則為依資料順序第一個符合條件的場景。沒有時回傳 null。
+## 對提案的回應只屬於當時的提案，之後的條件不同就不再接續。
 func scene_for(session: GameSession, artist_id: String, action: String) -> Scene:
 	var candidates: Array = scenes.values().filter(func(scene: Scene) -> bool: return scene.artist == artist_id and scene.action == action)
 	for scene: Scene in candidates:
-		if _is_unfinished(session, scene):
+		if _is_unfinished(session, scene) and (action != REPLY or session.meets(scene.when)):
 			return scene
 	for scene: Scene in candidates:
 		if session.meets(scene.when) and not _is_waiting_for_tomorrow(session, scene):
 			return scene
 	return null
+
+
+## 對方回應目前的提案時問了問題，玩家還沒回答。不看有沒有開始聽，因此中途強制關閉再讀回也一樣。
+func is_waiting_for_answer(session: GameSession, artist_id: String) -> bool:
+	var reply: Scene = scene_for(session, artist_id, REPLY)
+	return reply != null and reply.is_remembered
 
 
 ## 會留下記憶的段落看到一半就離開。說過的話可能已經改變了關係，因此不再檢查進入條件，一定可以接著看完。
@@ -257,9 +313,18 @@ func has_news_tomorrow(session: GameSession, artist_id: String) -> bool:
 
 ## 對這位新人目前的印象。還沒有印象時為空字串。
 func impression_of(session: GameSession, artist_id: String) -> String:
-	for impression: Impression in impressions:
-		if impression.artist == artist_id and session.meets(impression.when):
-			return impression.text
+	return _first_remark(impressions, session, artist_id)
+
+
+## 談判桌上，這位新人現在想說的話。
+func stance_of(session: GameSession, artist_id: String) -> String:
+	return _first_remark(stances, session, artist_id)
+
+
+static func _first_remark(remarks: Array[Impression], session: GameSession, artist_id: String) -> String:
+	for remark: Impression in remarks:
+		if remark.artist == artist_id and session.meets(remark.when):
+			return remark.text
 	return ""
 
 
@@ -310,6 +375,10 @@ static func _conditions(record: Dictionary) -> Array[Condition]:
 		condition.at_least = item.get("at_least", 0)
 		if item.has("mark"):
 			condition.mark = CandidateState.MARK_IDS.find_key(item["mark"])
+		if item.has("move"):
+			condition.move = ContractTalks.KIND_IDS.find_key(item["move"])
+		if item.has("state"):
+			condition.talks = TALKS_IDS[item["state"]]
 		result.append(condition)
 	return result
 

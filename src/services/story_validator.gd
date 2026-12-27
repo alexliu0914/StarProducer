@@ -26,6 +26,11 @@ const CONDITION_FIELDS: Dictionary[String, Array] = {
 	"hurt_by": ["artist", "approach"],
 	"refused": ["artist"],
 	"can_start_over": ["artist"],
+	"offer": ["artist", "at_least"],
+	"asked": ["artist", "at_least"],
+	"last_move": ["artist", "move"],
+	"talks": ["artist", "state"],
+	"loyalty": ["artist", "at_least"],
 }
 const EFFECT_FIELDS: Dictionary[String, Array] = {
 	"mark": ["artist", "mark"],
@@ -36,6 +41,10 @@ const EFFECT_FIELDS: Dictionary[String, Array] = {
 }
 ## 台詞中可用的代換文字。另有 {ago:節點}，換成讀到該節點是多久以前。
 const PLACEHOLDERS: Array[String] = ["age", "sing", "act", "rival", "other"]
+## 談判中的分成。開始談之前沒有意義，因此只能用在這些行動。
+const SHARE_WORDS: Array[String] = [SpokenText.OFFER, SpokenText.THEIRS]
+const TALKS_ACTIONS: Array[String] = [Story.TERMS, Story.CONCERN, Story.DIRECTION, Story.REPLY, Story.PAUSE, Story.END_TALKS]
+const TABLE: String = "table"
 const MAX_CHOICES: int = 4
 ## 畫面提供這些行動時，必定成立的條件。
 const REQUIRED: Dictionary[String, Dictionary] = {
@@ -69,7 +78,7 @@ func _check_root(content: Variant) -> void:
 	if not content is Dictionary or not (content as Dictionary).get("scenes") is Array:
 		_errors.append("根節點必須是物件，且包含 scenes 清單")
 		return
-	_unknown(content, ["version", "scenes", "impressions"], "根節點")
+	_unknown(content, ["version", "scenes", "impressions", "stances"], "根節點")
 	var version: Variant = content.get("version")
 	if not (version is int or version is float) or version != VERSION:
 		_errors.append("version 必須是 %d" % VERSION)
@@ -84,9 +93,17 @@ func _check_root(content: Variant) -> void:
 	if _errors.is_empty():
 		for scene: Dictionary in _scenes.values():
 			_check_remembered(scene)
-		_check_impressions(content.get("impressions", []))
+		_check_remarks(content.get("impressions", []), "impressions", ["relation", "offer"])
+		_check_remarks(content.get("stances", []), "stances", [])
+		for artist: String in _catalog.artists:
+			if not (content.get("stances", []) as Array).any(func(stance: Variant) -> bool: return stance is Dictionary and stance.get("artist") == artist and not stance.has("when")):
+				_errors.append("%s 的 stances 需要一個沒有條件的說法" % artist)
 		_check_scene_chains()
 		_check_actions()
+	# 接續的場景沒有循環時，才能一路走到最後。
+	if _errors.is_empty():
+		for scene: Dictionary in _scenes.values():
+			_check_way_back(scene)
 
 
 func _collect(scene: Variant) -> bool:
@@ -160,7 +177,10 @@ func _check_node(node: Dictionary, index: int, order: Array, scene: Dictionary) 
 	else:
 		for found: RegExMatch in RegEx.create_from_string("\\{([^}]*)\\}").search_all(node["text"]):
 			var key: String = found.get_string(1)
-			if not key in PLACEHOLDERS and not (key.begins_with("ago:") and _nodes.has(key.trim_prefix("ago:"))):
+			if key in SHARE_WORDS or key == SpokenText.ASKED:
+				if not _can_mention_share(scene, node, key):
+					_errors.append("%s：還沒談過分成，不可使用 {%s}" % [label, key])
+			elif not key in PLACEHOLDERS and not (key.begins_with("ago:") and _nodes.has(key.trim_prefix("ago:"))):
 				_errors.append("%s：未知的代換文字 {%s}" % [label, key])
 			elif key.begins_with("ago:") and not _requires_reading(scene, node, key.trim_prefix("ago:")):
 				_errors.append("%s：使用 {%s} 時，必須以 read 或 passed 條件確認讀過" % [label, key])
@@ -294,6 +314,29 @@ func _is_remembered(scene: Dictionary) -> bool:
 			return record.get("effects", []).any(func(effect: Dictionary) -> bool: return effect["type"] in ["act", "learn"])))
 
 
+## 必須確定已經開始談。{asked} 只有回應提案時才有意義。
+func _can_mention_share(scene: Dictionary, node: Dictionary, key: String) -> bool:
+	if key == SpokenText.ASKED:
+		return scene["action"] == Story.REPLY
+	return scene["action"] in TALKS_ACTIONS or [scene, node].any(func(record: Dictionary) -> bool:
+		return record.get("when") is Array and (record["when"] as Array).any(func(condition: Variant) -> bool:
+			return condition is Dictionary and condition.get("is", true) and (condition.get("type") in ["offer", "last_move"] or condition.get("state") in ["started", "open"])))
+
+
+## 談判中的對話結束後必須回到談判桌，玩家才不會按了一個按鈕就被帶離談判。
+func _check_way_back(scene: Dictionary) -> void:
+	var last: Dictionary = scene
+	# 次數有上限，即使接續的場景互相循環也會結束。
+	for hop: int in _scenes.size():
+		last = _scenes[last.get("next_scene", last["id"])]
+	var returns: bool = _outcomes(last["nodes"]).all(func(outcome: String) -> bool: return outcome.begins_with("[\"%s\"" % TABLE))
+	var broke: bool = scene.get("when", []).any(func(condition: Dictionary) -> bool: return condition["type"] == "last_move" and condition["move"] == ContractTalks.KIND_IDS[ContractTalks.Kind.BROKE])
+	if scene["action"] in Story.TABLE_ACTIONS and returns == broke:
+		_errors.append("%s：%s" % [scene["id"], "談判破裂後不可回到談判桌" if broke else "每條路線都必須以 exit 回到談判桌"])
+	if not scene["action"] in Story.TABLE_ACTIONS and str(_outcomes(scene["nodes"])).contains(TABLE):
+		_errors.append("%s：這種行動不可直接前往談判桌" % scene["id"])
+
+
 func _count_acts(record: Dictionary) -> int:
 	var effects: Variant = record.get("effects")
 	return (effects as Array).filter(func(effect: Variant) -> bool:
@@ -336,6 +379,10 @@ func _check_people_fields(item: Dictionary, label: String) -> void:
 	if item.has("fact") and (not item["fact"] is String or not item["artist"] is String \
 			or not _catalog.people.persons.has(item["artist"]) or not _catalog.people.persons[item["artist"]].facts.has(item["fact"])):
 		_errors.append("%s：不存在的情報 %s" % [label, item["fact"]])
+	if item.has("move") and (not item["move"] is String or not item["move"] in ContractTalks.KIND_IDS.values()):
+		_errors.append("%s：不存在的談判步驟 %s" % [label, item["move"]])
+	if item.has("state") and (not item["state"] is String or not Story.TALKS_IDS.has(item["state"])):
+		_errors.append("%s：不存在的談判狀態 %s" % [label, item["state"]])
 	if item.has("at_least"):
 		var value: Variant = item["at_least"]
 		if not (value is int or value is float) or value != floorf(value) or value < 1 or value > People.AXIS_MAX:
@@ -351,20 +398,21 @@ func _requires_reading(scene: Dictionary, node: Dictionary, target: String) -> b
 	return false
 
 
-func _check_impressions(value: Variant) -> void:
+## 不屬於場景的單句。forbidden 為會洩漏隱藏數值，或那時還沒有意義的條件。
+func _check_remarks(value: Variant, field: String, forbidden: Array) -> void:
 	if not value is Array:
-		_errors.append("impressions 必須是清單")
+		_errors.append("%s 必須是清單" % field)
 		return
 	for impression: Variant in value:
 		if not impression is Dictionary or not _is_text((impression as Dictionary).get("text")):
-			_errors.append("impressions 的每一項都必須是有 text 的物件")
+			_errors.append("%s 的每一項都必須是有 text 的物件" % field)
 			continue
-		var label: String = "印象「%s」" % str(impression["text"]).left(12)
+		var label: String = field + "「%s」" % str(impression["text"]).left(12)
 		_unknown(impression, IMPRESSION_FIELDS, label)
 		_check_artist(impression, label)
 		_check_conditions(impression, label)
-		if impression.get("when") is Array and (impression["when"] as Array).any(func(condition: Variant) -> bool: return condition is Dictionary and condition.get("type") == "relation"):
-			_errors.append("%s：不可使用 relation 條件，會洩漏隱藏數值" % label)
+		if impression.get("when") is Array and (impression["when"] as Array).any(func(condition: Variant) -> bool: return condition is Dictionary and condition.get("type") in forbidden):
+			_errors.append("%s：不可使用 %s 條件，會洩漏隱藏數值" % [label, "、".join(forbidden)])
 
 
 func _check_scene_chains() -> void:
@@ -396,6 +444,13 @@ func _check_actions() -> void:
 			if not _scenes.values().any(func(scene: Dictionary) -> bool:
 					return scene["artist"] == artist and scene["action"] == action and _is_always_available(scene, action)):
 				_errors.append("%s 的 %s 需要一個只要能進行就會成立的場景" % [artist, action])
+		for action: String in [Story.TERMS, Story.CONCERN, Story.DIRECTION, Story.PAUSE, Story.END_TALKS]:
+			if not _scenes.values().any(func(scene: Dictionary) -> bool: return scene["artist"] == artist and scene["action"] == action and not scene.has("when") and not scene.get("daily", false)):
+				_errors.append("%s 的 %s 需要一個沒有條件的場景" % [artist, action])
+		for kind: ContractTalks.Kind in ContractTalks.REPLIES:
+			var only: Array = [{"type": "last_move", "artist": artist, "move": ContractTalks.KIND_IDS[kind]}]
+			if not _scenes.values().any(func(scene: Dictionary) -> bool: return scene["artist"] == artist and scene["action"] == Story.REPLY and scene.get("when") == only):
+				_errors.append("%s 沒有回應「%s」的場景" % [artist, ContractTalks.KIND_IDS[kind]])
 
 
 func _is_always_available(scene: Dictionary, action: String) -> bool:

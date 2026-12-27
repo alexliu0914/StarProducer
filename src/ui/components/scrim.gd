@@ -12,6 +12,10 @@ func _init() -> void:
 	resized.connect(queue_redraw)
 
 
+func looks_like(other: Scrim) -> bool:
+	return from_side == other.from_side and color == other.color and strength == other.strength and get_rect().is_equal_approx(other.get_rect())
+
+
 func _draw() -> void:
 	var solid: Color = Color(color, strength)
 	var clear: Color = Color(color, 0.0)

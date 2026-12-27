@@ -236,6 +236,10 @@ func test_reads_the_recorded_schema_1_file() -> void:
 	expected.state.candidates["mu"].facts["had_offer"] = true
 	for node: String in ["mu_first_end", "mu_again_close", "mu_audition_end", "yuan_first_end"]:
 		expected.state.story.read[node] = 1
+	# 升級到第 4 版：合約維持公司 40%，沒有談判紀錄。
+	for candidate: CandidateState in expected.state.candidates.values():
+		candidate.talks = ContractTalks.new()
+	expected.state.candidates["mu"].relationship.start = {"trust": 25, "preference": 30, "respect": 35, "familiarity": 30, "affinity": 30, "wariness": 60}
 	check_same(result.session, expected, "內容")
 	check_eq(result.game_version, "0.0.1", "遊戲版本")
 

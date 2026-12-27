@@ -37,6 +37,12 @@ func show_character(id: String, new_expression: String = ArtLibrary.DEFAULT_EXPR
 	queue_redraw()
 
 
+## 兩個畫面中看起來完全相同，換場時就不必淡化。
+func looks_like(other: CharacterView) -> bool:
+	return character_id == other.character_id and _texture == other._texture and framing == other.framing and anchor == other.anchor and zoom == other.zoom \
+		and visible and other.visible
+
+
 func figure_rect() -> Rect2:
 	var asset: ArtAsset = _body()
 	if asset == null:

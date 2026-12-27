@@ -61,7 +61,7 @@ func guard_msec() -> int:
 
 
 static func between(from: StringName, to: StringName) -> Kind:
-	if to in [Routes.PROFILE, Routes.CANDIDATES, Routes.CONTRACT, Routes.SAVES]:
+	if to in [Routes.PROFILE, Routes.CANDIDATES, Routes.TALKS, Routes.CONTRACT, Routes.SAVES]:
 		return Kind.DETAIL
 	if from in [Routes.TITLE, Routes.PROLOGUE]:
 		return Kind.START

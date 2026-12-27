@@ -66,7 +66,7 @@ func play(action: String) -> void:
 			chapter.scene = current.id
 			chapters.append(chapter)
 		chapter.lines.append(player.step)
-		chapter.texts.append(DayWords.fill(player.step.text, session))
+		chapter.texts.append(SpokenText.fill(player.step.text, session, artist_id))
 		if player.is_waiting_for_choice():
 			var option: Story.Option = policy.call(self, player.options())
 			chapter.picks.append(option.id)
@@ -74,6 +74,63 @@ func play(action: String) -> void:
 			player.choose(option.id)
 		else:
 			player.advance()
+
+
+## 坐下來談合約：聽對方開出條件，或接著上次的進度。不願意時由對方說明。
+func sit_down() -> GameSession.Outcome:
+	var outcome: GameSession.Outcome = session.open_talks(artist_id)
+	if outcome == GameSession.Outcome.REFUSED:
+		play(Story.REFUSE)
+	elif outcome == GameSession.Outcome.OK and talks().moves[-1].kind == ContractTalks.Kind.OPENED:
+		play(Story.TERMS)
+		session.hear_terms(artist_id)
+	return outcome
+
+
+## 提出公司分成並聽完回應。規則不接受時不播放任何台詞。
+func propose(share: int) -> GameSession.Outcome:
+	var outcome: GameSession.Outcome = session.propose(artist_id, share, talks().moves.size())
+	if outcome == GameSession.Outcome.OK:
+		play(Story.REPLY)
+	return outcome
+
+
+## 依目前談妥的條件簽約，並聽完簽約後的台詞。
+func sign() -> GameSession.Outcome:
+	var outcome: GameSession.Outcome = session.sign_artist(artist_id, talks().offer())
+	if outcome == GameSession.Outcome.OK:
+		play(Story.SIGNED)
+	return outcome
+
+
+## 已經坐上談判桌時，談到對方目前願意接受的上限。真正的玩家看不到上限，這裡只用來找出走得到的路線。
+func bargain() -> void:
+	if session.share_ceiling(artist_id) > talks().offer() and not session.has_explained_plan(artist_id):
+		play(Story.DIRECTION)
+	while talks().is_open() and talks().offer() < session.share_ceiling(artist_id):
+		var step: int = session.terms_of(artist_id).styles[artist_id].plan_step if session.has_explained_plan(artist_id) else ContractRules.STEP
+		if propose(mini(talks().offer() + step, session.share_ceiling(artist_id))) != GameSession.Outcome.OK:
+			return
+
+
+## 以各種相處方式玩到簽約，每一種公司分成各保留第一條成交的路線。
+static func deals(play_story: Story, catalog: Catalog, id: String, routes: int = 250) -> Dictionary[int, Playthrough]:
+	var found: Dictionary[int, Playthrough] = {}
+	var rng: SeededRng = SeededRng.new(1)
+	for route: int in routes:
+		var choose: Callable = [Playthrough.by_score(1), Playthrough.in_the_middle()][route] if route < 2 else Playthrough.at_random(rng)
+		var journey: Playthrough = Playthrough.new(play_story, GameSession.new_game(catalog, 42), id, choose).run(route % 2 == 0)
+		if journey.sit_down() != GameSession.Outcome.OK:
+			continue
+		journey.bargain()
+		var share: int = journey.talks().offer()
+		if not found.has(share) and journey.sign() == GameSession.Outcome.OK:
+			found[share] = journey
+	return found
+
+
+func talks() -> ContractTalks:
+	return session.state.candidates[artist_id].talks
 
 
 ## 每天重新拿出誠意，直到對方願意談。回傳花了幾天，走不到時為 -1。
@@ -99,6 +156,28 @@ func score() -> int:
 func characters() -> int:
 	return chapters.reduce(func(total: int, chapter: Chapter) -> int:
 		return total + chapter.lines.reduce(func(sum: int, step: Story.Step) -> int: return sum + step.text.length(), 0), 0)
+
+
+## 供審稿用的對話內容，以 Markdown 逐行輸出。from 為從第幾段開始。
+func transcript(rival: String, from: int = 0) -> PackedStringArray:
+	var lines: PackedStringArray = []
+	var artists: Dictionary[String, Catalog.Artist] = session.catalog.artists
+	var values: Dictionary = {"age": artists[artist_id].age, "rival": rival, "other": artists[session.other_artist(artist_id)].name}
+	values.merge(artists[artist_id].abilities)
+	for chapter: Chapter in chapters.slice(from):
+		# 平常的觀察沒有內容差異，不重複列出。
+		if chapter.scene.ends_with("_observe_again"):
+			continue
+		lines.append_array(["**準備期第 %d 天　`%s`**" % [chapter.day, chapter.scene], ""])
+		var picks: Array[String] = chapter.labels.duplicate()
+		for index: int in chapter.lines.size():
+			var step: Story.Step = chapter.lines[index]
+			var speaker: String = {Story.NARRATOR: "", Story.PLAYER: "你：", Story.GUEST: step.guest_name + "："}.get(step.speaker, "%s：" % artists[artist_id].name)
+			var text: String = chapter.texts[index].format(values)
+			lines.append_array([speaker + text if speaker else "*%s*" % text, ""])
+			if not step.options.is_empty():
+				lines.append_array(["> 你選擇：%s" % picks.pop_front(), ""])
+	return lines
 
 
 ## 影響關係的選擇次數。

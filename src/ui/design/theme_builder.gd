@@ -71,6 +71,7 @@ static func _buttons(theme: Theme) -> void:
 		"normal": _slab(UiTokens.PAPER_SHADE, 28, 8),
 		"hover": _slab(UiTokens.PAPER_SHADE.lightened(0.35), 28, 8),
 		"pressed": _slab(UiTokens.PAPER_SHADE.darkened(0.08), 28, 8),
+		"disabled": _slab(UiTokens.PAPER_SHADE.lightened(0.45), 28, 8),
 	})
 	_button(theme, "DangerButton", Color.WHITE, {
 		"normal": _raised(UiTokens.DANGER),

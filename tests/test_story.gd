@@ -111,6 +111,18 @@ func test_rejects_illegal_story() -> void:
 		["印象沒有文字", func(d: Dictionary) -> void: d["impressions"] = [{"artist": "mu"}], "impressions"],
 		["印象條件有誤", func(d: Dictionary) -> void: d["impressions"] = [{"artist": "mu", "text": "x", "when": [{"type": "read", "node": "nowhere"}]}], "不存在的節點"],
 		["選項太多", func(d: Dictionary) -> void: _node(d, "mu_talk_ask")["choices"] = range(5).map(func(i: int) -> Dictionary: return {"id": "o%d" % i, "label": "x"}), "choices"],
+		["不存在的談判步驟", func(d: Dictionary) -> void: _node(d, "mu_talk_own")["when"] = [{"type": "last_move", "artist": "mu", "move": "shout"}], "不存在的談判步驟 shout"],
+		["不存在的談判狀態", func(d: Dictionary) -> void: _node(d, "mu_talk_own")["when"] = [{"type": "talks", "artist": "mu", "state": "rich"}], "不存在的談判狀態 rich"],
+		["還沒談就提到分成", func(d: Dictionary) -> void: _node(d, "mu_talk_own")["text"] = "公司{offer}", "不可使用 {offer}"],
+		["沒有提案就引用", func(d: Dictionary) -> void: _node(d, "mu_terms_line")["text"] = "你說{asked}", "不可使用 {asked}"],
+		["回應後沒有回到談判桌", func(d: Dictionary) -> void: _node(d, "mu_reply_held_line").erase("exit"), "回到談判桌"],
+		["問顧慮後離開談判", func(d: Dictionary) -> void: _node(d, "mu_concern_line")["exit"] = "office", "回到談判桌"],
+		["破裂後還回到談判桌", func(d: Dictionary) -> void: _node(d, "mu_reply_broke_line")["exit"] = "table", "破裂後不可"],
+		["平常的對話直接上談判桌", func(d: Dictionary) -> void: _node(d, "mu_talk_own").erase("next"); _node(d, "mu_talk_own")["exit"] = "table", "不可直接前往談判桌"],
+		["少一種回應", func(d: Dictionary) -> void: _scene(d, "mu_reply_strained")["when"].append({"type": "signed", "artist": "mu"}), "沒有回應「strained」"],
+		["開價有條件", func(d: Dictionary) -> void: _scene(d, "yuan_terms")["when"] = [{"type": "signed", "artist": "yuan"}], "yuan 的 terms"],
+		["沒有談判桌上的說法", func(d: Dictionary) -> void: d["stances"].pop_back(), "yuan 的 stances"],
+		["印象透露談到的分成", func(d: Dictionary) -> void: d["impressions"] = [{"artist": "mu", "text": "x", "when": [{"type": "offer", "artist": "mu", "at_least": 50}]}], "洩漏"],
 		["揭露不存在的能力", func(d: Dictionary) -> void: _node(d, "mu_talk_own")["effects"] = [{"type": "reveal", "artist": "mu", "ability": "cap_sing"}], "不存在的能力"],
 	]
 	for sample: Array in cases:
@@ -147,7 +159,8 @@ func test_every_route_ends_and_every_line_is_reachable() -> void:
 					log += Scout.play(_story, session, id, Story.INVITE, ["contract"])
 					if audition == 0:
 						Scout.audition(_story, session, other)
-					check_eq(session.sign_artist(id), GameSession.Outcome.OK, "簽約")
+					log += _talk_lines(session, id)
+					check_eq(Scout.deal(session, id), GameSession.Outcome.OK, "簽約")
 					log += Scout.play(_story, session, id, Story.REFUSE) + Scout.play(_story, session, id, Story.SIGNED) + Scout.play(_story, session, id, Story.TALK)
 					log += Scout.play(_story, session, other, Story.TALK) + Scout.play(_story, session, other, Story.TALK)
 					for node: String in log:
@@ -158,6 +171,19 @@ func test_every_route_ends_and_every_line_is_reachable() -> void:
 			if not seen.has(step.id):
 				missing.append(step.id)
 	check_eq(missing, [] as Array[String], "永遠不會出現的節點")
+
+
+## 談判中的每一種說法。只看台詞，因此直接指定回應的種類。
+func _talk_lines(session: GameSession, id: String) -> Array[String]:
+	var talking: GameSession = GameSession.new(session.catalog, session.state.copy(), null)
+	talking.open_talks(id)
+	var log: Array[String] = []
+	for action: String in [Story.TERMS, Story.CONCERN, Story.DIRECTION, Story.PAUSE, Story.END_TALKS]:
+		log += Scout.play(_story, talking, id, action)
+	for kind: ContractTalks.Kind in ContractTalks.REPLIES:
+		talking.state.candidates[id].talks.moves.append(ContractTalks.Move.new(1, kind, 40, 45))
+		log += Scout.play(_story, talking, id, Story.REPLY)
+	return log
 
 
 func _picks(nodes: Array, indexes: Array) -> Array[String]:
@@ -185,7 +211,7 @@ func test_choices_change_later_lines() -> void:
 				var lines: Array[String] = Scout.play(_story, session, id, Story.TALK)
 				lines.append_array(Scout.play(_story, session, id, Story.AUDITION, picked.call("audition_ask")).filter(
 					func(node: String) -> bool: return node.contains("review")))
-				session.sign_artist(id)
+				Scout.deal(session, id)
 				lines.append_array(Scout.play(_story, session, id, Story.SIGNED))
 				later.append(lines)
 			changed += int(later[0] != later[1])
@@ -258,7 +284,7 @@ func test_people_talk_according_to_their_new_role() -> void:
 		var session: GameSession = _session()
 		var other: String = session.other_artist(id)
 		Scout.audition(_story, session, id)
-		session.sign_artist(id)
+		Scout.deal(session, id)
 		check_eq(_story.scene_for(session, id, Story.TALK).id, "%s_partner" % id, "旗下藝人")
 		check_eq(_story.scene_for(session, other, Story.TALK).id, "%s_rival_first" % other, "從未見過面的對手先自我介紹")
 		Scout.play(_story, session, other, Story.TALK)

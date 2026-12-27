@@ -7,7 +7,7 @@ const TEAR: float = 40.0
 
 func _init() -> void:
 	for side: String in ["left", "top", "right", "bottom"]:
-		add_theme_constant_override("margin_" + side, {"left": 68, "right": 28}.get(side, 18))
+		add_theme_constant_override("margin_" + side, {"left": 68, "right": 28}.get(side, 12))
 	resized.connect(queue_redraw)
 
 

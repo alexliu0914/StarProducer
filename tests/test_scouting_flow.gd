@@ -151,13 +151,17 @@ func test_full_game_from_title_to_signed_studio() -> void:
 		check(_texts(shell.screen).contains(str(catalog.artists[id].abilities[main])), "揭露主能力")
 		_press(shell, "SignButton")
 		_read(shell, ["plan", "contract"])
-		check_eq(shell.current_route(), Routes.CONTRACT, "合約")
+		check_eq(shell.current_route(), Routes.TALKS, "聽完條件後坐上談判桌")
+		var share: int = session.state.candidates[id].talks.offer()
+		_press(shell, "AcceptButton")
+		check_eq(shell.current_route(), Routes.CONTRACT, "接受條件後看正式合約")
 		check(session.state.artist == null, "看合約還不算簽約")
 		_press(shell, "SignButton")
 		check(_texts(shell.screen.modal).contains(catalog.artists[other].name) and _texts(shell.screen.modal).contains(shell.context.world.rival), "說明另一位的去向")
 		_press(shell, "NoticeConfirmButton")
 
 		check(session.is_signed(id) and session.is_rival(other), "正式簽約")
+		check_eq(session.state.artist.contract.company_share, share, "分成就是談妥的條件")
 		check_eq(shell.current_route(), Routes.DIALOGUE, "簽約成功劇情")
 		check(_stored(AUTO) != null and _stored(AUTO).is_signed(id), "已自動存檔")
 		_read(shell)
@@ -172,17 +176,24 @@ func test_full_game_from_title_to_signed_studio() -> void:
 		await tree.process_frame
 
 
-func test_contract_terms_come_from_the_catalog() -> void:
+func test_contract_shows_the_agreed_terms() -> void:
 	var shell: AppShell = await _open()
 	var catalog: Catalog = shell.context.content.catalog
-	catalog.share_percent = 35
-	catalog.rent = 9100
 	_gallery.show("11-contract-mu")
+	await tree.process_frame
 	var paper: String = _texts(shell.screen)
-	for expected: String in ["35%", "65%", "9,100 元", "課程費用", "首月只能簽下一位"]:
+	for expected: String in ["公司 80%", "20%", "公司得 8,000", "江沐禾得 2,000", shell.context.world.company, "不分帳", "詞曲作者只寫她的名字", "劇情約定"]:
+		check(paper.contains(expected), "合約應顯示「%s」" % expected)
+	check(not paper.contains("付不出"), "付得出租金時沒有警告")
+	catalog.rent = 9100
+	_gallery.show("11e-contract-yuan-risk")
+	await tree.process_frame
+	paper = _texts(shell.screen)
+	for expected: String in ["許知遠 75%", "打工排滿只收 7,500 元", "付不出 9,100 元租金"]:
 		check(paper.contains(expected), "合約應顯示「%s」" % expected)
 	_press(shell, "SignButton")
-	check(_texts(shell.screen.modal).contains("許知遠會加入對手「岸線娛樂」"), "確認視窗說明另一位的去向")
+	for expected: String in ["公司 25%", "藝人 75%", "四週內不能更改", "江沐禾會加入對手「岸線娛樂」", "就算每週打工排滿", "付不出 9,100 元租金"]:
+		check(_texts(shell.screen.modal).contains(expected), "確認視窗應說明「%s」" % expected)
 
 
 func test_visiting_both_people_before_deciding() -> void:
@@ -226,7 +237,7 @@ func test_unknown_abilities_never_appear_on_screen() -> void:
 	for screen_name: String in ["08c-profile-mu-auditioned", "08f-candidates-ready", "09b-audition-mu-reveal", "11-contract-mu", "12-signed-mu", "13-office-mu"]:
 		_gallery.show(screen_name)
 		for number: String in ["900", "500"]:
-			check(not _texts(shell.screen).contains(number), "%s 不應出現上限 %s" % [screen_name, number])
+			check(RegEx.create_from_string("(?<![\\d,])%s(?!\\d)" % number).search(_texts(shell.screen)) == null, "%s 不應出現上限 %s" % [screen_name, number])
 	_gallery.show("08c-profile-mu-auditioned")
 	check(_texts(shell.screen).contains("320") and not _texts(shell.screen).contains("180"), "試演只揭露主能力")
 	_gallery.show("08-profile-mu-unknown")
@@ -551,16 +562,15 @@ func test_a_refusal_is_explained_and_can_be_overcome() -> void:
 		shell.open(Routes.PROFILE, {"artist": id})
 		_press(shell, "SignButton")
 		_read(shell, ["contract"])
-		check_eq(shell.current_route(), Routes.CONTRACT, "願意看合約")
-		_press(shell, "SignButton")
-		_press(shell, "NoticeConfirmButton")
-		check_eq(shell.current_route(), Routes.DIALOGUE, "由對方說明")
-		check(session.state.artist == null, "沒有簽約")
-		_read(shell)
+		check("%s_refuse_read1" % id in session.state.story.read, "看完合約後，由對方說明")
+		check(session.state.artist == null and not session.state.candidates[id].talks.is_started(), "沒有開始談判")
 		check_eq(shell.current_route(), Routes.PROFILE, "回到談簽約之前的地方")
 		check(not _texts(shell.screen).contains("評價"), "不顯示分數")
 		journey.start_over()
-		shell.open(Routes.CONTRACT, {"artist": id}, true)
+		shell.open(Routes.PROFILE, {"artist": id}, true)
+		_press(shell, "SignButton")
+		_read(shell, ["contract"])
+		_press(shell, "AcceptButton")
 		_press(shell, "SignButton")
 		_press(shell, "NoticeConfirmButton")
 		check(session.is_signed(id), "重新來過之後可以簽約")
@@ -1001,8 +1011,8 @@ func test_relationship_values_never_reach_the_screen() -> void:
 		# 存檔時間會隨執行時刻改變，與關係無關。
 		if screen_name.begins_with("14"):
 			continue
-		# 會走完整條路線的畫面，信任不同時看到的劇情本來就不同，另外檢查。
-		if screen_name in ["07f-studio-mu", "07g-mother-yuan", "08g-notes-mu-full", "08h-notes-yuan-full"]:
+		# 會走完整條路線的畫面，信任不同時看到的劇情本來就不同，另外檢查。簽約後的印象會反映忠誠度，見 test_loyalty。
+		if screen_name in ["07f-studio-mu", "07g-mother-yuan", "08g-notes-mu-full", "08h-notes-yuan-full"] or screen_name == "13c-profile-signed":
 			continue
 		# 先看過一次，兩次比較才會同樣出現快轉。
 		_gallery.show(screen_name)

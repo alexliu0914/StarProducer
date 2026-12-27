@@ -47,10 +47,13 @@ func _show_candidate(session: GameSession) -> void:
 	%NarrationLabel.text = profile.hint if observed else location.description
 	if context.content.story.has_news_tomorrow(session, id):
 		%NarrationLabel.text = "今天想說的都說完了。結束今天，改天再來吧。"
+	var talks: ContractTalks = session.state.candidates[id].talks
+	if talks.is_closed() and talks.moves[-1].day == session.state.prep_day:
+		%NarrationLabel.text = "合約今天談不下去了。結束今天，%s" % ("改天再來吧。" if session.is_refused(id) else "明天可以重新談。")
 	# 聊過才能邀請試演，試演過才能談簽約。
 	%NextButton.visible = talked
 	if session.can_sign(id):
-		%NextButton.text = "談談簽約"
+		%NextButton.text = talks_text(session, id)
 		%NextButton.icon = context.art.texture("icon_sign")
 		%NextButton.pressed.connect(_play.bind(Story.INVITE))
 	else:
@@ -59,6 +62,13 @@ func _show_candidate(session: GameSession) -> void:
 		%NextButton.pressed.connect(_play.bind(Story.AUDITION))
 	if talked:
 		%NextButton.grab_focus(true)
+
+
+## 談合約的按鈕，依目前的進度。人物資料也使用。
+static func talks_text(session: GameSession, id: String) -> String:
+	if session.is_negotiating(id):
+		return "接著談合約"
+	return "重新談合約" if session.state.candidates[id].talks.is_closed() and not session.is_refused(id) else "談談簽約"
 
 
 ## 簽約的藝人已搬進工作室，不會再出現在原本的地點。

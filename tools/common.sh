@@ -32,6 +32,36 @@ run_godot() {
 	return "$status"
 }
 
+# 每個測試檔案各自一個程序，使用自己的 user://，否則會互相刪除存檔。任何一個失敗就回傳非零。
+# 不分組，因此新增或變慢的測試不會讓剛好同組的其他檔案一起超過時間上限。
+run_all_tests() {
+	local workers home status=0 pids=() pid file name
+	workers="$(nproc 2>/dev/null || echo 2)"
+	home="$(mktemp -d)"
+	for file in "$ROOT"/tests/test_*.gd; do
+		name="$(basename "$file" .gd)"
+		# 同時執行的數量不超過處理器核心數，否則每一個都會變慢。
+		while (($(jobs -rp | wc -l) >= workers)); do sleep 0.3; done
+		mkdir -p "$home/$name"
+		(
+			export XDG_DATA_HOME="$home/$name"
+			# Windows 的 user:// 位於 APPDATA。
+			if command -v cygpath >/dev/null; then APPDATA="$(cygpath -w "$home/$name")"; export APPDATA; fi
+			run_godot --headless --script res://tests/run_tests.gd -- "--files=$name" >"$home/$name.log" 2>&1
+		) &
+		pids+=($!)
+	done
+	for pid in "${pids[@]}"; do wait "$pid" || status=1; done
+	for file in "$home"/*.log; do
+		cat "$file"
+		# 逾時或中途結束的檔案沒有總結。單看輸出不容易發現，因此點名。
+		grep -q '^測試 [0-9]* 項' "$file" || { echo "沒有跑完：$(basename "$file" .log)"; status=1; }
+	done
+	awk '/^測試 [0-9]+ 項/ { total += $2 } END { print "全部測試共", total, "項" }' "$home"/*.log
+	rm -rf "$home"
+	return "$status"
+}
+
 # 全新 checkout 時，主題會在字型匯入前載入而報錯，因此先暖好快取。
 # 這一輪的錯誤刻意忽略，真正的錯誤會在之後經 run_godot 再次出現。
 import_project() {

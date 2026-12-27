@@ -1,7 +1,7 @@
 # 對話系統
 劇情在 `data/story.json`。地點與人物介紹在 `data/world.json`。
 
-審稿請看由資料產生的三份文件：[完整劇本](STORY_SCRIPT.md)、[分支流程圖](STORY_FLOW.md)、[三種相處方式的實際對話](STORY_ROUTES.md)。
+審稿請看由資料產生的四份文件：[完整劇本](STORY_SCRIPT.md)、[分支流程圖](STORY_FLOW.md)、[三種相處方式的實際對話](STORY_ROUTES.md)、[談判的實際對話](NEGOTIATION_ROUTES.md)。
 ## 模組
 |檔案|責任|
 |---|---|
@@ -20,13 +20,13 @@
 |---|---|
 |`id`|穩定且唯一|
 |`artist`|對話的新人|
-|`action`|玩家的行動：`meet`、`observe`、`talk`、`audition`、`invite`、`refuse`（暫時拒絕簽約）、`signed`。`chained` 只能由其他場景接續|
+|`action`|玩家的行動：`meet`、`observe`、`talk`、`audition`、`invite`、`refuse`（暫時拒絕簽約）、`signed`，以及談判用的 `terms`、`concern`、`direction`、`reply`、`pause`、`end_talks`，見 [CONTRACT_SYSTEM](CONTRACT_SYSTEM.md)。`chained` 只能由其他場景接續|
 |`when`|進入條件，全部成立才符合。省略代表一律符合|
 |`daily`|為真時是一段新的相處。同一位新人每天最多推進一段，當天讀過另一段（包含它接續的場景）就要等明天|
 |`place`|背景地點：`studio`、`riverside`、`theatre`。省略時為新人平常所在的地方|
 |`next_scene`|正常結束後接續的場景，可省略|
 
-會留下記憶的場景看到一半離開時，之後同一種行動一定先接著看完，不再檢查 `when`，因為剛才的選擇可能已經改變了條件。
+會留下記憶的場景看到一半離開時，之後同一種行動一定先接著看完，不再檢查 `when`，因為剛才的選擇可能已經改變了條件。`reply` 例外：只屬於當時的提案，`when` 不再成立就不接續。
 
 除此之外，同一位新人的同一種行動可以有多個場景，**依檔案順序使用第一個符合條件的**。因此條件較嚴格的放前面，沒有條件的放最後。`observe` 與 `talk` 可以一直重複，一定要有一個沒有條件、也不限每天一次的場景，也就是平常的閒聊。相遇、試演、邀請、暫時拒絕與簽約成功也必須各有一個場景，只要按鈕出現就一定成立。`chained` 場景一定會播放，不可設定 `when`。有每日一段的新內容時，地點畫面才顯示「上前交談」，否則顯示「隨口聊聊」。
 ## 節點
@@ -42,13 +42,13 @@
 |`name`|客串角色 `guest` 的名字，例如「知遠的媽媽」。其他說話者不可使用|
 |`offstage`|為真時新人不在玩家身邊，不顯示立繪|
 |`expression`|`neutral`、`smile`、`surprised`、`troubled`、`determined`。缺圖時顯示正式原圖|
-|`text`|台詞。可用 `{age}`、`{sing}`、`{act}`、`{rival}`、`{other}`。日期用語見下方|
+|`text`|台詞。可用 `{age}`、`{sing}`、`{act}`、`{rival}`、`{other}`。談判中可用 `{offer}`（公司目前的分成）、`{theirs}`（對方目前的分成），回應提案時另有 `{asked}`（玩家的要求），都換成「四成五」等口語。日期用語見下方|
 |`when`|不符合時略過這個節點，直接前往它的下一個節點|
 |`effects`|第一次讀到時執行|
 |`once`|為真時只顯示一次|
 |`choices`|2 到 4 個選項，各有 `id`、`label`，以及 `next` 或 `exit`，可帶 `effects`。`when` 不符的選項不會出現，至少要有兩個沒有條件的選項|
 |`next`|同一場景中**後面**的節點，或 `end`。省略時接到下一個節點|
-|`exit`|結束並前往 `profile`、`contract` 或 `office`。與 `next` 擇一。有選項的節點寫在選項上|
+|`exit`|結束並前往 `profile`、`contract`（開始或接續談判）、`table`（直接回到談判桌）或 `office`。與 `next` 擇一。有選項的節點寫在選項上|
 
 每個場景至少要有一個沒有 `when` 與 `once` 的節點，確保一定有台詞。
 
@@ -73,6 +73,11 @@
 |`away`|`artist`、`at_least`|距離上一次拜訪至少幾天|
 |`refused`|`artist`|評價不到 20，暫時不願意簽約|
 |`can_start_over`|`artist`|暫時不願意簽約，而且今天還沒重新拿出誠意|
+|`offer`|`artist`、`at_least`|對方目前同意的公司分成達到這個百分比|
+|`asked`|`artist`、`at_least`|玩家最近一次要求的公司分成達到這個百分比|
+|`loyalty`|`artist`、`at_least`|已簽約，而且忠誠度達到門檻|
+|`last_move`|`artist`、`move`|談判的最後一步是這一種，代號見 `ContractTalks.KIND_IDS`|
+|`talks`|`artist`、`state`|談判的狀態：`started`、`open`、`closed_today`、`again`（第二次以後開價）、`last_counter`、`final`（次數用完）、`strained`、`broken_before`、`plan_explained`、`cannot_cover_rent`、`same_again`（這一輪在今天已經這樣回應過）、`today`（今天談過）|
 |`hurt_by`|`artist`、`approach`|最近一次讓他失望是因為這種做法，道歉後仍成立|
 
 每個條件都可加上 `"is": false` 反轉。
@@ -116,7 +121,9 @@
 * 特定日子才發生的事是一個 `daily` 場景加上條件。邀請到別處是一段 `daily` 場景以 `next_scene` 接續另一個 `place` 的場景，江沐禾到工作室錄音與許知遠的最後一場就是這樣寫的。
 * 換日只有 `GameSession.end_day()` 一個入口，天氣與休假在這裡決定。
 ## 印象
-`impressions` 是新人筆記的「目前印象」，依順序使用第一個符合條件的。只能描述玩家感受得到的事，不可用 `relation` 條件，否則等於洩漏隱藏數值，由驗證器檢查。
+`impressions` 是新人筆記的「目前印象」，依順序使用第一個符合條件的。只能描述玩家感受得到的事，不可用 `relation` 與 `offer` 條件，否則等於洩漏隱藏數值，由驗證器檢查。
+
+`stances` 是談判桌上對方目前的態度，格式相同，每位新人都要有一個沒有條件的說法。
 ## 紀錄
 * 顯示過的節點記入 `story.read`，選擇記入 `story.choices`，隨遊戲存檔。
 * 中途離開會保留已讀的部分。下次依條件決定從哪裡開始，沒讀到的效果不會提前生效。

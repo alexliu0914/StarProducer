@@ -117,7 +117,7 @@ func test_crossfade_keeps_the_background_and_never_mixes_text() -> void:
 
 ## 人物在途中互補。下緣暗角合成後的深度不低於兩端較淺的一邊，因此不會忽然變亮。
 func test_people_and_shade_never_blink() -> void:
-	for sample: Array in [["05-riverside", {"artist": "mu", "action": Story.OBSERVE}, Routes.DIALOGUE], ["07-dialogue-mu", {"location": "riverside"}, Routes.LOCATION], ["11-contract-mu", {"artist": "mu", "action": Story.REFUSE}, Routes.DIALOGUE]]:
+	for sample: Array in [["05-riverside", {"artist": "mu", "action": Story.OBSERVE}, Routes.DIALOGUE], ["07-dialogue-mu", {"location": "riverside"}, Routes.LOCATION], ["13c-profile-signed", {"artist": "mu", "action": Story.TALK}, Routes.DIALOGUE]]:
 		var shell: AppShell = await _open(sample[0])
 		shell.open(sample[2], sample[1])
 		var host: Node = _host(shell)
@@ -137,6 +137,40 @@ func test_people_and_shade_never_blink() -> void:
 		check_eq((shell.screen.get_node("Background") as CanvasItem).z_index, 0, "背景恢復原本的層次")
 		tear_down()
 		await tree.process_frame
+
+
+## 談判桌與正式合約有同一張紙，換場途中紙張中央一直是紙，不會閃一下。
+func test_the_contract_paper_never_blinks() -> void:
+	for sample: Array in [["10d-talks-mu", Routes.CONTRACT, {"artist": "mu", "share": 45}], ["11b-contract-yuan", Routes.TALKS, {"artist": "yuan"}]]:
+		var shell: AppShell = await _open(sample[0])
+		var center: Vector2 = (shell.screen.get_node("%Paper") as Control).get_global_rect().get_center()
+		shell.open(sample[1], sample[2])
+		check_eq(shell.current_route(), sample[1], "%s 換到新畫面" % sample[0])
+		var host: Node = _host(shell)
+		var frames: int = 0
+		while _in_time(shell.transition.is_blocking() and host.get_child_count() == 2):
+			await tree.process_frame
+			if host.get_child_count() < 2:
+				break
+			frames += 1
+			var through: float = 1.0
+			for screen: Node in host.get_children():
+				for paper: Node in screen.find_children("*", "", true, false).filter(func(node: Node) -> bool: return node is ContractPaper):
+					if (paper as Control).get_global_rect().has_point(center):
+						through *= 1.0 - _opacity(paper, screen)
+			check(through < 0.05, "%s：紙張只剩 %.2f" % [sample[0], 1.0 - through])
+		check(frames > 2, "%s：檢查過換場途中" % sample[0])
+		tear_down()
+		await tree.process_frame
+
+
+## 節點到畫面之間各層透明度的乘積。
+func _opacity(node: Node, screen: Node) -> float:
+	var result: float = 1.0
+	while node != screen:
+		result *= (node as CanvasItem).modulate.a if node is CanvasItem else 1.0
+		node = node.get_parent()
+	return result
 
 
 ## 手機載入較慢時，停頓不可吃掉動畫，也不可讓保護時間提早結束。
@@ -265,6 +299,23 @@ func test_rapid_input_changes_the_screen_once() -> void:
 		check_eq(shell._history.size(), 2, "柔和 %s：返回紀錄沒有重複" % soft)
 		tear_down()
 		await tree.process_frame
+
+
+## 換場途中按下的返回鍵，即使換場在同一格結束也不算數。
+func test_back_pressed_during_a_change_never_counts_later() -> void:
+	var shell: AppShell = await _open("03-office")
+	shell.context.motion.instant = true
+	shell.open(Routes.CITY_MAP)
+	shell.screen.accepts_back = false
+	shell.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	shell.screen.accepts_back = true
+	await tree.process_frame
+	await tree.process_frame
+	check_eq(shell.current_route(), Routes.CITY_MAP, "途中按的返回鍵沒有效果")
+	shell.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await tree.process_frame
+	await tree.process_frame
+	check_eq(shell.current_route(), Routes.OFFICE, "之後再按就會返回")
 
 
 ## 結束今天會淡暗再亮起。期間怎麼按都只過一天。

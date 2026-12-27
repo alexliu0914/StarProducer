@@ -42,9 +42,29 @@ const NAMES: Dictionary[String, String] = {
 	"09c-audition-yuan-reveal": "試演揭露：演技",
 	"09d-review-yuan": "試演後評價",
 	"10-invite-mu": "簽約邀請",
-	"11-contract-mu": "正式簽約：江沐禾",
-	"11b-contract-yuan": "正式簽約：許知遠",
+	"10b-terms-mu": "開出條件：江沐禾",
+	"10c-terms-yuan": "開出條件：許知遠",
+	"10d-talks-mu": "談判桌：江沐禾",
+	"10e-talks-raise": "談判桌：準備提出更高的分成",
+	"10f-talks-concede": "談判桌：準備讓利到 50%",
+	"10g-talks-yuan": "談判桌：許知遠",
+	"10h-talks-final": "談判桌：反提案用完",
+	"10i-propose-confirm": "提出反提案之前的確認",
+	"10j-concern-mu": "詢問顧慮：江沐禾",
+	"10k-direction-yuan": "說明培養方向：許知遠",
+	"10l-reply-countered": "對方改提折衷的條件",
+	"10m-reply-broke": "談判破裂",
+	"10n-reopen": "隔天重新接觸",
+	"10o-top-mu": "談到 85%：江沐禾的疑慮",
+	"10p-top-yuan": "談到 85%：許知遠的疑慮",
+	"10q-talks-top": "談判桌：目前談到 85%",
+	"10r-talks-old": "談判桌：舊存檔的 25% 條件",
+	"11-contract-mu": "正式合約：江沐禾",
+	"11b-contract-yuan": "正式合約：許知遠",
 	"11c-contract-confirm": "簽約確認視窗",
+	"11d-contract-risk": "舊存檔：公司 25% 的風險提示",
+	"11e-contract-yuan-risk": "舊存檔：公司 25% 的合約",
+	"11f-contract-top": "正式合約：公司 85%",
 	"12-signed-mu": "簽約成功：江沐禾",
 	"12b-signed-yuan": "簽約成功：許知遠",
 	"12c-autosave-failed": "自動存檔失敗",
@@ -208,16 +228,74 @@ func show(screen_name: String) -> void:
 		"10-invite-mu":
 			play("mu")
 			_read_until("mu", Story.INVITE, "mu_invite_ask")
+		"10b-terms-mu":
+			_reach_table("mu", 75)
+			_read_until("mu", Story.TERMS, "mu_terms_why")
+		"10c-terms-yuan":
+			_reach_table("yuan", 75)
+			_read_until("yuan", Story.TERMS, "yuan_terms_offer_ask")
+		"10d-talks-mu":
+			_open_table("mu", 70)
+		"10e-talks-raise":
+			_open_table("mu", 70)
+			_press("%MoreButton", 2)
+		"10f-talks-concede":
+			_open_table("mu", 60)
+			_press("%LessButton", 2)
+		"10g-talks-yuan":
+			_open_table("yuan", 65)
+		"10h-talks-final":
+			_open_table("yuan", 65, [ContractTalks.Kind.ACCEPTED, ContractTalks.Kind.COUNTERED, ContractTalks.Kind.HELD])
+		"10i-propose-confirm":
+			_open_table("mu", 70)
+			_press("%MoreButton", 1)
+			_press("%CounterButton", 1)
+		"10j-concern-mu":
+			_reach_table("mu", 70)
+			_read_until("mu", Story.CONCERN, "mu_worry_song_ask")
+		"10k-direction-yuan":
+			_reach_table("yuan", 70)
+			_read_until("yuan", Story.DIRECTION, "yuan_plan_three_ask")
+		"10l-reply-countered":
+			_reach_table("yuan", 70, [ContractTalks.Kind.COUNTERED])
+			_read_until("yuan", Story.REPLY, "yuan_meet_warm_offer1")
+		"10m-reply-broke":
+			_reach_table("mu", 70, [ContractTalks.Kind.STRAINED, ContractTalks.Kind.BROKE])
+			_read_until("mu", Story.REPLY, "mu_break_open2")
+		"10n-reopen":
+			_reach_table("yuan", 70, [ContractTalks.Kind.STRAINED, ContractTalks.Kind.BROKE])
+			service.session.end_day()
+			_read_until("yuan", Story.INVITE, "yuan_talks_broke_ask")
+		"10o-top-mu":
+			_reach_table("mu", 85, [ContractTalks.Kind.ACCEPTED])
+			_read_until("mu", Story.REPLY, "mu_yes_top_ask")
+		"10p-top-yuan":
+			_reach_table("yuan", 85, [ContractTalks.Kind.ACCEPTED])
+			_read_until("yuan", Story.REPLY, "yuan_yes_top_ask")
+		"10q-talks-top":
+			_open_table("mu", 85, [ContractTalks.Kind.ACCEPTED])
+		"10r-talks-old":
+			_open_table("yuan", 25)
 		"11-contract-mu":
-			play("mu")
+			_reach_table("mu", 80)
 			shell.open(Routes.CONTRACT, {"artist": "mu"})
 		"11b-contract-yuan":
-			play("yuan")
+			_reach_table("yuan", 70)
 			shell.open(Routes.CONTRACT, {"artist": "yuan"})
 		"11c-contract-confirm":
-			play("yuan")
+			_reach_table("yuan", 70)
 			shell.open(Routes.CONTRACT, {"artist": "yuan"})
-			shell.screen.get_node("%SignButton").pressed.emit()
+			_press("%SignButton", 1)
+		"11d-contract-risk":
+			_reach_table("mu", 25)
+			shell.open(Routes.CONTRACT, {"artist": "mu"})
+			_press("%SignButton", 1)
+		"11e-contract-yuan-risk":
+			_reach_table("yuan", 25)
+			shell.open(Routes.CONTRACT, {"artist": "yuan"})
+		"11f-contract-top":
+			_reach_table("yuan", 85)
+			shell.open(Routes.CONTRACT, {"artist": "yuan"})
 		"12-signed-mu":
 			sign_with("mu")
 			_read_until("mu", Story.SIGNED, "mu_signed_hello")
@@ -284,6 +362,31 @@ func _pick_for_show(journey: Playthrough, options: Array[Story.Option]) -> Story
 	return options[0]
 
 
+## 走到談判桌：以真實劇情相處，再直接談到指定的分成。replies 為之後發生過的回應。
+func _reach_table(artist_id: String, share: int, replies: Array = []) -> void:
+	_play_until(artist_id, "%s_idle" % artist_id)
+	var session: GameSession = shell.context.service.session
+	Playthrough.new(shell.context.content.story, session, artist_id, Playthrough.by_score(1)).play(Story.INVITE)
+	var talks: ContractTalks = session.state.candidates[artist_id].talks
+	# 新合約至少公司 50%，更低的條件只會出現在舊存檔。
+	talks.terms = session.catalog.people.current_terms if share >= 50 else "trial"
+	talks.basis = session.share_ceiling(artist_id)
+	talks.moves.append(ContractTalks.Move.new(session.state.prep_day, ContractTalks.Kind.OPENED, share))
+	talks.moves.append(ContractTalks.Move.new(session.state.prep_day, ContractTalks.Kind.HEARD, share))
+	for kind: ContractTalks.Kind in replies:
+		talks.moves.append(ContractTalks.Move.new(session.state.prep_day, kind, share, share + ContractRules.STEP))
+
+
+func _open_table(artist_id: String, share: int, replies: Array = []) -> void:
+	_reach_table(artist_id, share, replies)
+	shell.open(Routes.TALKS, {"artist": artist_id})
+
+
+func _press(path: String, times: int) -> void:
+	for count: int in times:
+		(shell.screen.get_node(path) as Button).pressed.emit()
+
+
 ## 每天聊一段，每次都選最能拉近關係的，直到接下來會播放指定的場景。
 func _play_until(artist_id: String, scene_id: String) -> void:
 	var story: Story = shell.context.content.story
@@ -310,7 +413,7 @@ func sign_with(artist_id: String) -> void:
 func sign_quietly(artist_id: String) -> void:
 	var service: GameService = shell.context.service
 	service.session.progressed.disconnect(service.autosave)
-	service.session.sign_artist(artist_id)
+	Scout.sign(service.session, artist_id, 70)
 	service.session.progressed.connect(service.autosave)
 
 

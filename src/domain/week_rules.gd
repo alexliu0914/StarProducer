@@ -33,9 +33,8 @@ static func _run_slot(catalog: Catalog, state: GameState, slot: int, planned_id:
 	entry.planned_id = planned_id
 	entry.action_id = action.id
 	entry.expense = action.cost
-	@warning_ignore("integer_division")
-	entry.income = action.gross * catalog.share_percent / 100
-	entry.artist_income = action.gross - entry.income
+	entry.income = RevenueShare.company_part(action.gross, artist.contract.company_share)
+	entry.artist_income = RevenueShare.artist_part(action.gross, artist.contract.company_share)
 	state.cash += entry.income - entry.expense
 	entry.cash_after = state.cash
 

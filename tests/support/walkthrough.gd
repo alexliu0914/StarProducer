@@ -59,6 +59,57 @@ func run() -> void:
 	await loop()
 
 
+## 由邀請簽約談到對方願意接受的上限，再簽約。concede 為真時，最後主動讓利 10%。
+## 真正的玩家看不到上限，這裡只用來決定要按幾次。
+func negotiate(artist_id: String, concede: bool) -> void:
+	var service: GameService = shell.context.service
+	service.start_new_game(42)
+	Playthrough.new(shell.context.content.story, service.session, artist_id, Playthrough.by_score(1)).run()
+	service.session.visit(artist_id)
+	shell.open(Routes.LOCATION, {"location": shell.context.world.location_of(artist_id).id}, true)
+	await _wait(pace)
+	await tap("談談簽約", "NextButton")
+	await _read()
+	await tap("談培養方向", "DirectionButton")
+	await _read()
+	var talks: ContractTalks = service.session.state.candidates[artist_id].talks
+	while talks.offer() < service.session.share_ceiling(artist_id) and service.session.counters_left(artist_id) > 0:
+		await _offer(mini(10, service.session.share_ceiling(artist_id) - talks.offer()), "MoreButton")
+	if concede:
+		await _offer(10, "LessButton")
+	await tap("接受", "AcceptButton")
+	await _wait(pace)
+	await tap("簽下合約", "SignButton")
+	await _wait(pace)
+	await tap("確認簽約", "NoticeConfirmButton")
+	await _read()
+
+
+## 調整 amount 個百分點之後提出，並聽完回應。
+func _offer(amount: int, button: String) -> void:
+	@warning_ignore("integer_division")
+	for step: int in amount / ContractRules.STEP:
+		await tap("調整 5%", button)
+	await tap("準備提出", "CounterButton")
+	await _wait(pace)
+	await tap("提出", "NoticeConfirmButton")
+	await _read()
+
+
+## 一路讀完，選項選第一個。每一句停久一點，影片才看得完台詞。
+func _read() -> void:
+	var normal: float = pace
+	pace *= 2.2
+	for line: int in 80:
+		if shell.current_route() != Routes.DIALOGUE:
+			break
+		if shell.screen.get_node("%Choices").visible:
+			await tap("回答", "Choices/%s" % shell.screen.get_node("%Choices").get_child(0).name)
+		else:
+			await tap("下一句", "AdvanceButton")
+	pace = normal
+
+
 ## 由工作室出發，結束今天後回到工作室，可以重複執行。
 func loop() -> void:
 	await tap("工作室到地圖", "ExploreButton")

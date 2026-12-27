@@ -276,25 +276,26 @@ func test_contract_score_formula() -> void:
 
 func test_share_ceiling_at_every_boundary() -> void:
 	for sample: Array in [
-		[0, 0], [19, 0], [20, 25], [29, 25], [30, 30], [39, 30], [40, 35], [49, 35], [50, 40], [64, 40],
-		[65, 45], [74, 45], [75, 50], [84, 50], [85, 55], [94, 55], [95, 60], [100, 60],
+		[0, 0, 0], [19, 0, 0], [20, 50, 25], [29, 50, 25], [30, 55, 30], [39, 55, 30], [40, 60, 35], [49, 60, 35], [50, 65, 40], [64, 65, 40],
+		[65, 70, 45], [74, 70, 45], [75, 75, 50], [84, 75, 50], [85, 80, 55], [94, 80, 55], [95, 85, 60], [100, 85, 60],
 	]:
-		check_eq(RelationshipRules.share_ceiling(_people, sample[0]), sample[1], "評價 %d" % sample[0])
+		check_eq(RelationshipRules.share_ceiling(_people.current(), sample[0]), sample[1], "新合約，評價 %d" % sample[0])
+		check_eq(RelationshipRules.share_ceiling(_people.terms["trial"], sample[0]), sample[2], "舊合約，評價 %d" % sample[0])
 
 
 func test_low_middle_and_high_results_are_all_reachable() -> void:
 	for artist_id: String in GOOD_ROUTES:
 		for route: Array in GOOD_ROUTES[artist_id]:
-			var ceiling: int = RelationshipRules.share_ceiling(_people, RelationshipRules.score(_people, _after(artist_id, route)))
-			check(ceiling >= 50, "%s 的高評價路線 %s 只有 %d%%" % [artist_id, route, ceiling])
+			var ceiling: int = RelationshipRules.share_ceiling(_people.current(), RelationshipRules.score(_people, _after(artist_id, route)))
+			check(ceiling >= 75, "%s 的高評價路線 %s 只有 %d%%" % [artist_id, route, ceiling])
 		var other: String = "yuan" if artist_id == "mu" else "mu"
 		var own: int = RelationshipRules.score(_people, _after(artist_id, GOOD_ROUTES[artist_id][0]))
 		var borrowed: int = RelationshipRules.score(_people, _after(artist_id, GOOD_ROUTES[other][0]))
 		check(own - borrowed >= 10, "%s 套用另一位的攻略應明顯較差：%d 與 %d" % [artist_id, own, borrowed])
-	var middle: int = RelationshipRules.share_ceiling(_people, RelationshipRules.score(_people, _after("mu", ["ask_work", "listen", "honest_small", "joke"])))
-	check(middle >= 35 and middle <= 45, "普通路線 %d%%" % middle)
+	var middle: int = RelationshipRules.share_ceiling(_people.current(), RelationshipRules.score(_people, _after("mu", ["ask_work", "listen", "honest_small", "joke"])))
+	check(middle >= 60 and middle <= 70, "普通路線 %d%%" % middle)
 	for route: Array in [["mu", "ask_income", "demand_audition", "push_sign"], ["yuan", "pity", "promise_fame", "treat_backup"]]:
-		check_eq(RelationshipRules.share_ceiling(_people, RelationshipRules.score(_people, _after(route[0], route.slice(1)))), People.REFUSED, "%s 拒絕簽約" % route[0])
+		check_eq(RelationshipRules.share_ceiling(_people.current(), RelationshipRules.score(_people, _after(route[0], route.slice(1)))), People.REFUSED, "%s 拒絕簽約" % route[0])
 
 
 ## 在任何相處過程中插入一次得罪與之後的道歉，都不會讓任何一項比沒有得罪時更好。
@@ -348,7 +349,7 @@ func test_one_polite_script_does_not_fit_everyone() -> void:
 	var polite: Array = ["ask_work", "listen", "expert_analysis", "ask_story", "recall_detail", "respect_choice", "clear_plan", "offer_credit", "share_cost"]
 	for artist_id: String in ["mu", "yuan"]:
 		var score: int = RelationshipRules.score(_people, _after(artist_id, polite))
-		check(RelationshipRules.share_ceiling(_people, score) <= 45, "%s 對九句客氣話的評價 %d" % [artist_id, score])
+		check(RelationshipRules.share_ceiling(_people.current(), score) <= 70, "%s 對九句客氣話的評價 %d" % [artist_id, score])
 	var both: Array[int] = _best_scores(["mu", "yuan"])
 	for index: int in 2:
 		var own: int = _best_scores([["mu", "yuan"][index]])[0]
@@ -398,17 +399,33 @@ func test_copies_do_not_affect_each_other() -> void:
 ## 每一項都從正式資料改壞一處。
 func test_rejects_illegal_people() -> void:
 	var person: Callable = func(d: Dictionary) -> Dictionary: return d["people"][0]
+	var terms: Callable = func(d: Dictionary) -> Dictionary: return d["contract_terms"][1]
+	var style: Callable = func(d: Dictionary) -> Dictionary: return d["contract_terms"][1]["talk_styles"]["mu"]
 	var cases: Array[Array] = [
 		["版本", func(d: Dictionary) -> void: d["version"] = 2.0, "version"],
 		["未知欄位", func(d: Dictionary) -> void: d["script"] = "x", "未知欄位 script"],
 		["權重總和", func(d: Dictionary) -> void: d["score_weights"]["trust"] = 31.0, "總和必須是 100"],
 		["缺少權重", func(d: Dictionary) -> void: d["score_weights"].erase("trust"), "缺少 trust"],
 		["重複越來越有效", func(d: Dictionary) -> void: d["repeat_percent"] = [50.0, 100.0], "由大到小"],
-		["門檻順序", func(d: Dictionary) -> void: d["share_bands"].reverse(), "由高到低"],
-		["門檻沒有到 0", func(d: Dictionary) -> void: d["share_bands"].pop_back(), "必須是 0"],
-		["分成不是 5 的倍數", func(d: Dictionary) -> void: d["share_bands"][0]["company_share"] = 58.0, "倍數"],
-		["分成過高", func(d: Dictionary) -> void: d["share_bands"][0]["company_share"] = 65.0, "company_share"],
-		["分成過低", func(d: Dictionary) -> void: d["share_bands"][7]["company_share"] = 20.0, "倍數"],
+		["門檻順序", func(d: Dictionary) -> void: terms.call(d)["share_bands"].reverse(), "由高到低"],
+		["門檻沒有到 0", func(d: Dictionary) -> void: terms.call(d)["share_bands"].pop_back(), "必須是 0"],
+		["分成不是 5 的倍數", func(d: Dictionary) -> void: terms.call(d)["share_bands"][0]["company_share"] = 83.0, "倍數"],
+		["分成過高", func(d: Dictionary) -> void: terms.call(d)["share_bands"][0]["company_share"] = 100.0, "company_share"],
+		["分成過低", func(d: Dictionary) -> void: terms.call(d)["share_bands"][7]["company_share"] = 3.0, "倍數"],
+		["兩套條款開始願意談的評價不同", func(d: Dictionary) -> void: terms.call(d)["share_bands"][7]["score"] = 25.0, "開始願意談的評價必須相同"],
+		["目前的條款不存在", func(d: Dictionary) -> void: d["current_terms"] = "star", "current_terms 不存在 star"],
+		["條款重複", func(d: Dictionary) -> void: terms.call(d)["id"] = "trial", "條款重複"],
+		["條款少一位新人", func(d: Dictionary) -> void: terms.call(d)["talk_styles"].erase("yuan"), "缺少 yuan"],
+		["三次談不到上限", func(d: Dictionary) -> void: style.call(d)["gaps"][2] = 35.0, "談不到上限"],
+		["說不清楚的代價", func(d: Dictionary) -> void: style.call(d)["vague_strain"] = -1.0, "vague_strain"],
+		["談判次數", func(d: Dictionary) -> void: d["talks"]["counters"] = 0.0, "counters"],
+		["缺少耐心", func(d: Dictionary) -> void: d["talks"].erase("patience"), "缺少 patience"],
+		["開價差距不是 5 的倍數", func(d: Dictionary) -> void: style.call(d)["gaps"][0] = 7.0, "gaps 必須是 5 的倍數"],
+		["開價差距由大到小", func(d: Dictionary) -> void: style.call(d)["gaps"].reverse(), "gaps 必須由小到大"],
+		["開價依據越低越好的數值", func(d: Dictionary) -> void: style.call(d)["open_axis"] = "wariness", "open_axis"],
+		["承諾沒有合約上的說法", func(d: Dictionary) -> void: person.call(d)["promises"].erase("offer_credit"), "缺少 offer_credit"],
+		["承諾是空白", func(d: Dictionary) -> void: person.call(d)["promises"]["offer_credit"] = " ", "promises 必須是文字"],
+		["缺少談判破裂的做法", func(d: Dictionary) -> void: d["approaches"] = d["approaches"].filter(func(a: Dictionary) -> bool: return a["id"] != "overreach"), "缺少談判破裂使用的 overreach"],
 		["做法重複", func(d: Dictionary) -> void: d["approaches"].append(d["approaches"][0]), "做法重複"],
 		["修復比例", func(d: Dictionary) -> void: d["repair_percent"] = 101.0, "repair_percent"],
 		["失望門檻", func(d: Dictionary) -> void: d["setback_trust"] = 0.0, "setback_trust"],

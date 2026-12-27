@@ -7,6 +7,9 @@ extends GameScreen
 ## 選項的間距。四個選項在大字模式下要收緊才放得下，觸控高度不變。
 const CHOICE_GAP: int = 10
 const TIGHT_CHOICE_GAP: int = 2
+## 談合約時人物站的位置，與談判桌相同，因此兩邊切換時人物不動。
+const TALKS_ANCHOR: Vector2 = Vector2(0.8, 0.3)
+const TALKS_ACTIONS: Array[String] = [Story.INVITE, Story.REFUSE, Story.TERMS, Story.CONCERN, Story.DIRECTION, Story.REPLY, Story.PAUSE, Story.END_TALKS]
 ## 快轉停下或選項剛出現後，忽略點擊的時間。
 const SETTLE_MSEC: int = 350
 
@@ -23,6 +26,8 @@ var _was_read: bool = false
 
 func _setup() -> void:
 	artist_id = params["artist"]
+	if params["action"] in TALKS_ACTIONS:
+		(%Character as CharacterView).anchor = TALKS_ANCHOR
 	var session: GameSession = context.service.session
 	var story: Story = context.content.story
 	%AdvanceButton.pressed.connect(advance)
@@ -142,7 +147,7 @@ func _text_of(step: Story.Step) -> String:
 	for ability: String in Catalog.ABILITIES:
 		var value: int = session.known_ability(artist_id, ability)
 		_values[ability] = StatMeter.HIDDEN_TEXT if value == GameSession.UNKNOWN else str(value)
-	return DayWords.fill(step.text, session).format(_values)
+	return SpokenText.fill(step.text, session, artist_id).format(_values)
 
 
 func _say(text: String) -> void:
@@ -239,7 +244,11 @@ func _leave() -> void:
 		"profile":
 			replace_with(Routes.PROFILE, {"artist": artist_id})
 		"contract":
-			replace_with(Routes.CONTRACT, {"artist": artist_id})
+			_sit_down()
+		"table":
+			if params["action"] == Story.TERMS:
+				context.service.session.hear_terms(artist_id)
+			_return_to_table()
 		"office":
 			restart_at(Routes.OFFICE)
 		_:
@@ -249,9 +258,33 @@ func _leave() -> void:
 				_on_back()
 
 
-## 簽約成功的劇情沒有上一個畫面，結束或返回都直接回到工作室。
+## 坐下來談合約。能不能談由規則決定，不願意時由對方親口說明。
+func _sit_down() -> void:
+	var session: GameSession = context.service.session
+	if session.open_talks(artist_id) == GameSession.Outcome.OK:
+		_return_to_table()
+	else:
+		replace_with(Routes.DIALOGUE, {"artist": artist_id, "action": Story.REFUSE})
+
+
+## 還沒聽過這次的條件時先聽完。談判中說錯話而不願意簽了，也由對方說明。
+func _return_to_table() -> void:
+	var session: GameSession = context.service.session
+	var talks: ContractTalks = session.state.candidates[artist_id].talks
+	if session.is_refused(artist_id):
+		replace_with(Routes.DIALOGUE, {"artist": artist_id, "action": Story.REFUSE})
+	elif talks.moves[-1].kind == ContractTalks.Kind.OPENED:
+		replace_with(Routes.DIALOGUE, {"artist": artist_id, "action": Story.TERMS})
+	else:
+		replace_with(Routes.TALKS, {"artist": artist_id})
+
+
+## 簽約成功的劇情沒有上一個畫面，結束或返回都直接回到工作室。談判途中的對話則回到談判桌。
 func _on_back() -> void:
+	var talks: ContractTalks = context.service.session.state.candidates[artist_id].talks
 	if params["action"] == Story.SIGNED:
 		restart_at(Routes.OFFICE)
+	elif params["action"] in [Story.CONCERN, Story.DIRECTION, Story.REPLY] and talks.is_open():
+		_return_to_table()
 	else:
 		back_requested.emit()

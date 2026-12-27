@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://src/ui/screens/contract_screen.gd" id="1"]
 [ext_resource type="Script" path="res://src/ui/art/art_view.gd" id="2"]
@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://src/ui/components/safe_frame.gd" id="5"]
 [ext_resource type="Script" path="res://src/ui/components/top_bar.gd" id="6"]
 [ext_resource type="Script" path="res://src/ui/components/contract_paper.gd" id="7"]
+[ext_resource type="Script" path="res://src/ui/components/share_bar.gd" id="8"]
 
 [node name="ContractScreen" type="Control"]
 script = ExtResource("1")
@@ -22,7 +23,7 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-tint = Color(0.063, 0.086, 0.165, 0.7)
+tint = Color(0.063, 0.086, 0.165, 0.42)
 
 [node name="Character" type="Control" parent="."]
 unique_name_in_owner = true
@@ -32,8 +33,8 @@ anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 framing = 1
-anchor = Vector2(0.16, 0.4)
-zoom = 0.165
+anchor = Vector2(0.8, 0.3)
+zoom = 0.19
 
 [node name="BottomScrim" type="Control" parent="."]
 script = ExtResource("4")
@@ -57,97 +58,87 @@ mouse_filter = 2
 
 [node name="Rows" type="VBoxContainer" parent="SafeArea"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
 mouse_filter = 2
 
 [node name="TopBar" type="HBoxContainer" parent="SafeArea/Rows"]
 unique_name_in_owner = true
-script = ExtResource("6")
 layout_mode = 2
+script = ExtResource("6")
 mouse_filter = 2
 
 [node name="Body" type="HBoxContainer" parent="SafeArea/Rows"]
 layout_mode = 2
 size_flags_vertical = 3
-mouse_filter = 2
-
-[node name="FigureSpace" type="Control" parent="SafeArea/Rows/Body"]
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_stretch_ratio = 0.62
+theme_override_constants/separation = 20
 mouse_filter = 2
 
 [node name="Column" type="VBoxContainer" parent="SafeArea/Rows/Body"]
 layout_mode = 2
+custom_minimum_size = Vector2(616, 0)
 size_flags_horizontal = 3
-theme_override_constants/separation = 14
+size_flags_stretch_ratio = 1.62
+theme_override_constants/separation = 8
 mouse_filter = 2
 
 [node name="Paper" type="MarginContainer" parent="SafeArea/Rows/Body/Column"]
 unique_name_in_owner = true
-script = ExtResource("7")
 layout_mode = 2
+script = ExtResource("7")
 size_flags_vertical = 3
 mouse_filter = 2
 
 [node name="Terms" type="VBoxContainer" parent="SafeArea/Rows/Body/Column/Paper"]
 layout_mode = 2
 alignment = 1
-theme_override_constants/separation = 6
+theme_override_constants/separation = 3
 mouse_filter = 2
 
-[node name="TitleLabel" type="Label" parent="SafeArea/Rows/Body/Column/Paper/Terms"]
+[node name="Head" type="HBoxContainer" parent="SafeArea/Rows/Body/Column/Paper/Terms"]
 layout_mode = 2
-theme_type_variation = &"PanelTitle"
-text = "專屬經紀合約"
-size_flags_horizontal = 0
+mouse_filter = 2
 
-[node name="PartyLabel" type="Label" parent="SafeArea/Rows/Body/Column/Paper/Terms"]
+[node name="TitleLabel" type="Label" parent="SafeArea/Rows/Body/Column/Paper/Terms/Head"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"PanelTitle"
+text = "經紀合約"
+
+[node name="PartyLabel" type="Label" parent="SafeArea/Rows/Body/Column/Paper/Terms/Head"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"PanelEmphasis"
-size_flags_horizontal = 0
-
-[node name="SplitLabel" type="Label" parent="SafeArea/Rows/Body/Column/Paper/Terms"]
-layout_mode = 2
-theme_type_variation = &"PanelLabel"
-text = "每筆收入分帳"
-
-[node name="Shares" type="HBoxContainer" parent="SafeArea/Rows/Body/Column/Paper/Terms"]
-layout_mode = 2
-theme_override_constants/separation = 14
-mouse_filter = 2
-
-[node name="CompanyShareName" type="Label" parent="SafeArea/Rows/Body/Column/Paper/Terms/Shares"]
-layout_mode = 2
-theme_type_variation = &"PanelLabel"
-text = "公司"
 size_flags_vertical = 4
 
-[node name="CompanyShare" type="Label" parent="SafeArea/Rows/Body/Column/Paper/Terms/Shares"]
+[node name="ShareBar" type="Control" parent="SafeArea/Rows/Body/Column/Paper/Terms"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_type_variation = &"PanelTitle"
-theme_override_font_sizes/font_size = 56
-custom_minimum_size = Vector2(150, 0)
+script = ExtResource("8")
+custom_minimum_size = Vector2(0, 54)
 
-[node name="ArtistShareName" type="Label" parent="SafeArea/Rows/Body/Column/Paper/Terms/Shares"]
+[node name="SampleLabel" type="Label" parent="SafeArea/Rows/Body/Column/Paper/Terms"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"PanelLabel"
-text = "藝人"
-size_flags_vertical = 4
-
-[node name="ArtistShare" type="Label" parent="SafeArea/Rows/Body/Column/Paper/Terms/Shares"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_type_variation = &"PanelTitle"
-theme_override_font_sizes/font_size = 56
-custom_minimum_size = Vector2(150, 0)
+autowrap_mode = 3
 
 [node name="TermsLabel" type="Label" parent="SafeArea/Rows/Body/Column/Paper/Terms"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"PanelLabel"
+autowrap_mode = 3
+
+[node name="PromisesLabel" type="Label" parent="SafeArea/Rows/Body/Column/Paper/Terms"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"PanelLabel"
+autowrap_mode = 3
+
+[node name="WarningLabel" type="Label" parent="SafeArea/Rows/Body/Column/Paper/Terms"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"PanelLabel"
+theme_override_colors/font_color = Color(0.722, 0.176, 0.118, 1)
 autowrap_mode = 3
 
 [node name="Buttons" type="HBoxContainer" parent="SafeArea/Rows/Body/Column"]
@@ -169,3 +160,8 @@ theme_type_variation = &"PrimaryButton"
 text = "簽下合約"
 size_flags_horizontal = 3
 theme_override_constants/icon_max_width = 44
+
+[node name="FigureSpace" type="Control" parent="SafeArea/Rows/Body"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2

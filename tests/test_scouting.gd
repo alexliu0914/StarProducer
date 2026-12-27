@@ -49,7 +49,7 @@ func test_full_route_for_both_artists() -> void:
 		check(session.can_sign(id), "可簽約")
 		check_eq(_money_and_time(session), before, "探索不花錢也不過週")
 		check_eq(_marks(session, other), [], "另一位不受影響")
-		check_eq(session.sign_artist(id), GameSession.Outcome.OK, "簽約")
+		check_eq(Scout.deal(session, id), GameSession.Outcome.OK, "簽約")
 		check(session.is_signed(id) and not session.is_rival(id), "加入玩家")
 		check(session.is_rival(other) and not session.is_signed(other), "另一位加入競爭公司")
 		check_eq([session.state.week, session.state.cash], [1, 60000], "簽約不花錢也不過週")
@@ -87,9 +87,9 @@ func test_audition_needs_a_conversation_first() -> void:
 
 func test_signing_is_refused_until_the_audition_is_done() -> void:
 	var session: GameSession = _new_session()
-	check_eq(session.sign_artist("mu"), GameSession.Outcome.NOT_AUDITIONED, "還沒遇見")
+	check_eq(Scout.deal(session, "mu"), GameSession.Outcome.NOT_AUDITIONED, "還沒遇見")
 	Scout.audition(_story, session, "yuan")
-	check_eq(session.sign_artist("mu"), GameSession.Outcome.NOT_AUDITIONED, "看過的是另一位")
+	check_eq(Scout.deal(session, "mu"), GameSession.Outcome.NOT_AUDITIONED, "看過的是另一位")
 	check(session.state.artist == null and session.state.rival_id == "", "狀態不變")
 	check_eq(session.state.phase, GameState.Phase.SCOUTING, "仍在探索")
 
@@ -100,10 +100,10 @@ func test_signing_happens_only_once() -> void:
 		Scout.audition(_story, session, id)
 	var signals: Array[int] = [0]
 	session.progressed.connect(func() -> void: signals[0] += 1)
-	check_eq(session.sign_artist("yuan"), GameSession.Outcome.OK, "第一次")
+	check_eq(Scout.deal(session, "yuan"), GameSession.Outcome.OK, "第一次")
 	var artist: ArtistState = session.state.artist
 	for id: String in ["yuan", "mu", "yuan"]:
-		check_eq(session.sign_artist(id), GameSession.Outcome.WRONG_PHASE, "再次簽約 %s" % id)
+		check_eq(Scout.deal(session, id), GameSession.Outcome.WRONG_PHASE, "再次簽約 %s" % id)
 	check(session.state.artist == artist and session.state.rival_id == "mu", "藝人與對手不變")
 	check(not session.can_sign("yuan") and not session.can_sign("mu"), "簽約後兩位都不再可簽")
 	check_eq(signals[0], 1, "只觸發一次自動存檔")
@@ -124,7 +124,7 @@ func test_abilities_stay_hidden_until_revealed() -> void:
 		check_eq(session.known_ability(id, hidden), GameSession.UNKNOWN, "另一項仍未知")
 		var other: String = session.other_artist(id)
 		Scout.audition(_story, session, other)
-		session.sign_artist(id)
+		Scout.deal(session, id)
 		check_eq([session.known_ability(id, main), session.known_ability(id, hidden)], [320, 180], "簽約後全部公開")
 		check_eq(session.known_ability(other, main), GameSession.UNKNOWN, "對手沒揭露的能力仍未知")
 	check_eq(_new_session().known_ability("nobody", "sing"), GameSession.UNKNOWN, "不存在的藝人")
@@ -136,7 +136,7 @@ func test_revealed_ability_follows_the_catalog_and_training() -> void:
 	var session: GameSession = GameSession.new_game(content.catalog, 42)
 	Scout.audition(_story, session, "mu")
 	check_eq(session.known_ability("mu", "sing"), 333, "沒有寫死的數字")
-	session.sign_artist("mu")
+	Scout.deal(session, "mu")
 	session.set_slot(0, "vocal")
 	session.commit_week(session.state.plan)
 	check_eq(session.known_ability("mu", "sing"), 345, "簽約後反映訓練結果")
@@ -153,7 +153,7 @@ func test_repeating_everything_changes_nothing() -> void:
 	check_eq(_marks(session, "mu"), marks, "標記相同")
 	check_eq(session.state.candidates["mu"].revealed, {"sing": true} as Dictionary[String, bool], "揭露的能力相同")
 	check_eq(_money_and_time(session), before, "沒有得到金錢或時間")
-	session.sign_artist("mu")
+	Scout.deal(session, "mu")
 	check_eq(session.state.artist.abilities, _content.catalog.artists["mu"].abilities, "能力沒有增加")
 
 
@@ -169,7 +169,7 @@ func test_effects_run_only_on_the_first_reading() -> void:
 func test_preview_and_settlement_keep_scouting_progress() -> void:
 	var session: GameSession = _new_session()
 	Scout.audition(_story, session, "yuan")
-	session.sign_artist("yuan")
+	Scout.deal(session, "yuan")
 	var read: int = session.state.story.read.size()
 	var copy: GameState = session.state.copy()
 	copy.candidates["mu"].add(AUDITIONED)

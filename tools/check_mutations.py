@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -19,6 +20,9 @@ SESSION = "src/domain/game_session.gd"
 REPORT = "src/domain/week_report.gd"
 ENTRY = "src/domain/ledger_entry.gd"
 KEYSTORE = "tools/debug_keystore.sh"
+LOYALTY = "src/domain/loyalty_rules.gd"
+ARTIST_STATE = "src/domain/artist_state.gd"
+SHARE_BAR = "src/ui/components/share_bar.gd"
 CODEC = "src/services/saves/save_codec.gd"
 STORE = "src/services/saves/save_store.gd"
 ENVELOPE = "src/services/saves/save_envelope.gd"
@@ -30,6 +34,12 @@ STORY = "src/domain/story.gd"
 PLAYER = "src/domain/story_player.gd"
 STORY_VALIDATOR = "src/services/story_validator.gd"
 PEOPLE = "src/domain/people.gd"
+CONTRACT_RULES = "src/domain/contract_rules.gd"
+TALKS = "src/domain/contract_talks.gd"
+REVENUE = "src/domain/revenue_share.gd"
+SPOKEN = "src/domain/spoken_text.gd"
+TALKS_SCREEN = "src/ui/screens/talks_screen.gd"
+CHARACTER_VIEW = "src/ui/art/character_view.gd"
 RELATIONSHIP = "src/domain/relationship_state.gd"
 RELATIONSHIP_RULES = "src/domain/relationship_rules.gd"
 PEOPLE_VALIDATOR = "src/services/people_validator.gd"
@@ -74,7 +84,6 @@ MUTATIONS = [
     (RULES, "before.copy()", "before"),
     (RULES, "state.cash < 0 else", "state.cash <= 0 else"),
     (RULES, "state.debt_weeks + 1 if", "1 if"),
-    (RULES, "* catalog.share_percent / 100", "* catalog.share_percent / 100 + 1"),
     (RULES, "entry.expense = action.cost", "entry.expense = planned.cost"),
     (SESSION, "if plan.week != state.week", "if false"),
     (SESSION, "> action.weekly_limit:", ">= action.weekly_limit:"),
@@ -176,8 +185,14 @@ MUTATIONS = [
     (SAVES, "[SaveStore.Slot.AUTO, SaveStore.Slot.EXPLORE]\n", "[SaveStore.Slot.AUTO]\n"),
     # 人格、關係與合約評價
     (PEOPLE_DATA, "\"trust\": 30, \"preference\": 25, \"respect\": 15", "\"trust\": 25, \"preference\": 30, \"respect\": 15"),
-    (PEOPLE_DATA, "{\"score\": 75, \"company_share\": 50}", "{\"score\": 76, \"company_share\": 50}"),
     (PEOPLE_DATA, "{\"score\": 20, \"company_share\": 25}", "{\"score\": 19, \"company_share\": 25}"),
+    (PEOPLE_DATA, "{\"score\": 75, \"company_share\": 75}", "{\"score\": 76, \"company_share\": 75}"),
+    (PEOPLE_DATA, "{\"score\": 95, \"company_share\": 85}", "{\"score\": 95, \"company_share\": 60}"),
+    (PEOPLE_DATA, "{\"score\": 95, \"company_share\": 60}", "{\"score\": 95, \"company_share\": 65}"),
+    (PEOPLE_DATA, "\"current_terms\": \"rookie\"", "\"current_terms\": \"trial\""),
+    (PEOPLE_DATA, "{\"gap\": 10, \"bonus\": 10}", "{\"gap\": 10, \"bonus\": 9}"),
+    (PEOPLE_DATA, "\"gaps\": [10, 15, 20]", "\"gaps\": [10, 10, 10]"),
+    (PEOPLE_DATA, "\"vague_strain\": 1", "\"vague_strain\": 0"),
     (PEOPLE_DATA, "[100, 60, 30, 0]", "[100, 100, 100, 100]"),
     (PEOPLE, "people.persons[record[\"artist\"]] = person", "people.persons[data[\"people\"][1 - people.persons.size()][\"artist\"]] = person"),
     (PEOPLE, "\t\t\t\treaction.after.assign(item.get(\"after\", []))\n", ""),
@@ -229,12 +244,12 @@ MUTATIONS = [
     (CODEC, "\t\tevent.is_setback = record[\"setback\"]\n", ""),
     (SESSION, "return days_since_visit(condition.target) >= condition.at_least", "return days_since_visit(condition.target) >= 0"),
     (SESSION, ".last_setback() == condition.approach", ".did(condition.approach)"),
-    (STORY, "\t\tif _is_unfinished(session, scene):\n\t\t\treturn scene\n", "\t\tpass\n"),
+    (STORY, "\t\tif _is_unfinished(session, scene) and (action != REPLY or session.meets(scene.when)):\n\t\t\treturn scene\n", "\t\tpass\n"),
     (STORY, "part.is_remembered and not _was_finished(session, part))", "part == scene and not _was_finished(session, part))"),
     (STORY, "\tif progress.read.has(scene.steps[-1].id):\n\t\treturn true\n", ""),
     (STORY, "\t\tresult.append(scenes[result[-1].next_scene])\n", "\t\tbreak\n"),
     (STORY, "session.state.phase != GameState.Phase.SCOUTING or not scene.is_remembered", "not scene.is_remembered"),
-    (STORY_VALIDATOR, "and not scene.has(\"when\") and not scene.get(\"daily\", false)", "and not scene.has(\"when\")"),
+    (STORY_VALIDATOR, "and not scene.has(\"when\") and not scene.get(\"daily\", false)):\n\t\t\t\t_errors.append(\"%s 的 %s 需要一個沒有條件、", "and not scene.has(\"when\")):\n\t\t\t\t_errors.append(\"%s 的 %s 需要一個沒有條件、"),
     (STORY_VALIDATOR, "(action == Story.MEET or not scene.get(\"daily\", false)) and", "true and"),
     (STORY_VALIDATOR, "str(scene.get(\"action\")) == Story.CHAINED and scene.has(\"when\")", "false"),
     (STORY_VALIDATOR, "not _requires_reading(scene, node, key.trim_prefix(\"ago:\"))", "false"),
@@ -263,8 +278,9 @@ MUTATIONS = [
     (SESSION, "\tstate.prep_day += 1\n\texplored.emit()\n", "\tstate.prep_day += 1\n"),
     (SESSION, "return day < state.prep_day)", "return true)"),
     (SESSION, "return days_since_read(condition.target) >= condition.at_least", "return days_since_read(condition.target) >= 0"),
-    (SESSION, "= state.prep_day\n", "= 1\n"),
+    (SESSION, "state.story.read[step.id] = state.prep_day\n", "state.story.read[step.id] = 1\n"),
     (SESSION, "\t\t\t\tstate.candidates[effect.artist].facts[effect.fact] = true\n", "\t\t\t\tpass\n"),
+    (SCREEN, "\t\telif accepts_back:\n", "\t\telse:\n"),
     (SCREEN, "\tsession.visit(location.artist_id)\n", ""),
     (CANDIDATE, "\tother.facts = facts.duplicate()\n", "\tother.facts = facts\n"),
     (CANDIDATE, "\tother.visits = visits.duplicate()\n", "\tother.visits = visits\n"),
@@ -287,7 +303,8 @@ MUTATIONS = [
     (STORY_VALIDATOR, "value < 1 or value > People.AXIS_MAX", "value < 1"),
     (DIALOGUE, "\t\t\treturn \"你\"\n", "\t\t\treturn \"\"\n"),
     # 探索、揭露與簽約
-    (SESSION, "\tif not knows(artist_id, CandidateState.Mark.AUDITIONED):\n", "\tif false:\n"),
+    (SESSION, "\tif not knows(artist_id, CandidateState.Mark.AUDITIONED):\n\t\treturn Outcome.NOT_AUDITIONED\n\tif is_refused(artist_id):\n\t\treturn Outcome.REFUSED\n\tvar talks: ContractTalks = state.candidates[artist_id].talks\n\tif talks.is_closed()", "\tif is_refused(artist_id):\n\t\treturn Outcome.REFUSED\n\tvar talks: ContractTalks = state.candidates[artist_id].talks\n\tif talks.is_closed()"),
+    (SESSION, "\tif not knows(artist_id, CandidateState.Mark.AUDITIONED):\n\t\treturn Outcome.NOT_AUDITIONED\n\tif is_refused(artist_id):\n\t\treturn Outcome.REFUSED\n\tvar talks: ContractTalks = state.candidates[artist_id].talks\n\tif not talks.is_open():\n", "\tif is_refused(artist_id):\n\t\treturn Outcome.REFUSED\n\tvar talks: ContractTalks = state.candidates[artist_id].talks\n\tif not talks.is_open():\n"),
     (SESSION, "\tstate.rival_id = other_artist(artist_id)\n", ""),
     (SESSION, "other_artist(artist_id)\n\tstate.phase = GameState.Phase.PLANNING\n\tprogressed.emit()", "other_artist(artist_id)\n\tprogressed.emit()\n\tstate.phase = GameState.Phase.PLANNING"),
     (SESSION, "\tif state.story.read.has(step.id):\n\t\treturn false\n", ""),
@@ -302,7 +319,6 @@ MUTATIONS = [
     (CANDIDATE, "\t\tadd(REQUIRES[mark])\n", "\t\tpass\n"),
     (PLAYER, "\tif scene.next_scene:\n", "\tif false:\n"),
     (PLAYER, "\tif step == null or is_waiting_for_choice():\n\t\treturn\n", "\tif step == null:\n\t\treturn\n"),
-    (CONTRACT, "%CompanyShare.text = \"%d%%\" % catalog.share_percent", "%CompanyShare.text = \"%d%%\" % context.service.session.contract_score(params[\"artist\"])"),
     (STORY, "if session.meets(scene.when) and not", "if not"),
     (STORY_VALIDATOR, "order.find(record[\"next\"]) <= index", "false"),
     (STORY_VALIDATOR, "or not item.get(\"type\") is String or not kinds.has(item[\"type\"])", "or not kinds.has(item.get(\"type\", \"\"))"),
@@ -320,10 +336,7 @@ MUTATIONS = [
     (MIGRATIONS, "[\"met\", \"observed\", \"talked\", \"auditioned\"], \"revealed\": [SCHEMA_1_ABILITIES[id]]", "[\"met\"], \"revealed\": []"),
     (MIGRATIONS, "\t\t\tscouting[id][\"marks\"] = [\"met\"]\n", ""),
     # 畫面流程
-    (CONTRACT, "\tmatch context.service.session.sign_artist(artist_id):\n", "\tmatch GameSession.Outcome.OK:\n"),
     (CONTRACT, "%SignButton.disabled = not session.can_sign(artist_id)", "%SignButton.disabled = false"),
-    (CONTRACT, "100 - catalog.share_percent", "60"),
-    (CONTRACT, "UiTokens.money(catalog.rent)", "\"8,000\""),
     (SHELL, "\t\tcontext.service.autosaved.connect(_on_autosaved)\n", "\t\tpass\n"),
     (SHELL, "if _save_problem == null or _changing or", "if _save_problem == null or"),
     (SHELL, "\tif context.service.autosave().status == SaveResult.Status.SAVED:\n", "\tif true:\n"),
@@ -340,7 +353,8 @@ MUTATIONS = [
     (DIALOGUE, "\t\tcontext.history.add(_speaker_name(step), _text_of(step))\n", ""),
     (DIALOGUE, "\t\t\tcontext.history.add(\"你選擇\", option.label)\n", "\t\t\tpass\n"),
     (DIALOGUE, "\tif speed == 0.0:\n", "\tif false:\n"),
-    (SESSION, "\tif is_refused(artist_id):\n\t\treturn Outcome.REFUSED\n", ""),
+    (SESSION, "\tif is_refused(artist_id):\n\t\treturn Outcome.REFUSED\n\tvar talks: ContractTalks = state.candidates[artist_id].talks\n\tif not talks.is_open():\n\t\treturn Outcome.TALKS_CLOSED\n\tif share != talks.offer():", "\tvar talks: ContractTalks = state.candidates[artist_id].talks\n\tif not talks.is_open():\n\t\treturn Outcome.TALKS_CLOSED\n\tif share != talks.offer():"),
+    (SESSION, "\tif is_refused(artist_id):\n\t\treturn Outcome.REFUSED\n\tvar talks: ContractTalks = state.candidates[artist_id].talks\n\tif talks.is_closed()", "\tvar talks: ContractTalks = state.candidates[artist_id].talks\n\tif talks.is_closed()"),
     (SESSION, "state.phase == GameState.Phase.SCOUTING and is_refused(artist_id) \\\n", "state.phase == GameState.Phase.SCOUTING \\\n"),
     (SESSION, "and not state.candidates[artist_id].relationship.has_event(_start_over_source())", "and true"),
     (SESSION, "\t\t\t\tif can_start_over(effect.artist):\n", "\t\t\t\tif true:\n"),
@@ -353,7 +367,7 @@ MUTATIONS = [
     (STORY_VALIDATOR, "(_is_remembered(scene) and _choices_of(scene).any(starts_over))", "false"),
     (STORY, "(other != scene or scene.is_remembered) and", "true and"),
     (CONTRACT, "\t\t\treplace_with(Routes.DIALOGUE, {\"artist\": artist_id, \"action\": Story.REFUSE})\n", "\t\t\tpass\n"),
-    (SERVICE, "[candidate.visits, candidate.relationship.events.size()]", "[candidate.visits]"),
+    (SERVICE, "[candidate.visits, candidate.relationship.events.size(), candidate.talks.moves.size()]", "[candidate.visits]"),
     (SERVICE, "return later.state.candidates[id].relationship.has_event(event.source)", "return event != null"),
     (TRANSITION, "\tmouse_filter = Control.MOUSE_FILTER_STOP\n", "\tpass\n"),
     (TRANSITION, "\twhile Time.get_ticks_msec() < unlock_at:\n\t\tawait get_tree().process_frame\n", ""),
@@ -375,6 +389,154 @@ MUTATIONS = [
     (MODAL, "\t\t_fade.tween_callback(hide)\n", "\t\tpass\n"),
     (MOTION, "return 0 if instant else GUARD_MSEC", "return 0"),
     (MOTION, "instant or not _settings.soft_transitions", "instant"),
+    (REVENUE, "return gross * company_share / 100", "return (gross * company_share + 99) / 100"),
+    (REVENUE, "return gross - company_part(gross, company_share)", "return gross * (100 - company_share) / 100"),
+    (RULES, "entry.income = RevenueShare.company_part(action.gross, artist.contract.company_share)", "entry.income = RevenueShare.company_part(action.gross, catalog.share_percent)"),
+    (RULES, "RevenueShare.artist_part(action.gross, artist.contract.company_share)", "RevenueShare.artist_part(action.gross, catalog.share_percent)"),
+    (CONTRACT_RULES, "state.value(style.open_axis) < style.open_until", "false"),
+    (CONTRACT_RULES, "clampi(band.company_share - style.gaps[step], lowest_share(terms), band.company_share)", "band.company_share"),
+    (CONTRACT_RULES, "clampi(band.company_share - style.gaps[step], lowest_share(terms), band.company_share)", "band.company_share - style.gaps[step]"),
+    (CONTRACT_RULES, "(top - score) * style.gaps.size() / (top - band.score + 1)", "0"),
+    (CONTRACT_RULES, "\t\ttop = band.score - 1\n", ""),
+    (CONTRACT_RULES, "return clampi(ceiling - STEP, lowest_share(terms), ceiling)", "return ceiling"),
+    (CONTRACT_RULES, "\t\t\t\tleft = people.max_counters\n", "\t\t\t\tleft = 4\n"),
+    (CONTRACT_RULES, "\t\t\t\tleft = 0\n\t\t\t\tis_broken = true\n", "\t\t\t\tis_broken = true\n"),
+    (CONTRACT_RULES, "if is_broken and not had_second_chance:", "if is_broken:"),
+    (CONTRACT_RULES, "if is_broken and not had_second_chance:", "if not had_second_chance:"),
+    (CONTRACT_RULES, "and move.kind != ContractTalks.Kind.CONCEDED", "and true"),
+    (CONTRACT_RULES, "\t\t\ttotal = 0\n", "\t\t\tpass\n"),
+    (CONTRACT_RULES, "(style.plan_step if has_plan else STEP)", "style.plan_step"),
+    (CONTRACT_RULES, "(style.plan_step if has_plan else STEP)", "STEP"),
+    (CONTRACT_RULES, "if asked - offer <= (style.plan_step", "if asked - offer < (style.plan_step"),
+    (CONTRACT_RULES, "\t\tif not has_plan:\n", "\t\tif true:\n"),
+    (CONTRACT_RULES, "\tif asked <= ceiling:\n", "\tif asked <= ceiling + STEP:\n"),
+    (CONTRACT_RULES, "if asked - ceiling >= style.greedy_over:", "if asked - ceiling > style.greedy_over:"),
+    (CONTRACT_RULES, "if asked > ceiling and strain(style, talks) + STRAIN[kind] >= patience:", "if false:"),
+    (CONTRACT_RULES, "if asked > ceiling and strain(style, talks)", "if strain(style, talks)"),
+    (CONTRACT_RULES, "style.vague_strain if move.kind == ContractTalks.Kind.ASKED_WHY else ", ""),
+    (CONTRACT_RULES, "mini(offer + (style.meet_step_planned if has_plan else style.meet_step), ceiling)", "offer + (style.meet_step_planned if has_plan else style.meet_step)"),
+    (CONTRACT_RULES, "(style.meet_step_planned if has_plan else style.meet_step)", "style.meet_step"),
+    (CONTRACT_RULES, "(style.meet_step_planned if has_plan else style.meet_step)", "STEP"),
+    (CONTRACT_RULES, "return share in terms.shares()", "return share >= 25 and share <= 85"),
+    (CONTRACT_RULES, "return terms.shares()[0]", "return 60"),
+    (CONTRACT_RULES, "best_weekly_income(catalog, share) < catalog.rent", "false"),
+    (CONTRACT_RULES, "(action.weekly_limit if action.weekly_limit > 0 else WeekPlan.SLOT_COUNT)", "WeekPlan.SLOT_COUNT"),
+    (TALKS, "\tother.moves = moves.duplicate()\n", "\tother.moves = moves\n"),
+    (TALKS, "\tother.basis = basis\n", ""),
+    (TALKS, "\tif earlier.moves.size() > moves.size():\n\t\treturn false\n", ""),
+    (TALKS, "return is_started() and moves[-1].kind in [Kind.BROKE, Kind.ENDED]", "return is_started() and moves[-1].kind == Kind.BROKE"),
+    (SESSION, "\tif not talks.is_open():\n\t\treturn Outcome.TALKS_CLOSED\n\tif share != talks.offer():", "\tif share != talks.offer():"),
+    (SESSION, "\tif share != talks.offer():\n\t\treturn Outcome.INVALID_SHARE\n", ""),
+    (SESSION, "\tcontract.company_share = share\n", "\tcontract.company_share = catalog.share_percent\n"),
+    (SESSION, "\tcontract.promises = promises_to(artist_id)\n", ""),
+    (SESSION, "and not event.approach in result", ""),
+    (SESSION, "\tif talks.is_closed() and talks.moves[-1].day == state.prep_day:\n\t\treturn Outcome.TOO_SOON\n", ""),
+    (SESSION, "share_ceiling(artist_id) > talks.basis:", "share_ceiling(artist_id) >= talks.basis:"),
+    (SESSION, "var is_outdated: bool = talks.is_closed() and talks.terms != catalog.people.current_terms", "var is_outdated: bool = false"),
+    (SESSION, "var is_outdated: bool = talks.is_closed() and talks.terms != catalog.people.current_terms", "var is_outdated: bool = talks.is_closed()"),
+    (SESSION, "var is_outdated: bool = talks.is_closed() and talks.terms", "var is_outdated: bool = talks.is_started() and talks.terms"),
+    (SESSION, "\t\t\ttalks.terms = terms.id\n", "\t\t\tpass\n"),
+    (SESSION, "talks.basis = _same_level(terms_of(artist_id), terms, talks.basis)", "talks.basis = 0"),
+    (SESSION, "talks.basis = _same_level(terms_of(artist_id), terms, talks.basis)", "pass"),
+    (SESSION, "\tcontract.terms = talks.terms\n", "\tcontract.terms = catalog.people.current_terms\n"),
+    (SESSION, "share_ceiling(artist_id), share))\n\tstate.rival_id", "share, share_ceiling(artist_id)))\n\tstate.rival_id"),
+    (LOYALTY, "if ceiling - share >= concession.gap:", "if share - ceiling >= concession.gap:"),
+    (LOYALTY, "if ceiling - share >= concession.gap:", "if ceiling - share > concession.gap:"),
+    (LOYALTY, "clampi(people.loyalty_initial + concession.bonus, 0, MAXIMUM)", "people.loyalty_initial"),
+    (ARTIST_STATE, "\tother.loyalty = loyalty\n", ""),
+    (ARTIST_STATE, "\tother.loyalty = loyalty\n", "\tother.loyalty = loyalty + 5\n"),
+    (PEOPLE, "return terms[talks.terms] if talks.is_started() else current()", "return current()"),
+    (PEOPLE, "return terms[talks.terms] if talks.is_started() else current()", "return terms[\"trial\"]"),
+    (SESSION, "maxi(talks.offer(), ContractRules.opening(", "maxi(0, ContractRules.opening("),
+    (SESSION, "_add_move(artist_id, ContractTalks.Kind.REOPENED, talks.offer())", "_add_move(artist_id, ContractTalks.Kind.OPENED, talks.offer())"),
+    (SESSION, "\tif talks.moves.size() != before:\n\t\texplored.emit()\n", ""),
+    (SESSION, "\t\t_add_move(artist_id, ContractTalks.Kind.HEARD, talks.offer())\n\t\texplored.emit()\n", "\t\t_add_move(artist_id, ContractTalks.Kind.HEARD, talks.offer())\n"),
+    (SESSION, "talks.is_open() and talks.moves[-1].kind == ContractTalks.Kind.OPENED:", "talks.is_open():"),
+    (SESSION, "\tif turn != talks.moves.size():\n\t\treturn Outcome.STALE_TALKS\n", ""),
+    (SESSION, "not ContractRules.is_share(terms_of(artist_id), share) or share == talks.offer()", "share == talks.offer()"),
+    (SESSION, "not ContractRules.is_share(terms_of(artist_id), share) or share == talks.offer()", "not ContractRules.is_share(terms_of(artist_id), share)"),
+    (SESSION, "if share > talks.offer() and counters_left(artist_id) == 0:", "if false:"),
+    (SESSION, "if share > talks.offer() and counters_left(artist_id) == 0:", "if counters_left(artist_id) == 0:"),
+    (SESSION, "\t\tRelationshipRules.act(catalog.people, artist_id, state.candidates[artist_id].relationship, People.OVERREACH, \"talks@%d\" % talks.moves.size())\n", "\t\tpass\n"),
+    (SESSION, "\t\t\t\t\tif state.candidates[effect.artist].talks.is_open():\n\t\t\t\t\t\t_review_offer(effect.artist, false)\n", ""),
+    (SESSION, "and talks.moves[-1].kind != ContractTalks.Kind.OPENED and not is_refused(artist_id)", "and not is_refused(artist_id)"),
+    (SESSION, "\ttalks.moves.append(move)\n\texplored.emit()\n", "\ttalks.moves.append(move)\n"),
+    (SESSION, "\t_add_move(artist_id, ContractTalks.Kind.ENDED, state.candidates[artist_id].talks.offer())\n\texplored.emit()\n", "\t_add_move(artist_id, ContractTalks.Kind.ENDED, state.candidates[artist_id].talks.offer())\n"),
+    (SESSION, "if ceiling != People.REFUSED and talks.offer() > ceiling:", "if false:"),
+    (SESSION, "\tif is_at_table:\n\t\ttalks.basis = maxi(talks.basis, ceiling)\n", "\ttalks.basis = maxi(talks.basis, ceiling)\n"),
+    (SESSION, "\tif is_at_table:\n\t\ttalks.basis = maxi(talks.basis, ceiling)\n", "\tpass\n"),
+    (STORY, "step.is_at_table = scene.action in TABLE_ACTIONS", "step.is_at_table = false"),
+    (CANDIDATE, "\tother.talks = talks.copy()\n", "\tother.talks = talks\n"),
+    (CODEC, "\"company_share\": contract.company_share", "\"company_share\": 40"),
+    (CODEC, "\"basis\": talks.basis", "\"basis\": 60"),
+    (CODEC, "\t\ttalks.moves.append(ContractTalks.Move.new(day, kind, offer, asked))\n", "\t\tif kind in [ContractTalks.Kind.OPENED, ContractTalks.Kind.ENDED, ContractTalks.Kind.REOPENED]:\n\t\t\ttalks.moves.append(ContractTalks.Move.new(day, kind, offer, asked))\n"),
+    (CODEC, "_check(talks.is_open() or starts,", "_check(true,"),
+    (CODEC, "_check(kind != ContractTalks.Kind.REOPENED or talks.is_closed(),", "_check(true,"),
+    (CODEC, "(terms.is_empty() or each.id == terms) and ContractRules.is_share(each, share)", "ContractRules.is_share(each, share)"),
+    (CODEC, "(terms.is_empty() or each.id == terms) and ContractRules.is_share(each, share)", "each.id == _catalog.people.current_terms and ContractRules.is_share(each, share)"),
+    (CODEC, "(terms.is_empty() or each.id == terms) and ContractRules.is_share(each, share)", "true"),
+    (CODEC, "talks.terms if talks.moves.size() >= latest else \"\"", "talks.terms"),
+    (CODEC, "talks.terms if talks.moves.size() >= latest else \"\"", "\"\""),
+    (CODEC, "_check(state.artist.contract.terms == talks.terms or not talks.is_started(),", "_check(true,"),
+    (CODEC, "_check(value.get(\"terms\") is String and value[\"terms\"] == \"\",", "_check(true,"),
+    (CODEC, "\tartist.loyalty = _int(record, \"loyalty\", 0, LoyaltyRules.MAXIMUM)\n", "\tartist.loyalty = 50\n"),
+    (CODEC, "\"loyalty\": state.artist.loyalty}", "\"loyalty\": 50}"),
+    (MIGRATIONS, "SCHEMA_4_TERMS: String = \"trial\"", "SCHEMA_4_TERMS: String = \"rookie\""),
+    (MIGRATIONS, "SCHEMA_4_LOYALTY: int = 50", "SCHEMA_4_LOYALTY: int = 70"),
+    (MIGRATIONS, "4: _add_terms}", "4: func(body: Dictionary) -> Dictionary: return body}"),
+    (MIGRATIONS, "\t\tartist[\"contract\"][\"terms\"] = SCHEMA_4_TERMS\n", "\t\tartist[\"contract\"][\"terms\"] = SCHEMA_4_TERMS\n\t\tartist[\"contract\"][\"company_share\"] = maxi(50, artist[\"contract\"][\"company_share\"])\n"),
+    (CODEC, "_check(state.artist.contract.company_share == (talks.offer() if talks.is_open() else Contract.ORIGINAL_SHARE) and not talks.is_closed(),", "_check(true,"),
+    (CODEC, "_check(offer == asked or not kind in [ContractTalks.Kind.ACCEPTED, ContractTalks.Kind.CONCEDED],", "_check(true,"),
+    (CODEC, "_check(not kind in KEEPS_OFFER or offer == talks.offer(),", "_check(true,"),
+    (CODEC, "_check(not talks.is_started() or candidate.has(CandidateState.Mark.AUDITIONED),", "_check(true,"),
+    (CODEC, "_int(value, \"signed_day\", state.prep_day, state.prep_day)", "_int(value, \"signed_day\", 1, MAX_INT)"),
+    (MIGRATIONS, "const SCHEMA_3_SHARE: int = 40", "const SCHEMA_3_SHARE: int = 45"),
+    (SERVICE, "and later.state.candidates[id].talks.continues(earlier.state.candidates[id].talks))", "and true)"),
+    (PEOPLE_VALIDATOR, "and _check(int(value) % SHARE_STEP == 0,", "and _check(true,"),
+    (PEOPLE_VALIDATOR, "_check(int(gap) >= previous,", "_check(true,"),
+    (PEOPLE_VALIDATOR, "_check(People.OVERREACH in _approaches,", "_check(true,"),
+    (PEOPLE_VALIDATOR, "and style[\"open_axis\"] != People.WARINESS", ""),
+    (STORY_VALIDATOR, "if scene[\"action\"] in Story.TABLE_ACTIONS and returns == broke:", "if false:"),
+    (STORY_VALIDATOR, "if not scene[\"action\"] in Story.TABLE_ACTIONS and str(_outcomes(scene[\"nodes\"])).contains(TABLE):", "if false:"),
+    (STORY_VALIDATOR, "\t\treturn scene[\"action\"] == Story.REPLY\n", "\t\treturn true\n"),
+    (SPOKEN, "85: \"八成五\"", "85: \"八成\""),
+    (REVENUE, "return gross * company_share / 100", "return gross - gross * company_share / 100"),
+    (SHARE_BAR, "_write(_artist, _artist_name, 100 - company_share, room)", "_write(_artist, _artist_name, company_share, room)"),
+    (SHARE_BAR, "return size.x * company_share / 100.0", "return size.x * mini(company_share, 80) / 100.0"),
+    (PEOPLE_VALIDATOR, "_check(previous <= int(style[\"plan_step\"]) * int(talks[\"counters\"]),", "_check(true,"),
+    (PEOPLE_VALIDATOR, "_check(refusals.size() <= 1,", "_check(true,"),
+    (STORY_VALIDATOR, "\t\"loyalty\": [\"artist\", \"at_least\"],\n", "\t\"loyalty\": [\"artist\"],\n"),
+    (SPOKEN, "share(100 - talks.offer())", "share(talks.offer())"),
+    (STORY, " and (action != REPLY or session.meets(scene.when))", ""),
+    (TALKS_SCREEN, "func _ask_to_end() -> void:\n\tif _is_asked():\n", "func _ask_to_end() -> void:\n\tif false:\n"),
+    (STORY, "return reply != null and reply.is_remembered", "return reply != null and reply.is_remembered and _was_started(session, reply)"),
+    (TALKS_SCREEN, "func _accept() -> void:\n\tif _is_asked():\n", "func _accept() -> void:\n\tif false:\n"),
+    (TALKS_SCREEN, "func _ask_to_propose() -> void:\n\tif _is_asked():\n", "func _ask_to_propose() -> void:\n\tif false:\n"),
+    (TALKS_SCREEN, "%CounterButton.disabled = draft == offer or (draft > offer and left == 0)", "%CounterButton.disabled = false"),
+    (TALKS_SCREEN, "clampi(draft + change, ContractRules.lowest_share(terms), ContractRules.highest_share(terms))", "draft + change"),
+    (TALKS_SCREEN, "== GameSession.Outcome.OK:\n\t\t_talk_about(Story.REPLY)\n", "== GameSession.Outcome.OK:\n\t\tpass\n"),
+    (TALKS_SCREEN, "0.0 if %WarningLabel.text.is_empty() else 1.0", "0.0"),
+    (SESSION, "move.kind == talks.moves[-1].kind and move.day == talks.moves[-1].day)", "move.kind == talks.moves[-1].kind)"),
+    (SESSION, "return talks.is_started() and talks.moves[-1].day == state.prep_day\n", "return talks.is_started()\n"),
+    (LOCATION, "\tif talks.is_closed() and talks.moves[-1].day == session.state.prep_day:\n", "\tif false:\n"),
+    (LOCATION, "\tif talks.is_closed() and talks.moves[-1].day == session.state.prep_day:\n", "\tif talks.is_closed():\n"),
+    (LOCATION, "talks.is_closed() and not session.is_refused(id) else \"談談簽約\"", "talks.is_open() else \"談談簽約\""),
+    (LOCATION, "\"改天再來吧。\" if session.is_refused(id) else \"明天可以重新談。\"", "\"明天可以重新談。\""),
+    (TALKS_SCREEN, "\t\tbutton.remove_theme_stylebox_override(style)\n", ""),
+    (TALKS_SCREEN, "_show_limit(%MoreButton, draft >= ", "_show_limit(%MoreButton, draft > "),
+    (CODEC, "[ContractTalks.Kind.LOWERED, ContractTalks.Kind.CONCEDED] or offer < talks.offer()", "[ContractTalks.Kind.LOWERED, ContractTalks.Kind.CONCEDED] or true"),
+    (CODEC, "(offer > talks.offer() and offer <= asked)", "(offer <= asked)"),
+    (CODEC, "(offer > talks.offer() and offer <= asked)", "(offer > talks.offer())"),
+    (TRANSITION, "\tif stays:\n\t\t_keep_paper(old, fresh)\n", ""),
+    (TALKS_SCREEN, "\"接受 %d%%\" % offer", "\"接受 %d%%\" % draft"),
+    (CONTRACT, "\tmatch context.service.session.sign_artist(artist_id, _share):\n", "\tmatch context.service.session.sign_artist(artist_id, 40):\n"),
+    (CONTRACT, "\"\\n\" + warning if warning else \"\"", "\"\""),
+    (CONTRACT, "\t%PromisesLabel.visible = not %PromisesLabel.text.is_empty()\n", "\t%PromisesLabel.visible = false\n"),
+    (DIALOGUE, "\t\t\t\tcontext.service.session.hear_terms(artist_id)\n", "\t\t\t\tpass\n"),
+    (DIALOGUE, "\telif params[\"action\"] in [Story.CONCERN, Story.DIRECTION, Story.REPLY] and talks.is_open():\n\t\t_return_to_table()\n", ""),
+    (DIALOGUE, "\telif talks.moves[-1].kind == ContractTalks.Kind.OPENED:\n", "\telif false:\n"),
+    (CHARACTER_VIEW, "return character_id == other.character_id and", "return false and"),
+    (TRANSITION, "tween.tween_callback(layer.set_indexed.bind(\"modulate:a\", shown[index])).set_delay(seconds)", "pass"),
     (MOTION, "\tKind.END_DAY: 450,", "\tKind.END_DAY: 300,"),
     (SETTINGS, "\t\tsoft_transitions = saved[\"soft_transitions\"]\n", "\t\tpass\n"),
     (SETTINGS, "\"soft_transitions\": soft_transitions,", ""),
@@ -399,7 +561,7 @@ MUTATIONS = [
     (SHELL, "_history[-1][\"route\"] != route or _history[-1][\"params\"] != params", "true"),
     (DIALOGUE, "\tif _player.step:\n\t\t_show_step()\n", "\t_show_step()\n"),
     (STORY_VALIDATOR, "return node.has(\"when\") or node.has(\"once\")", "return false"),
-    (STORY_VALIDATOR, "scene[\"action\"] == action and not scene.has(\"when\")", "scene[\"action\"] == action"),
+    (STORY_VALIDATOR, "not scene.has(\"when\") and not scene.get(\"daily\", false)):\n\t\t\t\t_errors.append(\"%s 的 %s 需要一個沒有條件、", "not scene.get(\"daily\", false)):\n\t\t\t\t_errors.append(\"%s 的 %s 需要一個沒有條件、"),
     (PROLOGUE, "\t\t_finish()\n\t\treturn\n", "\t\treturn\n"),
     (MAP, "\t%TravelButton.disabled = true\n", ""),
     (METER, "HIDDEN_TEXT if amount == GameSession.UNKNOWN else str(amount)", "str(amount)"),
@@ -457,19 +619,27 @@ def godot_binary() -> Path:
     return toolchain / f"godot-{versions['GODOT_VERSION']}-{versions['GODOT_STATUS']}" / "godot"
 
 
+SHARDS = 6
+LAYOUT_TESTS = "test_screen_layout,test_screen_layout_large,test_screen_layout_cutouts"
 # 先跑最相關的測試，沒抓到才跑全部，結論與每次跑全部相同。
 FOCUSED = {
-    RULES: "test_week_rules,test_game_session",
+    RULES: "test_week_rules,test_game_session,test_negotiation",
     REPORT: "test_week_rules,test_game_session",
     ENTRY: "test_week_rules,test_game_session",
-    SESSION: "test_week_rules,test_game_session,test_game_service,test_scouting,test_story,test_relationships,test_full_story",
+    SESSION: "test_negotiation,test_contract_terms,test_loyalty,test_talks_screens,test_week_rules,test_game_session,test_game_service,test_scouting,test_story,test_relationships,test_full_story",
     **dict.fromkeys([STATE, CANDIDATE, STORY, PLAYER, STORY_VALIDATOR, DAY_WORDS], "test_scouting,test_story,test_relationships,test_full_story,test_scouting_flow"),
-    **dict.fromkeys([PEOPLE, RELATIONSHIP, RELATIONSHIP_RULES, PEOPLE_VALIDATOR, PEOPLE_DATA], "test_relationships,test_full_story"),
+    **dict.fromkeys([PEOPLE, RELATIONSHIP, RELATIONSHIP_RULES, PEOPLE_VALIDATOR, PEOPLE_DATA], "test_relationships,test_negotiation,test_contract_terms,test_loyalty,test_full_story"),
     **dict.fromkeys([METER, PROLOGUE, MAP, OFFICE], "test_scouting_flow"),
-    CODEC: "test_save_codec,test_save_migration",
+    **dict.fromkeys([CONTRACT_RULES, TALKS, REVENUE], "test_negotiation,test_contract_terms,test_save_codec,test_game_service"),
+    **dict.fromkeys([LOYALTY, ARTIST_STATE], "test_loyalty,test_game_session"),
+    SHARE_BAR: "test_talks_screens,test_scouting_flow",
+    SPOKEN: "test_full_story,test_negotiation",
+    TALKS_SCREEN: "test_talks_screens",
+    CHARACTER_VIEW: "test_talks_screens",
+    CODEC: "test_save_codec,test_save_migration,test_contract_terms,test_loyalty",
     STORE: "test_save_store",
     ENVELOPE: "test_save_store",
-    MIGRATIONS: "test_save_store,test_save_migration",
+    MIGRATIONS: "test_save_store,test_save_migration,test_contract_terms",
     SERVICE: "test_game_service",
     SAVES: "test_saves_screen,test_scouting_flow",
     TICKET: "test_saves_screen",
@@ -477,34 +647,53 @@ FOCUSED = {
     ART_VIEW: "test_art_assets,test_transitions",
     PORTRAIT: "test_art_assets",
     THEME: "test_art_assets",
-    SAFE: "test_screen_layout",
-    PIN: "test_screen_layout",
-    MAP_SCENE: "test_screen_layout",
-    DIALOGUE_SCENE: "test_screen_layout",
-    **dict.fromkeys([SHELL, SCREEN, TITLE, PROFILE, DIALOGUE, CONTRACT, LOCATION, READ_LOG, HISTORY], "test_scouting_flow,test_screen_flow,test_reading_aids,test_transitions"),
+    SAFE: LAYOUT_TESTS,
+    PIN: LAYOUT_TESTS,
+    MAP_SCENE: LAYOUT_TESTS,
+    DIALOGUE_SCENE: LAYOUT_TESTS,
+    **dict.fromkeys([SHELL, SCREEN, TITLE, PROFILE, DIALOGUE, CONTRACT, LOCATION, READ_LOG, HISTORY], "test_talks_screens,test_scouting_flow,test_screen_flow,test_reading_aids,test_transitions"),
     **dict.fromkeys([TRANSITION, MODAL, MOTION, SETTINGS], "test_transitions,test_screen_flow,test_settings_store"),
 }
 
 
-def run_tests(project: Path, file: str, only: str = "") -> bool:
+def run_all(project: Path, file: str) -> bool:
+    """分組執行，整套測試才不會超過單次時間上限。"""
+    if file == KEYSTORE:
+        return run_tests(project, file)
+    return all(run_tests(project, file, f"--shard={shard}/{SHARDS}") for shard in range(1, SHARDS + 1))
+
+
+def run_tests(project: Path, file: str, option: str = "") -> bool:
     """回傳測試是否全部通過。"""
     if file == KEYSTORE:
         command = [str(project / "tools/test_debug_keystore.sh")]
     else:
         command = [str(godot_binary()), "--headless", "--path", str(project), "--script", "res://tests/run_tests.gd"]
-        if only:
-            command += ["--", f"--files={only}"]
+        if option:
+            command += ["--", option]
     # 移除可能帶入的真實金鑰。
     env = {key: value for key, value in os.environ.items() if key != "ANDROID_DEBUG_KEYSTORE_BASE64"}
     # 各自使用獨立的 user://，否則平行執行的測試會互相刪除存檔，把干擾誤判成抓到改動。
     env["XDG_DATA_HOME"] = str(project.parent / "user")
-    result = subprocess.run(command, capture_output=True, text=True, timeout=300, env=env)
-    output = result.stdout + result.stderr
-    # 編譯錯誤不算抓到，改動本身必須是能執行的程式。
-    if "Parse Error" in output or "syntax error" in output:
-        raise RuntimeError(f"改動造成語法錯誤：\n{output[-800:]}")
-    # 與 tools/common.sh 的 run_godot 相同，腳本錯誤也算失敗。
-    return result.returncode == 0 and not re.search(r"^(SCRIPT |USER )?ERROR:", output, re.MULTILINE)
+    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", env=env)
+    timer = threading.Timer(300, process.kill)
+    timer.start()
+    try:
+        # 逐行判斷。改動可能讓程式無止境地輸出錯誤，全部讀進記憶體會拖垮整台機器。
+        for line in process.stdout:
+            # 編譯錯誤不算抓到，改動本身必須是能執行的程式。
+            if "Parse Error" in line or "syntax error" in line:
+                raise RuntimeError(f"改動造成語法錯誤：\n{line}")
+            # 與 tools/common.sh 的 run_godot 相同，腳本錯誤也算失敗。
+            if re.match(r"(SCRIPT |USER )?ERROR:", line):
+                return False
+        if not timer.is_alive():
+            raise subprocess.TimeoutExpired(command, 300)
+        return process.wait() == 0
+    finally:
+        timer.cancel()
+        process.kill()
+        process.wait()
 
 
 def check(mutation: tuple[str, str, str] | None, base: Path) -> str:
@@ -513,16 +702,16 @@ def check(mutation: tuple[str, str, str] | None, base: Path) -> str:
         shutil.copytree(ROOT, project, ignore=shutil.ignore_patterns(".git", ".toolchain", "build"), symlinks=True)
         if mutation is None:
             files = [RULES, KEYSTORE]
-            return "" if all(run_tests(project, file) for file in files) else "未改動時測試就失敗"
+            return "" if all(run_all(project, file) for file in files) else "未改動時測試就失敗"
         file, original, broken = mutation
         source = (project / file).read_text()
         if source.count(original) != 1:
             return "原文必須剛好出現一次，請更新清單"
         (project / file).write_text(source.replace(original, broken))
         try:
-            if file in FOCUSED and not run_tests(project, file, FOCUSED[file]):
+            if file in FOCUSED and not run_tests(project, file, f"--files={FOCUSED[file]}"):
                 return ""
-            return "沒有被測試抓到" if run_tests(project, file) else ""
+            return "沒有被測試抓到" if run_all(project, file) else ""
         except (RuntimeError, subprocess.TimeoutExpired) as error:
             return f"無法判定：{error}"
 

@@ -33,6 +33,8 @@ class Profile extends RefCounted:
 	var potential: String
 
 
+## 玩家的公司，寫在合約上。
+var company: String
 var rival: String
 var prologue_background: String
 var prologue_pages: Array[String] = []
@@ -44,6 +46,7 @@ var profiles: Dictionary[String, Profile] = {}
 static func load_world(path: String = PATH) -> World:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
 	var world: World = World.new()
+	world.company = data["company"]
 	world.rival = data["rival"]
 	world.prologue_background = data["prologue"]["background"]
 	world.prologue_pages.assign(data["prologue"]["pages"])
