@@ -10,7 +10,7 @@ ChatGPT 第一輪審查通過核心架構，專案擁有者決定提高素人合
 ### 驗收結果
 |項目|狀態|證據|
 |---|---|---|
-|啟動、資料與劇情驗證、審稿文件一致、391 項測試、18 項金鑰測試|PASS|`tools/verify.sh`|
+|啟動、資料與劇情驗證、審稿文件一致、392 項測試、18 項金鑰測試|PASS|`tools/verify.sh`|
 |八種新分成的所有評價邊界，最低 50%、最高 85%|PASS|`test_relationships.gd`、`test_negotiation.gd`|
 |兩人八種分成的真實成交與收入|PASS|`test_negotiation.gd`、[NEGOTIATION_ROUTES](docs/NEGOTIATION_ROUTES.md)|
 |3 次內可達上限，兩人 20 到 100 分每一個評價|PASS|`test_the_ceiling_is_always_within_three_counters`|
@@ -37,6 +37,8 @@ ChatGPT 第一輪審查通過核心架構，專案擁有者決定提高素人合
 
 ### 經濟
 租金、課程費用、工作收入與成長都沒有修改。四週結果見 [ECONOMY_SIMULATION](docs/ECONOMY_SIMULATION.md)。標準攻略四週後的現金由原本 40% 的 64,000 元，變成 50% 的 76,000 元到 85% 的 118,000 元，首月壓力明顯降低。改善方案列在 [CONTRACT_SYSTEM](docs/CONTRACT_SYSTEM.md) 的「經濟影響」，等待審查，沒有實作。
+### 錄影
+[江沐禾談到 85%](docs/videos/p1-3e-3-r1/talks-mu.mp4)、[許知遠談到上限後讓利到 75%](docs/videos/p1-3e-3-r1/talks-yuan.mp4)。以固定影格輸出，不代表手機的流暢度，圓圈是錄影時標示的點擊位置。
 ### 重現
 ```bash
 godot --headless --script res://tools/negotiation_routes.gd -- docs/NEGOTIATION_ROUTES.md

@@ -116,6 +116,20 @@ func test_used_counters_stay_used_after_the_update() -> void:
 	check_eq(session.sign_artist("yuan", 45), OK, "仍可簽約")
 
 
+## 還在談的這一輪只能出現自己條款的分成。較早的舊輪次留在紀錄裡，仍然合法。
+func test_a_round_only_accepts_its_own_shares() -> void:
+	for sample: Array in [["trial", 40, 40, true], ["trial", 65, 40, false], ["rookie", 65, 75, true], ["rookie", 40, 75, false]]:
+		var session: GameSession = GameSession.new_game(catalog(), 42)
+		Scout.qualify(session, "mu")
+		var talks: ContractTalks = _talks(session, "mu")
+		talks.terms = sample[0]
+		talks.basis = sample[2]
+		talks.moves.append(ContractTalks.Move.new(1, ContractTalks.Kind.OPENED, sample[1]))
+		check_eq(_reload(session) != null, sample[3], "%s 開價 %d%%" % [sample[0], sample[1]])
+	var converted: GameSession = _load("schema_5_talks")
+	check(_talks(converted, "yuan").moves[0].offer < 50 and _reload(converted) != null, "舊輪次的 40% 不影響讀檔")
+
+
 ## 還沒談過的舊存檔直接使用新的條款，探索成果都在。
 func test_untouched_saves_start_with_the_new_terms() -> void:
 	var session: GameSession = _load("schema_4_ready")
