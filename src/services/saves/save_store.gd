@@ -100,7 +100,7 @@ func save(slot: Slot, session: GameSession) -> SaveResult:
 		if existing.status in PROTECTED:
 			return SaveResult.new(SaveResult.Status.PROTECTED, "；".join(existing.errors))
 		statuses[suffix] = existing.status
-		if existing.status == LoadResult.Status.LOADED and existing.schema < SaveMigrations.CURRENT_SCHEMA and _keep_original(slot, suffix, existing.schema) != OK:
+		if _keep_original(slot, suffix, existing) != OK:
 			return SaveResult.new(SaveResult.Status.IO_ERROR, "無法保留舊版存檔")
 	if _finish_interrupted_save(slot, statuses) != OK:
 		return SaveResult.new(SaveResult.Status.IO_ERROR, "無法整理上次中斷的存檔")
@@ -122,17 +122,28 @@ func save(slot: Slot, session: GameSession) -> SaveResult:
 
 ## 舊格式的原檔在第一次被新格式取代前另存一份，之後不再改動，刪除存檔槽時也不移除。
 ## 檔名含內容的指紋，因此不會蓋掉另一份原檔，重複執行也只有一份。
-func _keep_original(slot: Slot, suffix: String, schema: int) -> Error:
+func _keep_original(slot: Slot, suffix: String, existing: LoadResult) -> Error:
+	if existing.status != LoadResult.Status.LOADED or existing.schema >= SaveMigrations.CURRENT_SCHEMA:
+		return OK
 	var original: SaveFiles.FileContent = _files.read(path(slot, suffix))
 	if original.error != OK:
 		return original.error
-	var archive: String = path(slot, ".v%d.%s" % [schema, _sha256(original.bytes).left(16)])
+	var archive: String = path(slot, ".v%d.%s" % [existing.schema, _sha256(original.bytes).left(16)])
 	if _files.exists(archive):
 		if _files.read(archive).bytes == original.bytes:
 			return OK
 		_files.remove(archive)
 	var error: Error = _files.write(archive, original.bytes)
 	return error if error != OK or _files.read(archive).bytes == original.bytes else ERR_FILE_CORRUPT
+
+
+## 遊戲自動清除存檔槽之前使用。玩家沒有要求刪除，因此舊格式的原檔必須先保留，保留不下來就不清除。
+func clear(slot: Slot, catalog: Catalog) -> Error:
+	for suffix: String in SOURCES:
+		var error: Error = _keep_original(slot, suffix, _examine(path(slot, suffix), catalog, true))
+		if error != OK:
+			return error
+	return delete(slot)
 
 
 ## 刪除整個存檔槽。由舊到新刪除，中斷時不會冒出更早的進度。

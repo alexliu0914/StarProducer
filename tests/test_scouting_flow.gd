@@ -128,6 +128,7 @@ func test_full_game_from_title_to_signed_studio() -> void:
 		var session: GameSession = _session(shell)
 		check(_texts(shell.screen).contains("還沒有簽下任何人"), "尚未簽約的提示")
 
+		var drawn: Array = _potentials(session)
 		_travel(shell, id)
 		check_eq(shell.current_route(), Routes.DIALOGUE, "第一次造訪先遇見")
 		_read(shell)
@@ -171,6 +172,7 @@ func test_full_game_from_title_to_signed_studio() -> void:
 			check(office.contains(expected), "工作室應顯示「%s」" % expected)
 		for ability: String in Abilities.IDS:
 			check(office.contains("%s %d" % [StatMeter.ABILITY_NAMES[ability], session.state.candidates[id].potential.start[ability]]), "工作室應顯示六項能力的 %s" % ability)
+		check_eq(_potentials(session), drawn, "走過所有畫面後，兩人的先天條件都不變")
 		check(_button(shell, "ScheduleButton").disabled and _button(shell, "ScheduleButton").text.contains("未開放"), "行程標示未開放")
 		check_eq([session.state.week, session.state.cash], [1, catalog.starting_cash], "探索與簽約不花錢也不過週")
 		tear_down()
@@ -244,6 +246,22 @@ func test_unknown_abilities_never_appear_on_screen() -> void:
 	_gallery.show("08-profile-mu-unknown")
 	var unknown: String = _texts(shell.screen)
 	check(not unknown.contains("23") and not unknown.contains("歌手") and unknown.contains("外表"), "交談前只知道外表")
+
+
+func _potentials(session: GameSession) -> Array:
+	return session.state.candidates.values().map(func(candidate: CandidateState) -> Array:
+		return [candidate.potential.generation, candidate.potential.aptitude, candidate.potential.start.duplicate(), candidate.potential.caps.duplicate()])
+
+
+## 新人筆記的文字區可以捲動，但左右方向鍵仍直接在兩位新人之間移動。
+func test_arrow_keys_move_between_the_two_candidates() -> void:
+	var shell: AppShell = await _open()
+	_gallery.show("08f-candidates-ready")
+	await tree.process_frame
+	var columns: Node = shell.screen.get_node("%Columns")
+	for step: Array in [[KEY_RIGHT, 1], [KEY_LEFT, 0]]:
+		_type(step[0])
+		check(columns.get_child(step[1]).get_node("Button").has_focus(), "焦點移到第 %d 位" % (step[1] + 1))
 
 
 ## 畫面上不可有江沐禾未公開的能力、任何潛力上限或資質。known 為已經公開的能力。

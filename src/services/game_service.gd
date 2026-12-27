@@ -126,7 +126,8 @@ func _use(next: GameSession) -> void:
 func _clear_finished_exploration() -> void:
 	var stored: GameSession = inspect(SaveStore.Slot.EXPLORE).session
 	if stored and _includes(session, stored):
-		delete_save(SaveStore.Slot.EXPLORE)
+		_is_in_exploration_slot = false
+		_store.clear(SaveStore.Slot.EXPLORE, catalog)
 
 
 ## 同一局遊戲，而且 earlier 讀過的內容、做過的選擇、日期與相處的每一件事 later 都有。

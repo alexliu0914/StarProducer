@@ -98,7 +98,7 @@ func _pick(slot: SaveStore.Slot) -> void:
 		Mode.LOAD:
 			_ask_to_load(slot)
 		Mode.DELETE:
-			modal.confirm("刪除存檔？", "「%s」和它的備份都會刪除，無法復原。" % SLOT_NAMES[slot], "刪除", _delete.bind(slot), "取消", true)
+			modal.confirm("刪除存檔？", "「%s」和它的備份都會刪除，遊戲中無法復原。" % SLOT_NAMES[slot], "刪除", _delete.bind(slot), "取消", true)
 
 
 func _save(slot: SaveStore.Slot) -> void:

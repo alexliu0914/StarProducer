@@ -10,12 +10,12 @@
 ### 驗收結果
 |項目|狀態|證據|
 |---|---|---|
-|啟動、資料、文件一致與測試|執行中|`tools/verify.sh`|
+|啟動、資料、文件一致、420 項測試、18 項金鑰測試|PASS|`tools/verify.sh`|
 |六項範圍、兩端都抽得到、資質比例與各資質的平均潛力|PASS|`test_abilities.gd`、[ABILITY_SIMULATION](docs/ABILITY_SIMULATION.md)，每人 100,000 次|
 |九個等級的所有邊界，成長不超過個人上限與 1000|PASS|`test_abilities.gd`|
-|相同種子結果相同，不受名單順序、新增人物、其他能力、畫面操作影響|PASS|`test_abilities.gd`|
+|相同種子結果相同，不受名單順序、新增人物、其他能力、畫面操作影響|PASS|`test_abilities.gd`、`test_scouting_flow.gd`|
 |遇見到結算、存讀檔、重新啟動都不重新抽取|PASS|`test_abilities.gd`、`test_save_migration.gd`|
-|Linux 與 Windows 結果相同|執行中|同一個固定指紋，兩邊的 CI|
+|Linux 與 Windows 結果相同|PASS|同一個固定指紋，兩邊的 CI|
 |第 1 到 5 版存檔升級，含未簽約、談判中、週報、排程與結束|PASS|`test_save_migration.gd`，第 5 版樣本由已核准的 `02da1ed` 寫出|
 |簽約前後的資訊隔離|PASS|`test_scouting.gd`、`test_scouting_flow.gd`|
 |合約、忠誠度與首月結算不受影響|PASS|`test_month_journey.gd`、`test_loyalty.gd`|
@@ -39,7 +39,7 @@ tools/capture_all.sh
 ```
 ### 限制與需要決定
 * 主能力改為 300 到 340 之後，P1.5 預定的對手 380 與 440 分會讓約 7% 與 36% 的開局落敗，需要重新設計。
-* 許知遠約 20% 的開局，魅力或口才會高於演技。這是規格範圍重疊的結果，潛力上仍以演技為主。
+* 許知遠約 20% 的開局魅力高於演技，約 34% 的開局魅力或口才至少一項高於演技。這是規格的初始範圍重疊的結果，演技的潛力仍至少 900。
 * 舊存檔的弱項上限仍為 500，低於新遊戲的範圍，依規格保留。
 * 目前只有歌藝與演技課，其他四項要到 P1.3F-4 才能訓練。
 * 天賦、雷達圖與六類課程只有規劃，沒有實作。

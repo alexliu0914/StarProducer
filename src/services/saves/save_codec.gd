@@ -321,7 +321,7 @@ func _read_talks(value: Variant, candidate: CandidateState, id: String, today: i
 	else:
 		_check(value.get("terms") is String and value["terms"] == "", "%s 還沒談過，不可有條款" % id)
 	# 舊條款談完的那幾輪留在紀錄裡，只有最後一輪屬於目前的條款。
-	var latest: int = (value["moves"] as Array).rfind_custom(func(record: Variant) -> bool: return record is Dictionary and record.get("kind") == ContractTalks.KIND_IDS[ContractTalks.Kind.OPENED])
+	var latest: int = (value["moves"] as Array).rfind_custom(func(record: Variant) -> bool: return record is Dictionary and record.get("kind") is String and record["kind"] == ContractTalks.KIND_IDS[ContractTalks.Kind.OPENED])
 	for record: Variant in value["moves"]:
 		var terms: String = talks.terms if talks.moves.size() >= latest else ""
 		if _error or not _check(record is Dictionary, "%s 的談判紀錄必須是物件" % id):

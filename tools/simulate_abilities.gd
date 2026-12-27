@@ -81,8 +81,12 @@ func _report(id: String) -> PackedStringArray:
 	for aptitude: Abilities.Aptitude in _catalog.abilities.aptitudes:
 		groups[aptitude.id] = Tally.new()
 	var outside: int = 0
+	var drawn: Array[Dictionary] = []
+	for column: int in COLUMNS:
+		drawn.append({})
 	var top: Dictionary[String, Array] = {}
 	var surpassed: int = 0
+	var highest: int = 0
 	var ready: Array[int] = [0, 0]
 	var main: String = template.signature[0]
 	for seed_value: int in range(1, GENERATED + 1):
@@ -97,6 +101,9 @@ func _report(id: String) -> PackedStringArray:
 			var span: Abilities.Span = template.spans[ability]
 			outside += int(potential.start[ability] < span.start_from or potential.start[ability] > span.start_to or potential.caps[ability] < span.cap_from or potential.caps[ability] > span.cap_to or potential.start[ability] > potential.caps[ability])
 		groups[potential.aptitude].add(row)
+		for column: int in COLUMNS:
+			drawn[column][row[column]] = true
+		highest += int(Abilities.IDS.any(func(ability: String) -> bool: return potential.start[ability] > potential.start[main]))
 		if not top.has(potential.aptitude):
 			top[potential.aptitude] = [0, 0, 0]
 		for index: int in 3:
@@ -114,7 +121,11 @@ func _report(id: String) -> PackedStringArray:
 		lines.append("|%s|%.1f|%d|%d|%.1f|%d～%d|%.1f|%d|%d|%.1f|%d～%d|" % [StatMeter.ABILITY_NAMES[Abilities.IDS[index]],
 			total.mean(index), total.low[index], total.high[index], total.deviation(index), span.start_from, span.start_to,
 			total.mean(index + 6), total.low[index + 6], total.high[index + 6], total.deviation(index + 6), span.cap_from, span.cap_to])
-	lines.append_array(["", "超出規格或潛力低於初始值的次數：%d。每一項都抽到規格的最小值與最大值，因此沒有無法產生的區間。" % outside, "",
+	var missing: int = 0
+	for index: int in Abilities.IDS.size():
+		var span: Abilities.Span = template.spans[Abilities.IDS[index]]
+		missing += span.start_to - span.start_from + 1 - drawn[index].size() + span.cap_to - span.cap_from + 1 - drawn[index + 6].size()
+	lines.append_array(["", "超出規格或潛力低於初始值的次數：%d。規格範圍內的每一個整數中，從未抽到的有 %d 個。" % [outside, missing], "",
 		"### 資質分布與平均潛力", "|資質|規格|實際|六項平均潛力|比普通人多|至少 1 項 SSS|至少 2 項|至少 3 項|", "|---|---|---|---|---|---|---|---|"])
 	var base: float = 0.0
 	for aptitude: Abilities.Aptitude in _catalog.abilities.aptitudes:
@@ -137,7 +148,7 @@ func _report(id: String) -> PackedStringArray:
 		"|不同能力的潛力，全部的人|%.3f|由資質造成，屬於設計|" % _strongest(total, range(6, 12), range(6, 12)),
 		"|不同能力的潛力，相同資質|%.3f|應接近 0。取自人數最多的三種資質|" % ["ordinary", "promising", "rising"].map(func(name: String) -> float: return _strongest(groups[name], range(6, 12), range(6, 12))).max(),
 		"", "### 其他觀察",
-		"* 開局時有另一項非招牌能力高於%s的比例：%.1f%%。" % [StatMeter.ABILITY_NAMES[main], surpassed * 100.0 / GENERATED],
+		"* 開局時有非招牌能力高於%s的比例：%.1f%%。連同另一項招牌能力計算為 %.1f%%。" % [StatMeter.ABILITY_NAMES[main], surpassed * 100.0 / GENERATED, highest * 100.0 / GENERATED],
 		"* 以現有的標準攻略計算，%s的初始值足以在第 2 週勝過 380 分的比例為 %.1f%%，第 4 週勝過 440 分的比例為 %.1f%%。原本的固定 320 兩次都會勝，因此 P1.5 必須重新設計對手分數。" % [StatMeter.ABILITY_NAMES[main], ready[0] * 100.0 / GENERATED, ready[1] * 100.0 / GENERATED], ""])
 	var different: int = 0
 	for seed_value: int in range(1, NEW_GAMES + 1):

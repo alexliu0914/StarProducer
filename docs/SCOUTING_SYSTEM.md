@@ -40,7 +40,7 @@ flowchart LR
 |簽約|六項能力的目前數值|
 
 * 能力值只能由 `GameSession.known_ability(id, ability)` 取得。沒揭露時回傳 `UNKNOWN`，畫面顯示「？」。
-* 數值一律來自 `Catalog`，文字中以 `{sing}`、`{act}` 代換，不寫死。
+* 未簽約時來自這一局的 `CandidateState.potential`，簽約後來自 `ArtistState.abilities`，文字中以六項能力的 ID（例如 `{sing}`）代換，不寫死。
 * 新人筆記列出已知情報與目前印象，不顯示關係分數、分成上限或還有多少沒發現。
 * 潛力只給文字線索。上限數值不出現在任何畫面或劇情資料，由測試檢查。
 ## 試演

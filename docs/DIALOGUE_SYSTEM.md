@@ -42,7 +42,7 @@
 |`name`|客串角色 `guest` 的名字，例如「知遠的媽媽」。其他說話者不可使用|
 |`offstage`|為真時新人不在玩家身邊，不顯示立繪|
 |`expression`|`neutral`、`smile`、`surprised`、`troubled`、`determined`。缺圖時顯示正式原圖|
-|`text`|台詞。可用 `{age}`、`{sing}`、`{act}`、`{rival}`、`{other}`。談判中可用 `{offer}`（公司目前的分成）、`{theirs}`（對方目前的分成），回應提案時另有 `{asked}`（玩家的要求），都換成「四成五」等口語。日期用語見下方|
+|`text`|台詞。可用 `{age}`、六項能力的 `{sing}`、`{act}`、`{dance}`、`{charm}`、`{speech}`、`{create}`（沒揭露時顯示「？」）、`{rival}`、`{other}`。談判中可用 `{offer}`（公司目前的分成）、`{theirs}`（對方目前的分成），回應提案時另有 `{asked}`（玩家的要求），都換成「四成五」等口語。日期用語見下方|
 |`when`|不符合時略過這個節點，直接前往它的下一個節點|
 |`effects`|第一次讀到時執行|
 |`once`|為真時只顯示一次|

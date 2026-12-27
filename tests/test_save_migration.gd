@@ -427,10 +427,15 @@ func test_damaged_schema_5_content_is_refused() -> void:
 		func(body: Dictionary) -> void: body["roster"] = {}, func(body: Dictionary) -> void: body["roster"] = [1],
 		func(body: Dictionary) -> void: body["scouting"] = [], func(body: Dictionary) -> void: body["scouting"].erase("yuan"),
 		func(body: Dictionary) -> void: body.erase("seed"), func(body: Dictionary) -> void: body["seed"] = 42.0,
+		func(body: Dictionary) -> void: body["roster"][0].erase("act"), func(body: Dictionary) -> void: body["roster"][0]["dance"] = 200.0,
+		func(body: Dictionary) -> void: body["scouting"]["mu"]["potential"] = {},
 	]:
 		var body: Dictionary = SaveEnvelope.unpack(read_bytes("res://tests/fixtures/saves/schema_5_signed.json"), 5).body
 		break_it.call(body)
 		check_eq(SaveMigrations.new().upgrade(body, 5), {}, "無法升級")
+	var strange: Dictionary = SaveEnvelope.unpack(read_bytes("res://tests/fixtures/saves/schema_5_signed.json"), 5).body
+	strange["roster"][0]["id"] = 7.0
+	check_eq(SaveCodec.decode(SaveMigrations.new().upgrade(strange, 5), catalog()).session, null, "藝人 ID 不是文字")
 
 
 ## 舊格式的原檔在第一次存檔前另外保留，連續存檔與刪除存檔槽都不會讓它消失。
@@ -449,6 +454,21 @@ func test_the_original_old_file_is_kept_forever() -> void:
 	check_eq(store.load_slot(ONE, catalog()).status, LoadResult.Status.EMPTY, "保留的原檔不會被當成目前進度")
 
 
+## 讀取舊的探索存檔後直接簽約，中途沒有任何探索存檔。自動清除探索槽時，原檔仍要保留。
+func test_signing_right_after_upgrading_keeps_the_original() -> void:
+	for sample: Array in [["schema_5_talks", "yuan"], ["schema_4_open", "mu"]]:
+		var original: PackedByteArray = read_bytes("res://tests/fixtures/saves/%s.json" % sample[0])
+		write_bytes(store.path(EXPLORE), original)
+		var service: GameService = GameService.new(catalog(), store)
+		check_eq(service.load_game(EXPLORE).status, LOADED, sample[0])
+		check_eq(Scout.deal(service.session, sample[1]), GameSession.Outcome.OK, "直接簽約")
+		check_eq(service.inspect(EXPLORE).status, LoadResult.Status.EMPTY, "探索槽已清除")
+		check(service.inspect(AUTO).session.is_signed(sample[1]), "進度在自動槽")
+		check(Array(DirAccess.get_files_at(directory)).any(func(file: String) -> bool: return file.begins_with("explore.json.v") and read_bytes(directory.path_join(file)) == original), "%s 的原檔仍在" % sample[0])
+		for file: String in DirAccess.get_files_at(directory):
+			DirAccess.remove_absolute(directory.path_join(file))
+
+
 ## 原檔保留不下來時不可寫入，舊檔維持原樣。
 func test_nothing_is_written_when_the_original_cannot_be_kept() -> void:
 	var original: PackedByteArray = read_bytes("res://tests/fixtures/saves/schema_5_ready.json")
@@ -461,6 +481,10 @@ func test_nothing_is_written_when_the_original_cannot_be_kept() -> void:
 			var archived: bool = Array(DirAccess.get_files_at(directory)).any(func(file: String) -> bool: return file.contains(".v5.") and read_bytes(directory.path_join(file)) == original)
 			check(archived or read_bytes(store.path(ONE)) == original or read_bytes(store.path(ONE, SaveStore.BACKUP)) == original, "模式 %d 第 %d 次操作失敗後原檔仍在" % [mode, fail_at])
 			check(archived or status != SaveResult.Status.SAVED, "模式 %d 第 %d 次：沒有保留原檔就不可回報成功" % [mode, fail_at])
+			# 斷電可能留下寫到一半的原檔，下一次正常存檔必須把它補完整。
+			if read_bytes(store.path(ONE)) == original:
+				check_eq(SaveStore.new(directory).save(ONE, session).status, SaveResult.Status.SAVED, "模式 %d 第 %d 次之後重試" % [mode, fail_at])
+				check(Array(DirAccess.get_files_at(directory)).any(func(file: String) -> bool: return file.contains(".v5.") and read_bytes(directory.path_join(file)) == original), "模式 %d 第 %d 次之後，重試保留了完整的原檔" % [mode, fail_at])
 			for file: String in DirAccess.get_files_at(directory):
 				DirAccess.remove_absolute(directory.path_join(file))
 

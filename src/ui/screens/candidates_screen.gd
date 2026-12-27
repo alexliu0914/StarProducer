@@ -11,7 +11,12 @@ func _setup() -> void:
 	_ids = context.content.catalog.artists.keys()
 	for index: int in _ids.size():
 		_fill(%Columns.get_child(index), _ids[index])
-	(%Columns.get_child(0).get_node("Button") as Button).grab_focus(true)
+	# 兩欄的文字區也能取得焦點，因此明確指定左右方向鍵在兩位新人之間移動。
+	var first: Button = %Columns.get_child(0).get_node("Button")
+	var second: Button = %Columns.get_child(1).get_node("Button")
+	first.focus_neighbor_right = first.get_path_to(second)
+	second.focus_neighbor_left = second.get_path_to(first)
+	first.grab_focus(true)
 
 
 func _fill(column: Control, id: String) -> void:

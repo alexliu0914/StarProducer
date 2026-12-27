@@ -48,6 +48,7 @@ ABILITY_RULES = "src/domain/ability_rules.gd"
 ABILITIES_VALIDATOR = "src/services/abilities_validator.gd"
 ABILITIES_DATA = "data/abilities.json"
 RNG = "src/domain/seeded_rng.gd"
+CANDIDATES = "src/ui/screens/candidates_screen.gd"
 METER = "src/ui/components/stat_meter.gd"
 OFFICE = "src/ui/screens/office_screen.gd"
 PROLOGUE = "src/ui/screens/prologue_screen.gd"
@@ -638,7 +639,11 @@ MUTATIONS = [
     (MIGRATIONS, "(body[\"seed\"] as String).to_int(), id)", "0, id)"),
     (MIGRATIONS, "\"generation\": Potential.FROM_OLD_SAVE", "\"generation\": potential.generation"),
     (MIGRATIONS, "\"dance\": {\"start\": [100, 220], \"cap\": [600, 880]}", "\"dance\": {\"start\": [100, 220], \"cap\": [600, 881]}"),
-    (STORE, "and existing.schema < SaveMigrations.CURRENT_SCHEMA and _keep_original(slot, suffix, existing.schema) != OK", "and false"),
+    (STORE, "if _keep_original(slot, suffix, existing) != OK:", "if false:"),
+    (SERVICE, "_store.clear(SaveStore.Slot.EXPLORE, catalog)", "_store.delete(SaveStore.Slot.EXPLORE)"),
+    (MIGRATIONS, "if artist.has(ability) != SCHEMA_5_START[id].has(ability):", "if false:"),
+    (MIGRATIONS, " or scouting[id].has(\"potential\")", ""),
+    (CANDIDATES, "\tfirst.focus_neighbor_right = first.get_path_to(second)\n", ""),
     (STORE, "return error if error != OK or _files.read(archive).bytes == original.bytes else ERR_FILE_CORRUPT", "return OK"),
     (STORE, "if result.status == LoadResult.Status.LOADED and not is_old:", "if result.status == LoadResult.Status.LOADED:"),
     (STORE, "\t\tif _files.read(archive).bytes == original.bytes:\n\t\t\treturn OK\n", "\t\treturn OK\n"),
@@ -683,7 +688,7 @@ FOCUSED = {
     **dict.fromkeys([STATE, CANDIDATE, STORY, PLAYER, STORY_VALIDATOR, DAY_WORDS], "test_abilities,test_scouting,test_story,test_relationships,test_full_story,test_scouting_flow"),
     **dict.fromkeys([PEOPLE, RELATIONSHIP, RELATIONSHIP_RULES, PEOPLE_VALIDATOR, PEOPLE_DATA], "test_relationships,test_negotiation,test_contract_terms,test_loyalty,test_full_story"),
     **dict.fromkeys([ABILITY_RULES, ABILITIES_VALIDATOR, ABILITIES_DATA, RNG], "test_abilities,test_seeded_rng,test_week_rules"),
-    **dict.fromkeys([PROLOGUE, MAP, OFFICE], "test_scouting_flow"),
+    **dict.fromkeys([CANDIDATES, PROLOGUE, MAP, OFFICE], "test_scouting_flow"),
     **dict.fromkeys([CONTRACT_RULES, TALKS, REVENUE], "test_negotiation,test_contract_terms,test_save_codec,test_game_service"),
     **dict.fromkeys([LOYALTY, ARTIST_STATE], "test_loyalty,test_game_session,test_abilities"),
     METER: "test_abilities,test_scouting_flow",
@@ -695,7 +700,7 @@ FOCUSED = {
     STORE: "test_save_store,test_save_migration",
     ENVELOPE: "test_save_store",
     MIGRATIONS: "test_save_store,test_save_migration,test_contract_terms",
-    SERVICE: "test_game_service",
+    SERVICE: "test_game_service,test_save_migration",
     SAVES: "test_saves_screen,test_scouting_flow",
     TICKET: "test_saves_screen",
     ART: "test_art_assets",

@@ -180,7 +180,7 @@ static func _add_potential(body: Dictionary) -> Dictionary:
 		return {}
 	var rules: Abilities = Abilities.from_data(SCHEMA_5_ABILITIES)
 	for id: String in SCHEMA_5_START:
-		if not scouting.get(id) is Dictionary:
+		if not scouting.get(id) is Dictionary or scouting[id].has("potential"):
 			return {}
 		var potential: Potential = AbilityRules.generate(rules, id, (body["seed"] as String).to_int(), id)
 		var start: Dictionary = potential.start.duplicate()
@@ -190,9 +190,13 @@ static func _add_potential(body: Dictionary) -> Dictionary:
 		for artist: Variant in roster:
 			if not artist is Dictionary:
 				return {}
-			if artist.get("id") == id:
+			if artist.get("id") is String and artist["id"] == id:
+				for ability: String in start:
+					# 第 5 版只有歌藝與演技。缺少或多出能力的內容不合法，不可默默補成正常的存檔。
+					if artist.has(ability) != SCHEMA_5_START[id].has(ability):
+						return {}
 				for ability: String in SCHEMA_5_CAPS[id]:
-					if artist.get(ability) is float or artist.get(ability) is int:
+					if artist[ability] is float:
 						caps[ability] = maxi(caps[ability], int(artist[ability]))
 				artist.merge(start)
 		scouting[id]["potential"] = {"generation": Potential.FROM_OLD_SAVE, "aptitude": potential.aptitude, "start": start, "caps": caps}
