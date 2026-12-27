@@ -279,8 +279,9 @@ func test_breaking_talks_costs_trust_and_gives_one_chance() -> void:
 		_explain(session, id)
 		session.open_talks(id)
 		var before: int = session.contract_score(id)
-		while _talks(session, id).is_open():
-			check_eq(_propose(session, 60, id), OK, "要求 60%")
+		for attempt: int in _people.max_counters:
+			if _talks(session, id).is_open():
+				check_eq(_propose(session, 60, id), OK, "要求 60%")
 		check_eq(_last(session, id), ContractTalks.Kind.BROKE, "談判破裂")
 		check(session.contract_score(id) < before, "%s 關係變差" % id)
 		check_eq(session.counters_left(id), 0, "破裂後沒有次數")
@@ -298,6 +299,26 @@ func test_breaking_talks_costs_trust_and_gives_one_chance() -> void:
 		check_eq(session.sign_artist(id, _talks(session, id).offer()), OK, "仍然可以成交")
 
 
+## 結算與存檔前會先複製狀態。複製之後各自談判，互不影響。
+func test_a_copied_state_keeps_its_own_talks() -> void:
+	var session: GameSession = _session(45)
+	session.open_talks("mu")
+	var copy: ContractTalks = session.state.copy().candidates["mu"].talks
+	check_eq([copy.offer(), copy.basis, copy.moves.size()], [_talks(session).offer(), _talks(session).basis, 1], "內容相同")
+	session.hear_terms("mu")
+	check_eq([copy.moves.size(), _talks(session).moves.size()], [1, 2], "原本的繼續談，複本不變")
+
+
+## 同一輪破裂再多次，也只多一次機會。目前的耐心不會破裂第二次，日後調整數值時仍要成立。
+func test_breaking_twice_still_gives_only_one_chance() -> void:
+	var talks: ContractTalks = ContractTalks.new()
+	var left: Array[int] = []
+	for kind: ContractTalks.Kind in [ContractTalks.Kind.OPENED, ContractTalks.Kind.BROKE, ContractTalks.Kind.REOPENED, ContractTalks.Kind.BROKE, ContractTalks.Kind.REOPENED, ContractTalks.Kind.OPENED]:
+		talks.moves.append(ContractTalks.Move.new(1, kind, 40, 60 if kind == ContractTalks.Kind.BROKE else 0))
+		left.append(ContractRules.counters_left(_people, talks))
+	check_eq(left, [3, 0, 1, 0, 0, 3] as Array[int], "每一步之後的剩餘次數")
+
+
 ## 只有在談判以外加深關係，願意接受的分成真的提高，對方才重新開價。每一級最多一次。
 func test_only_a_closer_relationship_reopens_the_offer() -> void:
 	var session: GameSession = _session(25)
@@ -313,6 +334,19 @@ func test_only_a_closer_relationship_reopens_the_offer() -> void:
 		_set_ceiling(session, "mu", ceiling)
 		session.open_talks("mu")
 		check_eq(_talks(session).rounds(), rounds, "回到以前到過的程度不重新開價")
+
+
+## 已經談到上限之後才加深關係，新的開價可能比談到的低，這時保留談到的條件。
+func test_reopening_keeps_the_better_agreed_offer() -> void:
+	for id: String in IDS:
+		var session: GameSession = _session(45, id)
+		_explain(session, id)
+		session.open_talks(id)
+		_propose(session, 45, id)
+		check_eq(_talks(session, id).offer(), 45, "談到上限")
+		_set_ceiling(session, id, 50)
+		check(ContractRules.opening(_people, id, session.state.candidates[id].relationship) < 45, "%s 的新開價本來比較低" % id)
+		check_eq([session.open_talks(id), _last(session, id), _talks(session, id).offer(), session.counters_left(id)], [OK, ContractTalks.Kind.OPENED, 45, 3], "保留談到的條件")
 
 
 ## 在談判桌上說對話，只提高還能談到的上限。離開再回來不會重新計算次數。
@@ -435,6 +469,18 @@ func test_stale_or_repeated_commands_do_nothing() -> void:
 	check_eq(session.sign_artist("mu", 45), OK, "簽約")
 	check_eq([session.sign_artist("mu", 45), session.open_talks("mu"), session.open_talks("yuan"), _propose(session, 40), session.end_talks("mu")],
 		[GameSession.Outcome.WRONG_PHASE, GameSession.Outcome.WRONG_PHASE, GameSession.Outcome.WRONG_PHASE, GameSession.Outcome.WRONG_PHASE, GameSession.Outcome.WRONG_PHASE], "簽約後全部停止")
+
+
+## 對方口中的分成與目前的條件一致，說的「我」是藝人那一份。
+func test_spoken_shares_match_the_offer() -> void:
+	var session: GameSession = _session(45)
+	_explain(session)
+	session.open_talks("mu")
+	_propose(session, 45)
+	_propose(session, 60)
+	check_eq(SpokenText.fill("公司{offer}，我{theirs}。你要{asked}。", session, "mu"), "公司四成五，我五成五。你要六成。", "口語的分成")
+	for share: int in SHARES:
+		check(SpokenText.SHARES.has(share) and SpokenText.SHARES.has(100 - share), "%d%% 有口語的說法" % share)
 
 
 func test_talks_need_an_audition() -> void:

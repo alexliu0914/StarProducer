@@ -75,7 +75,7 @@ func test_adjusting_only_changes_the_draft() -> void:
 	check_eq([_text(shell, "AcceptButton"), _text(shell, "CountersLabel")], ["接受 45%", "反提案剩 3 次"], "目前的條件")
 	for share: int in [50, 55, 60]:
 		_press(shell, "MoreButton")
-		check_eq(_text(shell, "CounterButton"), "提出 %d%%" % share, "提高")
+		check_eq([_text(shell, "CounterButton"), _text(shell, "AcceptButton")], ["提出 %d%%" % share, "接受 45%"], "提高時，接受的仍是對方目前的條件")
 		check_eq(_text(shell, "SampleLabel"), "每 10,000 元　公司得 %s　江沐禾得 %s" % [UiTokens.money(share * 100), UiTokens.money(10000 - share * 100)], "試算")
 		check_eq((shell.screen.get_node("%ShareBar") as ShareBar).company_share, share, "比例圖")
 		check(_text(shell, "DraftLabel").contains("公司 %d%%" % share) and _text(shell, "DraftLabel").contains("目前公司 45%"), "同時看得到目前談到的條件")
@@ -228,6 +228,18 @@ func test_a_refusal_after_breaking_talks_promises_nothing() -> void:
 	shell.open(Routes.LOCATION, {"location": PLACES["mu"]}, true)
 	check(_text(shell, "NarrationLabel").contains("改天再來"), "說明今天談不下去")
 	check(not _text(shell, "NarrationLabel").contains("明天可以重新談"), "不承諾明天")
+
+
+## 正式合約開著時對方改變心意，按下簽約會聽到拒絕的理由，不會簽成，也不會沒有反應。
+func test_signing_after_a_change_of_heart_explains_the_refusal() -> void:
+	var shell: AppShell = await _open("11-contract-mu")
+	var session: GameSession = shell.context.service.session
+	for axis: String in People.AXES:
+		session.state.candidates["mu"].relationship.start[axis] = -100 if axis != People.WARINESS else 300
+	_press(shell, "SignButton")
+	_press(shell, "NoticeConfirmButton")
+	check_eq([shell.current_route(), session.is_signed("mu")], [Routes.DIALOGUE, false], "播放拒絕的劇情")
+	check(session.is_refused("mu"), "暫時不願意簽約")
 
 
 ## 任何時候強制關閉，重新讀取後都接著同一個進度。

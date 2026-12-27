@@ -92,9 +92,6 @@ func _show_draft() -> void:
 		%CounterButton.text = "提出 %d%%" % draft if left > 0 else "不能再提高了"
 	elif draft < offer:
 		%CounterButton.text = "讓利到 %d%%" % draft
-	# 停用的按鈕留著焦點時，方向鍵會卡住。
-	if (%CounterButton as Button).disabled and (%CounterButton as Button).has_focus():
-		(%AcceptButton as Button).grab_focus()
 
 
 ## 提高會用掉一次機會，讓利則一定會被接受，因此都先確認。

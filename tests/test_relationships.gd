@@ -416,7 +416,7 @@ func test_rejects_illegal_people() -> void:
 		["開價依據越低越好的數值", func(d: Dictionary) -> void: person.call(d)["talk_style"]["open_axis"] = "wariness", "open_axis"],
 		["承諾沒有合約上的說法", func(d: Dictionary) -> void: person.call(d)["promises"].erase("offer_credit"), "缺少 offer_credit"],
 		["承諾是空白", func(d: Dictionary) -> void: person.call(d)["promises"]["offer_credit"] = " ", "promises 必須是文字"],
-		["缺少談判破裂的做法", func(d: Dictionary) -> void: d["approaches"] = d["approaches"].filter(func(a: Dictionary) -> bool: return a["id"] != "overreach"), "overreach"],
+		["缺少談判破裂的做法", func(d: Dictionary) -> void: d["approaches"] = d["approaches"].filter(func(a: Dictionary) -> bool: return a["id"] != "overreach"), "缺少談判破裂使用的 overreach"],
 		["做法重複", func(d: Dictionary) -> void: d["approaches"].append(d["approaches"][0]), "做法重複"],
 		["修復比例", func(d: Dictionary) -> void: d["repair_percent"] = 101.0, "repair_percent"],
 		["失望門檻", func(d: Dictionary) -> void: d["setback_trust"] = 0.0, "setback_trust"],

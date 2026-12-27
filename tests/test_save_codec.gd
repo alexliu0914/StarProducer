@@ -320,9 +320,9 @@ func test_talks_are_restored_at_every_step() -> void:
 func test_illegal_talks_and_contracts_are_refused() -> void:
 	var talks: Callable = func(body: Dictionary) -> Dictionary: return body["scouting"]["mu"]["talks"]
 	var broken: Dictionary[String, Callable] = {
-		"沒有開價就接受": func(body: Dictionary) -> void: talks.call(body)["moves"][0]["kind"] = "accepted",
+		"沒有開價就接受": func(body: Dictionary) -> void: talks.call(body)["moves"][0].merge({"kind": "accepted", "asked": 40}, true),
 		"未知步驟": func(body: Dictionary) -> void: talks.call(body)["moves"][0]["kind"] = "bribed",
-		"分成不是 5 的倍數": func(body: Dictionary) -> void: talks.call(body)["moves"][0]["offer"] = 41,
+		"分成不是 5 的倍數": func(body: Dictionary) -> void: talks.call(body)["moves"][0]["offer"] = 41; body["roster"][0]["contract"]["company_share"] = 41,
 		"公司拿走全部": func(body: Dictionary) -> void: talks.call(body)["moves"][0]["offer"] = 100,
 		"沒有提案卻有要求": func(body: Dictionary) -> void: talks.call(body)["moves"][0]["asked"] = 45,
 		"日期在未來": func(body: Dictionary) -> void: talks.call(body)["moves"][0]["day"] = 9,
@@ -332,6 +332,8 @@ func test_illegal_talks_and_contracts_are_refused() -> void:
 		"沒有談過卻不是 40%": func(body: Dictionary) -> void: talks.call(body)["moves"] = []; talks.call(body)["basis"] = 0; body["roster"][0]["contract"]["company_share"] = 45,
 		"簽約前談判已結束": func(body: Dictionary) -> void: talks.call(body)["moves"].append({"day": 1, "kind": "ended", "asked": 0, "offer": 40}),
 		"同意的不是要求的": func(body: Dictionary) -> void: talks.call(body)["moves"].append({"day": 1, "kind": "accepted", "asked": 45, "offer": 40}),
+		"同意的比要求少": func(body: Dictionary) -> void: _agree(body, "accepted", 50, 45),
+		"讓利的比要求多": func(body: Dictionary) -> void: _agree(body, "conceded", 30, 35),
 		"收回條件卻變高": func(body: Dictionary) -> void: _agree(body, "lowered", 0, 95),
 		"讓利卻變高": func(body: Dictionary) -> void: _agree(body, "conceded", 60, 60),
 		"同意提高卻變低": func(body: Dictionary) -> void: _agree(body, "accepted", 25, 25),
@@ -339,6 +341,7 @@ func test_illegal_talks_and_contracts_are_refused() -> void:
 		"問理由超過要求": func(body: Dictionary) -> void: _agree(body, "asked_why", 45, 60),
 		"聽條件時條件改變": func(body: Dictionary) -> void: talks.call(body)["moves"].append({"day": 1, "kind": "heard", "asked": 0, "offer": 45}); body["roster"][0]["contract"]["company_share"] = 45,
 		"沒有基準": func(body: Dictionary) -> void: talks.call(body)["basis"] = 0,
+		"沒有談過也沒有試演": func(body: Dictionary) -> void: talks.call(body)["moves"] = []; talks.call(body)["basis"] = 0; body["scouting"]["mu"]["marks"].erase("auditioned"),
 		"合約與談判不同": func(body: Dictionary) -> void: body["roster"][0]["contract"]["company_share"] = 45,
 		"合約分成不合法": func(body: Dictionary) -> void: body["roster"][0]["contract"]["company_share"] = 0,
 		"簽約日期不同": func(body: Dictionary) -> void: body["roster"][0]["contract"]["signed_day"] = 2,
@@ -349,6 +352,10 @@ func test_illegal_talks_and_contracts_are_refused() -> void:
 		check(_decode(body).session != null, "原本可以讀取")
 		broken[label].call(body)
 		check(_decode(body).session == null, "%s 應被拒絕" % label)
+	# 由第 3 版升級的合約沒有談判紀錄，這樣是正常的。
+	var migrated: Dictionary = body_of(new_session())
+	talks.call(migrated).merge({"basis": 0, "moves": []}, true)
+	check(_decode(migrated).session != null, "沒有談判紀錄的 40% 合約可以讀取")
 	var early: Dictionary = body_of(GameSession.new_game(catalog(), 42))
 	early["scouting"]["mu"]["talks"] = {"basis": 40, "moves": [{"day": 1, "kind": "opened", "asked": 0, "offer": 40}]}
 	check(_decode(early).session == null, "還沒試演不可能談過")
