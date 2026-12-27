@@ -20,7 +20,7 @@ func _setup() -> void:
 	draft = _talks().offer()
 	%PartyLabel.text = parties(context, artist_id)
 	%NameLabel.text = _artist_name()
-	%StanceLabel.text = SpokenText.fill(context.content.story.stance_of(session, artist_id), session, artist_id)
+	%StanceLabel.text = "%s還在等你回答。" % _artist_name() if _is_asked() else SpokenText.fill(context.content.story.stance_of(session, artist_id), session, artist_id)
 	%LessButton.pressed.connect(_adjust.bind(-ContractRules.STEP))
 	%MoreButton.pressed.connect(_adjust.bind(ContractRules.STEP))
 	%ConcernButton.pressed.connect(_talk_about.bind(Story.CONCERN))
@@ -29,7 +29,7 @@ func _setup() -> void:
 	%PauseButton.pressed.connect(_talk_about.bind(Story.PAUSE))
 	%CounterButton.pressed.connect(_ask_to_propose)
 	%AcceptButton.icon = context.art.texture("icon_sign")
-	%AcceptButton.pressed.connect(go_to.bind(Routes.CONTRACT, {"artist": artist_id}))
+	%AcceptButton.pressed.connect(_accept)
 	_show_draft()
 	# 方向鍵左右依照畫面上的同一排移動。
 	for row: Array in [[%LessButton, %MoreButton], [%ConcernButton, %DirectionButton, %EndButton], [%PauseButton, %CounterButton, %AcceptButton]]:
@@ -95,8 +95,23 @@ func _show_draft() -> void:
 		%CounterButton.text = "讓利到 %d%%" % draft
 
 
+## 中途離開了對方的問題。要先回答，才能接受或再提案。
+func _is_asked() -> bool:
+	return context.content.story.is_waiting_for_answer(context.service.session, artist_id)
+
+
+func _accept() -> void:
+	if _is_asked():
+		_talk_about(Story.REPLY)
+	else:
+		go_to(Routes.CONTRACT, {"artist": artist_id})
+
+
 ## 提高會用掉一次機會，讓利則一定會被接受，因此都先確認。
 func _ask_to_propose() -> void:
+	if _is_asked():
+		_talk_about(Story.REPLY)
+		return
 	var offer: int = _talks().offer()
 	if draft > offer:
 		modal.confirm("提出公司 %d%%？" % draft, "會用掉一次反提案，之後剩 %d 次。\n要求太高時，對方可能會不高興，\n甚至今天就不談了。" % (context.service.session.counters_left(artist_id) - 1), "提出", _propose.bind(_talks().moves.size()), "再想一下")

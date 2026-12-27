@@ -10,7 +10,7 @@ ChatGPT 第一輪審查通過核心架構，專案擁有者決定提高素人合
 ### 驗收結果
 |項目|狀態|證據|
 |---|---|---|
-|啟動、資料與劇情驗證、審稿文件一致、382 項測試、18 項金鑰測試|PASS|`tools/verify.sh`|
+|啟動、資料與劇情驗證、審稿文件一致、389 項測試、18 項金鑰測試|PASS|`tools/verify.sh`|
 |八種新分成的所有評價邊界，最低 50%、最高 85%|PASS|`test_relationships.gd`、`test_negotiation.gd`|
 |兩人八種分成的真實成交與收入|PASS|`test_negotiation.gd`、[NEGOTIATION_ROUTES](docs/NEGOTIATION_ROUTES.md)|
 |3 次內可達上限，兩人 20 到 100 分每一個評價|PASS|`test_the_ceiling_is_always_within_three_counters`|

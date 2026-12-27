@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -243,7 +244,7 @@ MUTATIONS = [
     (CODEC, "\t\tevent.is_setback = record[\"setback\"]\n", ""),
     (SESSION, "return days_since_visit(condition.target) >= condition.at_least", "return days_since_visit(condition.target) >= 0"),
     (SESSION, ".last_setback() == condition.approach", ".did(condition.approach)"),
-    (STORY, "\t\tif _is_unfinished(session, scene):\n\t\t\treturn scene\n", "\t\tpass\n"),
+    (STORY, "\t\tif _is_unfinished(session, scene) and (action != REPLY or session.meets(scene.when)):\n\t\t\treturn scene\n", "\t\tpass\n"),
     (STORY, "part.is_remembered and not _was_finished(session, part))", "part == scene and not _was_finished(session, part))"),
     (STORY, "\tif progress.read.has(scene.steps[-1].id):\n\t\treturn true\n", ""),
     (STORY, "\t\tresult.append(scenes[result[-1].next_scene])\n", "\t\tbreak\n"),
@@ -409,7 +410,8 @@ MUTATIONS = [
     (CONTRACT_RULES, "\t\tif not has_plan:\n", "\t\tif true:\n"),
     (CONTRACT_RULES, "\tif asked <= ceiling:\n", "\tif asked <= ceiling + STEP:\n"),
     (CONTRACT_RULES, "if asked - ceiling >= style.greedy_over:", "if asked - ceiling > style.greedy_over:"),
-    (CONTRACT_RULES, "if strain(style, talks) + STRAIN[kind] >= patience:", "if false:"),
+    (CONTRACT_RULES, "if asked > ceiling and strain(style, talks) + STRAIN[kind] >= patience:", "if false:"),
+    (CONTRACT_RULES, "if asked > ceiling and strain(style, talks)", "if strain(style, talks)"),
     (CONTRACT_RULES, "style.vague_strain if move.kind == ContractTalks.Kind.ASKED_WHY else ", ""),
     (CONTRACT_RULES, "mini(offer + (style.meet_step_planned if has_plan else style.meet_step), ceiling)", "offer + (style.meet_step_planned if has_plan else style.meet_step)"),
     (CONTRACT_RULES, "(style.meet_step_planned if has_plan else style.meet_step)", "style.meet_step"),
@@ -433,7 +435,8 @@ MUTATIONS = [
     (SESSION, "var is_outdated: bool = talks.is_closed() and talks.terms != catalog.people.current_terms", "var is_outdated: bool = talks.is_closed()"),
     (SESSION, "var is_outdated: bool = talks.is_closed() and talks.terms", "var is_outdated: bool = talks.is_started() and talks.terms"),
     (SESSION, "\t\t\ttalks.terms = terms.id\n", "\t\t\tpass\n"),
-    (SESSION, "\t\t\ttalks.basis = 0\n", ""),
+    (SESSION, "talks.basis = _same_level(terms_of(artist_id), terms, talks.basis)", "talks.basis = 0"),
+    (SESSION, "talks.basis = _same_level(terms_of(artist_id), terms, talks.basis)", "pass"),
     (SESSION, "\tcontract.terms = talks.terms\n", "\tcontract.terms = catalog.people.current_terms\n"),
     (SESSION, "share_ceiling(artist_id), share))\n\tstate.rival_id", "share, share_ceiling(artist_id)))\n\tstate.rival_id"),
     (LOYALTY, "if ceiling - share >= concession.gap:", "if share - ceiling >= concession.gap:"),
@@ -497,14 +500,18 @@ MUTATIONS = [
     (STORY_VALIDATOR, "\t\treturn scene[\"action\"] == Story.REPLY\n", "\t\treturn true\n"),
     (SPOKEN, "85: \"八成五\"", "85: \"八成\""),
     (REVENUE, "return gross * company_share / 100", "return gross - gross * company_share / 100"),
-    (SHARE_BAR, "\t_write(_artist, _artist_name, 100 - company_share, size.x - split)\n", "\t_write(_artist, _artist_name, company_share, size.x - split)\n"),
+    (SHARE_BAR, "_write(_artist, _artist_name, 100 - company_share, room)", "_write(_artist, _artist_name, company_share, room)"),
+    (SHARE_BAR, "return size.x * company_share / 100.0", "return size.x * mini(company_share, 80) / 100.0"),
     (PEOPLE_VALIDATOR, "_check(previous <= int(style[\"plan_step\"]) * int(talks[\"counters\"]),", "_check(true,"),
     (PEOPLE_VALIDATOR, "_check(refusals.size() <= 1,", "_check(true,"),
     (STORY_VALIDATOR, "\t\"loyalty\": [\"artist\", \"at_least\"],\n", "\t\"loyalty\": [\"artist\"],\n"),
     (SPOKEN, "share(100 - talks.offer())", "share(talks.offer())"),
+    (STORY, " and (action != REPLY or session.meets(scene.when))", ""),
+    (TALKS_SCREEN, "func _accept() -> void:\n\tif _is_asked():\n", "func _accept() -> void:\n\tif false:\n"),
+    (TALKS_SCREEN, "func _ask_to_propose() -> void:\n\tif _is_asked():\n", "func _ask_to_propose() -> void:\n\tif false:\n"),
     (TALKS_SCREEN, "%CounterButton.disabled = draft == offer or (draft > offer and left == 0)", "%CounterButton.disabled = false"),
     (TALKS_SCREEN, "clampi(draft + change, ContractRules.lowest_share(terms), ContractRules.highest_share(terms))", "draft + change"),
-    (TALKS_SCREEN, "\t\t_talk_about(Story.REPLY)\n", "\t\tpass\n"),
+    (TALKS_SCREEN, "== GameSession.Outcome.OK:\n\t\t_talk_about(Story.REPLY)\n", "== GameSession.Outcome.OK:\n\t\tpass\n"),
     (TALKS_SCREEN, "0.0 if %WarningLabel.text.is_empty() else 1.0", "0.0"),
     (SESSION, "move.kind == talks.moves[-1].kind and move.day == talks.moves[-1].day)", "move.kind == talks.moves[-1].kind)"),
     (SESSION, "return talks.is_started() and talks.moves[-1].day == state.prep_day\n", "return talks.is_started()\n"),
@@ -665,13 +672,25 @@ def run_tests(project: Path, file: str, option: str = "") -> bool:
     env = {key: value for key, value in os.environ.items() if key != "ANDROID_DEBUG_KEYSTORE_BASE64"}
     # 各自使用獨立的 user://，否則平行執行的測試會互相刪除存檔，把干擾誤判成抓到改動。
     env["XDG_DATA_HOME"] = str(project.parent / "user")
-    result = subprocess.run(command, capture_output=True, text=True, timeout=300, env=env)
-    output = result.stdout + result.stderr
-    # 編譯錯誤不算抓到，改動本身必須是能執行的程式。
-    if "Parse Error" in output or "syntax error" in output:
-        raise RuntimeError(f"改動造成語法錯誤：\n{output[-800:]}")
-    # 與 tools/common.sh 的 run_godot 相同，腳本錯誤也算失敗。
-    return result.returncode == 0 and not re.search(r"^(SCRIPT |USER )?ERROR:", output, re.MULTILINE)
+    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", env=env)
+    timer = threading.Timer(300, process.kill)
+    timer.start()
+    try:
+        # 逐行判斷。改動可能讓程式無止境地輸出錯誤，全部讀進記憶體會拖垮整台機器。
+        for line in process.stdout:
+            # 編譯錯誤不算抓到，改動本身必須是能執行的程式。
+            if "Parse Error" in line or "syntax error" in line:
+                raise RuntimeError(f"改動造成語法錯誤：\n{line}")
+            # 與 tools/common.sh 的 run_godot 相同，腳本錯誤也算失敗。
+            if re.match(r"(SCRIPT |USER )?ERROR:", line):
+                return False
+        if not timer.is_alive():
+            raise subprocess.TimeoutExpired(command, 300)
+        return process.wait() == 0
+    finally:
+        timer.cancel()
+        process.kill()
+        process.wait()
 
 
 def check(mutation: tuple[str, str, str] | None, base: Path) -> str:

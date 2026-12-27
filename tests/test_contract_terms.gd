@@ -87,6 +87,23 @@ func test_a_new_round_uses_the_new_terms_only_once() -> void:
 		check_eq(session.state.artist.contract.terms, "rookie", "合約記下條款")
 
 
+## 改用新條款後關係先降後升，只要沒有超過以前談過的最高一級，就不會再重新開價。
+func test_the_old_high_point_carries_over() -> void:
+	var session: GameSession = _load("schema_4_ended")
+	check_eq(_talks(session, "mu").basis, 45, "舊條款談過的最高點，相當於新條款的 70%")
+	var start: Dictionary[String, int] = session.state.candidates["mu"].relationship.start
+	var original: Dictionary[String, int] = start.duplicate()
+	for axis: String in People.AXES:
+		start[axis] += 12 if axis == People.WARINESS else -12
+	check(session.share_ceiling("mu") < 45, "關係變差")
+	session.end_day()
+	session.open_talks("mu")
+	check_eq([_talks(session, "mu").terms, _talks(session, "mu").basis, _talks(session, "mu").rounds()], ["rookie", 70, 2], "換算到新條款的同一級")
+	start.assign(original)
+	session.open_talks("mu")
+	check_eq([session.share_ceiling("mu"), _talks(session, "mu").rounds()], [70, 2], "回到以前的程度，不重新開價")
+
+
 ## 次數用完但還沒結束的舊談判，不會因為更新而回復。
 func test_used_counters_stay_used_after_the_update() -> void:
 	var session: GameSession = _load("schema_4_final")

@@ -791,14 +791,14 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  mu_plan_money_open["第一首歌跟第一場，我都聽到了。…<br/>⋯<br/>公司多拿的那一份，到底要花在哪…"]
+  mu_plan_money_open["第一首歌跟第一場，我都聽到了。…<br/>⋯<br/>公司拿的那一份，到底要花在哪裡？"]
   mu_plan_money_open -->|"錄音跟場地。每一筆都給妳看。"| mu_plan_money_cost1
   mu_plan_money_open -->|"先錄音，再訂場地。日期都排給妳看。"| mu_plan_money_plan1
   mu_plan_money_cost1["好。那你帳本買大一點，我寫字很…"]
   mu_plan_money_cost1 --> mu_plan_money_end
   mu_plan_money_plan1["有日期就好。沒有日期的事，我都…"]
   mu_plan_money_plan1 --> mu_plan_money_end
-  mu_plan_money_end["她在合約邊邊寫了「多的」兩個字…"]
+  mu_plan_money_end["她在合約邊邊寫了「公司的」三個…"]
 ```
 
 ### 回應：同意 85%（mu_yes_top）
@@ -1564,7 +1564,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  yuan_plan_money_open["戲我看完了。只是，還缺一個動機。<br/>⋯<br/>公司多拿的那一份，要花在哪一場？"]
+  yuan_plan_money_open["戲我看完了。只是，還缺一個動機。<br/>⋯<br/>公司拿的那一份，要花在哪一場？"]
   yuan_plan_money_open -->|"試鏡前的排練。帳會給你看。"| yuan_plan_money_cost1
   yuan_plan_money_open -->|"每個月的試鏡。日期我排好給你。"| yuan_plan_money_plan1
   yuan_plan_money_cost1["排練室的錢啊。那是我每次都先省…"]
@@ -1583,7 +1583,7 @@ flowchart LR
   yuan_yes_top_open1 -->|"兩個都講給你聽，你來選。"| yuan_yes_top_ask1
   yuan_yes_top_open1 -->|"有錢賺的。公司要先撐下去。"| yuan_yes_top_money1
   yuan_yes_top_open1 -->|"先看時間。不撞期，就兩個都去。"| yuan_yes_top_both1
-  yuan_yes_top_role1["那房租呢？"]
+  yuan_yes_top_role1["那公司的房租呢？"]
   yuan_yes_top_role1 --> yuan_yes_top_yes_mother
   yuan_yes_top_ask1["我可能會選錯喔。"]
   yuan_yes_top_ask1 --> yuan_yes_top_yes_mother
@@ -1613,7 +1613,7 @@ flowchart LR
   yuan_yes_high_look1 --> yuan_yes_high_end
   yuan_yes_high_ten1["第一次。那時候，我還相信會有人…"]
   yuan_yes_high_ten1 --> yuan_yes_high_deal
-  yuan_yes_high_deal["好，這個數字我接。你剛剛的答案…"]
+  yuan_yes_high_deal["好，這個數字我接。你剛剛講的話…"]
   yuan_yes_high_deal --> yuan_yes_high_end
   yuan_yes_high_end["他在合約最下面寫了一個很小的「…"]
 ```

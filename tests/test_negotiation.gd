@@ -216,6 +216,37 @@ func test_vague_demands_wear_out_one_of_them() -> void:
 		check(_talks(session, id).is_open(), "先問理由不會破裂")
 
 
+## 先前惹對方不高興之後，改提上限以內的要求不會談判破裂。說明過規劃也不會反而更糟。
+func test_a_demand_within_the_ceiling_never_breaks_the_talks() -> void:
+	for id: String in IDS:
+		for score: int in range(20, 101):
+			for has_plan: bool in [false, true]:
+				var session: GameSession = GameSession.new_game(_content.catalog, 42)
+				Scout.qualify(session, id)
+				session.state.candidates[id].relationship.start = _relationship_at(score).start
+				session.open_talks(id)
+				if has_plan:
+					_explain(session, id)
+				var ceiling: int = session.share_ceiling(id)
+				_propose(session, 85, id)
+				for attempt: int in 2:
+					if ceiling > _talks(session, id).offer():
+						_propose(session, ceiling, id)
+				check(_talks(session, id).is_open() or ceiling == _talks(session, id).offer(), "%s 評價 %d，規劃 %s：%s" % [id, score, has_plan, ContractTalks.KIND_IDS[_last(session, id)]])
+
+
+## 聽過規劃後分次退讓時，談判桌的態度說明一次加太多，而不是警告不要再加。
+func test_a_step_by_step_offer_is_not_a_warning() -> void:
+	var session: GameSession = _session(85)
+	_explain(session)
+	session.open_talks("mu")
+	session.hear_terms("mu")
+	_propose(session, 85)
+	check_eq([_last(session), _talks(session).offer()], [ContractTalks.Kind.COUNTERED, 75], "一次只退 10%")
+	check(_content.story.stance_of(session, "mu").contains("一次加太多"), "態度：%s" % _content.story.stance_of(session, "mu"))
+	check_eq([_propose(session, 85), _last(session), _talks(session).offer()], [OK, ContractTalks.Kind.ACCEPTED, 85], "再提一次就同意")
+
+
 ## 「今天已經這樣回應過」只看當天。隔天再問，對方不會說「剛剛」。
 func test_repeated_replies_only_count_the_same_day() -> void:
 	var again: Story.Condition = _condition(Story.TalksState.SAME_AGAIN)

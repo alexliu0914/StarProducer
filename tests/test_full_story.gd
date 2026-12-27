@@ -256,6 +256,23 @@ func test_starting_over_cannot_be_farmed() -> void:
 		check_eq(journey.score(), accepted, "%s 願意談之後不再增加" % id)
 
 
+## 對方提問時說了讓人失望的話，關係一定變差。說得好則不會，因此台詞與結果一致。
+func test_disappointing_answers_have_a_price() -> void:
+	var bad: Dictionary[String, String] = {"mu_yes_top_ask": "own", "mu_yes_high_ask": "fast", "yuan_yes_top_ask": "money", "yuan_yes_high_ask": "look"}
+	for scene: Story.Scene in _content.story.scenes.values():
+		for step: Story.Step in scene.steps:
+			if not bad.has(step.id):
+				continue
+			for option: Story.Option in step.options:
+				var journey: Playthrough = _play(scene.artist, Playthrough.by_score(1))
+				var before: int = journey.score()
+				journey.session._apply(option.effects, "answer")
+				if option.id == bad[step.id]:
+					check(journey.score() < before, "%s 選 %s：%d → %d" % [step.id, option.id, before, journey.score()])
+				else:
+					check(journey.score() >= before, "%s 選 %s：%d → %d" % [step.id, option.id, before, journey.score()])
+
+
 ## 八種分成上限都有實際走得到的路線。
 func test_every_share_ceiling_is_reachable() -> void:
 	for id: String in IDS:

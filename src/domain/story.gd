@@ -226,15 +226,22 @@ static func _remarks(records: Array) -> Array[Impression]:
 
 
 ## 先接續還沒看完的段落，否則為依資料順序第一個符合條件的場景。沒有時回傳 null。
+## 對提案的回應只屬於當時的提案，之後的條件不同就不再接續。
 func scene_for(session: GameSession, artist_id: String, action: String) -> Scene:
 	var candidates: Array = scenes.values().filter(func(scene: Scene) -> bool: return scene.artist == artist_id and scene.action == action)
 	for scene: Scene in candidates:
-		if _is_unfinished(session, scene):
+		if _is_unfinished(session, scene) and (action != REPLY or session.meets(scene.when)):
 			return scene
 	for scene: Scene in candidates:
 		if session.meets(scene.when) and not _is_waiting_for_tomorrow(session, scene):
 			return scene
 	return null
+
+
+## 對方回應目前的提案時問了問題，玩家還沒聽完或回答。
+func is_waiting_for_answer(session: GameSession, artist_id: String) -> bool:
+	return scenes.values().any(func(scene: Scene) -> bool:
+		return scene.artist == artist_id and scene.action == REPLY and _is_unfinished(session, scene) and session.meets(scene.when))
 
 
 ## 會留下記憶的段落看到一半就離開。說過的話可能已經改變了關係，因此不再檢查進入條件，一定可以接著看完。

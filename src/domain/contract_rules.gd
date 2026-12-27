@@ -80,7 +80,7 @@ static func strain(style: People.TalkStyle, talks: ContractTalks) -> int:
 
 
 ## 對一個提案的回應。asked 必須是與目前條件不同的合法分成。has_plan 為玩家說明過培養方向。
-## 只有拒絕才會談判破裂。先問理由雖然會失去耐心，但不會因此不談。
+## 只有超過上限的要求才會談判破裂。在上限以內，對方可能先問理由或分次退讓，但不會因此不談。
 static func respond(style: People.TalkStyle, patience: int, talks: ContractTalks, ceiling: int, asked: int, has_plan: bool, day: int) -> ContractTalks.Move:
 	var offer: int = talks.offer()
 	if asked < offer:
@@ -95,7 +95,7 @@ static func respond(style: People.TalkStyle, patience: int, talks: ContractTalks
 		kind = ContractTalks.Kind.STRAINED
 	elif offer < ceiling:
 		kind = ContractTalks.Kind.COUNTERED
-	if strain(style, talks) + STRAIN[kind] >= patience:
+	if asked > ceiling and strain(style, talks) + STRAIN[kind] >= patience:
 		return ContractTalks.Move.new(day, ContractTalks.Kind.BROKE, offer, asked)
 	if kind == ContractTalks.Kind.COUNTERED:
 		offer = mini(offer + (style.meet_step_planned if has_plan else style.meet_step), ceiling)

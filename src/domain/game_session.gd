@@ -111,8 +111,9 @@ func open_talks(artist_id: String) -> Outcome:
 	if is_outdated or share_ceiling(artist_id) > talks.basis:
 		var terms: People.Terms = catalog.people.current()
 		if talks.terms != terms.id:
+			if talks.is_started():
+				talks.basis = _same_level(terms_of(artist_id), terms, talks.basis)
 			talks.terms = terms.id
-			talks.basis = 0
 		# 重新開價不會比已經同意過的條件差。
 		var offer: int = mini(maxi(talks.offer(), ContractRules.opening(catalog.people, terms, artist_id, state.candidates[artist_id].relationship)), RelationshipRules.share_ceiling(terms, contract_score(artist_id)))
 		_add_move(artist_id, ContractTalks.Kind.OPENED, offer)
@@ -188,6 +189,14 @@ func counters_left(artist_id: String) -> int:
 ## 說明過公司打算怎麼培養對方。
 func has_explained_plan(artist_id: String) -> bool:
 	return state.candidates[artist_id].relationship.events.any(func(event: RelationshipState.Event) -> bool: return catalog.people.has_tag(event.approach, People.PLAN))
+
+
+## 舊條款談過的最高點，相當於新條款的哪一級。改用新條款時不歸零，關係先降後升才不會多一次重新開價。
+func _same_level(old: People.Terms, new: People.Terms, share: int) -> int:
+	for band: People.Band in old.bands:
+		if band.company_share == share:
+			return RelationshipRules.share_ceiling(new, band.score)
+	return 0
 
 
 func _add_move(artist_id: String, kind: ContractTalks.Kind, offer: int) -> void:

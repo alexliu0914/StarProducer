@@ -113,13 +113,67 @@ func test_every_share_reads_the_same_everywhere() -> void:
 			check_eq([contract.company_share, contract.artist_share()], [share, 100 - share], "寫入的合約")
 
 
+## 長度必須是準確的比例，兩個數字都看得到，而且都在比例圖的範圍內、不互相重疊。
 func _check_bar(shell: AppShell, share: int) -> void:
 	var bar: ShareBar = shell.screen.get_node("%ShareBar")
 	var company: Label = bar.get_child(0)
 	var artist: Label = bar.get_child(1)
 	check(company.text.ends_with("%d%%" % share) and artist.text.ends_with("%d%%" % (100 - share)), "比例圖的文字：%s｜%s" % [company.text, artist.text])
-	check(absf(company.size.x / bar.size.x - share / 100.0) < 0.06, "比例圖的長度：%d%% 畫成 %.2f" % [share, company.size.x / bar.size.x])
-	check(artist.position.x + artist.size.x <= bar.size.x + 1.0, "%d%% 時沒有超出比例圖" % share)
+	check(absf(bar.split() / bar.size.x - share / 100.0) < 0.001, "比例圖的長度：%d%% 畫成 %.3f" % [share, bar.split() / bar.size.x])
+	check(company.position.x >= -1.0 and artist.position.x + artist.size.x <= bar.size.x + 1.0, "%d%% 時沒有超出比例圖" % share)
+	check(company.position.x + company.size.x <= artist.position.x + 1.0, "%d%% 時兩個數字沒有重疊" % share)
+
+
+## 每一種寬度都畫出準確的比例，調整時文字的位置不在兩種版面之間跳動。
+func test_the_bar_is_exact_at_any_width() -> void:
+	for width: float in [230.0, 245.0, 417.0, 520.0, 700.0]:
+		var bar: ShareBar = ShareBar.new()
+		tree.root.add_child(bar)
+		bar.size = Vector2(width, 76)
+		var styles: Dictionary[int, bool] = {}
+		for share: int in range(25, 90, 5):
+			bar.setup(share, "江沐禾")
+			styles[(bar.get_child(0) as Label).horizontal_alignment] = true
+			check_eq(bar.split(), width * share / 100.0, "寬 %d，公司 %d%%" % [width, share])
+			var company: Label = bar.get_child(0)
+			var artist: Label = bar.get_child(1)
+			check(company.position.x + company.size.x <= artist.position.x + 1.0 and artist.position.x + artist.size.x <= width + 1.0, "寬 %d、%d%%：數字沒有重疊或超出" % [width, share])
+			check(company.text.contains(str(share)) and artist.text.contains(str(100 - share)), "兩個數字都看得到")
+		check_eq(styles.size(), 1, "寬 %d 時版面固定" % width)
+		bar.queue_free()
+
+
+## 對方提問時按返回鍵離開，要先回答才能接受或再提案，不會接到別的提案上，也不能藉此跳過。
+func test_a_question_must_be_answered_first() -> void:
+	for id: String in PLACES:
+		for button: String in ["AcceptButton", "CounterButton"]:
+			var shell: AppShell = await _open("10o-top-mu" if id == "mu" else "10p-top-yuan")
+			var story: Story = shell.context.content.story
+			var session: GameSession = shell.context.service.session
+			var moves: int = _talks(shell, id).moves.size()
+			await _back(shell)
+			check_eq([shell.current_route(), story.is_waiting_for_answer(session, id)], [Routes.TALKS, true], "%s 還在等回答" % id)
+			check(_text(shell, "StanceLabel").contains("還在等你回答"), "談判桌說明原因")
+			_press(shell, "LessButton")
+			_press(shell, button)
+			check_eq([shell.current_route(), (shell.screen as DialogueScreen)._player.scene.id], [Routes.DIALOGUE, "%s_yes_top" % id], "%s 先回到問題" % button)
+			check_eq([_talks(shell, id).moves.size(), session.state.artist], [moves, null], "沒有提案或簽約")
+			_read(shell)
+			check_eq([shell.current_route(), story.is_waiting_for_answer(session, id)], [Routes.TALKS, false], "回答之後回到談判桌")
+			_press(shell, "AcceptButton")
+			check_eq(shell.current_route(), Routes.CONTRACT, "可以看正式合約")
+			tear_down()
+			await tree.process_frame
+
+
+## 沒回答完就改變了條件時，之後的回應依新的提案，不會接續舊的問題。
+func test_an_old_question_never_answers_a_new_proposal() -> void:
+	var shell: AppShell = await _open("10o-top-mu")
+	var session: GameSession = shell.context.service.session
+	await _back(shell)
+	session.propose("mu", 60, _talks(shell, "mu").moves.size())
+	check_eq(shell.context.content.story.scene_for(session, "mu", Story.REPLY).id, "mu_less", "回應讓利")
+	check(not shell.context.content.story.is_waiting_for_answer(session, "mu"), "舊的問題不再等待")
 
 
 ## 舊存檔裡還在談的條件，仍以原本的範圍調整，25% 也仍會提醒付不出租金。
