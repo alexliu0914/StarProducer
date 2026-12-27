@@ -508,6 +508,8 @@ MUTATIONS = [
     (STORY_VALIDATOR, "\t\"loyalty\": [\"artist\", \"at_least\"],\n", "\t\"loyalty\": [\"artist\"],\n"),
     (SPOKEN, "share(100 - talks.offer())", "share(talks.offer())"),
     (STORY, " and (action != REPLY or session.meets(scene.when))", ""),
+    (TALKS_SCREEN, "func _ask_to_end() -> void:\n\tif _is_asked():\n", "func _ask_to_end() -> void:\n\tif false:\n"),
+    (STORY, "return reply != null and reply.is_remembered", "return reply != null and reply.is_remembered and _was_started(session, reply)"),
     (TALKS_SCREEN, "func _accept() -> void:\n\tif _is_asked():\n", "func _accept() -> void:\n\tif false:\n"),
     (TALKS_SCREEN, "func _ask_to_propose() -> void:\n\tif _is_asked():\n", "func _ask_to_propose() -> void:\n\tif false:\n"),
     (TALKS_SCREEN, "%CounterButton.disabled = draft == offer or (draft > offer and left == 0)", "%CounterButton.disabled = false"),

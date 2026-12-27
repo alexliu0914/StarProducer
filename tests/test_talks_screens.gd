@@ -146,7 +146,7 @@ func test_the_bar_is_exact_at_any_width() -> void:
 ## 對方提問時按返回鍵離開，要先回答才能接受或再提案，不會接到別的提案上，也不能藉此跳過。
 func test_a_question_must_be_answered_first() -> void:
 	for id: String in PLACES:
-		for button: String in ["AcceptButton", "CounterButton"]:
+		for button: String in ["AcceptButton", "CounterButton", "EndButton"]:
 			var shell: AppShell = await _open("10o-top-mu" if id == "mu" else "10p-top-yuan")
 			var story: Story = shell.context.content.story
 			var session: GameSession = shell.context.service.session
@@ -164,6 +164,23 @@ func test_a_question_must_be_answered_first() -> void:
 			check_eq(shell.current_route(), Routes.CONTRACT, "可以看正式合約")
 			tear_down()
 			await tree.process_frame
+
+
+## 提問途中強制關閉再讀回，仍要先回答。
+func test_reloading_does_not_skip_the_question() -> void:
+	for id: String in PLACES:
+		var shell: AppShell = await _open("10d-talks-mu" if id == "mu" else "10g-talks-yuan")
+		var service: GameService = shell.context.service
+		for move: ContractTalks.Move in _talks(shell, id).moves:
+			move.offer = 80
+		service.session.propose(id, 85, _talks(shell, id).moves.size())
+		check_eq(service.load_game(SaveStore.Slot.EXPLORE).status, LoadResult.Status.LOADED, "讀回自動存檔")
+		check_eq([_talks(shell, id).offer(), shell.context.content.story.is_waiting_for_answer(service.session, id)], [85, true], "%s 還在等回答" % id)
+		shell.open(Routes.TALKS, {"artist": id}, true)
+		_press(shell, "AcceptButton")
+		check_eq(shell.current_route(), Routes.DIALOGUE, "先回到問題")
+		tear_down()
+		await tree.process_frame
 
 
 ## 沒回答完就改變了條件時，之後的回應依新的提案，不會接續舊的問題。
@@ -295,7 +312,7 @@ func test_breaking_talks_and_coming_back() -> void:
 			shell.context.service.session.state.candidates[id].relationship.start[axis] -= -30 if axis == People.WARINESS else 30
 		shell.open(Routes.LOCATION, {"location": PLACES[id]}, true)
 		shell.open(Routes.TALKS, {"artist": id})
-		while (shell.screen as TalksScreen).draft < 85:
+		for step: int in 12:
 			_press(shell, "MoreButton")
 		_press(shell, "CounterButton")
 		_press(shell, "NoticeConfirmButton")
@@ -474,9 +491,9 @@ func _type(key: Key) -> void:
 func test_buttons_stay_in_place_while_adjusting() -> void:
 	var shell: AppShell = await _open("10d-talks-mu")
 	var places: Dictionary = {}
-	while (shell.screen as TalksScreen).draft < 85:
+	for step: int in 12:
 		_press(shell, "MoreButton")
-	while (shell.screen as TalksScreen).draft > 50:
+	for step: int in 8:
 		await tree.process_frame
 		places[["LessButton", "MoreButton", "CounterButton", "AcceptButton"].map(func(button: String) -> Rect2: return _button(shell, button).get_global_rect())] = true
 		_press(shell, "LessButton")

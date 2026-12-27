@@ -95,7 +95,7 @@ func _show_draft() -> void:
 		%CounterButton.text = "讓利到 %d%%" % draft
 
 
-## 中途離開了對方的問題。要先回答，才能接受或再提案。
+## 中途離開了對方的問題。要先回答，才能接受、再提案或結束談判。
 func _is_asked() -> bool:
 	return context.content.story.is_waiting_for_answer(context.service.session, artist_id)
 
@@ -125,6 +125,9 @@ func _propose(turn: int) -> void:
 
 
 func _ask_to_end() -> void:
+	if _is_asked():
+		_talk_about(Story.REPLY)
+		return
 	modal.confirm("結束這次談判？", "今天不能再談。\n之後可以重新提起，條件與剩餘次數都不變。", "結束談判", _end, "繼續談")
 
 

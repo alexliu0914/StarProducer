@@ -10,7 +10,7 @@ ChatGPT 第一輪審查通過核心架構，專案擁有者決定提高素人合
 ### 驗收結果
 |項目|狀態|證據|
 |---|---|---|
-|啟動、資料與劇情驗證、審稿文件一致、390 項測試、18 項金鑰測試|PASS|`tools/verify.sh`|
+|啟動、資料與劇情驗證、審稿文件一致、391 項測試、18 項金鑰測試|PASS|`tools/verify.sh`|
 |八種新分成的所有評價邊界，最低 50%、最高 85%|PASS|`test_relationships.gd`、`test_negotiation.gd`|
 |兩人八種分成的真實成交與收入|PASS|`test_negotiation.gd`、[NEGOTIATION_ROUTES](docs/NEGOTIATION_ROUTES.md)|
 |3 次內可達上限，兩人 20 到 100 分每一個評價|PASS|`test_the_ceiling_is_always_within_three_counters`|
@@ -20,7 +20,7 @@ ChatGPT 第一輪審查通過核心架構，專案擁有者決定提高素人合
 |第 1 到 4 版存檔升級，八種舊合約的分成、帳本與之後的收入|PASS|`test_save_migration.gd`，第 4 版樣本由交付試玩的 `1e53804` 寫出|
 |舊談判的條件、次數與耐心不變，不能藉由更新重複取得次數|PASS|`test_contract_terms.gd`|
 |五種解析度、大字、兩側瀏海、連點、返回鍵|PASS|`test_screen_layout*.gd`、`test_talks_screens.gd`、[截圖](docs/images/p1-3e-3-r1)|
-|開發端內部審查|執行中|不取代 ChatGPT 的獨立審查|
+|開發端內部審查|PASS|兩輪共五份，成立的意見都已修正，不取代 ChatGPT 的獨立審查|
 |測試有效性|執行中|`tools/check_mutations.py`|
 |Android 實機|未驗證|需使用者以 APK 確認|
 

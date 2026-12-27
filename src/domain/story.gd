@@ -238,10 +238,10 @@ func scene_for(session: GameSession, artist_id: String, action: String) -> Scene
 	return null
 
 
-## 對方回應目前的提案時問了問題，玩家還沒聽完或回答。
+## 對方回應目前的提案時問了問題，玩家還沒回答。不看有沒有開始聽，因此中途強制關閉再讀回也一樣。
 func is_waiting_for_answer(session: GameSession, artist_id: String) -> bool:
-	return scenes.values().any(func(scene: Scene) -> bool:
-		return scene.artist == artist_id and scene.action == REPLY and _is_unfinished(session, scene) and session.meets(scene.when))
+	var reply: Scene = scene_for(session, artist_id, REPLY)
+	return reply != null and reply.is_remembered
 
 
 ## 會留下記憶的段落看到一半就離開。說過的話可能已經改變了關係，因此不再檢查進入條件，一定可以接著看完。

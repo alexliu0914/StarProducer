@@ -684,7 +684,7 @@ flowchart LR
   mu_worry_share_hurry1 --> mu_worry_share_end
   mu_worry_share_why1["我都是自己亂學的。老師一聽，可…"]
   mu_worry_share_why1 --> mu_worry_share_end
-  mu_worry_share_end["好，錢的事問完了。我知道，你們…"]
+  mu_worry_share_end["好，上課的事問完了。我知道，你…"]
 ```
 
 ### 顧慮：作者的名字（mu_worry_credit）
@@ -832,7 +832,7 @@ flowchart LR
   mu_yes_high_open1 -->|"先排兩個小場，一場一場來。"| mu_yes_high_stage1
   mu_yes_high_open1 -->|"所以，妳要快一點紅。"| mu_yes_high_fast1
   mu_yes_high_open1 -->|"妳怕我們付到一半，就不付了？"| mu_yes_high_fear1
-  mu_yes_high_pay1["先付。那如果歌沒有賣，會不會有…"]
+  mu_yes_high_pay1["先付。那如果歌一直沒有賣，你會…"]
   mu_yes_high_pay1 --> mu_yes_high_yes
   mu_yes_high_stage1["兩個小場。好，這個我想像得出來。"]
   mu_yes_high_stage1 --> mu_yes_high_yes
@@ -1376,7 +1376,7 @@ flowchart LR
 flowchart LR
   yuan_pitch_first["簽約？你確定沒有走錯劇場？<br/>⋯<br/>他把劇本夾到腋下，等你往下說。"]
   yuan_pitch_first -->|"演什麼都可以談，但名字一定要有。"| yuan_pitch_name1
-  yuan_pitch_first -->|"三個月內兩場試鏡，日期我寫好了。"| yuan_pitch_plan_joke
+  yuan_pitch_first -->|"第一個月兩場試鏡，日期我寫好了。"| yuan_pitch_plan_joke
   yuan_pitch_first -->|"你還有別的選擇嗎？簽吧。"| yuan_pitch_now1
   yuan_pitch_name1["他重複了一次「一定要有」，把重…"]
   yuan_pitch_name1 --> yuan_pitch_end
