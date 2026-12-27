@@ -122,7 +122,7 @@ func test_unknown_abilities_are_never_drawn_as_zero() -> void:
 		check_eq(chart.is_filled(chart.series[0]), known.size() == 6, "%s 是否填色" % [numbers])
 		for ability: String in Abilities.IDS:
 			var text: String = (chart.get_node("Vertex_%s" % ability) as Label).text
-			check(text.begins_with(StatMeter.ABILITY_NAMES[ability]) and text.contains("？") != known.has(ability), "%s 顯示 %s" % [ability, text])
+			check(text.begins_with(Abilities.NAMES[ability]) and text.contains("？") != known.has(ability), "%s 顯示 %s" % [ability, text])
 			if known.has(ability):
 				check(text.contains("%d %s" % [known[ability], AbilityRules.grade_of(_content.catalog.abilities, known[ability])]), "%s 的數值與等級" % ability)
 
@@ -217,7 +217,9 @@ func test_growing_past_500_explains_the_new_scale() -> void:
 func test_growth_comes_from_the_real_ledger() -> void:
 	var screen: ProfileScreen = await _open("13j-profile-grown")
 	var session: GameSession = _gallery.shell.context.service.session
-	check_eq(session.latest_gains("mu"), {"sing": 36, "act": 24} as Dictionary[String, int], "三堂歌唱與兩堂戲劇")
+	var gains: Dictionary[String, int] = session.latest_gains("mu")
+	check_eq(gains, session.report(1).ability_gains, "三堂歌唱與兩堂戲劇，與週報相同")
+	check(gains["sing"] > 36 and gains["act"] > 0, "天生好嗓讓歌藝超過原本的 36")
 	check_eq(session.latest_gains("yuan"), {} as Dictionary[String, int], "對手的成長看不到")
 	var chart: RadarChart = screen.get_node("%Radar")
 	var start: Dictionary[String, int] = session.state.candidates["mu"].potential.start
@@ -225,21 +227,23 @@ func test_growth_comes_from_the_real_ledger() -> void:
 	check_eq(chart.series[1].values, start, "上週就是結算前的能力")
 	check(chart.series[1].is_dashed, "上週用虛線")
 	var texts: Array = screen.get_node("%Details").get_children().map(func(label: Label) -> String: return label.text)
-	check(texts.has("+36") and texts.has("+24") and texts.count("") == 4, "只有成長的兩項寫出增加量")
+	check(texts.has("+%d" % gains["sing"]) and texts.has("+%d" % gains["act"]) and texts.count("") == 4, "只有成長的兩項寫出增加量")
 	session.commit_week(session.state.plan)
 	session.close_report()
 	check_eq(session.latest_gains("mu"), {} as Dictionary[String, int], "這一週沒有訓練，不沿用更早的成長")
 
 
-## 只用方向鍵也能走到兩個頁籤的每一個按鈕，切換刻度時不會跳到下方的主要按鈕。
+## 只用方向鍵也能走到三個頁籤的每一個按鈕，切換刻度時不會跳到下方的主要按鈕。
 func test_every_button_is_reachable_with_arrow_keys() -> void:
-	for canvas: Vector2i in [Vector2i(1280, 720), Vector2i(1113, 626)]:
+	for layout: Array in [[Vector2i(1280, 720), 0], [Vector2i(1113, 626), 0], [Vector2i(1113, 626), 56]]:
+		var canvas: Vector2i = layout[0]
+		SafeFrame.simulated_insets = Vector4(layout[1], 0, layout[1], 0)
 		for name: String in ["08-profile-mu-unknown", "08c-profile-mu-auditioned", "13c-profile-signed", "13k-profile-forced"]:
 			var screen: ProfileScreen = await _open(name)
 			_viewport.size = canvas
 			await tree.process_frame
-			for is_abilities: bool in [true, false]:
-				screen.show_abilities(is_abilities)
+			for tab: ProfileScreen.Tab in ProfileScreen.Tab.values():
+				screen.show_tab(tab)
 				await tree.process_frame
 				var start: Control = screen.get_node("%AbilityTab")
 				var reached: Array[Control] = [start]
@@ -252,8 +256,8 @@ func test_every_button_is_reachable_with_arrow_keys() -> void:
 							reached.append(next)
 				for button: Button in screen.find_children("*", "Button", true, false):
 					if button.is_visible_in_tree() and not button.disabled:
-						check(button in reached, "%s %s：方向鍵走不到 %s" % [name, canvas, button.name])
-			screen.show_abilities(true)
+						check(button in reached, "%s %s：方向鍵走不到 %s" % [name, layout, button.name])
+			screen.show_tab(ProfileScreen.Tab.ABILITIES)
 			await tree.process_frame
 			for step: Array in [["AutoButton", KEY_RIGHT, "LowButton"], ["LowButton", KEY_RIGHT, "HighButton"], ["HighButton", KEY_LEFT, "LowButton"], ["LowButton", KEY_LEFT, "AutoButton"]]:
 				if (screen.get_node("%LowButton") as Button).disabled:

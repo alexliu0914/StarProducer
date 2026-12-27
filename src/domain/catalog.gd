@@ -12,6 +12,8 @@ class Artist extends RefCounted:
 	var age: int
 	## 能力模板的 ID，見 Abilities。每一局的實際數值在 CandidateState.potential。
 	var template: String
+	## 固定的核心天賦，不參與抽取。
+	var core_traits: Array[String] = []
 
 
 class Action extends RefCounted:
@@ -44,6 +46,8 @@ var artists: Dictionary[String, Artist] = {}
 var actions: Dictionary[String, Action] = {}
 ## 六維能力規則，由 ContentLoader 填入。
 var abilities: Abilities
+## 天賦規則，由 ContentLoader 填入。
+var traits: Traits
 ## 人格與關係規則，由 ContentLoader 填入。
 var people: People
 
@@ -65,6 +69,7 @@ static func from_data(data: Dictionary) -> Catalog:
 		artist.name = record["name"]
 		artist.age = record["age"]
 		artist.template = record["template"]
+		artist.core_traits.assign(record["core_traits"])
 		catalog.artists[artist.id] = artist
 	for record: Dictionary in data["actions"]:
 		var action: Action = Action.new()
@@ -79,3 +84,8 @@ static func from_data(data: Dictionary) -> Catalog:
 		action.event_only = record.get("event_only", false)
 		catalog.actions[action.id] = action
 	return catalog
+
+
+## 玩家是否有課程可以訓練這項能力。
+func has_course(ability: String) -> bool:
+	return actions.values().any(func(action: Action) -> bool: return action.stat == ability and not action.event_only)

@@ -21,6 +21,11 @@ const REQUIRES: Dictionary[Mark, Mark] = {
 var marks: Dictionary[Mark, bool] = {}
 ## 這一局的先天條件，開新遊戲時決定。
 var potential: Potential
+var traits: TraitSet
+## 玩家已經知道的天賦，依得知的先後。
+var known_traits: Dictionary[String, bool] = {}
+## 還不知道的天賦已經在訓練中發揮作用幾次。
+var trait_progress: Dictionary[String, int] = {}
 ## 已揭露的能力。數值一律由 potential 或已簽約的藝人取得。
 var revealed: Dictionary[String, bool] = {}
 ## 拜訪過的日期，為準備期第幾天。同一天只記一次，由早到晚。
@@ -46,6 +51,9 @@ func copy() -> CandidateState:
 	var other: CandidateState = CandidateState.new()
 	other.marks = marks.duplicate()
 	other.potential = potential
+	other.traits = traits
+	other.known_traits = known_traits.duplicate()
+	other.trait_progress = trait_progress.duplicate()
 	other.revealed = revealed.duplicate()
 	other.visits = visits.duplicate()
 	other.facts = facts.duplicate()

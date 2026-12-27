@@ -7,7 +7,7 @@ extends RefCounted
 ##
 ## 步驟描述的是已發布的舊格式，寫成後不再修改，也不讀取目前的遊戲內容。
 
-const CURRENT_SCHEMA: int = 6
+const CURRENT_SCHEMA: int = 7
 ## 第 1 版只可能出現的兩位新人，以及各自試演會揭露的能力。
 const SCHEMA_1_ABILITIES: Dictionary[String, String] = {"mu": "sing", "yuan": "act"}
 ## 第 3 版發布時兩位新人認識玩家之前的關係數值。
@@ -54,6 +54,34 @@ const SCHEMA_5_ABILITIES: Dictionary = {
 		}},
 	],
 }
+const SCHEMA_6_ABILITIES: Array[String] = ["sing", "act", "dance", "charm", "speech", "create"]
+## 第 7 版發布時可抽取的天賦、互斥與每位人物的核心天賦，用來替舊存檔補上天賦。之後調整 traits.json 時，這裡不變。
+const SCHEMA_6_CORES: Dictionary[String, Array] = {"mu": ["born_voice", "writing_spark"], "yuan": ["immersion", "quick_wit"]}
+## 試演就會知道的核心天賦。
+const SCHEMA_6_AUDITION: Dictionary[String, String] = {"mu": "born_voice", "yuan": "immersion"}
+const SCHEMA_6_RARITIES: Dictionary[String, int] = {"common": 50, "fine": 30, "rare": 15, "epic": 4, "legendary": 1}
+const SCHEMA_6_POSITIVES: Dictionary[String, Array] = {
+	"common": ["adaptable", "camera_ease", "clear_diction", "diligent", "fluent", "good_memory", "ideas", "natural_face", "observant", "rhythm", "sensitive", "supple"],
+	"fine": ["coordinated", "dance_sense", "friendly", "melodic", "mimic", "moving_voice", "quick_role", "stage_confident", "steady_pitch", "witty"],
+	"rare": ["camera_love", "emotion_control", "fast_learner", "improviser", "many_voices", "musicality", "stage_charm", "writing_instinct"],
+	"epic": ["absolute_pitch", "born_host", "chameleon", "dance_prodigy", "one_take", "photographic"],
+	"legendary": ["all_rounder", "born_star", "heavenly_voice", "stage_king", "theatre_soul", "wellspring"],
+}
+## 負面特質與它不能搭配的天賦。
+const SCHEMA_6_NEGATIVES: Dictionary[String, Array] = {
+	"camera_shy": ["camera_ease", "friendly", "camera_love"],
+	"distracted": ["one_take"],
+	"insecure": ["stage_confident", "born_star"],
+	"nervous": ["good_memory", "stage_confident"],
+	"one_track": ["adaptable"],
+	"perfectionist": [],
+	"shaky_pitch": ["born_voice", "sensitive", "steady_pitch", "absolute_pitch", "heavenly_voice"],
+	"slow_starter": ["good_memory"],
+	"stage_fright": ["immersion", "stage_confident", "stage_charm", "stage_king"],
+	"stiff": ["supple", "dance_sense", "dance_prodigy"],
+	"tongue_tied": ["quick_wit", "fluent", "witty", "born_host"],
+	"uninspired": ["writing_spark", "ideas", "writing_instinct", "wellspring"],
+}
 
 var _steps: Dictionary[int, Callable]
 
@@ -64,7 +92,7 @@ func _init(steps: Dictionary[int, Callable] = released_steps()) -> void:
 
 ## 正式發布過的格式所需的步驟。
 static func released_steps() -> Dictionary[int, Callable]:
-	return {1: _add_scouting, 2: _add_relationships, 3: _add_contracts, 4: _add_terms, 5: _add_potential}
+	return {1: _add_scouting, 2: _add_relationships, 3: _add_contracts, 4: _add_terms, 5: _add_potential, 6: _add_traits}
 
 
 ## 缺少步驟或任何一步失敗時回傳空字典。不修改傳入的內容。
@@ -201,3 +229,65 @@ static func _add_potential(body: Dictionary) -> Dictionary:
 				artist.merge(start)
 		scouting[id]["potential"] = {"generation": Potential.FROM_OLD_SAVE, "aptitude": potential.aptitude, "start": start, "caps": caps}
 	return body
+
+
+## 第 6 版沒有天賦與成長的零頭。天賦由存檔自己的種子以第 1 版產生規則決定，因此每次讀檔都相同。
+## 已簽約的知道兩項核心天賦，試演過的知道一項。帳本的能力變化原封不動，舊的訓練記為 100%，零頭從 0 開始。
+static func _add_traits(body: Dictionary) -> Dictionary:
+	var roster: Variant = body.get("roster")
+	var scouting: Variant = body.get("scouting")
+	var random: SeededRng = SeededRng.from_save(body)
+	if not roster is Array or not scouting is Dictionary or not body.get("ledger") is Array or random == null:
+		return {}
+	var signed: String = ""
+	for artist: Variant in roster:
+		if not artist is Dictionary or not artist.get("id") is String or artist.has("rests"):
+			return {}
+		signed = artist["id"]
+		artist["rests"] = {}
+		for ability: String in SCHEMA_6_ABILITIES:
+			artist["rests"][ability] = 0
+	var rules: Traits = _schema_6_traits()
+	for id: String in SCHEMA_6_CORES:
+		if not scouting.get(id) is Dictionary or scouting[id].has("traits") or not scouting[id].get("marks") is Array:
+			return {}
+		var cores: Array[String] = []
+		cores.assign(SCHEMA_6_CORES[id])
+		var traits: TraitSet = TraitRules.generate(rules, cores, (body["seed"] as String).to_int(), id)
+		var known: Array[String] = []
+		if id == signed or "auditioned" in scouting[id]["marks"]:
+			known.append(SCHEMA_6_AUDITION[id])
+		if id == signed:
+			known.append_array(cores.filter(func(core: String) -> bool: return not core in known))
+		scouting[id]["traits"] = {"generation": TraitSet.FROM_OLD_SAVE, "cores": cores, "positives": traits.positives, "negative": traits.negative, "known": known, "progress": {}}
+	for entry: Variant in body["ledger"]:
+		if not entry is Dictionary or entry.has("effect") or entry.has("rest"):
+			return {}
+		entry["effect"] = 100 if entry.get("stat") is String and entry["stat"] else 0
+		entry["rest"] = 0
+	return body
+
+
+## 只包含抽取需要的內容。
+static func _schema_6_traits() -> Traits:
+	var rules: Traits = Traits.new()
+	rules.generation = 1
+	for id: String in SCHEMA_6_RARITIES:
+		var rarity: Traits.Rarity = Traits.Rarity.new()
+		rarity.id = id
+		rarity.weight = SCHEMA_6_RARITIES[id]
+		rules.rarities.append(rarity)
+		for item: String in SCHEMA_6_POSITIVES[id]:
+			_add_schema_6_trait(rules, item, Traits.Kind.POSITIVE, id)
+	for item: String in SCHEMA_6_NEGATIVES:
+		_add_schema_6_trait(rules, item, Traits.Kind.NEGATIVE, "")
+		for other: String in SCHEMA_6_NEGATIVES[item]:
+			rules.forbid(item, other)
+	return rules
+
+
+static func _add_schema_6_trait(rules: Traits, id: String, kind: Traits.Kind, rarity: String) -> void:
+	rules.all[id] = Traits.Trait.new()
+	rules.all[id].id = id
+	rules.all[id].kind = kind
+	rules.all[id].rarity = rarity

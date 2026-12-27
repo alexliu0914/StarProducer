@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://src/ui/screens/profile_screen.gd" id="1"]
 [ext_resource type="Script" path="res://src/ui/art/art_view.gd" id="2"]
@@ -8,6 +8,7 @@
 [ext_resource type="Script" path="res://src/ui/components/top_bar.gd" id="6"]
 [ext_resource type="Script" path="res://src/ui/components/scroll_text.gd" id="7"]
 [ext_resource type="Script" path="res://src/ui/components/radar_chart.gd" id="8"]
+[ext_resource type="Script" path="res://src/ui/components/trait_panel.gd" id="9"]
 
 [node name="ProfileScreen" type="Control"]
 script = ExtResource("1")
@@ -196,6 +197,13 @@ theme_type_variation = &"Label"
 autowrap_mode = 3
 size_flags_horizontal = 3
 
+[node name="Traits" type="VBoxContainer" parent="SafeArea/Rows/Body"]
+unique_name_in_owner = true
+script = ExtResource("9")
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.6
+
 [node name="Buttons" type="HBoxContainer" parent="SafeArea/Rows"]
 layout_mode = 2
 theme_override_constants/separation = 12
@@ -204,16 +212,23 @@ mouse_filter = 2
 [node name="AbilityTab" type="Button" parent="SafeArea/Rows/Buttons"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(120, 96)
+custom_minimum_size = Vector2(110, 96)
 toggle_mode = true
 text = "能力"
 
 [node name="NotesTab" type="Button" parent="SafeArea/Rows/Buttons"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(120, 96)
+custom_minimum_size = Vector2(110, 96)
 toggle_mode = true
 text = "情報"
+
+[node name="TraitTab" type="Button" parent="SafeArea/Rows/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(110, 96)
+toggle_mode = true
+text = "天賦"
 
 [node name="Space" type="Control" parent="SafeArea/Rows/Buttons"]
 layout_mode = 2

@@ -1,6 +1,8 @@
 class_name ProfileScreen
 extends GameScreen
-## 人物資料。左側是人物，右側以頁籤切換能力與情報。只顯示目前已經知道的內容，其餘以問號表示。
+## 人物資料。左側是人物，右側以頁籤切換能力、情報與天賦。只顯示目前已經知道的內容，其餘以問號表示。
+
+enum Tab { ABILITIES, NOTES, TRAITS }
 
 const HIDDEN: String = "？"
 const SCALE_BUTTONS: Dictionary[RadarChart.Mode, String] = {
@@ -30,28 +32,29 @@ func _setup() -> void:
 	%FactsLabel.text = "\n".join(notes(context, artist_id))
 	_setup_abilities(session, location.accent)
 	_setup_buttons(session)
-	%AbilityTab.pressed.connect(show_abilities.bind(true))
-	%NotesTab.pressed.connect(show_abilities.bind(false))
+	(%Traits as TraitPanel).setup(session.catalog, session.known_traits(artist_id), session.unknown_trait_count(artist_id), not session.is_rival(artist_id))
+	%AbilityTab.pressed.connect(show_tab.bind(Tab.ABILITIES))
+	%NotesTab.pressed.connect(show_tab.bind(Tab.NOTES))
+	%TraitTab.pressed.connect(show_tab.bind(Tab.TRAITS))
 	_link_focus()
 	# 還沒有任何能力可看時，先看情報。
-	show_abilities(not session.known_abilities(artist_id).is_empty())
+	show_tab(Tab.NOTES if session.known_abilities(artist_id).is_empty() else Tab.ABILITIES)
 
 
 ## 大字模式時按鈕彼此很近，自動判斷的方向會跳到別列，因此明確指定。
 func _link_focus() -> void:
 	var back: Button = (%TopBar as TopBar).back_button
-	for tab: Button in [%AbilityTab, %NotesTab]:
+	for tab: Button in [%AbilityTab, %NotesTab, %TraitTab]:
 		tab.focus_neighbor_top = tab.get_path_to(back)
-	for pair: Array in [[%AutoButton, %LowButton], [%LowButton, %HighButton], [%AgainButton, %SignButton]]:
+	for pair: Array in [[%AbilityTab, %NotesTab], [%NotesTab, %TraitTab], [%AutoButton, %LowButton], [%LowButton, %HighButton], [%AgainButton, %SignButton]]:
 		pair[0].focus_neighbor_right = pair[0].get_path_to(pair[1])
 		pair[1].focus_neighbor_left = pair[1].get_path_to(pair[0])
 
 
-func show_abilities(is_shown: bool) -> void:
-	%Abilities.visible = is_shown
-	%Notes.visible = not is_shown
-	%AbilityTab.set_pressed_no_signal(is_shown)
-	%NotesTab.set_pressed_no_signal(not is_shown)
+func show_tab(tab: Tab) -> void:
+	for entry: Array in [[Tab.ABILITIES, %Abilities, %AbilityTab], [Tab.NOTES, %Notes, %NotesTab], [Tab.TRAITS, %Traits, %TraitTab]]:
+		entry[1].visible = entry[0] == tab
+		entry[2].set_pressed_no_signal(entry[0] == tab)
 
 
 ## 上週的外形由最近一次結算推算，沒有結算過就只畫現在。
@@ -67,7 +70,7 @@ func _setup_abilities(session: GameSession, accent: Color) -> void:
 	_chart = %Radar
 	_chart.setup(session.catalog.abilities, shown, context.radar_mode)
 	for ability: String in Abilities.IDS:
-		_add_cell(StatMeter.ABILITY_NAMES[ability], "EmphasisLabel")
+		_add_cell(Abilities.NAMES[ability], "EmphasisLabel")
 		_add_cell(str(known[ability]) if known.has(ability) else HIDDEN, "EmphasisLabel", HORIZONTAL_ALIGNMENT_RIGHT)
 		_add_cell(AbilityRules.grade_of(session.catalog.abilities, known[ability]) if known.has(ability) else "", "EmphasisLabel").add_theme_color_override("font_color", UiTokens.AMBER_LIGHT)
 		_add_cell("+%d" % gains[ability] if gains.has(ability) else "", "EmphasisLabel", HORIZONTAL_ALIGNMENT_RIGHT).add_theme_color_override("font_color", UiTokens.SUCCESS)

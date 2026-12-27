@@ -51,6 +51,7 @@ static func new_game(game_catalog: Catalog, seed_value: int) -> GameSession:
 	for id: String in game_catalog.artists:
 		initial.candidates[id] = CandidateState.new()
 		initial.candidates[id].potential = AbilityRules.generate(game_catalog.abilities, game_catalog.artists[id].template, seed_value, id)
+		initial.candidates[id].traits = TraitRules.generate(game_catalog.traits, game_catalog.artists[id].core_traits, seed_value, id)
 		initial.candidates[id].relationship = RelationshipRules.begin(game_catalog.people.persons[id])
 	return GameSession.new(game_catalog, initial, SeededRng.new(seed_value))
 
@@ -77,6 +78,8 @@ func sign_artist(artist_id: String, share: int) -> Outcome:
 	contract.promises = promises_to(artist_id)
 	# 唯一結算忠誠度的地方。簽約只會成功一次，因此不會重複增加。
 	state.artist = ArtistState.begin(artist_id, state.candidates[artist_id].potential, contract, LoyaltyRules.at_signing(catalog.people, share_ceiling(artist_id), share))
+	for moment: Traits.Reveal in [Traits.Reveal.AUDITION, Traits.Reveal.SIGNING]:
+		TraitRules.reveal(catalog.traits, state.candidates[artist_id], moment)
 	state.rival_id = other_artist(artist_id)
 	state.phase = GameState.Phase.PLANNING
 	progressed.emit()
@@ -273,6 +276,18 @@ func known_abilities(artist_id: String) -> Dictionary[String, int]:
 	return result
 
 
+## 玩家已經知道的天賦，依得知的先後。畫面只能由這裡取得，沒揭露的只知道還有幾項。
+func known_traits(artist_id: String) -> Array[Traits.Trait]:
+	var result: Array[Traits.Trait] = []
+	for id: String in state.candidates[artist_id].known_traits:
+		result.append(catalog.traits.all[id])
+	return result
+
+
+func unknown_trait_count(artist_id: String) -> int:
+	return state.candidates[artist_id].traits.ids().size() - state.candidates[artist_id].known_traits.size()
+
+
 ## 最近一次結算讓能力增加了多少，只列出有成長的。還沒結算或不是旗下藝人時為空。
 func latest_gains(artist_id: String) -> Dictionary[String, int]:
 	var result: Dictionary[String, int] = {}
@@ -454,6 +469,8 @@ func _apply(effects: Array[Story.Effect], source: String, is_at_table: bool = fa
 		match effect.type:
 			Story.EffectType.MARK:
 				state.candidates[effect.artist].add(effect.mark)
+				if effect.mark == CandidateState.Mark.AUDITIONED:
+					TraitRules.reveal(catalog.traits, state.candidates[effect.artist], Traits.Reveal.AUDITION)
 			Story.EffectType.REVEAL:
 				state.candidates[effect.artist].revealed[effect.ability] = true
 			Story.EffectType.ACT:

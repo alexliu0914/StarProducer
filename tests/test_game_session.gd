@@ -142,6 +142,8 @@ func test_editing_a_report_never_reaches_the_ledger_or_other_reports() -> void:
 
 func test_report_copies_every_field_of_the_ledger() -> void:
 	var session: GameSession = _session()
+	# 歌藝成長 120%，12 點會變成 14.4 點，因此有零頭。
+	session.state.candidates["mu"].traits.cores = ["born_voice", "writing_spark"]
 	session.set_slot(1, "shift")
 	session.set_slot(2, "vocal")
 	session.commit_week(session.state.plan)

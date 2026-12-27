@@ -59,13 +59,13 @@ flowchart TB
 |---|---|
 |`GameState`|`week`、`phase`、`prep_day`、`player_company_id`、`companies`、`artists`、`knowledge`、`story`、`ledger`、`world`|
 |`CompanyState`|`id`、`name`、`cash`、`debt_weeks`、`reputation`、`level`、`facilities`、`manager_ids`、`strategy`（NPC 才有）|
-|`ArtistState`|`id`、`template`、`company_id`、`potential`、`abilities`、`traits`、`fatigue`、`loyalty`、`popularity`、`fame`、`contract`、`plan`、`management`、`career`、`joined_order`|
-|`Knowledge`（原本的 `CandidateState`）|`marks`、`revealed`、`visits`、`facts`、`relationship`、`talks`|
+|`ArtistState`|`id`、`template`、`company_id`、`potential`、`abilities`、`rests`、`traits`、`fatigue`、`loyalty`、`popularity`、`fame`、`contract`、`plan`、`management`、`career`、`joined_order`|
+|`Knowledge`（原本的 `CandidateState`）|`marks`、`revealed`、`known_traits`、`trait_progress`、`visits`、`facts`、`relationship`、`talks`|
 
 ### 一份權威資料
 * 每位人物不論是素人、玩家的藝人或其他公司的藝人，都只有一筆 `ArtistState`，由唯一且永不重複使用的 `id` 識別。
 * 其他地方一律以 ID 引用：合約、帳本、排行榜、事件與劇情。
-* **歸屬只記在 `ArtistState.company_id`。** 需求中建議的 `CompanyState.artist_ids` 改為由名冊推導的查詢 `artists_of(company_id)`，不寫入存檔。兩邊都存會需要同步，一旦不一致就無法判斷哪邊正確。需要加速時可以在記憶體建立索引。
+* **歸屬只記在 `ArtistState.company_id`，這是唯一的權威資料（2026-12-27 專案擁有者決定）。** 公司的名單由名冊推導，查詢為 `artists_of(company_id)`，不寫入存檔。需要加速時可以在記憶體建立索引，索引必須能隨時由名冊重建，不可同時保存兩份權威資料。
 * 簽約前後是同一筆資料，因此能力、潛力、忠誠度與互動記憶不需要搬移或複製，也不會遺失。
 * 玩家不知道的事只存在於 `ArtistState`，畫面仍只能經由 `known_ability` 等查詢取得。
 ### ID
@@ -123,14 +123,25 @@ flowchart TB
 |存檔時間|每 1 MB 約 210 毫秒|每年的帳本約 5 秒|
 
 結論是**結算不是瓶頸，保存完整帳本才是**。因此多人之前必須先限制帳本的成長：最近幾週保留每一格的明細，更早的壓縮成摘要。
-### 帳本的三段
-|段落|內容|成長|
+### 帳本的保留期限
+2026-12-27 專案擁有者決定，P1.3G 才實作。
+|段落|內容|保留|
 |---|---|---|
-|摘要|每人每週一筆：各類收入、費用、能力變化、被迫休息次數。公司每週一筆：租金、固定支出、週末餘額|滿一年後合併為每人每年一筆|
-|核對點|明細開始前的週次、公司餘額、負債週數，以及每位藝人的能力與疲勞|固定大小|
-|明細|最近 8 週的每一格|固定週數|
+|明細|每一格的行程、收入、費用、能力、倍率與零頭|最近 8 週|
+|每週摘要|每人每週一筆：各類收入、費用、能力變化、被迫休息次數。公司每週一筆：租金、固定支出、週末餘額|最近 52 週|
+|每年摘要|每人與公司每年一筆，由每週摘要加總|永久|
+|核對點|明細開始前的週次、公司餘額、負債週數，以及每位藝人的能力、零頭與疲勞|只有最新一筆|
+### 永久保存的生涯紀錄
+與帳本分開，不受壓縮影響，每位藝人各自一份：
+* 歷史合約，以及簽約當時的六維能力
+* 累積收入
+* 作品與得獎紀錄
+* 出道日期
+* 生涯重大事件
+* 歷史最高排名
+* 重要的劇情選擇及承諾
 
-作品、得獎與簽約等重要事件另外寫入生涯紀錄，永久保留。
+這些資料供未來的生涯履歷與歷史能力雷達圖使用，見 [BACKLOG](../BACKLOG.md)。
 ### 如何發現缺漏與不一致
 目前的帳本每週固定 22 筆，而且從開局逐筆推算，因此任何缺漏都會被發現。壓縮後必須補上同等的保護，只核對明細是不夠的：
 1. **每一週都記錄參與結算的藝人 ID**，依 `joined_order` 排列。每週必須剛好有「人數 × 21」筆明細，加上一筆公司租金與固定支出，順序固定。沒有這份名單，刪掉一整個人全休息的 21 筆也看不出來。
@@ -148,9 +159,9 @@ flowchart TB
 |20|約 0.8 MB|約 160 毫秒|
 |100|約 3.9 MB|約 800 毫秒|
 
-手機通常更慢，因此 20 人以上不能只靠減少週數。P1.3G-4 要比較的做法是：縮短明細格式、減少保留週數、把明細分檔只寫入改變的部分，以及在背景寫入。摘要每筆約 135 位元組，100 人十年約 7 MB，因此必須逐年合併。
+手機通常更慢，因此 20 人以上不能只靠減少週數。P1.3G-4 要比較的做法是：縮短明細格式、減少保留週數、把明細分檔只寫入改變的部分，以及在背景寫入。摘要每筆約 135 位元組，100 人 52 週約 0.7 MB，之後每年只增加約 14 KB。
 ## 存檔與升級
-P1.3F-3 會先為天賦升級一版，因此 P1.3G-1 最早是第 8 版，以下稱「多人版」。P1.3G-2 加入摘要、核對點與每週名單，再升級一版。每次改變欄位都必須提高版本，不能共用同一版。
+P1.3F-3 已為天賦升級為第 7 版，因此 P1.3G-1 最早是第 8 版，以下稱「多人版」。P1.3G-2 加入摘要、核對點與每週名單，再升級一版。每次改變欄位都必須提高版本，不能共用同一版。
 ### 新格式
 ```json
 {"week":2,"phase":"planning","prep_day":4,"player_company":"player",
@@ -174,13 +185,14 @@ P1.3G-2 另外加入：
 |`roster[0]` 的能力、疲勞、忠誠度、合約|同一位的 `artists`，`company_id` 為玩家公司，`joined_order` 為 1|
 |`plan`|已簽約藝人的 `plan`。未簽約時本來就是空的|
 |`scouting[id].potential`|`artists[id].potential`，未簽約者的 `abilities` 等於初始值|
+|`scouting[id].traits`、`roster[0].rests`|天賦本身與零頭移到 `artists[id]`，`known` 與 `progress` 移到 `knowledge[id]`|
 |`scouting[id]` 的其餘內容|`knowledge[id]`，逐欄搬移，不改內容|
 |`rival_id`|該人物的 `company_id` 為岸線娛樂。未簽約時兩人的 `company_id` 都是空字串|
 |`ledger` 的每一筆|加上 `artist_id`，租金為空字串。順序與金額不變|
 |`story`、`week`、`phase`、`prep_day`、種子|不變|
 
 ### 保證不遺失
-需求列出的六維能力、潛力、資質、天賦、忠誠度、疲勞、合約、歷史帳本、探索記憶與行程，各有一項獨立的測試，以第 1 到 6 版的全部正式樣本比對升級前後的值。另外：
+需求列出的六維能力、潛力、資質、天賦、忠誠度、疲勞、合約、歷史帳本、探索記憶與行程，各有一項獨立的測試，以第 1 到 7 版的全部正式樣本比對升級前後的值。另外：
 * 升級後接著玩到第 4 週結束，結果必須與舊版接著玩完全相同。已經結束的樣本只比對讀取後的狀態。
 * P1.3G-1 不壓縮帳本，因此能以原本的方式完整核對。P1.3G-2 才加入壓縮，並以同一份帳本比對壓縮前後的結果。
 * 升級前的原檔依現有機制永久保留。

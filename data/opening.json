@@ -5,8 +5,8 @@
  "exhausted_fatigue":80,"tired_fatigue":50,
  "audition":{"prep_action":"rehearse","prep_bonus":15,"prep_max":3,"fatigue_divisor":2,"win_fans":100}},
  "artists":[
- {"id":"mu","name":"江沐禾","age":23,"template":"songwriter"},
- {"id":"yuan","name":"許知遠","age":26,"template":"stage_actor"}],
+ {"id":"mu","name":"江沐禾","age":23,"template":"songwriter","core_traits":["born_voice","writing_spark"]},
+ {"id":"yuan","name":"許知遠","age":26,"template":"stage_actor","core_traits":["immersion","quick_wit"]}],
  "actions":[
  {"id":"rest","cost":0,"fatigue":-20},
  {"id":"shift","cost":0,"gross":5000,"fatigue":12,"weekly_limit":6},

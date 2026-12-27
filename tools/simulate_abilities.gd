@@ -118,7 +118,7 @@ func _report(id: String) -> PackedStringArray:
 		"|能力|初始 平均|最小|最大|標準差|規格|潛力 平均|最小|最大|標準差|規格|", "|---|---|---|---|---|---|---|---|---|---|---|"]
 	for index: int in Abilities.IDS.size():
 		var span: Abilities.Span = template.spans[Abilities.IDS[index]]
-		lines.append("|%s|%.1f|%d|%d|%.1f|%d～%d|%.1f|%d|%d|%.1f|%d～%d|" % [StatMeter.ABILITY_NAMES[Abilities.IDS[index]],
+		lines.append("|%s|%.1f|%d|%d|%.1f|%d～%d|%.1f|%d|%d|%.1f|%d～%d|" % [Abilities.NAMES[Abilities.IDS[index]],
 			total.mean(index), total.low[index], total.high[index], total.deviation(index), span.start_from, span.start_to,
 			total.mean(index + 6), total.low[index + 6], total.high[index + 6], total.deviation(index + 6), span.cap_from, span.cap_to])
 	var missing: int = 0
@@ -148,8 +148,8 @@ func _report(id: String) -> PackedStringArray:
 		"|不同能力的潛力，全部的人|%.3f|由資質造成，屬於設計|" % _strongest(total, range(6, 12), range(6, 12)),
 		"|不同能力的潛力，相同資質|%.3f|應接近 0。取自人數最多的三種資質|" % ["ordinary", "promising", "rising"].map(func(name: String) -> float: return _strongest(groups[name], range(6, 12), range(6, 12))).max(),
 		"", "### 其他觀察",
-		"* 開局時有非招牌能力高於%s的比例：%.1f%%。連同另一項招牌能力計算為 %.1f%%。" % [StatMeter.ABILITY_NAMES[main], surpassed * 100.0 / GENERATED, highest * 100.0 / GENERATED],
-		"* 以現有的標準攻略計算，%s的初始值足以在第 2 週勝過 380 分的比例為 %.1f%%，第 4 週勝過 440 分的比例為 %.1f%%。原本的固定 320 兩次都會勝，因此 P1.5 必須重新設計對手分數。" % [StatMeter.ABILITY_NAMES[main], ready[0] * 100.0 / GENERATED, ready[1] * 100.0 / GENERATED], ""])
+		"* 開局時有非招牌能力高於%s的比例：%.1f%%。連同另一項招牌能力計算為 %.1f%%。" % [Abilities.NAMES[main], surpassed * 100.0 / GENERATED, highest * 100.0 / GENERATED],
+		"* 以現有的標準攻略計算，%s的初始值足以在第 2 週勝過 380 分的比例為 %.1f%%，第 4 週勝過 440 分的比例為 %.1f%%。原本的固定 320 兩次都會勝，因此 P1.5 必須重新設計對手分數。" % [Abilities.NAMES[main], ready[0] * 100.0 / GENERATED, ready[1] * 100.0 / GENERATED], ""])
 	var different: int = 0
 	for seed_value: int in range(1, NEW_GAMES + 1):
 		var potential: Potential = GameSession.new_game(_catalog, seed_value).state.candidates[id].potential
@@ -170,7 +170,7 @@ func _strongest(tally: Tally, first: Array, second: Array) -> float:
 
 func _examples(id: String) -> PackedStringArray:
 	var lines: PackedStringArray = ["## %s的 %d 組不同開局" % [_catalog.artists[id].name, EXAMPLES], "", "每格為「初始值／潛力上限」。",
-		"|種子|資質|%s|" % "|".join(Abilities.IDS.map(func(ability: String) -> String: return StatMeter.ABILITY_NAMES[ability])), "|---|---|---|---|---|---|---|---|"]
+		"|種子|資質|%s|" % "|".join(Abilities.IDS.map(func(ability: String) -> String: return Abilities.NAMES[ability])), "|---|---|---|---|---|---|---|---|"]
 	for seed_value: int in range(1, EXAMPLES + 1):
 		var potential: Potential = _generate(id, seed_value)
 		lines.append("|%d|%s|%s|" % [seed_value, _catalog.abilities.aptitude(potential.aptitude).name,

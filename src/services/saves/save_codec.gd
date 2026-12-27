@@ -27,7 +27,7 @@ const BODY_FIELDS: Array[String] = [
 ]
 const ENTRY_FIELDS: Array[String] = [
 	"week", "slot", "reason", "planned_id", "action_id", "income", "artist_income", "expense",
-	"cash_after", "stat", "ability_before", "ability_after", "fatigue_before", "fatigue_after",
+	"cash_after", "stat", "ability_before", "ability_after", "effect", "rest", "fatigue_before", "fatigue_after",
 ]
 
 ## 這些步驟之後，對方同意的條件不變。
@@ -47,12 +47,14 @@ static func encode(session: GameSession, saved_at: int, game_version: String) ->
 	if state.artist:
 		var artist: Dictionary = {"id": state.artist.id, "fatigue": state.artist.fatigue, "contract": _encode_contract(state.artist.contract), "loyalty": state.artist.loyalty}
 		artist.merge(state.artist.abilities)
+		artist["rests"] = state.artist.rests.duplicate()
 		roster.append(artist)
 	var scouting: Dictionary[String, Dictionary] = {}
 	for id: String in state.candidates:
 		scouting[id] = {
 			"marks": state.candidates[id].marks.keys().map(func(mark: CandidateState.Mark) -> String: return CandidateState.MARK_IDS[mark]),
 			"potential": _encode_potential(state.candidates[id].potential),
+			"traits": _encode_traits(state.candidates[id]),
 			"revealed": state.candidates[id].revealed.keys(),
 			"visits": state.candidates[id].visits.duplicate(),
 			"facts": state.candidates[id].facts.keys(),
@@ -99,6 +101,13 @@ static func _encode_potential(potential: Potential) -> Dictionary:
 	return {"generation": potential.generation, "aptitude": potential.aptitude, "start": potential.start.duplicate(), "caps": potential.caps.duplicate()}
 
 
+static func _encode_traits(candidate: CandidateState) -> Dictionary:
+	return {
+		"generation": candidate.traits.generation, "cores": candidate.traits.cores.duplicate(), "positives": candidate.traits.positives.duplicate(), "negative": candidate.traits.negative,
+		"known": candidate.known_traits.keys(), "progress": candidate.trait_progress.duplicate(),
+	}
+
+
 static func _encode_relationship(relationship: RelationshipState) -> Dictionary:
 	return {
 		"start": relationship.start.duplicate(),
@@ -134,6 +143,8 @@ static func _encode_entry(entry: LedgerEntry) -> Dictionary:
 		"stat": entry.stat,
 		"ability_before": entry.ability_before,
 		"ability_after": entry.ability_after,
+		"effect": entry.effect,
+		"rest": entry.rest,
 		"fatigue_before": entry.fatigue_before,
 		"fatigue_after": entry.fatigue_after,
 	}
@@ -183,7 +194,7 @@ func _read_roster(value: Variant, state: GameState) -> void:
 	var id: Variant = record.get("id")
 	if not _check(id is String and _catalog.artists.has(id), "未知藝人 %s" % _describe(id)):
 		return
-	var fields: Array[String] = ["id", "fatigue", "contract", "loyalty"]
+	var fields: Array[String] = ["id", "fatigue", "contract", "loyalty", "rests"]
 	fields.append_array(Abilities.IDS)
 	_check_fields(record, fields, "藝人 %s" % id)
 	var artist: ArtistState = ArtistState.new()
@@ -191,6 +202,10 @@ func _read_roster(value: Variant, state: GameState) -> void:
 	artist.fatigue = _int(record, "fatigue", 0, 100)
 	for ability: String in Abilities.IDS:
 		artist.abilities[ability] = _int(record, ability, 0, state.candidates[id].potential.caps[ability])
+	if _check(record.get("rests") is Dictionary, "rests 必須是物件"):
+		_check_fields(record["rests"], Abilities.IDS, "rests ")
+		for ability: String in Abilities.IDS:
+			artist.rests[ability] = _int(record["rests"], ability, 0, AbilityRules.FULL_EFFECT - 1)
 	artist.loyalty = _int(record, "loyalty", 0, LoyaltyRules.MAXIMUM)
 	artist.contract = _read_contract(record.get("contract"), state)
 	state.artist = artist
@@ -238,9 +253,10 @@ func _read_scouting(value: Variant, state: GameState) -> void:
 		var record: Variant = value.get(id)
 		if _error or not _check(record is Dictionary, "scouting 的 %s 必須是物件" % id):
 			return
-		_check_fields(record, ["potential", "marks", "revealed", "visits", "facts", "relationship", "talks"] as Array[String], "scouting 的 %s" % id)
+		_check_fields(record, ["potential", "traits", "marks", "revealed", "visits", "facts", "relationship", "talks"] as Array[String], "scouting 的 %s" % id)
 		var candidate: CandidateState = CandidateState.new()
 		candidate.potential = _read_potential(record.get("potential"), id)
+		_read_traits(record.get("traits"), candidate, id)
 		for mark: String in _texts(record.get("marks"), "marks", CandidateState.MARK_IDS.values()):
 			candidate.marks[CandidateState.MARK_IDS.find_key(mark)] = true
 		for mark: CandidateState.Mark in candidate.marks:
@@ -271,6 +287,35 @@ func _read_potential(value: Variant, id: String) -> Potential:
 		potential.caps[ability] = _int(value["caps"], ability, 0, Abilities.MAXIMUM)
 		potential.start[ability] = _int(value["start"], ability, 0, potential.caps[ability])
 	return potential
+
+
+## 一律使用存檔記錄的天賦，不重新產生，也不與人物資料的核心天賦比較，因此日後調整天賦不會改變既有的人物。
+func _read_traits(value: Variant, candidate: CandidateState, id: String) -> void:
+	candidate.traits = TraitSet.new()
+	if not _check(value is Dictionary, "%s 的 traits 必須是物件" % id):
+		return
+	_check_fields(value, ["generation", "cores", "positives", "negative", "known", "progress"] as Array[String], "%s 的 traits " % id)
+	candidate.traits.generation = _int(value, "generation", TraitSet.FROM_OLD_SAVE, _catalog.traits.generation)
+	candidate.traits.cores = _texts(value.get("cores"), "cores", _traits_of(Traits.Kind.CORE))
+	candidate.traits.positives = _texts(value.get("positives"), "positives", _traits_of(Traits.Kind.POSITIVE))
+	_check(candidate.traits.cores.size() == TraitSet.CORES and candidate.traits.positives.size() == TraitSet.POSITIVES, "%s 的天賦數量不正確" % id)
+	if _check(value.get("negative") is String and value["negative"] in _traits_of(Traits.Kind.NEGATIVE), "%s 的負面特質 %s 不存在" % [id, _describe(value.get("negative"))]):
+		candidate.traits.negative = value["negative"]
+	for known: String in _texts(value.get("known"), "known", candidate.traits.ids()):
+		candidate.known_traits[known] = true
+	if _check(value.get("progress") is Dictionary, "%s 的 progress 必須是物件" % id):
+		for hidden: Variant in value["progress"]:
+			if _error or not _check(hidden is String and hidden in candidate.traits.ids() and not candidate.known_traits.has(hidden), "%s 的 progress 有不正確的天賦 %s" % [id, _describe(hidden)]):
+				return
+			candidate.trait_progress[hidden] = _int(value["progress"], hidden, 1, MAX_INT)
+
+
+func _traits_of(kind: Traits.Kind) -> Array[String]:
+	var result: Array[String] = []
+	for item: Traits.Trait in _catalog.traits.all.values():
+		if item.kind == kind:
+			result.append(item.id)
+	return result
 
 
 ## 數值由起點與事件推導，每一步都必須在範圍內。
@@ -452,6 +497,9 @@ func _read_ledger(value: Variant, state: GameState) -> void:
 	_check(expected.debt_weeks == state.debt_weeks, "debt_weeks 與帳本不符")
 	_check(expected.artist.abilities == state.artist.abilities, "藝人能力與帳本不符")
 	_check(expected.artist.fatigue == state.artist.fatigue, "藝人疲勞與帳本不符")
+	_check(expected.artist.rests == state.artist.rests, "藝人成長的零頭與帳本不符")
+	for ability: String in Abilities.IDS:
+		_check(state.artist.rests[ability] == 0 or state.artist.abilities[ability] < state.candidates[state.artist.id].potential.caps[ability], "%s 到達上限後不應該有零頭" % ability)
 
 
 func _read_entry(value: Variant, week: int, slot: int, expected: GameState) -> LedgerEntry:
@@ -484,6 +532,8 @@ func _fill_entry(entry: LedgerEntry, record: Dictionary, week: int, slot: int) -
 	entry.cash_after = _int(record, "cash_after", -MAX_INT, MAX_INT)
 	entry.ability_before = _int(record, "ability_before", 0, MAX_INT)
 	entry.ability_after = _int(record, "ability_after", 0, MAX_INT)
+	entry.effect = _int(record, "effect", 0, MAX_INT)
+	entry.rest = _int(record, "rest", 0, AbilityRules.FULL_EFFECT - 1)
 	entry.fatigue_before = _int(record, "fatigue_before", 0, 100)
 	entry.fatigue_after = _int(record, "fatigue_after", 0, 100)
 
@@ -512,11 +562,13 @@ func _check_entry(entry: LedgerEntry, expected: GameState) -> void:
 		if _catalog.actions.has(entry.action_id):
 			_check(entry.stat == _catalog.actions[entry.action_id].stat, "訓練的能力與動作不同")
 	if not entry.stat:
-		_check(entry.ability_before == 0 and entry.ability_after == 0, "沒有訓練卻有能力變化")
+		_check(entry.ability_before == 0 and entry.ability_after == 0 and entry.effect == 0 and entry.rest == 0, "沒有訓練卻有能力變化")
 	elif _check(artist.abilities.has(entry.stat), "未知能力"):
 		_check(entry.ability_before == artist.abilities[entry.stat], "能力與前一筆不連續")
 		_check(entry.ability_after >= entry.ability_before, "訓練後能力下降")
+		_check(entry.effect > 0, "訓練沒有成長倍率")
 		artist.abilities[entry.stat] = entry.ability_after
+		artist.rests[entry.stat] = entry.rest
 
 
 func _check_phase(state: GameState) -> void:

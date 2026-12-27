@@ -161,7 +161,7 @@ func _measure() -> void:
 		for ability: String in Abilities.IDS:
 			var label: Label = _names[ability]
 			var is_end: bool = Abilities.IDS.find(ability) % 3 == 0
-			label.text = StatMeter.ABILITY_NAMES[ability] + (separator if is_end else "\n") + _value_text(ability)
+			label.text = Abilities.NAMES[ability] + (separator if is_end else "\n") + _value_text(ability)
 			if is_end:
 				ends = ends.max(label.get_minimum_size())
 			else:

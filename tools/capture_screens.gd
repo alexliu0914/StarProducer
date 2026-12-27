@@ -2,7 +2,7 @@ extends SceneTree
 ## 實際渲染每個主要畫面並存成圖片。需要顯示環境，不能搭配 --headless。
 ## 用法：godot --resolution 1600x720 --script res://tools/capture_screens.gd -- 輸出目錄 [畫面名稱片段，以逗號分隔] [選項]
 ## 選項：--large 大字模式，--notch 模擬兩側瀏海，--main 只拍主要畫面，--jpg 存成 JPEG，
-## --radar 只拍雷達圖的元件測試畫面。
+## --radar 只拍雷達圖的元件測試畫面，--traits 只拍全部天賦的圖示。
 
 const MAIN: Array[String] = [
 	"03-office", "05-riverside", "05c-riverside-ready", "06b-theatre-talked", "07c-dialogue-choices", "08c-profile-mu-auditioned",
@@ -23,10 +23,10 @@ func _capture_all() -> void:
 		SafeFrame.simulated_insets = Vector4(56, 0, 56, 0)
 	DirAccess.make_dir_recursive_absolute(directory)
 	var text_scale: float = UiTokens.LARGE_TEXT_SCALE if "--large" in arguments else 1.0
-	if "--radar" in arguments:
-		root.add_child(RadarDemo.new())
+	if "--radar" in arguments or "--traits" in arguments:
+		root.add_child(RadarDemo.new() if "--radar" in arguments else TraitDemo.new())
 		root.content_scale_factor = text_scale
-		await _save(directory.path_join("radar-demo"), "--jpg" in arguments)
+		await _save(directory.path_join("radar-demo" if "--radar" in arguments else "trait-demo"), "--jpg" in arguments)
 		quit(0)
 		return
 	var gallery: ScreenGallery = ScreenGallery.create(root)

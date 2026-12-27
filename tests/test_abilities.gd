@@ -33,7 +33,7 @@ func _describe(potential: Potential) -> Array:
 
 func test_six_abilities_in_the_radar_order() -> void:
 	check_eq(Abilities.IDS, ["sing", "act", "dance", "charm", "speech", "create"] as Array[String], "順序與代號")
-	check_eq(Abilities.IDS.map(func(id: String) -> String: return StatMeter.ABILITY_NAMES[id]), ["歌藝", "演技", "舞藝", "魅力", "口才", "創作"], "名稱")
+	check_eq(Abilities.IDS.map(func(id: String) -> String: return Abilities.NAMES[id]), ["歌藝", "演技", "舞藝", "魅力", "口才", "創作"], "名稱")
 	for id: String in RANGES:
 		var candidate: CandidateState = GameSession.new_game(_content.catalog, 7).state.candidates[id]
 		check_eq([candidate.potential.start.keys(), candidate.potential.caps.keys()], [Abilities.IDS, Abilities.IDS], "%s 六項齊全" % id)
@@ -60,7 +60,7 @@ func test_meter_cells_are_drawable_at_any_width() -> void:
 func test_training_never_passes_either_limit() -> void:
 	for sample: Array in [[320, 12, 900, 100, 332], [895, 12, 900, 100, 900], [900, 12, 900, 100, 900], [995, 12, 1200, 100, 1000],
 			[320, 12, 900, 150, 338], [320, 13, 900, 50, 326], [320, 12, 900, 0, 320]]:
-		check_eq(AbilityRules.trained(sample[0], sample[1], sample[2], sample[3]), sample[4], "%d 加 %d，上限 %d，倍率 %d%%" % sample.slice(0, 4))
+		check_eq(AbilityRules.train(sample[0], 0, sample[1], sample[2], sample[3]).value, sample[4], "%d 加 %d，上限 %d，倍率 %d%%" % sample.slice(0, 4))
 
 
 ## 每一項都在規格範圍內，而且兩端都抽得到，沒有無法產生的區間。同時檢查資質比例與各資質的平均潛力。

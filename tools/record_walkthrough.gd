@@ -1,6 +1,6 @@
 extends SceneTree
 ## 錄下以真實點擊走過主要畫面的過程，供檢查轉場。需要顯示環境，以固定影格輸出，不代表手機的流暢度。
-## 用法：godot --resolution 1280x720 --write-movie 輸出.avi --fixed-fps 60 --script res://tools/record_walkthrough.gd -- [--off] [--talks=mu] [--concede] [--profile=mu]
+## 用法：godot --resolution 1280x720 --write-movie 輸出.avi --fixed-fps 60 --script res://tools/record_walkthrough.gd -- [--off] [--talks=mu] [--concede] [--profile=mu] [--traits=mu]
 
 
 func _initialize() -> void:
@@ -15,7 +15,10 @@ func _record() -> void:
 	walk.stepped.connect(func(label: String) -> void: print("%.2f %s" % [Engine.get_process_frames() / 60.0, label]))
 	var talks: PackedStringArray = Array(OS.get_cmdline_user_args()).filter(func(option: String) -> bool: return option.begins_with("--talks="))
 	var profile: PackedStringArray = Array(OS.get_cmdline_user_args()).filter(func(option: String) -> bool: return option.begins_with("--profile="))
-	if not profile.is_empty():
+	var traits: PackedStringArray = Array(OS.get_cmdline_user_args()).filter(func(option: String) -> bool: return option.begins_with("--traits="))
+	if not traits.is_empty():
+		await walk.inspect_traits(traits[0].trim_prefix("--traits="))
+	elif not profile.is_empty():
 		await walk.inspect_profile(profile[0].trim_prefix("--profile="))
 	elif talks.is_empty():
 		await walk.run()

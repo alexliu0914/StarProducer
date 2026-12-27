@@ -105,9 +105,11 @@ func _check_rules(value: Variant, actions: Array[Dictionary]) -> void:
 
 func _check_artist(artist: Dictionary) -> void:
 	var label: String = _label("artists", artist)
-	_check_unknown_fields(artist, ["id", "name", "template"] + ARTIST_INTS.keys(), label)
+	_check_unknown_fields(artist, ["id", "name", "template", "core_traits"] + ARTIST_INTS.keys(), label)
 	_check_text(artist, "name", label)
 	_check_text(artist, "template", label)
+	if not artist.get("core_traits") is Array or not (artist["core_traits"] as Array).all(func(id: Variant) -> bool: return id is String):
+		_errors.append("%s：core_traits 必須是文字清單" % label)
 	_check_ints(artist, ARTIST_INTS, label)
 
 
