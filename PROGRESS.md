@@ -1,5 +1,50 @@
 # 進度
-## P1.3F-1 六維能力與混合潛力，2026-12-27，待審查
+## P1.3F-2 六邊形雷達圖與人物資料，以及長期架構規劃，2026-12-27，待審查
+由 P1.3F-1（`e12078b`，玩家實機驗收通過）建立分支 `claude/p1-3f-2-radar`，並併入 P1.3E-4 的長期經濟分析與 PR #14 的 CI 分流。
+### 完成範圍
+* 新元件 `RadarChart`，Godot 原生繪圖，規格見 [UI_DESIGN](docs/UI_DESIGN.md) 的「雷達圖」。
+* 人物資料重新設計：左側人物，中央雷達圖，右側六項數值、等級、成長與刻度切換，另有「情報」頁籤。
+* 500 與 1000 兩種刻度，可選自動、500、1000。外圈改變時說明能力沒有變。
+* 未知能力顯示「？」與虛線，不當成 0。六項齊全才填色。
+* 成長只取自實際結算的帳本。目前遊戲中還不能操作每週行程，因此新遊戲看不到成長。
+* 多藝人、演藝圈與 P1.3G 的設計文件，只有規劃，沒有改動底層架構：[MULTI_ARTIST_SYSTEM](docs/MULTI_ARTIST_SYSTEM.md)、[INDUSTRY_WORLD](docs/INDUSTRY_WORLD.md)、[P1.3G-PLAN](docs/P1.3G-PLAN.md)。
+* 規則只新增兩個查詢（已知能力、最近一次成長），存檔格式與遊戲數值都沒有改變。
+### 專案擁有者的決策
+|項目|決定|
+|---|---|
+|P1.5 對手|整個演藝圈，依自身條件成長，不依玩家能力調整。380 與 440 分保留為驗算樣例|
+|雷達圖|500 與 1000 兩種刻度，可手動切換|
+|培訓津貼|不採用，維持原有經濟數值|
+|後續順序|見 [04-Roadmap](docs/04-Roadmap.md)|
+### 驗收結果
+|項目|狀態|證據|
+|---|---|---|
+|啟動、資料、文件一致與測試|執行中|`tools/verify.sh`|
+|六個方向、兩種刻度、共用刻度、不截斷|PASS|`test_radar_chart.gd`|
+|未知能力沒有座標與連線，潛力與未揭露能力不影響畫面|PASS|`test_radar_chart.gd`、`test_scouting_flow.gd`|
+|成長來自帳本，沒有成長時不畫上週|PASS|`test_radar_chart.gd`|
+|五種解析度、大字、兩側瀏海、每個按鈕至少 96 單位|PASS|`test_screen_layout*.gd`、[截圖](docs/images/p1-3f-2)|
+|返回鍵、柔和與關閉轉場|PASS|`test_screen_flow.gd`、`test_transitions.gd`|
+|測試有效性|執行中|`tools/check_mutations.py`|
+|Android 實機|未驗證|需使用者以 APK 確認|
+
+因畫面重新設計而調整的測試：關係數值不影響文字的檢查，新增的四個已簽約人物畫面與原本的一個相同，印象依設計反映忠誠度，由 `test_loyalty.gd` 另外檢查。情報改在頁籤內，因此先切換再比對。
+### 錄影
+[江沐禾](docs/videos/p1-3f-2/profile-mu.mp4)、[許知遠](docs/videos/p1-3f-2/profile-yuan.mp4)：從什麼都不知道、試演揭露一項、切換刻度，到簽約後六項全開。最後一段的一週結算由正式規則執行，因為每週行程的畫面還沒有開放。
+### 重現
+```bash
+tools/capture_all.sh
+godot --resolution 1280x720 --write-movie 輸出.avi --fixed-fps 30 --script res://tools/record_walkthrough.gd -- --profile=mu
+```
+### 限制與需要決定
+* 新人筆記維持音量表。元件已支援兩人比較，是否放進新人筆記請在審查時決定。
+* 刻度的選擇在關閉遊戲後回到自動。
+* 多藝人的歸屬建議只記在人物身上，不在公司重複保存名單，與需求中的建議欄位不同，理由見 [MULTI_ARTIST_SYSTEM](docs/MULTI_ARTIST_SYSTEM.md)。
+* 帳本是多人存檔的瓶頸，建議只保留最近 8 週明細。開始 P1.3G 前需要決定的事項見 [P1.3G-PLAN](docs/P1.3G-PLAN.md)。
+### 下一步
+等待 ChatGPT 視覺與技術審查，以及玩家實機試玩。P1.3F-3、P1.3G 重構與 P1.4 都尚未開始。
+
+## P1.3F-1 六維能力與混合潛力，2026-12-27，玩家實機驗收通過，待合併
 由 P1.3E-4（`28f6f74`）建立分支 `claude/p1-3f-1-abilities`。規則見 [ABILITY_SYSTEM](docs/ABILITY_SYSTEM.md)，後續階段的規劃與雷達圖提案見 [P1.3F-PLAN](docs/P1.3F-PLAN.md)。
 * 歌藝、演技之外新增舞藝、魅力、口才、創作，九個等級，門檻都在資料中。
 * 每一局開始時決定兩位新人的初始值、隱藏潛力與資質，之後不再抽取。人物只指定能力模板，新增人物不必改程式。

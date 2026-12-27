@@ -42,6 +42,7 @@ $GODOT --headless --path . --script res://tools/bench_saves.gd  # 4、52、520�
 |檔案|確認內容|
 |---|---|
 |`test_abilities.gd`|六項能力與等級邊界、每人 10,000 次的範圍與資質比例、相同種子、不受順序與新增人物影響、整局不重新抽取、跨平台固定指紋、錯誤資料|
+|`test_radar_chart.gd`|雷達圖的方向、兩種刻度、共用刻度、未知能力、名稱不重疊，人物頁面的刻度切換、頁籤、成長來源與不洩漏|
 |`test_scouting.gd`|探索順序、揭露、試演的一次性、簽約資格與對手歸屬，不經畫面|
 |`test_relationships.gd`|人格資料檢查、不同人物與順序的反應、遞減、失望與修復、評價公式與門檻、通用攻略不可取代了解對方、準備期日期與日期用語|
 |`test_story.gd`|劇情資料檢查，走過所有選項組合，每個節點都能出現，略過與逐句閱讀結果相同。使用固定的測試劇本，不受正式劇情改寫影響|
@@ -65,7 +66,7 @@ $GODOT --headless --path . --script res://tools/bench_saves.gd  # 4、52、520�
 ## 畫面檢查
 `test_screen_layout.gd` 在五種解析度、大字模式與兩側瀏海下，檢查每個畫面的按鈕大小、重疊、文字截斷、安全區、臉部遮擋與背景比例。新增畫面時，加到 `tests/support/screen_gallery.gd` 就會納入檢查與截圖。
 
-重新產生 `docs/images/p1-3f-1/` 的截圖與總覽，需要 Xvfb、Python 3 與 Pillow：
+重新產生 `docs/images/p1-3f-2/` 的截圖與總覽，需要 Xvfb、Python 3 與 Pillow：
 ```bash
 tools/capture_all.sh
 ```
