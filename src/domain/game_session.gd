@@ -264,6 +264,26 @@ func known_ability(artist_id: String, ability: String) -> int:
 	return UNKNOWN
 
 
+## 玩家目前知道的全部能力。沒揭露的不在裡面。
+func known_abilities(artist_id: String) -> Dictionary[String, int]:
+	var result: Dictionary[String, int] = {}
+	for ability: String in Abilities.IDS:
+		if known_ability(artist_id, ability) != UNKNOWN:
+			result[ability] = known_ability(artist_id, ability)
+	return result
+
+
+## 最近一次結算讓能力增加了多少，只列出有成長的。還沒結算或不是旗下藝人時為空。
+func latest_gains(artist_id: String) -> Dictionary[String, int]:
+	var result: Dictionary[String, int] = {}
+	if is_signed(artist_id) and not state.ledger.is_empty():
+		var gains: Dictionary[String, int] = report(state.ledger.keys().max()).ability_gains
+		for ability: String in gains:
+			if gains[ability] > 0:
+				result[ability] = gains[ability]
+	return result
+
+
 ## 由地圖前往新人所在的地點。只記錄日期，同一天來回多少次都一樣，也不會增加任何好感。
 func visit(artist_id: String) -> void:
 	if state.phase == GameState.Phase.SCOUTING and state.candidates.has(artist_id) and not state.prep_day in state.candidates[artist_id].visits:

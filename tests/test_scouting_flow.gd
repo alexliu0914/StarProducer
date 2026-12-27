@@ -1047,7 +1047,7 @@ func test_relationship_values_never_reach_the_screen() -> void:
 		if screen_name.begins_with("14"):
 			continue
 		# 會走完整條路線的畫面，信任不同時看到的劇情本來就不同，另外檢查。簽約後的印象會反映忠誠度，見 test_loyalty。
-		if screen_name in ["07f-studio-mu", "07g-mother-yuan", "08g-notes-mu-full", "08h-notes-yuan-full"] or screen_name == "13c-profile-signed":
+		if screen_name in ["07f-studio-mu", "07g-mother-yuan", "08g-notes-mu-full", "08h-notes-yuan-full"] or screen_name.begins_with("13") and screen_name.contains("-profile-"):
 			continue
 		# 先看過一次，兩次比較才會同樣出現快轉。
 		_gallery.show(screen_name)
@@ -1066,6 +1066,7 @@ func test_relationship_values_never_reach_the_screen() -> void:
 		for axis: String in start:
 			start[axis] = 5
 		shell.open(Routes.PROFILE, {"artist": id})
+		shell.screen.show_abilities(false)
 		check_eq(_texts(shell.screen), before, "%s 的筆記只看得知的事" % id)
 
 

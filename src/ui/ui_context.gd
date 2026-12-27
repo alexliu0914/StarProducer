@@ -11,6 +11,8 @@ var service: GameService
 var world: World
 var read_log: ReadLog
 var history: DialogueHistory = DialogueHistory.new()
+## 玩家選擇的雷達圖刻度，離開遊戲前都有效。
+var radar_mode: RadarChart.Mode = RadarChart.Mode.AUTO
 
 
 func _init(
