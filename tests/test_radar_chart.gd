@@ -100,6 +100,13 @@ func test_every_series_shares_one_scale() -> void:
 	check_eq(chart.find_children("Legend*", "Label", false, false).filter(func(node: Node) -> bool: return not node.is_queued_for_deletion()).size(), 0, "只有一組時沒有圖例")
 
 
+## 標籤與軸線都以第一組為準，不會同時出現「？」與實線。
+func test_unknown_means_the_same_for_text_and_axis() -> void:
+	var chart: RadarChart = _chart([_series([-1, 200, -1, -1, -1, -1]), _series([300, 300, 300, 300, 300, 300], true)])
+	for ability: String in Abilities.IDS:
+		check_eq(chart._is_known(ability), not (chart.get_node("Vertex_%s" % ability) as Label).text.contains("？"), ability)
+
+
 ## 未知的能力沒有座標、沒有連線，也不會被當成 0。
 func test_unknown_abilities_are_never_drawn_as_zero() -> void:
 	for sample: Array in [
@@ -222,6 +229,46 @@ func test_growth_comes_from_the_real_ledger() -> void:
 	session.commit_week(session.state.plan)
 	session.close_report()
 	check_eq(session.latest_gains("mu"), {} as Dictionary[String, int], "這一週沒有訓練，不沿用更早的成長")
+
+
+## 只用方向鍵也能走到兩個頁籤的每一個按鈕，切換刻度時不會跳到下方的主要按鈕。
+func test_every_button_is_reachable_with_arrow_keys() -> void:
+	for canvas: Vector2i in [Vector2i(1280, 720), Vector2i(1113, 626)]:
+		for name: String in ["08-profile-mu-unknown", "08c-profile-mu-auditioned", "13c-profile-signed", "13k-profile-forced"]:
+			var screen: ProfileScreen = await _open(name)
+			_viewport.size = canvas
+			await tree.process_frame
+			for is_abilities: bool in [true, false]:
+				screen.show_abilities(is_abilities)
+				await tree.process_frame
+				var start: Control = screen.get_node("%AbilityTab")
+				var reached: Array[Control] = [start]
+				for from: Control in reached:
+					for key: Key in [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT]:
+						from.grab_focus()
+						_type(key)
+						var next: Control = _viewport.gui_get_focus_owner()
+						if next and not next in reached:
+							reached.append(next)
+				for button: Button in screen.find_children("*", "Button", true, false):
+					if button.is_visible_in_tree() and not button.disabled:
+						check(button in reached, "%s %s：方向鍵走不到 %s" % [name, canvas, button.name])
+			screen.show_abilities(true)
+			await tree.process_frame
+			for step: Array in [["AutoButton", KEY_RIGHT, "LowButton"], ["LowButton", KEY_RIGHT, "HighButton"], ["HighButton", KEY_LEFT, "LowButton"], ["LowButton", KEY_LEFT, "AutoButton"]]:
+				if (screen.get_node("%LowButton") as Button).disabled:
+					continue
+				(screen.get_node("%" + step[0]) as Button).grab_focus()
+				_type(step[1])
+				check_eq(_viewport.gui_get_focus_owner().name, StringName(step[2]), "%s 由 %s 移動" % [canvas, step[0]])
+
+
+func _type(key: Key) -> void:
+	for pressed: bool in [true, false]:
+		var event: InputEventKey = InputEventKey.new()
+		event.keycode = key
+		event.pressed = pressed
+		_viewport.push_input(event)
 
 
 func test_tabs_switch_between_abilities_and_notes() -> void:

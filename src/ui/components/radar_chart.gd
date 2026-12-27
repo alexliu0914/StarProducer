@@ -19,7 +19,8 @@ const HIDDEN_TEXT: String = "？"
 const GAP: float = 4.0
 ## 左右四個名稱最多往圖形內側靠多少，利用斜邊外側的空角，窄螢幕也有足夠大的圖。
 const MAX_INSET: float = 50.0
-const SAMPLE_WIDTH: float = 34.0
+## 圖例的線段，要長到看得出虛線的間隔。
+const SAMPLE_WIDTH: float = 58.0
 
 
 ## 一組要畫出來的能力。
@@ -131,8 +132,9 @@ func _next(ability: String) -> String:
 	return Abilities.IDS[(Abilities.IDS.find(ability) + 1) % Abilities.IDS.size()]
 
 
+## 旁邊的文字與軸線都以第一組為準。
 func _is_known(ability: String) -> bool:
-	return series.any(func(each: Series) -> bool: return each.values.has(ability))
+	return not series.is_empty() and series[0].values.has(ability)
 
 
 func _create_label(node_name: String, variation: String) -> Label:
@@ -180,7 +182,7 @@ func _inset_of(label: Label, limit_inset: float) -> float:
 
 
 func _value_text(ability: String) -> String:
-	if series.is_empty() or not series[0].values.has(ability):
+	if not _is_known(ability):
 		return HIDDEN_TEXT
 	return "%d %s" % [series[0].values[ability], AbilityRules.grade_of(_rules, series[0].values[ability])]
 

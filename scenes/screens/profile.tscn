@@ -87,7 +87,7 @@ mouse_filter = 2
 [node name="Person" type="VBoxContainer" parent="SafeArea/Rows/Body"]
 layout_mode = 2
 size_flags_horizontal = 3
-size_flags_stretch_ratio = 0.62
+size_flags_stretch_ratio = 0.55
 alignment = 2
 theme_override_constants/separation = 0
 mouse_filter = 2
@@ -137,7 +137,7 @@ size_flags_horizontal = 3
 layout_mode = 2
 custom_minimum_size = Vector2(296, 0)
 alignment = 1
-theme_override_constants/separation = 2
+theme_override_constants/separation = 0
 mouse_filter = 2
 
 [node name="Details" type="GridContainer" parent="SafeArea/Rows/Body/Abilities/Side"]

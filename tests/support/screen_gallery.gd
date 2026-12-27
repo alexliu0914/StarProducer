@@ -76,6 +76,7 @@ const NAMES: Dictionary[String, String] = {
 	"13i-profile-thousand": "能力：手動改用 1000",
 	"13j-profile-grown": "能力：實際結算一週後的成長",
 	"13k-profile-forced": "能力：超過 500，自動改用 1000（測試數值）",
+	"13l-profile-longest": "能力：最長的文字，全部 1000（測試數值）",
 	"13d-empty-riverside": "簽約後的河岸廣場",
 	"13e-rival-place": "對手所在的小劇場",
 	"13f-rival-dialogue": "與對手對話",
@@ -348,6 +349,14 @@ func show(screen_name: String) -> void:
 			sign_with("yuan")
 			# 測試數值。目前的課程還練不到這麼高。
 			service.session.state.artist.abilities["act"] = 612
+			shell.open(Routes.PROFILE, {"artist": "yuan"})
+		"13l-profile-longest":
+			sign_with("yuan")
+			service.session.set_slot(0, "drama")
+			service.session.commit_week(service.session.state.plan)
+			service.session.close_report()
+			for ability: String in Abilities.IDS:
+				service.session.state.artist.abilities[ability] = Abilities.MAXIMUM
 			shell.open(Routes.PROFILE, {"artist": "yuan"})
 		"13d-empty-riverside":
 			sign_with("mu")

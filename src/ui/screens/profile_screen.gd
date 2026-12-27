@@ -32,8 +32,19 @@ func _setup() -> void:
 	_setup_buttons(session)
 	%AbilityTab.pressed.connect(show_abilities.bind(true))
 	%NotesTab.pressed.connect(show_abilities.bind(false))
+	_link_focus()
 	# 還沒有任何能力可看時，先看情報。
 	show_abilities(not session.known_abilities(artist_id).is_empty())
+
+
+## 大字模式時按鈕彼此很近，自動判斷的方向會跳到別列，因此明確指定。
+func _link_focus() -> void:
+	var back: Button = (%TopBar as TopBar).back_button
+	for tab: Button in [%AbilityTab, %NotesTab]:
+		tab.focus_neighbor_top = tab.get_path_to(back)
+	for pair: Array in [[%AutoButton, %LowButton], [%LowButton, %HighButton], [%AgainButton, %SignButton]]:
+		pair[0].focus_neighbor_right = pair[0].get_path_to(pair[1])
+		pair[1].focus_neighbor_left = pair[1].get_path_to(pair[0])
 
 
 func show_abilities(is_shown: bool) -> void:

@@ -19,13 +19,14 @@
 ### 驗收結果
 |項目|狀態|證據|
 |---|---|---|
-|啟動、資料、文件一致與測試|執行中|`tools/verify.sh`|
+|啟動、資料、文件一致、433 項測試、18 項金鑰測試|PASS|`tools/verify.sh`|
 |六個方向、兩種刻度、共用刻度、不截斷|PASS|`test_radar_chart.gd`|
 |未知能力沒有座標與連線，潛力與未揭露能力不影響畫面|PASS|`test_radar_chart.gd`、`test_scouting_flow.gd`|
 |成長來自帳本，沒有成長時不畫上週|PASS|`test_radar_chart.gd`|
 |五種解析度、大字、兩側瀏海、每個按鈕至少 96 單位|PASS|`test_screen_layout*.gd`、[截圖](docs/images/p1-3f-2)|
 |返回鍵、柔和與關閉轉場|PASS|`test_screen_flow.gd`、`test_transitions.gd`|
-|測試有效性|執行中|`tools/check_mutations.py`|
+|開發端內部審查|PASS|三份獨立審查，成立的意見都已修正，不取代 ChatGPT 的獨立審查|
+|測試有效性|PASS|`tools/check_mutations.py`，雷達圖、人物資料與兩個新查詢共 28 項，全部抓到|
 |Android 實機|未驗證|需使用者以 APK 確認|
 
 因畫面重新設計而調整的測試：關係數值不影響文字的檢查，新增的四個已簽約人物畫面與原本的一個相同，印象依設計反映忠誠度，由 `test_loyalty.gd` 另外檢查。情報改在頁籤內，因此先切換再比對。
@@ -36,11 +37,16 @@
 tools/capture_all.sh
 godot --resolution 1280x720 --write-movie 輸出.avi --fixed-fps 30 --script res://tools/record_walkthrough.gd -- --profile=mu
 ```
+### 審查中發現並修正
+* 只用方向鍵或手把時，人物資料的返回鈕走不到，大字模式的刻度按鈕會跳到下方的主要按鈕。
+* 最窄的螢幕加上全部 1000 的能力時，名稱會超出圖形範圍。目前的課程還練不到這麼高。
+* 圖例的虛線看起來像實線。
+* 多藝人文件原本的帳本摘要無法發現缺漏，改為記錄每週名單，並由開局串到目前。另補上六處遺漏的單人假設。
 ### 限制與需要決定
 * 新人筆記維持音量表。元件已支援兩人比較，是否放進新人筆記請在審查時決定。
 * 刻度的選擇在關閉遊戲後回到自動。
 * 多藝人的歸屬建議只記在人物身上，不在公司重複保存名單，與需求中的建議欄位不同，理由見 [MULTI_ARTIST_SYSTEM](docs/MULTI_ARTIST_SYSTEM.md)。
-* 帳本是多人存檔的瓶頸，建議只保留最近 8 週明細。開始 P1.3G 前需要決定的事項見 [P1.3G-PLAN](docs/P1.3G-PLAN.md)。
+* 帳本是多人存檔的瓶頸，建議只保留最近 8 週明細，並以每週名單、摘要與核對點維持目前的檢查能力。開始 P1.3G 前需要決定的事項見 [P1.3G-PLAN](docs/P1.3G-PLAN.md)。
 ### 下一步
 等待 ChatGPT 視覺與技術審查，以及玩家實機試玩。P1.3F-3、P1.3G 重構與 P1.4 都尚未開始。
 
