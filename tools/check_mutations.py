@@ -173,7 +173,7 @@ MUTATIONS = [
     (SERVICE, "\tif next.state.phase != GameState.Phase.SCOUTING:\n\t\treturn false\n", ""),
     (SAVES, "if slot != SaveStore.Slot.EXPLORE and context.service.would_replace_exploration(found.session):", "if false:"),
     (SERVICE, "\tif result.status == SaveResult.Status.SAVED:\n\t\tif exploring:", "\tif true:\n\t\tif exploring:"),
-    (SERVICE, "\t\tdelete_save(SaveStore.Slot.EXPLORE)\n", "\t\tpass\n"),
+    (SERVICE, "\t\t_store.clear(SaveStore.Slot.EXPLORE, catalog)\n", "\t\tpass\n"),
     (SERVICE, "\tsession = null\n\t_is_in_exploration_slot = false\n", "\tsession = null\n"),
     (SERVICE, "\t\t_is_in_exploration_slot = slot == SaveStore.Slot.EXPLORE\n", ""),
     (SERVICE, "return is_exploring() and _saved_progress != _progress_of(session)", "return session != null"),
