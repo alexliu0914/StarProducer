@@ -10,7 +10,7 @@ ChatGPT 第一輪審查通過核心架構，專案擁有者決定提高素人合
 ### 驗收結果
 |項目|狀態|證據|
 |---|---|---|
-|啟動、資料與劇情驗證、審稿文件一致、389 項測試、18 項金鑰測試|PASS|`tools/verify.sh`|
+|啟動、資料與劇情驗證、審稿文件一致、390 項測試、18 項金鑰測試|PASS|`tools/verify.sh`|
 |八種新分成的所有評價邊界，最低 50%、最高 85%|PASS|`test_relationships.gd`、`test_negotiation.gd`|
 |兩人八種分成的真實成交與收入|PASS|`test_negotiation.gd`、[NEGOTIATION_ROUTES](docs/NEGOTIATION_ROUTES.md)|
 |3 次內可達上限，兩人 20 到 100 分每一個評價|PASS|`test_the_ceiling_is_always_within_three_counters`|
@@ -43,6 +43,9 @@ godot --headless --script res://tools/negotiation_routes.gd -- docs/NEGOTIATION_
 godot --headless --script res://tools/simulate_contracts.gd -- docs/ECONOMY_SIMULATION.md
 tools/capture_all.sh
 ```
+### 途中發現並修正的既有問題
+* 換場恰好在按下返回鍵的同一格結束時，動畫中按的返回鍵會生效，把玩家帶回上一頁。這是 P1.3E-2 修訂 1 就存在的問題，Windows CI 的一次失敗讓它現形。改為按下當時就決定能不能返回，重現用的探針由 316 次中 13 次出錯變成 236 次中 0 次。
+* 變異檢查會把測試的輸出全部讀進記憶體，遇到無限輸出的改動會耗盡記憶體。改為逐行判斷。
 ### 限制
 * 忠誠度目前只影響台詞與印象。續約、挖角與離職都沒有實作。
 * 每週行程、預覽與週報的畫面屬於 P1.4，還沒有開放，收入整合由自動測試與模擬驗證。

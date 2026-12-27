@@ -59,26 +59,40 @@ func run() -> void:
 	await loop()
 
 
-## 談一份合約：聽條件、問顧慮、反提案一次，接受後簽約，回到工作室。
-## 先以正式劇情相處，錄影才會停在談判。
-func negotiate(artist_id: String) -> void:
+## 由邀請簽約談到對方願意接受的上限，再簽約。concede 為真時，最後主動讓利 10%。
+## 真正的玩家看不到上限，這裡只用來決定要按幾次。
+func negotiate(artist_id: String, concede: bool) -> void:
 	var service: GameService = shell.context.service
 	service.start_new_game(42)
-	Playthrough.new(shell.context.content.story, service.session, artist_id, Playthrough.in_the_middle()).run()
+	Playthrough.new(shell.context.content.story, service.session, artist_id, Playthrough.by_score(1)).run()
 	service.session.visit(artist_id)
 	shell.open(Routes.LOCATION, {"location": shell.context.world.location_of(artist_id).id}, true)
 	await _wait(pace)
 	await tap("談談簽約", "NextButton")
 	await _read()
-	await tap("問顧慮", "ConcernButton")
+	await tap("談培養方向", "DirectionButton")
 	await _read()
-	await tap("提高 5%", "MoreButton")
-	await tap("準備反提案", "CounterButton")
-	await tap("提出", "NoticeConfirmButton")
-	await _read()
+	var talks: ContractTalks = service.session.state.candidates[artist_id].talks
+	while talks.offer() < service.session.share_ceiling(artist_id) and service.session.counters_left(artist_id) > 0:
+		await _offer(mini(10, service.session.share_ceiling(artist_id) - talks.offer()), "MoreButton")
+	if concede:
+		await _offer(10, "LessButton")
 	await tap("接受", "AcceptButton")
+	await _wait(pace)
 	await tap("簽下合約", "SignButton")
+	await _wait(pace)
 	await tap("確認簽約", "NoticeConfirmButton")
+	await _read()
+
+
+## 調整 amount 個百分點之後提出，並聽完回應。
+func _offer(amount: int, button: String) -> void:
+	@warning_ignore("integer_division")
+	for step: int in amount / ContractRules.STEP:
+		await tap("調整 5%", button)
+	await tap("準備提出", "CounterButton")
+	await _wait(pace)
+	await tap("提出", "NoticeConfirmButton")
 	await _read()
 
 

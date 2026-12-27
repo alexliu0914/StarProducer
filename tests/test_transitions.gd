@@ -301,6 +301,23 @@ func test_rapid_input_changes_the_screen_once() -> void:
 		await tree.process_frame
 
 
+## 換場途中按下的返回鍵，即使換場在同一格結束也不算數。
+func test_back_pressed_during_a_change_never_counts_later() -> void:
+	var shell: AppShell = await _open("03-office")
+	shell.context.motion.instant = true
+	shell.open(Routes.CITY_MAP)
+	shell.screen.accepts_back = false
+	shell.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	shell.screen.accepts_back = true
+	await tree.process_frame
+	await tree.process_frame
+	check_eq(shell.current_route(), Routes.CITY_MAP, "途中按的返回鍵沒有效果")
+	shell.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await tree.process_frame
+	await tree.process_frame
+	check_eq(shell.current_route(), Routes.OFFICE, "之後再按就會返回")
+
+
 ## 結束今天會淡暗再亮起。期間怎麼按都只過一天。
 func test_ending_the_day_dims_once_and_advances_once() -> void:
 	for soft: bool in [true, false]:

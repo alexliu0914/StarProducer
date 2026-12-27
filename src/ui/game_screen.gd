@@ -40,8 +40,9 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if modal.is_open():
 			go_back()
-		else:
+		elif accepts_back:
 			# 通知傳遞途中不能增減節點，因此等傳遞結束再換頁。
+			# 能不能返回要在按下時就決定，否則換場恰好在這一格結束時，途中按的返回鍵會生效。
 			go_back.call_deferred()
 
 

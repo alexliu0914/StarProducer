@@ -280,6 +280,7 @@ MUTATIONS = [
     (SESSION, "return days_since_read(condition.target) >= condition.at_least", "return days_since_read(condition.target) >= 0"),
     (SESSION, "state.story.read[step.id] = state.prep_day\n", "state.story.read[step.id] = 1\n"),
     (SESSION, "\t\t\t\tstate.candidates[effect.artist].facts[effect.fact] = true\n", "\t\t\t\tpass\n"),
+    (SCREEN, "\t\telif accepts_back:\n", "\t\telse:\n"),
     (SCREEN, "\tsession.visit(location.artist_id)\n", ""),
     (CANDIDATE, "\tother.facts = facts.duplicate()\n", "\tother.facts = facts\n"),
     (CANDIDATE, "\tother.visits = visits.duplicate()\n", "\tother.visits = visits\n"),

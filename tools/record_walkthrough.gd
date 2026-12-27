@@ -1,6 +1,6 @@
 extends SceneTree
 ## 錄下以真實點擊走過主要畫面的過程，供檢查轉場。需要顯示環境，以固定影格輸出，不代表手機的流暢度。
-## 用法：godot --resolution 1280x720 --write-movie 輸出.avi --fixed-fps 60 --script res://tools/record_walkthrough.gd -- [--off] [--talks=mu]
+## 用法：godot --resolution 1280x720 --write-movie 輸出.avi --fixed-fps 60 --script res://tools/record_walkthrough.gd -- [--off] [--talks=mu] [--concede]
 
 
 func _initialize() -> void:
@@ -17,6 +17,6 @@ func _record() -> void:
 	if talks.is_empty():
 		await walk.run()
 	else:
-		await walk.negotiate(talks[0].trim_prefix("--talks="))
+		await walk.negotiate(talks[0].trim_prefix("--talks="), "--concede" in OS.get_cmdline_user_args())
 	walk.finish()
 	quit(0)
