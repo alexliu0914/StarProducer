@@ -49,6 +49,7 @@ ABILITIES_VALIDATOR = "src/services/abilities_validator.gd"
 ABILITIES_DATA = "data/abilities.json"
 RNG = "src/domain/seeded_rng.gd"
 CANDIDATES = "src/ui/screens/candidates_screen.gd"
+RADAR = "src/ui/components/radar_chart.gd"
 METER = "src/ui/components/stat_meter.gd"
 OFFICE = "src/ui/screens/office_screen.gd"
 PROLOGUE = "src/ui/screens/prologue_screen.gd"
@@ -652,6 +653,33 @@ MUTATIONS = [
     (ABILITIES_VALIDATOR, "lowest[ability][0] >= lowest[other][0] and lowest[ability][1] >= lowest[other][1]", "true"),
     (ABILITIES_VALIDATOR, "(previous >= 0 or int(grade[\"from\"]) == 0)", "true"),
     (METER, "minf(area.y * 0.22, pitch * 0.25)", "area.y * 0.22"),
+    # 雷達圖與人物資料
+    (RADAR, "return value > LOW_LIMIT", "return value >= LOW_LIMIT"),
+    (RADAR, "if scale_mode == Mode.HIGH or exceeds_low(shown)", "if scale_mode == Mode.HIGH or scale_mode == Mode.AUTO and exceeds_low(shown)"),
+    (RADAR, "if scale_mode == Mode.HIGH or exceeds_low(shown)", "if exceeds_low(shown)"),
+    (RADAR, "return shown.any(func(each: Series) -> bool: return each.values", "return shown.slice(0, 1).any(func(each: Series) -> bool: return each.values"),
+    (RADAR, "Vector2.UP.rotated(TAU", "Vector2.UP.rotated(-TAU"),
+    (RADAR, "each.values.has(ability) and each.values.has(_next(ability))", "each.values.has(ability)"),
+    (RADAR, "not each.is_dashed and each.values.size() == Abilities.IDS.size()", "not each.is_dashed"),
+    (RADAR, "not each.is_dashed and each.values.size() == Abilities.IDS.size()", "each.values.size() == Abilities.IDS.size()"),
+    (RADAR, "if not _is_known(ability):\n\t\treturn HIDDEN_TEXT", "if not _is_known(ability):\n\t\treturn \"0 F\""),
+    (RADAR, "not series.is_empty() and series[0].values.has(ability)", "series.any(func(each: Series) -> bool: return each.values.has(ability))"),
+    (PROFILE, "\t\ttab.focus_neighbor_top = tab.get_path_to(back)\n", "\t\tpass\n"),
+    (PROFILE, "\t\tpair[0].focus_neighbor_right = pair[0].get_path_to(pair[1])\n", ""),
+    (RADAR, "_limit_label.text = str(limit())", "_limit_label.text = str(LOW_LIMIT)"),
+    (RADAR, "ends.x / 2.0 - GAP, 0.0, MAX_INSET)", "ends.x / 2.0 - GAP, MAX_INSET, MAX_INSET)"),
+    (RADAR, "var lift: float = GAP + inset * tan(PI / 6.0)", "var lift: float = GAP"),
+    (PROFILE, "earlier[ability] -= gains[ability]", "earlier[ability] += gains[ability]"),
+    (PROFILE, "\tif not gains.is_empty():\n", "\tif true:\n"),
+    (PROFILE, "elif before and before != _chart.limit():", "elif false:"),
+    (PROFILE, "elif before and before != _chart.limit():", "elif before:"),
+    (PROFILE, "%LowButton.disabled = RadarChart.exceeds_low(shown)", "%LowButton.disabled = false"),
+    (PROFILE, "\tcontext.radar_mode = mode\n", ""),
+    (PROFILE, "show_abilities(not session.known_abilities(artist_id).is_empty())", "show_abilities(true)"),
+    (PROFILE, "\t%Notes.visible = not is_shown\n", ""),
+    (SESSION, "if known_ability(artist_id, ability) != UNKNOWN:", "if true:"),
+    (SESSION, "if is_signed(artist_id) and not state.ledger.is_empty():", "if not state.ledger.is_empty():"),
+    (SESSION, "report(state.ledger.keys().max()).ability_gains", "report(state.ledger.keys().min()).ability_gains"),
     # 測試金鑰檢查
     (KEYSTORE, 'candidate="$workdir/candidate.keystore"', 'candidate="$KEYSTORE"'),
     (KEYSTORE, "trap 'rm -rf \"$workdir\"' EXIT", "true"),
@@ -684,13 +712,15 @@ FOCUSED = {
     RULES: "test_week_rules,test_abilities,test_game_session,test_negotiation",
     REPORT: "test_week_rules,test_game_session",
     ENTRY: "test_week_rules,test_game_session",
-    SESSION: "test_abilities,test_negotiation,test_contract_terms,test_loyalty,test_talks_screens,test_week_rules,test_game_session,test_game_service,test_scouting,test_story,test_relationships,test_full_story",
+    SESSION: "test_abilities,test_radar_chart,test_negotiation,test_contract_terms,test_loyalty,test_talks_screens,test_week_rules,test_game_session,test_game_service,test_scouting,test_story,test_relationships,test_full_story",
     **dict.fromkeys([STATE, CANDIDATE, STORY, PLAYER, STORY_VALIDATOR, DAY_WORDS], "test_abilities,test_scouting,test_story,test_relationships,test_full_story,test_scouting_flow"),
     **dict.fromkeys([PEOPLE, RELATIONSHIP, RELATIONSHIP_RULES, PEOPLE_VALIDATOR, PEOPLE_DATA], "test_relationships,test_negotiation,test_contract_terms,test_loyalty,test_full_story"),
     **dict.fromkeys([ABILITY_RULES, ABILITIES_VALIDATOR, ABILITIES_DATA, RNG], "test_abilities,test_seeded_rng,test_week_rules"),
     **dict.fromkeys([CANDIDATES, PROLOGUE, MAP, OFFICE], "test_scouting_flow"),
     **dict.fromkeys([CONTRACT_RULES, TALKS, REVENUE], "test_negotiation,test_contract_terms,test_save_codec,test_game_service"),
     **dict.fromkeys([LOYALTY, ARTIST_STATE], "test_loyalty,test_game_session,test_abilities"),
+    RADAR: "test_radar_chart",
+    PROFILE: "test_radar_chart,test_scouting_flow,test_talks_screens",
     METER: "test_abilities,test_scouting_flow",
     SHARE_BAR: "test_talks_screens,test_scouting_flow",
     SPOKEN: "test_full_story,test_negotiation",
@@ -711,7 +741,7 @@ FOCUSED = {
     PIN: LAYOUT_TESTS,
     MAP_SCENE: LAYOUT_TESTS,
     DIALOGUE_SCENE: LAYOUT_TESTS,
-    **dict.fromkeys([SHELL, SCREEN, TITLE, PROFILE, DIALOGUE, CONTRACT, LOCATION, READ_LOG, HISTORY], "test_talks_screens,test_scouting_flow,test_screen_flow,test_reading_aids,test_transitions"),
+    **dict.fromkeys([SHELL, SCREEN, TITLE, DIALOGUE, CONTRACT, LOCATION, READ_LOG, HISTORY], "test_talks_screens,test_scouting_flow,test_screen_flow,test_reading_aids,test_transitions"),
     **dict.fromkeys([TRANSITION, MODAL, MOTION, SETTINGS], "test_transitions,test_screen_flow,test_settings_store"),
 }
 

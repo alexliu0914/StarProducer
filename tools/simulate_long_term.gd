@@ -83,7 +83,7 @@ func _rescue() -> PackedStringArray:
 func _start(artist_id: String, share: int) -> GameSession:
 	var catalog: Catalog = ContentLoader.load_catalog().catalog
 	catalog.final_week = CHECKPOINTS[-1]
-	var session: GameSession = GameSession.new_game(catalog, 42)
+	var session: GameSession = Baseline.new_game(catalog, 42)
 	Scout.sign(session, artist_id, share)
 	return session
 

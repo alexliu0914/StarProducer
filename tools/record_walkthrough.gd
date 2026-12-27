@@ -1,6 +1,6 @@
 extends SceneTree
 ## 錄下以真實點擊走過主要畫面的過程，供檢查轉場。需要顯示環境，以固定影格輸出，不代表手機的流暢度。
-## 用法：godot --resolution 1280x720 --write-movie 輸出.avi --fixed-fps 60 --script res://tools/record_walkthrough.gd -- [--off] [--talks=mu] [--concede]
+## 用法：godot --resolution 1280x720 --write-movie 輸出.avi --fixed-fps 60 --script res://tools/record_walkthrough.gd -- [--off] [--talks=mu] [--concede] [--profile=mu]
 
 
 func _initialize() -> void:
@@ -14,7 +14,10 @@ func _record() -> void:
 	walk.start(not "--off" in OS.get_cmdline_user_args())
 	walk.stepped.connect(func(label: String) -> void: print("%.2f %s" % [Engine.get_process_frames() / 60.0, label]))
 	var talks: PackedStringArray = Array(OS.get_cmdline_user_args()).filter(func(option: String) -> bool: return option.begins_with("--talks="))
-	if talks.is_empty():
+	var profile: PackedStringArray = Array(OS.get_cmdline_user_args()).filter(func(option: String) -> bool: return option.begins_with("--profile="))
+	if not profile.is_empty():
+		await walk.inspect_profile(profile[0].trim_prefix("--profile="))
+	elif talks.is_empty():
 		await walk.run()
 	else:
 		await walk.negotiate(talks[0].trim_prefix("--talks="), "--concede" in OS.get_cmdline_user_args())

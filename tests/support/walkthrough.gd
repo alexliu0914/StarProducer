@@ -85,6 +85,52 @@ func negotiate(artist_id: String, concede: bool) -> void:
 	await _read()
 
 
+## 人物能力頁面：什麼都不知道、試演揭露一項、切換刻度、簽約後六項全開，以及實際結算一週後的成長。
+func inspect_profile(artist_id: String) -> void:
+	var service: GameService = shell.context.service
+	service.start_new_game(42)
+	Scout.play(shell.context.content.story, service.session, artist_id, Story.MEET)
+	# 隔天才有新的一段可以聊，聊過才能試演。
+	service.session.end_day()
+	service.session.visit(artist_id)
+	for action: String in [Story.OBSERVE, Story.TALK]:
+		Scout.play(shell.context.content.story, service.session, artist_id, action)
+	shell.open(Routes.LOCATION, {"location": shell.context.world.location_of(artist_id).id}, true)
+	await _wait(pace)
+	await tap("人物資料", "ProfileButton")
+	await tap("還不知道的能力", "AbilityTab")
+	await _wait(pace)
+	await tap("返回", "TopBar/BackButton")
+	await tap("安排試演", "NextButton")
+	await _read()
+	await _wait(pace)
+	await tap("情報", "NotesTab")
+	await tap("能力", "AbilityTab")
+	await _change_scale()
+	Scout.deal(service.session, artist_id)
+	shell.open(Routes.OFFICE, {}, true)
+	await _wait(pace)
+	await tap("旗下藝人", "ArtistButton")
+	await _wait(pace * 2)
+	await _change_scale()
+	# 每週行程的畫面還沒有開放，這裡以正式規則結算一週。
+	for slot: int in [0, 3, 6, 9]:
+		service.session.set_slot(slot, "vocal" if artist_id == "mu" else "drama")
+	service.session.commit_week(service.session.state.plan)
+	service.session.close_report()
+	shell.open(Routes.OFFICE, {}, true)
+	await _wait(pace)
+	await tap("一週後的藝人", "ArtistButton")
+	await _wait(pace * 3)
+	await tap("返回工作室", "TopBar/BackButton")
+
+
+func _change_scale() -> void:
+	for button: String in ["HighButton", "LowButton", "AutoButton"]:
+		await tap("切換刻度", button)
+		await _wait(pace)
+
+
 ## 調整 amount 個百分點之後提出，並聽完回應。
 func _offer(amount: int, button: String) -> void:
 	@warning_ignore("integer_division")

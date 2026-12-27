@@ -33,8 +33,9 @@ const NAMES: Dictionary[String, String] = {
 	"08b-profile-mu-talked": "人物資料：交談後",
 	"08c-profile-mu-auditioned": "人物資料：試演後",
 	"08d-profile-yuan-auditioned": "人物資料：許知遠試演後",
-	"08g-notes-mu-full": "新人筆記：江沐禾的全部情報",
-	"08h-notes-yuan-full": "新人筆記：許知遠的全部情報",
+	"08g-notes-mu-full": "人物情報：江沐禾的全部情報",
+	"08h-notes-yuan-full": "人物情報：許知遠的全部情報",
+	"08i-radar-unknown": "能力：六項都還不知道",
 	"08e-candidates-partial": "新人筆記：比較中",
 	"08f-candidates-ready": "新人筆記：兩位都試演過",
 	"09-audition-mu": "試演：江沐禾",
@@ -70,7 +71,12 @@ const NAMES: Dictionary[String, String] = {
 	"12c-autosave-failed": "自動存檔失敗",
 	"13-office-mu": "簽約後的工作室：江沐禾",
 	"13b-office-yuan": "簽約後的工作室：許知遠",
-	"13c-profile-signed": "已簽約的人物資料",
+	"13c-profile-signed": "能力：江沐禾完整六項，外圈 500",
+	"13h-profile-yuan": "能力：許知遠完整六項",
+	"13i-profile-thousand": "能力：手動改用 1000",
+	"13j-profile-grown": "能力：實際結算一週後的成長",
+	"13k-profile-forced": "能力：超過 500，自動改用 1000（測試數值）",
+	"13l-profile-longest": "能力：最長的文字，全部 1000（測試數值）",
 	"13d-empty-riverside": "簽約後的河岸廣場",
 	"13e-rival-place": "對手所在的小劇場",
 	"13f-rival-dialogue": "與對手對話",
@@ -115,6 +121,7 @@ func show(screen_name: String) -> void:
 	var service: GameService = shell.context.service
 	service.start_new_game(42)
 	shell.context.history.clear()
+	shell.context.radar_mode = RadarChart.Mode.AUTO
 	# 探索會自動存檔，先清掉上一個畫面留下的內容。
 	store.delete(SaveStore.Slot.EXPLORE)
 	match screen_name:
@@ -191,9 +198,15 @@ func show(screen_name: String) -> void:
 		"08g-notes-mu-full":
 			_play_until("mu", "mu_idle")
 			shell.open(Routes.PROFILE, {"artist": "mu"})
+			shell.screen.show_abilities(false)
 		"08h-notes-yuan-full":
 			_play_until("yuan", "yuan_idle")
 			shell.open(Routes.PROFILE, {"artist": "yuan"})
+			shell.screen.show_abilities(false)
+		"08i-radar-unknown":
+			play("mu", [Story.MEET, Story.OBSERVE, Story.TALK])
+			shell.open(Routes.PROFILE, {"artist": "mu"})
+			shell.screen.show_abilities(true)
 		"08-profile-mu-unknown":
 			play("mu", [Story.MEET])
 			shell.open(Routes.PROFILE, {"artist": "mu"})
@@ -316,6 +329,35 @@ func show(screen_name: String) -> void:
 		"13c-profile-signed":
 			sign_with("mu")
 			shell.open(Routes.PROFILE, {"artist": "mu"})
+		"13h-profile-yuan":
+			sign_with("yuan")
+			shell.open(Routes.PROFILE, {"artist": "yuan"})
+		"13i-profile-thousand":
+			sign_with("mu")
+			shell.open(Routes.PROFILE, {"artist": "mu"})
+			shell.screen.get_node("%HighButton").pressed.emit()
+		"13j-profile-grown":
+			sign_with("mu")
+			for slot: int in [0, 3, 6]:
+				service.session.set_slot(slot, "vocal")
+			for slot: int in [1, 4]:
+				service.session.set_slot(slot, "drama")
+			service.session.commit_week(service.session.state.plan)
+			service.session.close_report()
+			shell.open(Routes.PROFILE, {"artist": "mu"})
+		"13k-profile-forced":
+			sign_with("yuan")
+			# 測試數值。目前的課程還練不到這麼高。
+			service.session.state.artist.abilities["act"] = 612
+			shell.open(Routes.PROFILE, {"artist": "yuan"})
+		"13l-profile-longest":
+			sign_with("yuan")
+			service.session.set_slot(0, "drama")
+			service.session.commit_week(service.session.state.plan)
+			service.session.close_report()
+			for ability: String in Abilities.IDS:
+				service.session.state.artist.abilities[ability] = Abilities.MAXIMUM
+			shell.open(Routes.PROFILE, {"artist": "yuan"})
 		"13d-empty-riverside":
 			sign_with("mu")
 			shell.open(Routes.LOCATION, {"location": "riverside"})

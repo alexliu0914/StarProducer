@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://src/ui/screens/profile_screen.gd" id="1"]
 [ext_resource type="Script" path="res://src/ui/art/art_view.gd" id="2"]
@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://src/ui/components/safe_frame.gd" id="5"]
 [ext_resource type="Script" path="res://src/ui/components/top_bar.gd" id="6"]
 [ext_resource type="Script" path="res://src/ui/components/scroll_text.gd" id="7"]
+[ext_resource type="Script" path="res://src/ui/components/radar_chart.gd" id="8"]
 
 [node name="ProfileScreen" type="Control"]
 script = ExtResource("1")
@@ -39,7 +40,7 @@ zoom = 0.185
 script = ExtResource("4")
 layout_mode = 1
 anchors_preset = -1
-anchor_left = 0.3
+anchor_left = 0.16
 anchor_top = 0.0
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -51,11 +52,11 @@ script = ExtResource("4")
 layout_mode = 1
 anchors_preset = -1
 anchor_left = 0.0
-anchor_top = 0.7
+anchor_top = 0.3
 anchor_right = 1.0
 anchor_bottom = 1.0
 from_side = "bottom"
-strength = 0.8
+strength = 0.96
 
 [node name="SafeArea" type="MarginContainer" parent="."]
 unique_name_in_owner = true
@@ -80,70 +81,152 @@ mouse_filter = 2
 [node name="Body" type="HBoxContainer" parent="SafeArea/Rows"]
 layout_mode = 2
 size_flags_vertical = 3
+theme_override_constants/separation = 10
 mouse_filter = 2
 
-[node name="FigureSpace" type="Control" parent="SafeArea/Rows/Body"]
+[node name="Person" type="VBoxContainer" parent="SafeArea/Rows/Body"]
 layout_mode = 2
 size_flags_horizontal = 3
-size_flags_stretch_ratio = 0.86
+size_flags_stretch_ratio = 0.55
+alignment = 2
+theme_override_constants/separation = 0
 mouse_filter = 2
 
-[node name="Facts" type="VBoxContainer" parent="SafeArea/Rows/Body"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 6
-mouse_filter = 2
-
-[node name="Header" type="HBoxContainer" parent="SafeArea/Rows/Body/Facts"]
+[node name="Title" type="HBoxContainer" parent="SafeArea/Rows/Body/Person"]
 layout_mode = 2
 theme_override_constants/separation = 20
 mouse_filter = 2
 
-[node name="NameLabel" type="Label" parent="SafeArea/Rows/Body/Facts/Header"]
+[node name="NameLabel" type="Label" parent="SafeArea/Rows/Body/Person/Title"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_type_variation = &"DisplayLabel"
+theme_type_variation = &"HeadingLabel"
 
-[node name="RoleLabel" type="Label" parent="SafeArea/Rows/Body/Facts/Header"]
+[node name="AgeLabel" type="Label" parent="SafeArea/Rows/Body/Person/Title"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 8
 theme_type_variation = &"EmphasisLabel"
 
-[node name="Notes" type="ScrollContainer" parent="SafeArea/Rows/Body/Facts"]
+[node name="RoleLabel" type="Label" parent="SafeArea/Rows/Body/Person"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"EmphasisLabel"
+
+[node name="ImpressionLabel" type="Label" parent="SafeArea/Rows/Body/Person"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Label"
+autowrap_mode = 3
+
+[node name="Abilities" type="HBoxContainer" parent="SafeArea/Rows/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.6
+theme_override_constants/separation = 10
+mouse_filter = 2
+
+[node name="Radar" type="Control" parent="SafeArea/Rows/Body/Abilities"]
+unique_name_in_owner = true
+script = ExtResource("8")
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Side" type="VBoxContainer" parent="SafeArea/Rows/Body/Abilities"]
+layout_mode = 2
+custom_minimum_size = Vector2(296, 0)
+alignment = 1
+theme_override_constants/separation = 0
+mouse_filter = 2
+
+[node name="Details" type="GridContainer" parent="SafeArea/Rows/Body/Abilities/Side"]
+unique_name_in_owner = true
+layout_mode = 2
+columns = 4
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 0
+mouse_filter = 2
+
+[node name="ScaleLabel" type="Label" parent="SafeArea/Rows/Body/Abilities/Side"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"CaptionLabel"
+
+[node name="Scale" type="HBoxContainer" parent="SafeArea/Rows/Body/Abilities/Side"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="AutoButton" type="Button" parent="SafeArea/Rows/Body/Abilities/Side/Scale"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(96, 96)
+toggle_mode = true
+text = "自動"
+size_flags_horizontal = 3
+
+[node name="LowButton" type="Button" parent="SafeArea/Rows/Body/Abilities/Side/Scale"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(96, 96)
+toggle_mode = true
+text = "500"
+size_flags_horizontal = 3
+
+[node name="HighButton" type="Button" parent="SafeArea/Rows/Body/Abilities/Side/Scale"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(96, 96)
+toggle_mode = true
+text = "1000"
+size_flags_horizontal = 3
+
+[node name="Notes" type="ScrollContainer" parent="SafeArea/Rows/Body"]
 unique_name_in_owner = true
 script = ExtResource("7")
 layout_mode = 2
-size_flags_vertical = 3
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.6
 horizontal_scroll_mode = 0
 
-[node name="FactsLabel" type="Label" parent="SafeArea/Rows/Body/Facts/Notes"]
+[node name="FactsLabel" type="Label" parent="SafeArea/Rows/Body/Notes"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"Label"
 autowrap_mode = 3
 size_flags_horizontal = 3
 
-[node name="Abilities" type="GridContainer" parent="SafeArea/Rows/Body/Facts"]
-unique_name_in_owner = true
+[node name="Buttons" type="HBoxContainer" parent="SafeArea/Rows"]
 layout_mode = 2
-theme_override_constants/h_separation = 32
-theme_override_constants/v_separation = 6
-columns = 3
+theme_override_constants/separation = 12
 mouse_filter = 2
 
-[node name="Buttons" type="HBoxContainer" parent="SafeArea/Rows/Body/Facts"]
-layout_mode = 2
-size_flags_horizontal = 8
-theme_override_constants/separation = 16
-
-[node name="AgainButton" type="Button" parent="SafeArea/Rows/Body/Facts/Buttons"]
+[node name="AbilityTab" type="Button" parent="SafeArea/Rows/Buttons"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(180, 100)
+custom_minimum_size = Vector2(120, 96)
+toggle_mode = true
+text = "能力"
+
+[node name="NotesTab" type="Button" parent="SafeArea/Rows/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(120, 96)
+toggle_mode = true
+text = "情報"
+
+[node name="Space" type="Control" parent="SafeArea/Rows/Buttons"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="AgainButton" type="Button" parent="SafeArea/Rows/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(170, 100)
 text = "重看試演"
 
-[node name="SignButton" type="Button" parent="SafeArea/Rows/Body/Facts/Buttons"]
+[node name="SignButton" type="Button" parent="SafeArea/Rows/Buttons"]
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(290, 100)
