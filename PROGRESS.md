@@ -20,7 +20,8 @@
 |簽約前後的資訊隔離|PASS|`test_scouting.gd`、`test_scouting_flow.gd`|
 |合約、忠誠度與首月結算不受影響|PASS|`test_month_journey.gd`、`test_loyalty.gd`|
 |五種解析度、大字、兩側瀏海|PASS|`test_screen_layout*.gd`、[截圖](docs/images/p1-3f-1)|
-|測試有效性|執行中|`tools/check_mutations.py`|
+|開發端內部審查|PASS|三份獨立審查，成立的意見都已修正，不取代 ChatGPT 的獨立審查|
+|測試有效性|PASS|`tools/check_mutations.py`，改動檔案的 330 項全部抓到。過程中兩項漏抓都已補上測試|
 |Android 實機|未驗證|需使用者以 APK 確認|
 
 ### 因規格修改而替換的測試
@@ -37,6 +38,10 @@ godot --headless --script res://tools/simulate_abilities.gd -- docs/ABILITY_SIMU
 python3 tools/radar_wireframe.py
 tools/capture_all.sh
 ```
+### 審查中發現並修正
+* 讀取舊的探索存檔後直接簽約，自動清除探索槽時會刪掉升級前的原檔。現在先保留再清除。
+* 新人筆記改為可捲動後，左右方向鍵不能直接在兩位新人之間移動，已恢復。
+* 缺少或多出能力的舊存檔會被默默補成正常內容，現在拒絕。
 ### 限制與需要決定
 * 主能力改為 300 到 340 之後，P1.5 預定的對手 380 與 440 分會讓約 7% 與 36% 的開局落敗，需要重新設計。
 * 許知遠約 20% 的開局魅力高於演技，約 34% 的開局魅力或口才至少一項高於演技。這是規格的初始範圍重疊的結果，演技的潛力仍至少 900。
