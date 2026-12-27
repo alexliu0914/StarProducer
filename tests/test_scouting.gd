@@ -114,26 +114,25 @@ func test_abilities_stay_hidden_until_revealed() -> void:
 	for id: String in MAIN:
 		var session: GameSession = _new_session()
 		var main: String = MAIN[id]
-		var hidden: String = "act" if main == "sing" else "sing"
+		var start: Dictionary[String, int] = session.state.candidates[id].potential.start
 		for action: String in [Story.MEET, Story.OBSERVE, Story.TALK]:
 			_play(session, id, action)
-			check_eq([session.known_ability(id, main), session.known_ability(id, hidden)], [GameSession.UNKNOWN, GameSession.UNKNOWN], "%s 後仍未知" % action)
+			check(Abilities.IDS.all(func(ability: String) -> bool: return session.known_ability(id, ability) == GameSession.UNKNOWN), "%s 後六項仍未知" % action)
 		_play(session, id, Story.AUDITION)
-		check_eq(session.known_ability(id, main), _content.catalog.artists[id].abilities[main], "揭露的數值來自 Catalog")
-		check_eq(session.known_ability(id, main), 320, "%s 目前的基準" % id)
-		check_eq(session.known_ability(id, hidden), GameSession.UNKNOWN, "另一項仍未知")
+		for ability: String in Abilities.IDS:
+			check_eq(session.known_ability(id, ability), start[ability] if ability == main else GameSession.UNKNOWN, "試演只揭露主能力，%s 的 %s" % [id, ability])
 		var other: String = session.other_artist(id)
 		Scout.audition(_story, session, other)
 		Scout.deal(session, id)
-		check_eq([session.known_ability(id, main), session.known_ability(id, hidden)], [320, 180], "簽約後全部公開")
-		check_eq(session.known_ability(other, main), GameSession.UNKNOWN, "對手沒揭露的能力仍未知")
+		for ability: String in Abilities.IDS:
+			check_eq(session.known_ability(id, ability), start[ability], "簽約後六項全部公開")
+			check_eq(session.known_ability(other, ability) == GameSession.UNKNOWN, ability != MAIN[other], "對手沒揭露的能力仍未知")
 	check_eq(_new_session().known_ability("nobody", "sing"), GameSession.UNKNOWN, "不存在的藝人")
 
 
-func test_revealed_ability_follows_the_catalog_and_training() -> void:
-	var content: ContentLoader = ContentLoader.load_all()
-	content.catalog.artists["mu"].abilities["sing"] = 333
-	var session: GameSession = GameSession.new_game(content.catalog, 42)
+func test_revealed_ability_follows_this_game_and_training() -> void:
+	var session: GameSession = Baseline.new_game(_content.catalog, 42)
+	session.state.candidates["mu"].potential.start["sing"] = 333
 	Scout.audition(_story, session, "mu")
 	check_eq(session.known_ability("mu", "sing"), 333, "沒有寫死的數字")
 	Scout.deal(session, "mu")
@@ -154,7 +153,7 @@ func test_repeating_everything_changes_nothing() -> void:
 	check_eq(session.state.candidates["mu"].revealed, {"sing": true} as Dictionary[String, bool], "揭露的能力相同")
 	check_eq(_money_and_time(session), before, "沒有得到金錢或時間")
 	Scout.deal(session, "mu")
-	check_eq(session.state.artist.abilities, _content.catalog.artists["mu"].abilities, "能力沒有增加")
+	check_eq(session.state.artist.abilities, session.state.candidates["mu"].potential.start, "能力沒有增加")
 
 
 ## 效果跟著「第一次讀到」執行。即使日後加入不可重複的效果，重看也安全。

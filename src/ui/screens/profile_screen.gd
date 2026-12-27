@@ -19,9 +19,10 @@ func _setup() -> void:
 	%RoleLabel.text = role_text(context, artist_id)
 	%RoleLabel.add_theme_color_override("font_color", location.accent)
 	%FactsLabel.text = "\n".join(notes(context, artist_id))
-	for ability: String in Catalog.ABILITIES:
+	for ability: String in Abilities.IDS:
 		var meter: StatMeter = StatMeter.new()
 		meter.name = "Meter_%s" % ability
+		meter.make_compact()
 		meter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		meter.setup(StatMeter.ABILITY_NAMES[ability], session.known_ability(artist_id, ability), location.accent)
 		%Abilities.add_child(meter)

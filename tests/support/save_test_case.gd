@@ -31,7 +31,7 @@ func catalog(starting_cash: int = 60000, final_week: int = 4) -> Catalog:
 
 
 func new_session(content: Catalog = catalog(), artist_id: String = "mu") -> GameSession:
-	var session: GameSession = GameSession.new_game(content, 42)
+	var session: GameSession = Baseline.new_game(content, 42)
 	Scout.sign(session, artist_id)
 	return session
 
@@ -60,26 +60,26 @@ func session_at(week: int, content: Catalog = catalog(), artist_id: String = "mu
 ## 每一種可存檔的局面。
 func sample_sessions() -> Dictionary[String, GameSession]:
 	var samples: Dictionary[String, GameSession] = {}
-	samples["未簽約"] = GameSession.new_game(catalog(), 42)
+	samples["未簽約"] = Baseline.new_game(catalog(), 42)
 	var story: Story = Stories.classic()
-	samples["只遇見一位"] = GameSession.new_game(catalog(), 42)
+	samples["只遇見一位"] = Baseline.new_game(catalog(), 42)
 	Scout.play(story, samples["只遇見一位"], "yuan", Story.MEET)
-	samples["兩位都試演過"] = GameSession.new_game(catalog(), 42)
+	samples["兩位都試演過"] = Baseline.new_game(catalog(), 42)
 	Scout.audition(story, samples["兩位都試演過"], "mu")
 	Scout.audition(story, samples["兩位都試演過"], "yuan")
 	Scout.play(story, samples["兩位都試演過"], "mu", Story.INVITE, ["later"])
-	samples["完整劇情後簽約"] = GameSession.new_game(catalog(), 42)
+	samples["完整劇情後簽約"] = Baseline.new_game(catalog(), 42)
 	Scout.audition(story, samples["完整劇情後簽約"], "yuan")
 	Scout.deal(samples["完整劇情後簽約"], "yuan")
 	Scout.play(story, samples["完整劇情後簽約"], "yuan", Story.SIGNED)
-	samples["談判中"] = GameSession.new_game(catalog(), 42)
+	samples["談判中"] = Baseline.new_game(catalog(), 42)
 	Scout.agree(samples["談判中"], "mu")
 	samples["談判中"].hear_terms("mu")
 	samples["談判中"].propose("mu", 45, 2)
-	samples["談判結束"] = GameSession.new_game(catalog(), 42)
+	samples["談判結束"] = Baseline.new_game(catalog(), 42)
 	Scout.agree(samples["談判結束"], "yuan", 30)
 	samples["談判結束"].end_talks("yuan")
-	samples["以 55% 簽約"] = GameSession.new_game(catalog(), 42)
+	samples["以 55% 簽約"] = Baseline.new_game(catalog(), 42)
 	Scout.sign(samples["以 55% 簽約"], "yuan", 55)
 	fill_week(samples["以 55% 簽約"])
 	samples["以 55% 簽約"].commit_week(samples["以 55% 簽約"].state.plan)

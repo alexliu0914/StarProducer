@@ -41,10 +41,10 @@ static func _run_slot(catalog: Catalog, state: GameState, slot: int, planned_id:
 	# 訓練量看動作前的疲勞，因此先成長再改變疲勞。
 	if action.stat:
 		var gain: int = action.gain if artist.fatigue < catalog.tired_fatigue else action.gain_tired
-		var cap: int = catalog.artists[artist.id].caps[action.stat]
+		var cap: int = state.candidates[artist.id].potential.caps[action.stat]
 		entry.stat = action.stat
 		entry.ability_before = artist.abilities[action.stat]
-		entry.ability_after = mini(entry.ability_before + gain, cap)
+		entry.ability_after = AbilityRules.trained(entry.ability_before, gain, cap)
 		artist.abilities[action.stat] = entry.ability_after
 	entry.fatigue_before = artist.fatigue
 	entry.fatigue_after = clampi(artist.fatigue + action.fatigue, 0, 100)

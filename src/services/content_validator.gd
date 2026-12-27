@@ -5,7 +5,6 @@ extends RefCounted
 const SUPPORTED_VERSION: int = 1
 
 const MONEY_MAX: int = 1_000_000_000
-const ABILITY_MAX: int = 1000
 const LAST_WEEK: int = 520
 
 ## 整數欄位的 [最小值, 最大值]。
@@ -23,17 +22,13 @@ const RULE_INTS: Dictionary[String, Array] = {
 	"tired_fatigue": [1, 100],
 }
 const AUDITION_RULE_INTS: Dictionary[String, Array] = {
-	"prep_bonus": [0, ABILITY_MAX],
+	"prep_bonus": [0, Abilities.MAXIMUM],
 	"prep_max": [0, WeekPlan.SLOT_COUNT],
 	"fatigue_divisor": [1, 100],
 	"win_fans": [0, MONEY_MAX],
 }
 const ARTIST_INTS: Dictionary[String, Array] = {
 	"age": [18, 120],
-	"sing": [0, ABILITY_MAX],
-	"act": [0, ABILITY_MAX],
-	"cap_sing": [0, ABILITY_MAX],
-	"cap_act": [0, ABILITY_MAX],
 }
 const ACTION_INTS: Dictionary[String, Array] = {
 	"cost": [0, MONEY_MAX],
@@ -41,8 +36,8 @@ const ACTION_INTS: Dictionary[String, Array] = {
 }
 const ACTION_OPTIONAL_INTS: Dictionary[String, Array] = {
 	"gross": [0, MONEY_MAX],
-	"gain": [1, ABILITY_MAX],
-	"gain_tired": [0, ABILITY_MAX],
+	"gain": [1, Abilities.MAXIMUM],
+	"gain_tired": [0, Abilities.MAXIMUM],
 	"weekly_limit": [1, WeekPlan.SLOT_COUNT],
 }
 const TRAINING_FIELDS: Array[String] = ["stat", "gain", "gain_tired"]
@@ -58,7 +53,7 @@ const EFFECT_INTS: Dictionary[String, Dictionary] = {
 	"lock_slots": {"week": [1, LAST_WEEK]},
 	"audition_bonus": {
 		"week": [1, LAST_WEEK],
-		"value": [0, ABILITY_MAX],
+		"value": [0, Abilities.MAXIMUM],
 		"count": [1, WeekPlan.SLOT_COUNT],
 	},
 }
@@ -110,14 +105,10 @@ func _check_rules(value: Variant, actions: Array[Dictionary]) -> void:
 
 func _check_artist(artist: Dictionary) -> void:
 	var label: String = _label("artists", artist)
-	_check_unknown_fields(artist, ["id", "name"] + ARTIST_INTS.keys(), label)
+	_check_unknown_fields(artist, ["id", "name", "template"] + ARTIST_INTS.keys(), label)
 	_check_text(artist, "name", label)
+	_check_text(artist, "template", label)
 	_check_ints(artist, ARTIST_INTS, label)
-	for ability: String in Catalog.ABILITIES:
-		var value: Variant = artist.get(ability)
-		var cap: Variant = artist.get("cap_" + ability)
-		if _is_integer(value) and _is_integer(cap) and value > cap:
-			_errors.append("%s：%s 超過上限 cap_%s" % [label, ability, ability])
 
 
 func _check_action(action: Dictionary) -> void:
@@ -134,7 +125,7 @@ func _check_action(action: Dictionary) -> void:
 		if TRAINING_FIELDS.any(func(field: String) -> bool: return action.has(field)):
 			_errors.append("%s：stat、gain、gain_tired 必須同時存在" % label)
 		return
-	if not _is_one_of(action["stat"], Catalog.ABILITIES):
+	if not _is_one_of(action["stat"], Abilities.IDS):
 		_errors.append("%s：stat 指向不存在的能力 %s" % [label, action["stat"]])
 	if _is_integer(action["gain"]) and _is_integer(action["gain_tired"]) and action["gain_tired"] > action["gain"]:
 		_errors.append("%s：gain_tired 不可高於 gain" % label)

@@ -117,6 +117,7 @@ func test_four_weeks_with_restarts_match_an_unbroken_game() -> void:
 		var unbroken: GameSession = new_session(catalog(), artist_id)
 		var service: GameService = _service()
 		service.start_new_game(42)
+		Baseline.apply(service.session)
 		Scout.sign(service.session, artist_id)
 		while unbroken.state.phase != GameState.Phase.FINISHED:
 			for session: GameSession in [unbroken, service.session]:

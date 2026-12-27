@@ -21,19 +21,13 @@
    "id": "mu",
    "name": "江沐禾",
    "age": 23,
-   "sing": 320,
-   "act": 180,
-   "cap_sing": 900,
-   "cap_act": 500
+   "template": "songwriter"
   },
   {
    "id": "mu",
    "name": "許知遠",
    "age": 26,
-   "sing": 180,
-   "act": 320,
-   "cap_sing": 500,
-   "cap_act": 900
+   "template": "songwriter"
   }
  ],
  "actions": [

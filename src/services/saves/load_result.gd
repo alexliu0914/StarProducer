@@ -26,6 +26,8 @@ var session: GameSession
 ## UTC Unix 秒數。
 var saved_at: int
 var game_version: String
+## 檔案的格式版本。只有內容有效時才會填入。
+var schema: int
 
 
 static func failed(failed_status: Status, error: String) -> LoadResult:

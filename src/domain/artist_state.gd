@@ -10,10 +10,10 @@ var contract: Contract
 var loyalty: int
 
 
-static func from_catalog(artist: Catalog.Artist, signed: Contract, signed_loyalty: int) -> ArtistState:
+static func begin(artist_id: String, potential: Potential, signed: Contract, signed_loyalty: int) -> ArtistState:
 	var state: ArtistState = ArtistState.new()
-	state.id = artist.id
-	state.abilities = artist.abilities.duplicate()
+	state.id = artist_id
+	state.abilities = potential.start.duplicate()
 	state.contract = signed
 	state.loyalty = signed_loyalty
 	return state

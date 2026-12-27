@@ -25,7 +25,7 @@ tools/verify.sh          # 匯入、啟動、資料驗證、全部測試
 * `ContentValidator` 拒絕未知欄位。新增資料欄位時，同時更新驗證器、測試與 `docs/03-Architecture.md`。
 * `.uid` 與 `.import` 檔需要提交。`.godot/` 不提交。
 ## 規則資料
-數值都在 `data/opening.json`，調整平衡不必改程式。
+數值都在 `data/opening.json`，能力的範圍、資質與等級在 `data/abilities.json`，調整平衡不必改程式。改變能力的產生規則時必須提高 `generation`，見 [ABILITY_SYSTEM](ABILITY_SYSTEM.md)。
 |欄位|用途|
 |---|---|
 |`rules.final_week`|首月結束的週次|

@@ -82,7 +82,7 @@ func _play(artist_id: String, share: int, slots: Array, weeks: int, costs: Array
 	catalog.final_week = weeks
 	catalog.rent = costs[0] + costs[1] * (share - 50) / 5
 	catalog.actions[LESSONS[artist_id][0]].cost = costs[2]
-	var session: GameSession = GameSession.new_game(catalog, 42)
+	var session: GameSession = Baseline.new_game(catalog, 42)
 	Scout.sign(session, artist_id, share)
 	while session.state.phase != GameState.Phase.FINISHED:
 		for index: int in slots.size():

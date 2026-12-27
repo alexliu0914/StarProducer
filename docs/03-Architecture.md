@@ -14,6 +14,8 @@ user:// 下三個手動槽及獨立自動槽，寫暫存、重讀驗證、保留
 流程與中斷恢復見 [SAVE_SYSTEM](SAVE_SYSTEM.md)，欄位見 [SAVE_FORMAT](SAVE_FORMAT.md)。畫面透過 `GameService` 存讀檔，不直接操作檔案。第 2 版加入 `rival_id`、`scouting` 與 `story`，第 3 版在 `scouting` 加入關係與事件記憶，第 4 版加入談判經過與合約，第 5 版加入條款與忠誠度。`enter`、`pending_event`、`career` 與藝人的 `fans` 在對應玩法完成時，隨存檔版本遷移加入。
 
 phase 目前為 scouting、planning、report、finished，choice 於 P1.5 加入。待選事件保存週次、選項與唯一鍵，讀回不得再次發錢。
+## 能力與潛力
+`Catalog.abilities` 由 `data/abilities.json` 載入。`AbilityRules.generate` 在開新遊戲時為每位新人決定 `Potential`，以 `SeededRng.derive` 取得彼此獨立的亂數，結果寫入 `CandidateState` 與存檔，見 [ABILITY_SYSTEM](ABILITY_SYSTEM.md)。
 ## 人格與關係
 `Catalog.people` 由 `data/people.json` 載入。`RelationshipRules` 以純整數計算，關係由起點與依序的事件推導，只能經由劇情效果改變，見 [RELATIONSHIP_SYSTEM](RELATIONSHIP_SYSTEM.md)。
 ## 事件資料

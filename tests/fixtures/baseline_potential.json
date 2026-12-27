@@ -1,0 +1,4 @@
+{
+ "mu":{"start":{"sing":320,"act":180,"dance":160,"charm":270,"speech":180,"create":350},"caps":{"sing":900,"act":500,"dance":740,"charm":865,"speech":750,"create":950}},
+ "yuan":{"start":{"sing":180,"act":320,"dance":170,"charm":290,"speech":290,"create":215},"caps":{"sing":500,"act":900,"dance":750,"charm":895,"speech":895,"create":800}}
+}

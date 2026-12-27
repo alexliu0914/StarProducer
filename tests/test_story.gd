@@ -307,9 +307,10 @@ func test_a_second_invitation_is_not_a_surprise() -> void:
 ## 潛力只給線索。上限數值不可出現在任何文字。
 func test_texts_never_leak_numbers_or_caps() -> void:
 	var texts: String = FileAccess.get_file_as_string(ContentLoader.STORY_PATH) + FileAccess.get_file_as_string(World.PATH)
-	for artist: Catalog.Artist in _content.catalog.artists.values():
-		for value: int in artist.abilities.values() + artist.caps.values():
-			check(not texts.contains(str(value)), "文字寫死了 %d" % value)
+	for session: GameSession in [GameSession.new_game(_content.catalog, 42), Baseline.new_game(_content.catalog)]:
+		for candidate: CandidateState in session.state.candidates.values():
+			for value: int in candidate.potential.start.values() + candidate.potential.caps.values():
+				check(RegEx.create_from_string("(?<!\\d)%d(?!\\d)" % value).search(texts) == null, "文字寫死了 %d" % value)
 
 
 ## 不影響關係的選擇可以改變主意，例如考慮過後再談簽約。

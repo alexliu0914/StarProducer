@@ -53,7 +53,7 @@
 |`TopBar`|返回、地點、週次、資金、設定|
 |`ModalHost`|提示、確認與設定視窗。一次只開一個|
 |`PlaceSign`、`MapPin`|月台燈箱與地圖標記|
-|`StatMeter`|能力值|
+|`StatMeter`|能力值。六項並列時使用較矮的樣式|
 |`SaveTicket`、`ContractPaper`|票根與合約，共用 `Ticket` 的外形|
 |`ShareBar`|公司與藝人的分成比例。左邊公司、右邊藝人，長度就是準確的比例。寬度不足以把 15% 寫在色塊裡時，文字改放在色塊上方|
 |`Scrim`|由一側淡出的暗角|

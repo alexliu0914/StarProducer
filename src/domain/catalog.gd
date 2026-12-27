@@ -2,7 +2,6 @@ class_name Catalog
 extends RefCounted
 ## 型別化的靜態內容。只接受已通過 ContentValidator 的資料。
 
-const ABILITIES: Array[String] = ["sing", "act"]
 ## 強制休息與空格都會使用這個動作。
 const REST: String = "rest"
 
@@ -11,8 +10,8 @@ class Artist extends RefCounted:
 	var id: String
 	var name: String
 	var age: int
-	var abilities: Dictionary[String, int] = {}
-	var caps: Dictionary[String, int] = {}
+	## 能力模板的 ID，見 Abilities。每一局的實際數值在 CandidateState.potential。
+	var template: String
 
 
 class Action extends RefCounted:
@@ -43,6 +42,8 @@ var exhausted_fatigue: int
 var tired_fatigue: int
 var artists: Dictionary[String, Artist] = {}
 var actions: Dictionary[String, Action] = {}
+## 六維能力規則，由 ContentLoader 填入。
+var abilities: Abilities
 ## 人格與關係規則，由 ContentLoader 填入。
 var people: People
 
@@ -63,9 +64,7 @@ static func from_data(data: Dictionary) -> Catalog:
 		artist.id = record["id"]
 		artist.name = record["name"]
 		artist.age = record["age"]
-		for ability: String in ABILITIES:
-			artist.abilities[ability] = int(record[ability])
-			artist.caps[ability] = int(record["cap_" + ability])
+		artist.template = record["template"]
 		catalog.artists[artist.id] = artist
 	for record: Dictionary in data["actions"]:
 		var action: Action = Action.new()

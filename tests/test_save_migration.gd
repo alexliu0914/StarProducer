@@ -11,6 +11,28 @@ const EXPECTED: Dictionary[String, Array] = {
 	"finished": [4, 64000, GameState.Phase.FINISHED, "yuan", "mu"],
 }
 const MAIN: Dictionary[String, String] = {"mu": "sing", "yuan": "act"}
+## 由種子 42 的第 5 版存檔補上的結果：資質、初始值與上限，能力依 Abilities.IDS 的順序。
+const FROZEN: Array[Array] = [
+	["mu", "ordinary", [320, 180, 128, 225, 175, 313], [900, 500, 644, 770, 733, 901]],
+	["yuan", "ordinary", [180, 320, 227, 325, 265, 190], [500, 900, 844, 953, 901, 658]],
+]
+const NEW_ABILITIES: Array[String] = ["dance", "charm", "speech", "create"]
+## 第 5 版的正式樣本，由已核准並合併的版本寫出：剛開局、可以簽約、談判中、已簽約、週報、排程中與結束。
+const SCHEMA_5_SAMPLES: Array[String] = ["scouting", "ready", "talks", "signed", "report", "planning", "finished"]
+
+
+## 重新寫出的內容，去掉第 6 版新增的潛力與四項能力。
+func _written(result: LoadResult) -> Dictionary:
+	var written: Dictionary = JSON.parse_string(JSON.stringify(SaveCodec.encode(result.session, result.saved_at, result.game_version)))
+	for id: String in written["scouting"]:
+		var potential: Dictionary = written["scouting"][id]["potential"]
+		check_eq([potential["generation"], potential["start"][MAIN[id]], potential["caps"][MAIN[id]]], [0.0, 320.0, 900.0], "%s 的主能力與上限和更新前相同" % id)
+		written["scouting"][id].erase("potential")
+	for artist: Dictionary in written["roster"]:
+		for ability: String in NEW_ABILITIES:
+			check_eq(artist[ability], float(result.session.state.candidates[artist["id"]].potential.start[ability]), "新的能力從初始值開始")
+			artist.erase(ability)
+	return written
 
 
 ## 以目前的規則重建樣本當時的遊戲，只比較第 1 版已有的內容。
@@ -32,13 +54,16 @@ func _rebuild(sample: String) -> GameSession:
 			fill_week(finished)
 			finish(finished)
 			return finished
-	return GameSession.new_game(catalog(), 42)
+	return Baseline.new_game(catalog(), 42)
 
 
 func _without_scouting(session: GameSession) -> Dictionary:
 	var result: Dictionary = dump_session(session)
 	for field: String in ["candidates", "story", "rival_id"]:
 		result["state"].erase(field)
+	if session.state.artist:
+		for ability: String in NEW_ABILITIES:
+			result["state"]["artist"]["abilities"].erase(ability)
 	return result
 
 
@@ -126,7 +151,7 @@ func test_reads_the_recorded_schema_2_file() -> void:
 	check_eq(state.candidates["mu"].revealed.keys(), ["sing"], "揭露的能力")
 	check(state.story.read.has_all(body["story"]["read"]), "已讀紀錄")
 	check(state.story.read.size() > 20 and state.story.choices.size() >= 3, "樣本包含劇情進度")
-	var written: Dictionary = JSON.parse_string(JSON.stringify(SaveCodec.encode(result.session, result.saved_at, result.game_version)))
+	var written: Dictionary = _written(result)
 	for id: String in written["scouting"]:
 		for field: String in ["visits", "facts", "relationship", "talks"]:
 			written["scouting"][id].erase(field)
@@ -214,7 +239,7 @@ func test_reads_the_recorded_schema_3_file() -> void:
 
 ## 重新寫出的內容，去掉第 4 版新增的合約與談判。
 func _without_contracts(result: LoadResult) -> Dictionary:
-	var written: Dictionary = JSON.parse_string(JSON.stringify(SaveCodec.encode(result.session, result.saved_at, result.game_version)))
+	var written: Dictionary = _written(result)
 	for artist: Dictionary in written["roster"]:
 		artist.erase("contract")
 		check_eq(artist["loyalty"], 50.0, "忠誠度從基準開始")
@@ -272,7 +297,7 @@ func test_damaged_schema_3_content_is_refused() -> void:
 
 ## 重新寫出的內容，去掉第 5 版新增的條款與忠誠度。
 func _without_terms(result: LoadResult) -> Dictionary:
-	var written: Dictionary = JSON.parse_string(JSON.stringify(SaveCodec.encode(result.session, result.saved_at, result.game_version)))
+	var written: Dictionary = _written(result)
 	for artist: Dictionary in written["roster"]:
 		check_eq([artist["contract"]["terms"], artist["loyalty"]], ["trial", 50.0], "舊合約保留當時的條款，忠誠度從基準開始，不追溯讓利")
 		artist["contract"].erase("terms")
@@ -320,7 +345,7 @@ func test_schema_4_contracts_keep_their_share_forever() -> void:
 		var entry: LedgerEntry = session.state.ledger[session.state.week][0]
 		check_eq([entry.income, entry.artist_income, preview.cash_end], [50 * share, 5000 - 50 * share, session.state.cash], "%d%% 之後的收入" % share)
 		check(session.state.cash < before + 50 * 65, "沒有被提高到新合約的分成")
-		check_eq(store.save(TWO, session).status, SaveResult.Status.SAVED, "以第 5 版寫入")
+		check_eq(store.save(TWO, session).status, SaveResult.Status.SAVED, "以目前版本寫入")
 		check_same(store.load_slot(TWO, catalog()).session, session, "%d%% 再次讀取" % share)
 
 
@@ -335,16 +360,117 @@ func test_damaged_schema_4_content_is_refused() -> void:
 		check_eq(SaveMigrations.new().upgrade(body, 4), {}, "無法升級")
 
 
-## 第 5 版的正式樣本：舊談判改用新條款之後談到一半，以及讓利簽約並結算一週。重新寫出必須完全相同。
+## 第 5 版的正式樣本：舊談判改用新條款之後談到一半，以及讓利簽約並結算一週等局面。除了第 6 版新增的欄位，重新寫出必須完全相同。
 func test_reads_the_recorded_schema_5_files() -> void:
-	for sample: String in ["schema_5_talks", "schema_5_signed"]:
+	for name: String in SCHEMA_5_SAMPLES:
+		var sample: String = "schema_5_%s" % name
 		var result: LoadResult = _load_sample(sample)
 		if result.session == null:
 			continue
-		check_eq(JSON.parse_string(JSON.stringify(SaveCodec.encode(result.session, result.saved_at, result.game_version))), SaveEnvelope.unpack(read_bytes("res://tests/fixtures/saves/%s.json" % sample), 5).body, "%s：重新寫出的內容完全相同" % sample)
+		check_eq(_written(result), SaveEnvelope.unpack(read_bytes("res://tests/fixtures/saves/%s.json" % sample), 5).body, "%s：重新寫出的內容完全相同" % sample)
 		var state: GameState = result.session.state
 		if sample == "schema_5_talks":
 			var talks: ContractTalks = state.candidates["yuan"].talks
 			check_eq([talks.terms, talks.moves[0].offer < 50, talks.offer() >= 50], ["rookie", true, true], "保留舊條款的經過")
-		else:
+		elif sample == "schema_5_signed":
 			check_eq([state.artist.contract.terms, state.artist.contract.company_share, state.artist.loyalty, state.ledger[1][0].income], ["rookie", 70, 65, 3500], "合約、忠誠度與收入")
+
+
+## 補上的內容只取決於存檔的種子，因此每次讀取都相同，存檔後也不再改變。不同的種子有不同的結果。
+func test_added_potential_never_changes_between_loads() -> void:
+	var seen: Dictionary[int, bool] = {}
+	for sample: String in SCHEMA_5_SAMPLES:
+		var first: GameSession = _load_sample("schema_5_%s" % sample).session
+		check_same(SaveStore.new(directory).load_slot(ONE, catalog()).session, first, "%s 再次讀取" % sample)
+		check_eq(store.save(TWO, first).status, SaveResult.Status.SAVED, "%s 以目前版本寫入" % sample)
+		check_same(store.load_slot(TWO, catalog()).session, first, "%s 寫入後讀取" % sample)
+		for id: String in first.state.candidates:
+			var potential: Potential = first.state.candidates[id].potential
+			seen[hash([id, potential.start, potential.caps])] = true
+			for ability: String in NEW_ABILITIES:
+				var span: Abilities.Span = first.catalog.abilities.templates[first.catalog.artists[id].template].spans[ability]
+				check(potential.start[ability] >= span.start_from and potential.start[ability] <= span.start_to and potential.caps[ability] >= span.cap_from and potential.caps[ability] <= span.cap_to, "%s %s 的 %s 在範圍內" % [sample, id, ability])
+	check_eq(seen.size(), 4, "兩個種子、兩位新人各有自己的結果")
+
+
+## 固定的結果。之後調整 abilities.json 或產生規則時，升級舊存檔得到的數值也不可改變。
+func test_added_potential_is_frozen() -> void:
+	var candidates: Dictionary[String, CandidateState] = _load_sample("schema_5_scouting").session.state.candidates
+	for sample: Array in FROZEN:
+		var potential: Potential = candidates[sample[0]].potential
+		check_eq([potential.aptitude, potential.start.values(), potential.caps.values()], [sample[1], Array(sample[2], TYPE_INT, "", null), Array(sample[3], TYPE_INT, "", null)], sample[0])
+
+
+## 訓練過的能力與歷史帳本不變，升級後可以繼續訓練到原本的個人上限。
+func test_schema_5_growth_and_caps_are_kept() -> void:
+	var session: GameSession = _load_sample("schema_5_planning").session
+	var before: int = session.state.artist.abilities["act"]
+	check_eq([session.state.artist.id, before], ["yuan", 344], "已取得的成長")
+	check_eq(session.preview(session.state.plan).ability_gains, {"act": 24} as Dictionary[String, int], "排好的課程仍然有效")
+	session.commit_week(session.state.plan)
+	check_eq(session.state.artist.abilities["act"], 368, "接著成長")
+	check_eq([session.state.candidates["mu"].potential.caps["act"], session.state.candidates["yuan"].potential.caps["sing"]], [500, 500], "原本的個人上限不變")
+
+
+## 上限不可低於已經練到的能力。
+func test_added_caps_are_never_below_the_current_ability() -> void:
+	var body: Dictionary = SaveEnvelope.unpack(read_bytes("res://tests/fixtures/saves/schema_5_signed.json"), 5).body
+	var id: String = body["roster"][0]["id"]
+	body["roster"][0][MAIN[id]] = 950.0
+	var upgraded: Dictionary = SaveMigrations.new().upgrade(body, 5)
+	check_eq(upgraded["scouting"][id]["potential"]["caps"][MAIN[id]], 950, "上限跟著目前能力")
+	check_eq(upgraded["roster"][0][MAIN[id]], 950.0, "能力沒有降低")
+
+
+func test_damaged_schema_5_content_is_refused() -> void:
+	for break_it: Callable in [
+		func(body: Dictionary) -> void: body["roster"] = {}, func(body: Dictionary) -> void: body["roster"] = [1],
+		func(body: Dictionary) -> void: body["scouting"] = [], func(body: Dictionary) -> void: body["scouting"].erase("yuan"),
+		func(body: Dictionary) -> void: body.erase("seed"), func(body: Dictionary) -> void: body["seed"] = 42.0,
+	]:
+		var body: Dictionary = SaveEnvelope.unpack(read_bytes("res://tests/fixtures/saves/schema_5_signed.json"), 5).body
+		break_it.call(body)
+		check_eq(SaveMigrations.new().upgrade(body, 5), {}, "無法升級")
+
+
+## 舊格式的原檔在第一次存檔前另外保留，連續存檔與刪除存檔槽都不會讓它消失。
+func test_the_original_old_file_is_kept_forever() -> void:
+	var original: PackedByteArray = read_bytes("res://tests/fixtures/saves/schema_5_ready.json")
+	var session: GameSession = _load_sample("schema_5_ready").session
+	check_eq(DirAccess.get_files_at(directory).size(), 1, "只讀取時不產生任何檔案")
+	for repeat: int in 3:
+		session.end_day()
+		check_eq(store.save(ONE, session).status, SaveResult.Status.SAVED, "第 %d 次存檔" % (repeat + 1))
+	check(read_bytes(store.path(ONE, SaveStore.BACKUP)) != original, "備份已經換成新的進度")
+	store.delete(ONE)
+	var kept: PackedStringArray = DirAccess.get_files_at(directory)
+	check_eq(kept.size(), 1, "只留下一份原檔 %s" % ", ".join(kept))
+	check(kept[0].contains(".v5.") and read_bytes(directory.path_join(kept[0])) == original, "內容與原檔完全相同")
+	check_eq(store.load_slot(ONE, catalog()).status, LoadResult.Status.EMPTY, "保留的原檔不會被當成目前進度")
+
+
+## 原檔保留不下來時不可寫入，舊檔維持原樣。
+func test_nothing_is_written_when_the_original_cannot_be_kept() -> void:
+	var original: PackedByteArray = read_bytes("res://tests/fixtures/saves/schema_5_ready.json")
+	var session: GameSession = _load_sample("schema_5_ready").session
+	for mode: FaultyFiles.Mode in [FaultyFiles.Mode.ERROR, FaultyFiles.Mode.CRASH, FaultyFiles.Mode.TORN_CRASH, FaultyFiles.Mode.SILENT]:
+		for fail_at: int in range(1, 30):
+			write_bytes(store.path(ONE), original)
+			var files: FaultyFiles = FaultyFiles.new(mode, fail_at)
+			var status: SaveResult.Status = SaveStore.new(directory, files).save(ONE, session).status
+			var archived: bool = Array(DirAccess.get_files_at(directory)).any(func(file: String) -> bool: return file.contains(".v5.") and read_bytes(directory.path_join(file)) == original)
+			check(archived or read_bytes(store.path(ONE)) == original or read_bytes(store.path(ONE, SaveStore.BACKUP)) == original, "模式 %d 第 %d 次操作失敗後原檔仍在" % [mode, fail_at])
+			check(archived or status != SaveResult.Status.SAVED, "模式 %d 第 %d 次：沒有保留原檔就不可回報成功" % [mode, fail_at])
+			for file: String in DirAccess.get_files_at(directory):
+				DirAccess.remove_absolute(directory.path_join(file))
+
+
+## 第 6 版的正式樣本：剛開局、可以簽約、週報，以及由第 5 版升級的排程中。重新寫出必須完全相同。
+func test_reads_the_recorded_schema_6_files() -> void:
+	for name: String in ["scouting", "ready", "report", "upgraded"]:
+		var result: LoadResult = _load_sample("schema_6_%s" % name)
+		if result.session == null:
+			continue
+		check_eq(JSON.parse_string(JSON.stringify(SaveCodec.encode(result.session, result.saved_at, result.game_version))), SaveEnvelope.unpack(read_bytes("res://tests/fixtures/saves/schema_6_%s.json" % name), 6).body, "%s：重新寫出的內容完全相同" % name)
+		var generation: int = Potential.FROM_OLD_SAVE if name == "upgraded" else 1
+		check(result.session.state.candidates.values().all(func(candidate: CandidateState) -> bool: return candidate.potential.generation == generation), "%s 的產生版本" % name)
