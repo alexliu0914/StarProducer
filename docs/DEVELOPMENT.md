@@ -25,13 +25,13 @@ tools/verify.sh          # 匯入、啟動、資料驗證、全部測試
 * `ContentValidator` 拒絕未知欄位。新增資料欄位時，同時更新驗證器、測試與 `docs/03-Architecture.md`。
 * `.uid` 與 `.import` 檔需要提交。`.godot/` 不提交。
 ## 規則資料
-數值都在 `data/opening.json`，能力的範圍、資質與等級在 `data/abilities.json`，調整平衡不必改程式。改變能力的產生規則時必須提高 `generation`，見 [ABILITY_SYSTEM](ABILITY_SYSTEM.md)。
+數值都在 `data/opening.json`，課程與能力階段在 `data/courses.json`，見 [COURSE_SYSTEM](COURSE_SYSTEM.md)，能力的範圍、資質與等級在 `data/abilities.json`，調整平衡不必改程式。改變能力的產生規則時必須提高 `generation`，見 [ABILITY_SYSTEM](ABILITY_SYSTEM.md)。
 |欄位|用途|
 |---|---|
 |`rules.final_week`|首月結束的週次|
 |`rules.debt_grace_weeks`|負債後可再經營的週數|
 |`rules.exhausted_fatigue`|動作前疲勞達此值就強制休息|
-|`rules.tired_fatigue`|訓練前疲勞達此值就改用 `gain_tired`|
+|`rules.tired_fatigue`|訓練前疲勞達此值，成長就乘上課程的 `tired_percent`|
 |`rules.audition`|排練加分、計入格數、疲勞扣分除數、獲勝粉絲。P1.5 起使用|
 |`actions[].weekly_limit`|每週可排格數，省略代表不限|
 |`actions[].event_only`|只能由事件安排，玩家不可自行排入|

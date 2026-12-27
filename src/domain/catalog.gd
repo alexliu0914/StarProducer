@@ -21,13 +21,11 @@ class Action extends RefCounted:
 	var cost: int
 	var gross: int
 	var fatigue: int
-	## 沒有訓練效果時為空字串。
-	var stat: String
-	var gain: int
-	var gain_tired: int
 	## 0 代表不限次數。
 	var weekly_limit: int
 	var event_only: bool
+	## 培訓課程的內容，不是課程時為 null。
+	var course: Courses.Course
 
 
 ## 內容版本。存檔只能搭配相同版本讀取。
@@ -40,10 +38,12 @@ var final_week: int
 var debt_grace_weeks: int
 ## 動作前疲勞達到此值就強制休息。
 var exhausted_fatigue: int
-## 訓練前疲勞達到此值就改用 gain_tired。
+## 訓練前疲勞達到此值，成長就乘上課程的 tired_percent。
 var tired_fatigue: int
 var artists: Dictionary[String, Artist] = {}
+## 一般行程與每一門課程，課程由 add_courses 加入。
 var actions: Dictionary[String, Action] = {}
+var courses: Courses
 ## 六維能力規則，由 ContentLoader 填入。
 var abilities: Abilities
 ## 天賦規則，由 ContentLoader 填入。
@@ -77,15 +77,25 @@ static func from_data(data: Dictionary) -> Catalog:
 		action.cost = record["cost"]
 		action.gross = record.get("gross", 0)
 		action.fatigue = record["fatigue"]
-		action.stat = record.get("stat", "")
-		action.gain = record.get("gain", 0)
-		action.gain_tired = record.get("gain_tired", 0)
 		action.weekly_limit = record.get("weekly_limit", 0)
 		action.event_only = record.get("event_only", false)
 		catalog.actions[action.id] = action
 	return catalog
 
 
-## 玩家是否有課程可以訓練這項能力。
-func has_course(ability: String) -> bool:
-	return actions.values().any(func(action: Action) -> bool: return action.stat == ability and not action.event_only)
+## 每一門課程都是可以排入行程的動作，ID 相同。
+func add_courses(loaded: Courses) -> void:
+	courses = loaded
+	for course: Courses.Course in loaded.all:
+		var action: Action = Action.new()
+		action.id = course.id
+		action.cost = course.cost
+		action.fatigue = course.fatigue
+		action.course = course
+		actions[action.id] = action
+
+
+## 這個動作訓練的能力，沒有訓練時為空字串。
+func ability_of(action_id: String) -> String:
+	var course: Courses.Course = actions[action_id].course
+	return course.ability if course else ""

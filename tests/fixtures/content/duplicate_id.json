@@ -52,22 +52,6 @@
    "weekly_limit": 6
   },
   {
-   "id": "vocal",
-   "cost": 1500,
-   "stat": "sing",
-   "gain": 12,
-   "gain_tired": 6,
-   "fatigue": 15
-  },
-  {
-   "id": "drama",
-   "cost": 1500,
-   "stat": "act",
-   "gain": 12,
-   "gain_tired": 6,
-   "fatigue": 15
-  },
-  {
    "id": "rehearse",
    "cost": 0,
    "fatigue": 10

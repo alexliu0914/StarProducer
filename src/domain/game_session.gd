@@ -15,6 +15,8 @@ enum Outcome {
 	UNKNOWN_ACTION,
 	SLOT_OUT_OF_RANGE,
 	EVENT_ONLY,
+	## 課程還沒有開放。
+	NOT_OPEN,
 	WEEKLY_LIMIT,
 	NOT_AUDITIONED,
 	## 對方暫時不願意簽約。
@@ -517,6 +519,8 @@ func check_plan(plan: WeekPlan) -> Outcome:
 			return Outcome.UNKNOWN_ACTION
 		if action.event_only:
 			return Outcome.EVENT_ONLY
+		if action.course and not action.course.is_open:
+			return Outcome.NOT_OPEN
 		counts[action.id] = counts.get(action.id, 0) + 1
 		if action.weekly_limit > 0 and counts[action.id] > action.weekly_limit:
 			return Outcome.WEEKLY_LIMIT
@@ -528,6 +532,31 @@ func preview(plan: WeekPlan) -> WeekReport:
 	if check_plan(plan) != Outcome.OK:
 		return null
 	return WeekReport.from_ledger(WeekRules.settle(catalog, state, plan).ledger, plan.week)
+
+
+## 照 plan 執行到 slot 之前，這一格可以選哪些課程，以及各自的結果。同一週較早的課程讓能力達到門檻時，也會反映在這裡。
+## 不改變正式狀態。計畫不合法或沒有這一格時為空。
+func courses_at(plan: WeekPlan, slot: int) -> Array[CourseOffer]:
+	var offers: Array[CourseOffer] = []
+	if check_plan(plan) != Outcome.OK or not WeekPlan.has_slot(slot):
+		return offers
+	var before: GameState = state.copy()
+	before.plan = plan.copy()
+	var earlier: Array[LedgerEntry] = WeekRules.run_slots(catalog, before, slot)
+	for course: Courses.Course in catalog.courses.all:
+		if not course.is_open:
+			continue
+		var entry: LedgerEntry = WeekRules.run_slot(catalog, before.copy(), slot, course.id, earlier)
+		var offer: CourseOffer = CourseOffer.new()
+		offer.course = course
+		offer.reason = entry.reason
+		offer.value = before.artist.abilities[course.ability]
+		offer.gain = entry.ability_after - entry.ability_before
+		offer.is_partial = offer.can_join() and offer.gain == 0
+		offer.is_slowed = catalog.courses.stage_percent(offer.value) < 100
+		offer.is_tired = before.artist.fatigue >= catalog.tired_fatigue
+		offers.append(offer)
+	return offers
 
 
 func commit_week(plan: WeekPlan) -> Outcome:

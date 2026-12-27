@@ -63,10 +63,13 @@ static func lesson(entries: Array[LedgerEntry], ability: String, value: int, is_
 
 ## 所有效果相加後的成長倍率，限制在規則的上下限之內。
 static func percent(rules: Traits, owned: TraitSet, during: Lesson) -> int:
-	var total: int = FULL_PERCENT
-	for id: String in owned.ids():
-		total += bonus(rules.all[id], during)
-	return clampi(total, rules.lowest_percent, rules.highest_percent)
+	return clampi(_total(rules, owned, during), rules.lowest_percent, rules.highest_percent)
+
+
+## 這項天賦有沒有改變這堂課的成長。正負互相抵銷時，兩邊都有改變。已經超過倍率上下限、少了它也一樣時，就沒有。
+static func contributes(rules: Traits, owned: TraitSet, id: String, during: Lesson) -> bool:
+	var total: int = _total(rules, owned, during)
+	return clampi(total, rules.lowest_percent, rules.highest_percent) != clampi(total - bonus(rules.all[id], during), rules.lowest_percent, rules.highest_percent)
 
 
 ## 一項天賦在這堂課增減多少個百分點。沒有作用時為 0。
@@ -82,7 +85,7 @@ static func bonus(item: Traits.Trait, during: Lesson) -> int:
 static func learn(rules: Traits, candidate: CandidateState, during: Lesson) -> void:
 	for id: String in candidate.traits.ids():
 		var item: Traits.Trait = rules.all[id]
-		if item.reveal != Traits.Reveal.LESSONS or candidate.known_traits.has(id) or bonus(item, during) == 0:
+		if item.reveal != Traits.Reveal.LESSONS or candidate.known_traits.has(id) or not contributes(rules, candidate.traits, id, during):
 			continue
 		candidate.trait_progress[id] = candidate.trait_progress.get(id, 0) + 1
 		if candidate.trait_progress[id] >= item.lessons:
@@ -95,6 +98,13 @@ static func reveal(rules: Traits, candidate: CandidateState, moment: Traits.Reve
 	for id: String in candidate.traits.ids():
 		if rules.all[id].reveal == moment:
 			candidate.known_traits[id] = true
+
+
+static func _total(rules: Traits, owned: TraitSet, during: Lesson) -> int:
+	var total: int = FULL_PERCENT
+	for id: String in owned.ids():
+		total += bonus(rules.all[id], during)
+	return total
 
 
 static func _holds(effect: Traits.Effect, during: Lesson) -> bool:

@@ -6,13 +6,14 @@ extends RefCounted
 const APTITUDE: String = "aptitude"
 const START: String = "start"
 const CAP: String = "cap"
-const FULL_EFFECT: int = 100
+## 1 點能力。成長等於基礎點數乘以三個百分比，因此以百萬分之一點計算就能完全精確。
+const POINT: int = 1000000
 
 
 ## 一次訓練的結果。
 class Growth extends RefCounted:
 	var value: int
-	## 還不足 1 點的成長，以百分之一點為單位，0 到 99。
+	## 還不足 1 點的成長，以百萬分之一點為單位，0 到 999999。
 	var rest: int
 
 
@@ -44,14 +45,20 @@ static func grade_of(rules: Abilities, value: int) -> String:
 	return result
 
 
-## 訓練後的能力與剩餘的零頭。全程使用整數，倍率為百分比，因此長期累積沒有誤差。
+## 一堂課的成長，以百萬分之一點為單位。四個數字全部相乘後才由 grow 換成整數，因此過程中沒有任何捨去。
+static func growth_of(gain: int, stage: int, effect: int, condition: int) -> int:
+	return gain * stage * effect * condition
+
+
+## 加上一堂課的成長後的能力與零頭。全程使用整數，因此長期累積沒有誤差。
 ## 到達個人上限或 1000 時零頭歸零，不會囤積到之後使用。
-static func train(value: int, rest: int, gain: int, cap: int, effect: int = FULL_EFFECT) -> Growth:
-	var growth: Growth = Growth.new()
-	var total: int = rest + gain * effect
-	growth.value = mini(value + total / FULL_EFFECT, mini(cap, Abilities.MAXIMUM))
-	growth.rest = total % FULL_EFFECT if growth.value < mini(cap, Abilities.MAXIMUM) else 0
-	return growth
+static func grow(value: int, rest: int, growth: int, cap: int) -> Growth:
+	var result: Growth = Growth.new()
+	var total: int = rest + growth
+	var limit: int = mini(cap, Abilities.MAXIMUM)
+	result.value = mini(value + total / POINT, limit)
+	result.rest = total % POINT if result.value < limit else 0
+	return result
 
 
 static func _pick_aptitude(rules: Abilities, rng: SeededRng) -> Abilities.Aptitude:

@@ -224,7 +224,7 @@ func test_reads_the_recorded_schema_1_file() -> void:
 	write_bytes(store.path(ONE), read_bytes("res://tests/fixtures/saves/schema_1.json"))
 	var result: LoadResult = store.load_slot(ONE, catalog())
 	check_eq(result.errors, PackedStringArray(), "讀取")
-	var expected: GameSession = session_at(2)
+	var expected: GameSession = as_legacy(session_at(2))
 	expected.set_slot(20, "vocal")
 	expected.state.candidates["mu"].add(CandidateState.Mark.OBSERVED)
 	expected.state.candidates["mu"].revealed["sing"] = true

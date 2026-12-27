@@ -99,6 +99,11 @@ func sample_sessions() -> Dictionary[String, GameSession]:
 	for slot: int in WeekPlan.SLOT_COUNT:
 		samples["疲勞過高的週報"].set_slot(slot, "vocal")
 	samples["疲勞過高的週報"].commit_week(samples["疲勞過高的週報"].state.plan)
+	samples["門檻不足與到達上限的週報"] = new_session()
+	samples["門檻不足與到達上限的週報"].state.candidates["mu"].potential.caps["act"] = 190
+	for slot: int in 3:
+		samples["門檻不足與到達上限的週報"].set_slot(slot, ["pop_singing", "drama", "drama"][slot])
+	samples["門檻不足與到達上限的週報"].commit_week(samples["門檻不足與到達上限的週報"].state.plan)
 	samples["正常結束"] = session_at(4)
 	finish(samples["正常結束"])
 	samples["負債救援期"] = new_session(catalog(5000))
@@ -117,6 +122,29 @@ func rest_one_week(session: GameSession) -> void:
 func finish(session: GameSession) -> void:
 	while session.state.phase != GameState.Phase.FINISHED:
 		rest_one_week(session)
+
+
+## 換成第 7 版以前的公式會有的結果：每堂 12 點，疲勞達 50 時 6 點，沒有能力階段、天賦與零頭。用來核對舊存檔。
+func as_legacy(session: GameSession) -> GameSession:
+	var artist: ArtistState = session.state.artist
+	var potential: Potential = session.state.candidates[artist.id].potential
+	artist.abilities = potential.start.duplicate()
+	for ability: String in artist.rests:
+		artist.rests[ability] = 0
+	for week: int in session.state.ledger:
+		for entry: LedgerEntry in session.state.ledger[week]:
+			if not entry.stat:
+				continue
+			entry.ability_before = artist.abilities[entry.stat]
+			entry.ability_after = mini(entry.ability_before + (6 if entry.fatigue_before >= 50 else 12), potential.caps[entry.stat])
+			artist.abilities[entry.stat] = entry.ability_after
+			entry.formula = LedgerEntry.Formula.LEGACY
+			entry.gain = 0
+			entry.stage = 0
+			entry.effect = 100
+			entry.condition = 0
+			entry.rest = 0
+	return session
 
 
 ## 走訪所有腳本變數，得到可比較的完整內容。新增欄位會自動納入比較。

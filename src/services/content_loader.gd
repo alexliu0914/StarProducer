@@ -4,6 +4,7 @@ extends RefCounted
 
 const OPENING_PATH: String = "res://data/opening.json"
 const ABILITIES_PATH: String = "res://data/abilities.json"
+const COURSES_PATH: String = "res://data/courses.json"
 const TRAITS_PATH: String = "res://data/traits.json"
 const PEOPLE_PATH: String = "res://data/people.json"
 const STORY_PATH: String = "res://data/story.json"
@@ -35,6 +36,9 @@ func _load_rules(loaded: Catalog) -> void:
 	var abilities: Variant = _read(ABILITIES_PATH)
 	if errors.is_empty():
 		errors = AbilitiesValidator.validate(abilities, loaded.artists.values().map(func(artist: Catalog.Artist) -> String: return artist.template))
+	var courses: Variant = _read(COURSES_PATH)
+	if errors.is_empty():
+		errors = CoursesValidator.validate(courses, loaded.actions.keys())
 	var traits: Variant = _read(TRAITS_PATH)
 	if errors.is_empty():
 		errors = TraitsValidator.validate(traits, loaded.artists.values().map(func(artist: Catalog.Artist) -> Array: return artist.core_traits))
@@ -43,6 +47,7 @@ func _load_rules(loaded: Catalog) -> void:
 		errors = PeopleValidator.validate(people, loaded.artists.keys())
 	if errors.is_empty():
 		loaded.abilities = Abilities.from_data(abilities)
+		loaded.add_courses(Courses.from_data(courses))
 		loaded.traits = Traits.from_data(traits)
 		loaded.people = People.from_data(people)
 		catalog = loaded

@@ -52,7 +52,8 @@ func test_sample_month_for_both_routes() -> void:
 			var report: WeekReport = _settle(session)
 			var artist: ArtistState = session.state.artist
 			check_eq(report.cash_end - report.cash_start, 1000, "%s 第 %d 週淨增" % [route[0], week])
-			check_eq(artist.abilities[route[2]], 320 + 24 * week, "%s 第 %d 週主能力" % [route[0], week])
+			# 每堂 12 點。第 4 週第二堂課前已經 404，效率 75%，因此只加 9。
+			check_eq(artist.abilities[route[2]], [344, 368, 392, 413][week - 1], "%s 第 %d 週主能力" % [route[0], week])
 			check_eq(artist.fatigue, 0, "週日結束疲勞")
 			check_eq(session.close_report(), GameSession.Outcome.OK, "關閉週報")
 		# 徵選收入於 P1.5 加入，完整樣例為 100000。
@@ -116,10 +117,12 @@ func test_fatigue_stays_between_0_and_100() -> void:
 
 
 func test_ability_stops_at_personal_cap() -> void:
-	for sample: Array in [[895, 900], [900, 900]]:
+	# 850 以上的效率為 10%，一堂只加 1.2。
+	for sample: Array in [[899, 900, 1500], [900, 900, 0]]:
 		var session: GameSession = _session()
 		session.state.artist.abilities["sing"] = sample[0]
-		check_eq(_single(session, "vocal").ability_after, sample[1], "歌藝 %d 封頂" % sample[0])
+		var entry: LedgerEntry = _single(session, "vocal")
+		check_eq([session.state.artist.abilities["sing"], entry.expense], [sample[1], sample[2]], "歌藝 %d 封頂，已經到達時不收費" % sample[0])
 
 
 func test_unaffordable_lesson_becomes_free_rest() -> void:

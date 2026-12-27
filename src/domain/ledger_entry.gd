@@ -7,6 +7,14 @@ enum Reason {
 	EXHAUSTED, ## 疲勞過高，改為休息
 	NO_CASH, ## 錢不足，改為休息
 	RENT,
+	LOCKED, ## 能力還沒達到課程門檻，改為休息
+	CAPPED, ## 能力已經沒有成長空間，改為休息
+}
+## 成長公式的版本。讀檔時依當時的版本核對，不以新公式重算舊紀錄。
+enum Formula {
+	NONE, ## 不是課程
+	LEGACY, ## 存檔第 7 版以前，只記得結果
+	STAGED, ## 基礎 × 能力階段 × 天賦 × 疲勞，全部的數字都有記錄
 }
 
 const RENT_SOURCE: String = "rent"
@@ -29,8 +37,14 @@ var cash_after: int
 var stat: String
 var ability_before: int
 var ability_after: int
-## 成長倍率的百分比與結算後的零頭。沒有訓練時都是 0。倍率包含還沒揭露的天賦，因此不可直接顯示給玩家。
+var formula: Formula
+## 課程的基礎成長，以及能力階段、天賦與疲勞的百分比。不是課程時都是 0，舊公式只有 effect。
+var gain: int
+var stage: int
+## 天賦倍率包含還沒揭露的天賦，因此不可直接顯示給玩家。
 var effect: int
+var condition: int
+## 結算後的零頭，以百萬分之一點為單位。
 var rest: int
 var fatigue_before: int
 var fatigue_after: int
@@ -50,7 +64,11 @@ func copy() -> LedgerEntry:
 	other.stat = stat
 	other.ability_before = ability_before
 	other.ability_after = ability_after
+	other.formula = formula
+	other.gain = gain
+	other.stage = stage
 	other.effect = effect
+	other.condition = condition
 	other.rest = rest
 	other.fatigue_before = fatigue_before
 	other.fatigue_after = fatigue_after

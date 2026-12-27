@@ -26,12 +26,29 @@ const NEW_ABILITIES: Array[String] = ["dance", "charm", "speech", "create"]
 ## 第 5 版的正式樣本，由已核准並合併的版本寫出：剛開局、可以簽約、談判中、已簽約、週報、排程中與結束。
 ## 第 6 版的正式樣本，由已核准並合併的版本寫出。
 const SCHEMA_6_SAMPLES: Array[String] = ["scouting", "ready", "talks", "report", "planning_mu", "planning_yuan", "finished", "upgraded"]
+## 第 7 版的正式樣本，由已核准並合併的版本寫出：含零頭、練習中發現的天賦、到達上限，以及由第 6 版升級的存檔。
+const SCHEMA_7_SAMPLES: Array[String] = ["scouting", "talks", "planning_mu", "planning_yuan", "capped", "report", "finished", "upgraded"]
 const SCHEMA_5_SAMPLES: Array[String] = ["scouting", "ready", "talks", "signed", "report", "planning", "finished"]
+
+
+## 重新寫出的內容，去掉第 8 版新增的公式欄位，並把零頭換回百分之一點。
+func _without_courses(result: LoadResult) -> Dictionary:
+	var written: Dictionary = JSON.parse_string(JSON.stringify(SaveCodec.encode(result.session, result.saved_at, result.game_version)))
+	for artist: Dictionary in written["roster"]:
+		for ability: String in artist["rests"]:
+			check(int(artist["rests"][ability]) % 10000 == 0, "零頭等值轉換，沒有多出更細的部分")
+			artist["rests"][ability] /= 10000
+	for entry: Dictionary in written["ledger"]:
+		check_eq([entry["formula"], entry["gain"], entry["stage"], entry["condition"]], ["legacy" if entry["stat"] else "", 0.0, 0.0, 0.0], "過去的課程標示為舊公式")
+		entry["rest"] /= 10000
+		for field: String in ["formula", "gain", "stage", "condition"]:
+			entry.erase(field)
+	return written
 
 
 ## 重新寫出的內容，去掉第 7 版新增的天賦與零頭。舊的訓練一律記為 100%，沒有零頭。
 func _without_traits(result: LoadResult) -> Dictionary:
-	var written: Dictionary = JSON.parse_string(JSON.stringify(SaveCodec.encode(result.session, result.saved_at, result.game_version)))
+	var written: Dictionary = _without_courses(result)
 	for id: String in written["scouting"]:
 		var traits: Dictionary = written["scouting"][id]["traits"]
 		var known: Array = []
@@ -65,7 +82,7 @@ func _written(result: LoadResult) -> Dictionary:
 	return written
 
 
-## 以目前的規則重建樣本當時的遊戲，只比較第 1 版已有的內容。
+## 重建樣本當時的遊戲，能力依當時的公式，只比較第 1 版已有的內容。
 func _rebuild(sample: String) -> GameSession:
 	match sample:
 		"signed":
@@ -73,17 +90,17 @@ func _rebuild(sample: String) -> GameSession:
 		"planning":
 			var planning: GameSession = session_at(3, catalog(), "yuan")
 			fill_week(planning)
-			return planning
+			return as_legacy(planning)
 		"report":
 			var report: GameSession = session_at(2)
 			fill_week(report)
 			report.commit_week(report.state.plan)
-			return report
+			return as_legacy(report)
 		"finished":
 			var finished: GameSession = session_at(4, catalog(), "yuan")
 			fill_week(finished)
 			finish(finished)
-			return finished
+			return as_legacy(finished)
 	return Baseline.new_game(catalog(), 42)
 
 
@@ -565,13 +582,13 @@ func test_schema_6_training_continues_after_upgrading() -> void:
 	var before: int = session.state.artist.abilities["act"]
 	var history: Array = session.state.ledger.keys()
 	session.commit_week(session.state.plan)
-	var hundredths: int = 0
+	var total: int = 0
 	for entry: LedgerEntry in session.state.ledger[session.state.week]:
 		if entry.stat == "act":
-			hundredths += 12 * entry.effect
+			check(entry.effect >= 125, "沉浸式演技生效")
+			total += 12 * (100 if entry.ability_before < 400 else 75) * entry.effect * 100
 	@warning_ignore("integer_division")
-	check_eq([session.state.artist.abilities["act"], session.state.artist.rests["act"]], [before + hundredths / 100, hundredths % 100], "由零頭 0 開始累積")
-	check(hundredths > 2400, "沉浸式演技生效")
+	check_eq([session.state.artist.abilities["act"], session.state.artist.rests["act"]], [before + total / 1000000, total % 1000000], "由零頭 0 開始累積")
 	check_eq(history.size(), 3, "先前的三週都還在")
 	check_eq(store.save(TWO, session).status, SaveResult.Status.SAVED, "寫入")
 	check_same(store.load_slot(TWO, catalog()).session, session, "含零頭的存檔再次讀取")
@@ -588,3 +605,65 @@ func test_damaged_schema_6_content_is_refused() -> void:
 		var body: Dictionary = SaveEnvelope.unpack(read_bytes("res://tests/fixtures/saves/schema_6_planning_mu.json"), 6).body
 		break_it.call(body)
 		check_eq(SaveMigrations.new().upgrade(body, 6), {}, "無法升級")
+
+
+func test_reads_the_recorded_schema_7_files() -> void:
+	for name: String in SCHEMA_7_SAMPLES:
+		var original: Dictionary = SaveEnvelope.unpack(read_bytes("res://tests/fixtures/saves/schema_7_%s.json" % name), 7).body
+		var result: LoadResult = _load_sample("schema_7_%s" % name)
+		if result.session == null:
+			continue
+		check_eq(_without_courses(result), original, "%s：除了公式欄位與零頭的單位，重新寫出的內容完全相同" % name)
+		check_eq(store.save(TWO, result.session).status, SaveResult.Status.SAVED, "%s 寫入" % name)
+		check_same(store.load_slot(TWO, catalog()).session, result.session, "%s 寫入後讀取" % name)
+		# 週報由帳本重建，因此歷史週報的能力與現金都和當時相同。
+		var settled: Array = original["ledger"].filter(func(entry: Dictionary) -> bool: return entry["slot"] == -1.0)
+		for rent: Dictionary in settled:
+			var report: WeekReport = result.session.report(int(rent["week"]))
+			var gains: Dictionary[String, int] = {}
+			for entry: Dictionary in original["ledger"]:
+				if entry["week"] == rent["week"] and entry["stat"]:
+					gains[entry["stat"]] = gains.get(entry["stat"], 0) + int(entry["ability_after"] - entry["ability_before"])
+			check_eq([report.cash_end, report.ability_gains], [int(rent["cash_after"]), gains], "%s 第 %d 週的週報" % [name, rent["week"]])
+
+
+## 零頭 0.16 換算後繼續累積。原本排好的課程照常執行，使用新的公式。
+func test_schema_7_rests_and_plans_carry_over() -> void:
+	var session: GameSession = _load_sample("schema_7_planning_mu").session
+	check_eq([session.state.artist.abilities["sing"], session.state.artist.rests["sing"]], [433, 160000], "433.16")
+	check_eq(session.state.plan.slots.values().count("vocal"), 2, "排好的課程還在")
+	session.commit_week(session.state.plan)
+	var total: int = 433160000
+	for entry: LedgerEntry in session.state.ledger[3]:
+		if entry.stat == "sing":
+			check_eq([entry.formula, entry.stage], [LedgerEntry.Formula.STAGED, 75], "使用新的公式")
+			total += 12 * 75 * entry.effect * 100
+	@warning_ignore("integer_division")
+	check_eq([session.state.artist.abilities["sing"], session.state.artist.rests["sing"]], [total / 1000000, total % 1000000], "沒有遺失零頭")
+	check_eq(store.save(TWO, session).status, SaveResult.Status.SAVED, "新舊公式並存的帳本")
+	check_same(store.load_slot(TWO, catalog()).session, session, "再次讀取")
+
+
+## 舊存檔已經到達上限時，排好的課程改為免費休息。
+func test_schema_7_capped_ability_stops_paying() -> void:
+	var session: GameSession = _load_sample("schema_7_capped").session
+	var before: int = session.state.artist.abilities["sing"]
+	check_eq(before, session.state.candidates["mu"].potential.caps["sing"], "已經到達上限")
+	session.commit_week(session.state.plan)
+	var stopped: Array = session.report(2).interrupted
+	check_eq(stopped.map(func(entry: LedgerEntry) -> Array: return [entry.reason, entry.expense]), [[LedgerEntry.Reason.CAPPED, 0], [LedgerEntry.Reason.CAPPED, 0]], "兩堂課都不收費")
+	check_eq(session.state.artist.abilities["sing"], before, "能力不變")
+	check_eq(store.save(TWO, session).status, SaveResult.Status.SAVED, "寫入")
+
+
+func test_damaged_schema_7_content_is_refused() -> void:
+	for break_it: Callable in [
+		func(body: Dictionary) -> void: body["roster"] = {}, func(body: Dictionary) -> void: body["roster"][0].erase("rests"),
+		func(body: Dictionary) -> void: body["roster"][0]["rests"]["sing"] = "16", func(body: Dictionary) -> void: body["ledger"] = {},
+		func(body: Dictionary) -> void: body["ledger"][0] = [], func(body: Dictionary) -> void: body["ledger"][0].erase("rest"),
+		func(body: Dictionary) -> void: body["ledger"][0]["rest"] = "0", func(body: Dictionary) -> void: body["ledger"][0]["stat"] = 0.0,
+		func(body: Dictionary) -> void: body["ledger"][0]["formula"] = "staged",
+	]:
+		var body: Dictionary = SaveEnvelope.unpack(read_bytes("res://tests/fixtures/saves/schema_7_planning_mu.json"), 7).body
+		break_it.call(body)
+		check_eq(SaveMigrations.new().upgrade(body, 7), {}, "無法升級")

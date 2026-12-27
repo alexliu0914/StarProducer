@@ -1,5 +1,70 @@
 # 進度
-## P1.3F-3 天賦與人物特質，2026-12-27，待審查
+## P1.3F-4 六大培訓課程與成長平衡，2026-12-27，待審查
+PR #16 以 Merge Commit `ffa58f4` 合併，內容與核准的 `a2b0fff` 完全相同，合併後的基準驗證全部通過。由該版 main 建立分支 `claude/p1-3f-4-courses`。
+### 完成範圍
+* 六項能力各有基礎、進階、專業課程，共 18 種，全部由 `data/courses.json` 定義。規則見 [COURSE_SYSTEM](docs/COURSE_SYSTEM.md)，規格表見 [COURSE_CATALOG](docs/COURSE_CATALOG.md)。
+* 成長 = 基礎成長 × 能力階段效率 × 天賦 × 疲勞，全程以整數計算到百萬分之一點，全部相乘後才取整。
+* 門檻依執行到那一格時的能力判斷，同一週可以途中解鎖。疲勞、沒有成長空間、門檻不足與沒錢都改為免費休息，帳本分別記錄。
+* 58 種天賦全部有效，原本等待課程的 23 種也已生效。
+* 提供 P1.4 使用的 `GameSession.courses_at`，不洩漏天賦與潛力上限。沒有製作行程畫面。
+* 存檔第 8 版。帳本記錄公式版本，舊紀錄不以新公式重算。第 1 到 7 版都能升級，舊零頭等值轉換。
+* 4 到 156 週的長期模擬與平衡分析，見 [COURSE_SIMULATION](docs/COURSE_SIMULATION.md)。
+* 十五項培訓的後續規格寫入 [BACKLOG](BACKLOG.md)。經濟數值、潛力與天賦都沒有改變。
+### 驗收結果
+|項目|狀態|證據|
+|---|---|---|
+|啟動、資料、文件一致、494 項測試、18 項金鑰測試|PASS|`tools/verify.sh`|
+|18 種課程、門檻、八個能力階段的所有邊界、途中解鎖|PASS|`test_courses.gd`|
+|公式精度、高低倍率的零頭、上限、五種停課原因|PASS|`test_courses.gd`、`test_week_rules.gd`|
+|58 種天賦的實際效果，只有真的上課才累積發現進度|PASS|`test_courses.gd`|
+|預覽、行程查詢與正式結算一致，不洩漏天賦與上限|PASS|`test_courses.gd`、`test_traits.gd`|
+|舊的 40% 與新的 50% 到 85% 合約|PASS|`test_courses.gd`、`test_month_journey.gd`|
+|第 1 到 7 版升級、新舊公式並存的帳本、竄改拒絕|PASS|`test_save_migration.gd`、`test_save_codec.gd`|
+|兩個平台結果相同|待確認|Linux 本機的固定指紋通過，Windows 以 PR 的 CI 結果為準|
+|測試有效性|PASS|`tools/check_mutations.py`，與課程、成長、帳本與升級相關的 97 項全部抓到。過程中有 2 項原本沒抓到，補了測試樣本後重跑通過|
+|開發端內部審查|PASS|三份獨立審查。規則與存檔沒有發現問題，模擬與文件的 7 項意見都已修正，不取代 ChatGPT 的獨立審查|
+|Android 實機|未驗證|需使用者以 APK 確認，可驗證的內容見下方|
+### 保留與替換的測試
+原有 466 項中保留 464 項，另外 2 項因課程資料搬移而改寫，沒有停用任何測試：
+|測試|原本|現在|
+|---|---|---|
+|`test_content.gd` 的未知能力與不完整訓練|檢查 `opening.json` 的 `stat`、`gain`|訓練內容只能寫在課程資料，改由 `test_rejects_training_outside_the_course_data` 與 `test_courses.gd` 檢查|
+|`test_content.gd` 的疲勞成長不可高於正常|`gain_tired` 不可高於 `gain`|改為百分比，最高 100%，由 `test_courses.gd` 檢查|
+|`test_week_rules.gd` 首月樣例|第 4 週主能力 416|413，因為第 8 堂課前已經 404，效率 75%|
+|`test_week_rules.gd`、`test_abilities.gd` 的上限|由 895 一堂課到 900|高能力成長變慢，改由 899 開始，並確認到達後不收費|
+|`test_month_journey.gd`|12 點 × 天賦|再乘上能力階段|
+|`test_traits.gd` 的零頭|以百分之一點表示|以百萬分之一點表示，數值相同|
+|`test_traits.gd` 的效果文字|寫出課程還沒有開放|已全部開放，不再顯示|
+|舊存檔的比對|以目前規則重玩後比較|以獨立寫出的舊公式重建後比較|
+### 平衡結論
+正式數值沒有改變，完整分析見 [COURSE_SYSTEM](docs/COURSE_SYSTEM.md) 的「平衡分析」。
+* 正式遊玩不可能一個月練到 900，最好的天賦也要 9 週。
+* 每週 2 堂基礎課約 57 週到 900，符合目標。每週 6 堂專精時 13 到 22 週就到，**比「一年左右」快**。
+* 基礎課程的性價比偏高，主能力到達上限後沒有花錢的地方。
+* 建議採用「同一項能力每週最多 3 堂」，需要專案擁有者決定。
+### APK 可以驗證的內容
+本階段沒有新的操作畫面。
+|可以驗證|無法驗證|
+|---|---|
+|覆蓋安裝後舊存檔可以讀取，能力與天賦不變|課程、門檻、費用與成長，因為每週行程還沒有開放|
+|天賦頁籤不再出現「課程還沒有開放」|訓練後的週報|
+|探索、試演、談判與簽約維持原樣|長期平衡|
+### 重現
+```bash
+tools/verify.sh
+godot --headless --script res://tools/build_course_doc.gd
+godot --headless --script res://tools/simulate_courses.gd -- 輸出.md
+```
+### 限制
+* 課程「創意發想」與普通天賦「創意發想」同名，兩者都依規格命名。畫面會標示種類，但建議日後改名其中一項。
+* 預覽中最後一堂課剛好碰到上限時，增加的點數會比平常少，玩家最多可以提早一週察覺上限。
+* 效率依上課前的能力決定，因此能力 399 上一堂基礎課到 411，能力 400 只到 409。差距很小且會拉平，是否改為跨段計算需要決定，見 [COURSE_SYSTEM](docs/COURSE_SYSTEM.md)。
+* 固定對手 440 分的驗算勝率由 63% 降為 59%（不計算天賦），P1.5 設計對手時再處理。
+* 長期模擬只有打工收入，因為徵選與作品還沒有實作。
+### 下一步
+等待 ChatGPT 獨立審查。P1.3G 與 P1.4 都尚未開始。
+
+## P1.3F-3 天賦與人物特質，2026-12-27，玩家實機驗收通過，已合併（PR #16，`ffa58f4`）
 由 main（`71344ed`，已含 PR #12、#13、#15）建立分支 `claude/p1-3f-3-traits`。
 ### 完成範圍
 * 每位人物 2 個固定核心、2 個隨機正面、1 個隨機弱點，共 58 種，全部由 `data/traits.json` 定義。規則見 [TRAIT_SYSTEM](docs/TRAIT_SYSTEM.md)，清單見 [TRAIT_CATALOG](docs/TRAIT_CATALOG.md)。
@@ -21,7 +86,7 @@
 |五種解析度、大字、兩側瀏海、方向鍵、返回鍵、轉場設定|PASS|`test_screen_layout*.gd`、`test_radar_chart.gd`、`test_screen_flow.gd`、`test_transitions.gd`、[截圖](docs/images/p1-3f-3)|
 |測試有效性|PASS|`tools/check_mutations.py`，與天賦、成長、存檔升級相關的 97 項，全部抓到|
 |開發端內部審查|PASS|三份獨立審查，成立的意見都已修正，不取代 ChatGPT 的獨立審查|
-|Android 實機|未驗證|需使用者以 APK 確認|
+|Android 實機|PASS|使用者回報天賦介面及操作正常，2026-12-27|
 |Windows 實機|未驗證|CI 的 Windows 測試不包含視窗與字體的目視檢查|
 ### 保留與替換的測試
 原有 433 項全部保留，沒有刪除或停用。依賴固定成長的測試使用 `tests/support/baseline.gd` 的無天賦基準角色，預期數字不變。以下測試使用正式人物，因此調整：
@@ -56,7 +121,7 @@ godot --resolution 1280x720 --write-movie 輸出.avi --fixed-fps 30 --script res
 * 加入天賦後，標準攻略到達 900 上限由第 25 週提早到約第 14 到 22 週。課程數值依指示沒有改變，留給 P1.3F-4 平衡。
 * 60% 的倍率下限以目前的資料達不到，最低為 80%。
 ### 下一步
-等待 ChatGPT 獨立審查與玩家實機驗收。P1.3F-4、P1.3G 與 P1.4 都尚未開始。
+已接續 P1.3F-4。
 
 ## P1.3F-2 六邊形雷達圖與人物資料，以及長期架構規劃，2026-12-27，玩家實機驗收通過，已合併（PR #15）
 由 P1.3F-1（`e12078b`，玩家實機驗收通過）建立分支 `claude/p1-3f-2-radar`，並併入 P1.3E-4 的長期經濟分析與 PR #14 的 CI 分流。

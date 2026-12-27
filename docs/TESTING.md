@@ -8,7 +8,7 @@ tools/verify.sh
 |---|---|
 |匯入|全新 checkout 可匯入資源，腳本無編譯錯誤|
 |啟動|headless 開啟標題畫面 30 影格並印出「啟動完成」|
-|資料驗證|`data/opening.json`、`data/abilities.json`、`data/people.json`、`data/traits.json` 與 `data/story.json` 通過，重複 ID 的樣本必須被拒|
+|資料驗證|`data/opening.json`、`data/abilities.json`、`data/courses.json`、`data/people.json`、`data/traits.json` 與 `data/story.json` 通過，重複 ID 的樣本必須被拒|
 |美術需求文件|`docs/ASSET_MANIFEST.md` 與 `data/art_manifest.json` 一致|
 |測試|`tests/test_*.gd` 全數通過，刻意失敗的樣本必須回傳非零|
 |測試金鑰|`tools/test_debug_keystore.sh`，18 種情境。需要 JDK，CI 缺少時視為失敗，本機缺少時標示未驗證|
@@ -37,11 +37,12 @@ $GODOT --headless --path . --script res://tools/bench_saves.gd  # 4、52、520�
 ```
 `tests/support/faulty_files.gd` 可在指定的檔案操作注入錯誤。修改存檔流程時，`test_save_store.gd` 會讓每一步各失敗一次。
 
-`tests/fixtures/saves/schema_1*.json` 與 `schema_2.json` 由當時發布的程式寫出，是正式格式的樣本，不可重新產生來讓測試通過。`schema_3*.json` 由合併到 main 的第 3 版程式寫出，適用同一條規則。`schema_4_*.json` 由交付試玩的第 4 版程式寫出，涵蓋八種已簽約的分成與談判的每個階段，適用同一條規則。`schema_5_*.json` 在第 5 版交付後也適用。`schema_0_test_only.json` 只用來測試升級流程，從未發布。
+`tests/fixtures/saves/schema_1*.json` 與 `schema_2.json` 由當時發布的程式寫出，是正式格式的樣本，不可重新產生來讓測試通過。`schema_3*.json` 由合併到 main 的第 3 版程式寫出，適用同一條規則。`schema_4_*.json` 由交付試玩的第 4 版程式寫出，涵蓋八種已簽約的分成與談判的每個階段，適用同一條規則。`schema_5_*.json`、`schema_6_*.json` 與 `schema_7_*.json` 在各版交付後也適用。`schema_0_test_only.json` 只用來測試升級流程，從未發布。
 ## 探索與劇情
 |檔案|確認內容|
 |---|---|
 |`test_abilities.gd`|六項能力與等級邊界、每人 10,000 次的範圍與資質比例、相同種子、不受順序與新增人物影響、整局不重新抽取、跨平台固定指紋、錯誤資料|
+|`test_courses.gd`|18 門課程、門檻、八個能力階段、公式與精度、途中解鎖、五種停課原因、58 種天賦的實際效果、只有真的上課才發現天賦、行程查詢與不洩漏、跨平台固定指紋|
 |`test_traits.gd`|天賦資料、核心天賦、抽取與稀有度、互斥、重現性、生效條件、倍率上下限、零頭、預覽等於結算、逐步揭露、效果文字與不合法的資料|
 |`test_trait_screens.gd`|天賦頁籤的五張卡片、說明、未揭露的內容不洩漏、連點與長文字|
 |`test_radar_chart.gd`|雷達圖的方向、兩種刻度、共用刻度、未知能力、名稱不重疊，人物頁面的刻度切換、頁籤、成長來源與不洩漏|
@@ -57,7 +58,7 @@ $GODOT --headless --path . --script res://tools/bench_saves.gd  # 4、52、520�
 |`test_full_story.gd`|正式劇本：份量、高中低路線、隱藏故事、衝突與修復、每天一段、等待與重複沒有好處、相隔天數不同說法就不同、中途離開一定能接著看完、道歉說得出原因、筆記不提前揭露、評價太低不能簽約、任何低點都回得來、八種分成都走得到|
 |`test_story_coverage.gd`|正式劇本的每一句台詞都走得到|
 |`test_month_journey.gd`|整合驗收：兩人八種分成由真實劇情談成，再經營完首月，每一步存讀檔，預覽等於週報，金額與手算相同|
-|`test_save_migration.gd`|第 1 到 6 版的正式樣本升級後，現金、能力、行程、帳本與已簽約的分成完全保留。補上的潛力與天賦每次相同，升級前的原檔永久保留|
+|`test_save_migration.gd`|第 1 到 7 版的正式樣本升級後，現金、能力、行程、帳本與已簽約的分成完全保留。補上的潛力與天賦每次相同，升級前的原檔永久保留|
 |`test_scouting_flow.gd`|以按鈕操作走完兩條路線、比較、婉拒、返回、重複簽約、自動存檔失敗與重試、各階段存讀檔|
 
 `tests/support/baseline.gd` 是固定能力的基準角色，供手算樣例使用，正式新遊戲不使用。`tests/support/scout.gd` 以正式劇情推進探索，供其他測試準備局面。

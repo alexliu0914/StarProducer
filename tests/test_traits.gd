@@ -196,24 +196,28 @@ func test_bonuses_add_up_and_stay_within_limits() -> void:
 
 ## 12 點乘 105% 是 12.6 點：先得 12、留 0.6，下一次得 13、留 0.2。長期累積與直接相乘完全相同。
 func test_small_bonuses_are_never_lost() -> void:
-	var first: AbilityRules.Growth = AbilityRules.train(320, 0, 12, 900, 105)
-	var second: AbilityRules.Growth = AbilityRules.train(first.value, first.rest, 12, 900, 105)
-	check_eq([first.value, first.rest, second.value, second.rest], [332, 60, 345, 20], "規格的例子")
+	var first: AbilityRules.Growth = _train_once(320, 0, 12, 105, 900)
+	var second: AbilityRules.Growth = _train_once(first.value, first.rest, 12, 105, 900)
+	check_eq([first.value, first.rest, second.value, second.rest], [332, 600000, 345, 200000], "規格的例子")
 	for percent: int in [60, 88, 97, 100, 103, 105, 125, 180]:
 		for gain: int in [6, 12]:
-			var growth: AbilityRules.Growth = AbilityRules.train(0, 0, 0, 1000000)
+			var growth: AbilityRules.Growth = AbilityRules.Growth.new()
 			for lesson: int in 50:
-				growth = AbilityRules.train(growth.value, growth.rest, gain, 1000, percent)
+				growth = _train_once(growth.value, growth.rest, gain, percent, 1000)
 			var exact: int = mini(50 * gain * percent, 100000)
 			@warning_ignore("integer_division")
-			check_eq([growth.value, growth.rest], [exact / 100, exact % 100 if exact < 100000 else 0], "%d 點 %d%% 上 50 堂" % [gain, percent])
+			check_eq([growth.value, growth.rest], [exact / 100, exact % 100 * 10000 if exact < 100000 else 0], "%d 點 %d%% 上 50 堂" % [gain, percent])
+
+
+func _train_once(value: int, rest: int, gain: int, percent: int, cap: int) -> AbilityRules.Growth:
+	return AbilityRules.grow(value, rest, AbilityRules.growth_of(gain, 100, percent, 100), cap)
 
 
 ## 到達上限後零頭歸零，之後也不再囤積。
 func test_no_growth_is_hoarded_at_the_cap() -> void:
-	for sample: Array in [[895, 90, 900, 0], [899, 99, 900, 0], [900, 0, 900, 0], [880, 0, 895, 0]]:
-		var growth: AbilityRules.Growth = AbilityRules.train(sample[0], sample[1], 12, sample[2] if sample[2] == 900 else 893, 125)
-		check_eq([growth.value, growth.rest], [900 if sample[2] == 900 else 893, 0], "由 %d、零頭 %d 開始" % [sample[0], sample[1]])
+	for sample: Array in [[895, 900000, 900], [899, 990000, 900], [900, 0, 900], [880, 0, 893]]:
+		var growth: AbilityRules.Growth = _train_once(sample[0], sample[1], 12, 125, sample[2])
+		check_eq([growth.value, growth.rest], [sample[2], 0], "由 %d、零頭 %d 開始" % [sample[0], sample[1]])
 	var session: GameSession = _signed("mu")
 	session.state.artist.abilities["sing"] = 899
 	_train(session, {0: "vocal", 1: "vocal"})
@@ -229,7 +233,7 @@ func test_rests_only_come_from_lessons() -> void:
 	session.set_slot(0, "rest")
 	check_eq(session.state.artist.rests.values().max(), 0, "預覽與取消")
 	_train(session, {0: "vocal", 1: "drama", 3: "shift", 4: "rehearse"})
-	check_eq([session.state.artist.rests["sing"], session.state.artist.rests["act"]], [40, 0], "歌藝 14.4、演技 12.0")
+	check_eq([session.state.artist.rests["sing"], session.state.artist.rests["act"]], [400000, 400000], "歌藝 320：12 × 100% × 120% = 14.4，演技 180：12 × 120% = 14.4")
 	session.close_report()
 	var before: Dictionary[String, int] = session.state.artist.rests.duplicate()
 	_train(session, {0: "shift", 1: "rehearse"})
@@ -242,7 +246,7 @@ func test_rests_only_come_from_lessons() -> void:
 
 ## 疲勞先讓基礎成長減半，再乘上倍率。
 func test_fatigue_halves_before_the_bonus() -> void:
-	for sample: Array in [[49, 334, 40], [50, 327, 20]]:
+	for sample: Array in [[49, 334, 400000], [50, 327, 200000]]:
 		var session: GameSession = _signed("mu")
 		session.state.artist.fatigue = sample[0]
 		_train(session, {0: "vocal"})
@@ -338,7 +342,7 @@ func test_no_story_or_hint_names_a_trait() -> void:
 func test_effect_words_match_the_rules() -> void:
 	for sample: Array in [
 		["born_voice", ["歌藝課程的成長 +20%"]], ["shaky_pitch", ["歌藝課程的成長 -15%"]],
-		["rhythm", ["歌藝、舞藝課程的成長 +3%", "舞藝課程還沒有開放"]], ["dance_prodigy", ["舞藝課程的成長 +30%", "舞藝課程還沒有開放"]],
+		["rhythm", ["歌藝、舞藝課程的成長 +3%"]], ["dance_prodigy", ["舞藝課程的成長 +30%"]],
 		["all_rounder", ["所有課程的成長 +15%"]], ["nervous", ["每週第一堂課，所有課程的成長 -20%"]], ["slow_starter", ["每週前 2 堂課，所有課程的成長 -12%"]],
 		["diligent", ["每週第 3 堂課起，所有課程的成長 +5%"]], ["distracted", ["疲勞達到 50 時，所有課程的成長 -20%"]],
 		["mimic", ["能力不到 400 時，所有課程的成長 +10%"]], ["perfectionist", ["能力達到 400 後，所有課程的成長 -10%"]],

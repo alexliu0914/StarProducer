@@ -11,7 +11,7 @@ var income: int
 var action_cost: int
 var rent: int
 var ability_gains: Dictionary[String, int] = {}
-## 被迫改成休息的格子。
+## 被迫改成休息的格子，原因在每一筆的 reason。
 var interrupted: Array[LedgerEntry] = []
 
 
@@ -35,7 +35,7 @@ func _add(entry: LedgerEntry) -> void:
 	match entry.reason:
 		LedgerEntry.Reason.RENT:
 			rent += entry.expense
-		LedgerEntry.Reason.EXHAUSTED, LedgerEntry.Reason.NO_CASH:
+		LedgerEntry.Reason.EXHAUSTED, LedgerEntry.Reason.NO_CASH, LedgerEntry.Reason.LOCKED, LedgerEntry.Reason.CAPPED:
 			interrupted.append(entry)
 		LedgerEntry.Reason.PLANNED:
 			action_cost += entry.expense

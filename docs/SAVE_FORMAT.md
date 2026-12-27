@@ -1,9 +1,9 @@
 # 存檔格式
-目前版本為 7。實作在 `src/services/saves/save_envelope.gd` 與 `save_codec.gd`，各版的正式樣本在 `tests/fixtures/saves/`。
+目前版本為 8。實作在 `src/services/saves/save_envelope.gd` 與 `save_codec.gd`，各版的正式樣本在 `tests/fixtures/saves/`。
 ## 外層
 每個存檔是一份 UTF-8 JSON 物件，開頭固定為：
 ```json
-{"schema":7,"checksum":"<64 個十六進位字元>","cash":60000, ...}
+{"schema":8,"checksum":"<64 個十六進位字元>","cash":60000, ...}
 ```
 * `{"schema":數字,` 永久不變。其他任何部分改版後，舊版遊戲仍能認出這是新版存檔。若換成支援的版本號後校驗碼完全吻合，代表損壞的是版本號本身，視為一般損壞。
 * `checksum` 是移除 `"checksum":"…",` 之後整個檔案的 SHA-256。用來發現意外損壞，不是防竄改機制。
@@ -48,7 +48,7 @@
 
 `traits` 是開新遊戲時決定的五項天賦，`generation` 的意義與 `potential` 相同。`known` 為玩家已知的項目，依得知的先後排列。`progress` 為其餘項目已經發揮作用的課程數，還沒有發揮作用的不列出。規則見 [TRAIT_SYSTEM](TRAIT_SYSTEM.md)。
 
-`rests` 為六項能力各自的成長零頭，單位是百分之一點，0 到 99。
+`rests` 為六項能力各自的成長零頭，單位是百萬分之一點，0 到 999999。
 
 `visits` 為由地圖前往他所在地點的日期，由早到晚且不重複。
 
@@ -64,11 +64,11 @@
 ```json
 {"week":1,"slot":1,"reason":"planned","planned_id":"vocal","action_id":"vocal",
  "income":0,"artist_income":0,"expense":1500,"cash_after":60500,
- "stat":"sing","ability_before":320,"ability_after":334,"effect":120,"rest":40,"fatigue_before":12,"fatigue_after":27}
+ "stat":"sing","ability_before":320,"ability_after":334,"formula":"staged","gain":12,"stage":100,"effect":120,"condition":100,"rest":400000,"fatigue_before":12,"fatigue_after":27}
 ```
-`effect` 為這堂課的成長倍率（百分比），`rest` 為結算後這項能力的零頭，不是課程時都是 0。
+`formula` 為成長公式的版本：`staged` 為目前的公式，`legacy` 為第 7 版以前，不是課程時為空字串。`gain` 為課程的基礎成長，`stage`、`effect`、`condition` 為能力階段、天賦與疲勞的百分比，`rest` 為結算後這項能力的零頭。`legacy` 只有 `effect` 與 `rest`。不是課程時都是 0。規則見 [COURSE_SYSTEM](COURSE_SYSTEM.md)。
 
-`reason` 為 `planned`、`exhausted`、`no_cash`、`rent`。週報不另外儲存，讀檔後由帳本重建。
+`reason` 為 `planned`、`exhausted`、`capped`、`locked`、`no_cash`、`rent`。週報不另外儲存，讀檔後由帳本重建。
 ## 數字
 Godot 的 JSON 解析器把所有數字讀成浮點數，超過 9007199254740991 會失去精度。整數欄位只接受此範圍內沒有小數的值，64 位元數值一律存成文字。
 ## 讀檔檢查
@@ -77,6 +77,8 @@ Godot 的 JSON 解析器把所有數字讀成浮點數，超過 9007199254740991
 * 帳本依固定順序逐筆核對，因此缺漏、重複與順序錯誤都會被發現。
 * `potential` 必須剛好有六項，初始值不高於上限，上限不超過 1000，資質必須存在。不與目前模板的範圍比較。
 * 從開局現金與 `potential.start` 逐筆推算，結果必須等於存檔記錄的現金、能力、零頭、疲勞與負債週數。到達上限的能力不可有零頭。途中若已破產，就不可再有之後的週次。
+* `staged` 的紀錄以自己的四個數字重算，能力與零頭必須完全相同。`legacy` 的紀錄只檢查是否連續，零頭必須是 10000 的倍數，而且不可出現在 `staged` 之後。兩者都不讀取目前的課程數值。
+* `capped` 的能力必須真的等於上限。
 * `traits` 必須剛好有兩項核心、兩項不同的正面與一項負面，種類正確而且存在。`known` 與 `progress` 只能是自己的天賦，不可同時出現在兩邊。不與人物目前的核心天賦比較，也不重新檢查互斥，因此日後調整資料不會讓舊存檔失效。
 * 尚未執行的排程必須符合目前規則。週報與結束階段的行程只需與帳本相同，不重新套用每週上限。
 
@@ -100,6 +102,7 @@ Godot 的 JSON 解析器把所有數字讀成浮點數，超過 9007199254740991
 |5|P1.3E-3 修訂 1|`contract` 與 `talks` 新增 `terms`，`roster` 的藝人新增 `loyalty`|
 |6|P1.3F-1|`scouting` 的每位新人新增 `potential`，`roster` 的藝人新增四項能力|
 |7|P1.3F-3|`scouting` 的每位新人新增 `traits`，`roster` 的藝人新增 `rests`，帳本新增 `effect` 與 `rest`|
+|8|P1.3F-4|零頭改為百萬分之一點，帳本新增 `formula`、`gain`、`stage`、`condition`，`reason` 新增 `locked` 與 `capped`|
 ### 第 1 版升級到第 2 版
 讀檔時在記憶體中補上三個欄位，其他內容原封不動。下次存檔才寫成新版，舊檔成為備份。
 |舊存檔|補上的內容|
@@ -159,6 +162,15 @@ Godot 的 JSON 解析器把所有數字讀成浮點數，超過 9007199254740991
 
 六維能力、潛力、資質、合約、忠誠度、現金、關係、日期與行程都不改變。過去的訓練不會補上天賦的加成，更新後的訓練才開始受影響。可抽取的名單與互斥寫死在 `SaveMigrations`，`TraitRules.generate` 的第 1 版演算法也因此不可改變，由 `test_added_traits_are_stable_and_frozen` 檢查。
 
+### 第 7 版升級到第 8 版
+|欄位|補上的內容|
+|---|---|
+|`rests` 與帳本的 `rest`|乘以 10000，數值完全相同|
+|帳本的 `formula`|課程為 `legacy`，其他為空字串|
+|帳本的 `gain`、`stage`、`condition`|0，因為當時沒有記錄|
+
+能力、上限、天賦、揭露進度、行程、現金與歷史週報都不改變。課程 ID 沒有改變，因此排好的行程直接沿用，執行時使用新的公式。已經到達上限的能力，排好的課改為免費休息。
+
 步驟寫在 `SaveMigrations`，使用當時的固定資料，不讀取目前的遊戲內容，發布後不再修改。
 ## 擴充方式
 任何欄位的新增、移除或改義都要：
@@ -173,4 +185,4 @@ Godot 的 JSON 解析器把所有數字讀成浮點數，超過 9007199254740991
 |待選事件|新增 `phase` 值 `choice` 與頂層 `pending_event`|
 |NPC 公司、作品、生涯紀錄、設施|各自一個頂層欄位，遷移時補上空值|
 
-調整 `data/abilities.json` 的範圍只影響新遊戲，見 [ABILITY_SYSTEM](ABILITY_SYSTEM.md)，但不可移除已發布的資質。`data/traits.json` 也相同，已發布的天賦 ID 不可移除或改變種類。調整 `data/opening.json` 時，若只改平衡數值且舊存檔仍合理，`version` 不變。移除 ID，或改變開局現金、動作訓練的能力、`final_week`、`debt_grace_weeks`，都會讓部分舊存檔無法核對。這些改動須提高 `version`，並先決定舊存檔的處理方式。例如把遊戲延長到 4 週以後，已在第 4 週結束的存檔會不符合新的結束條件。
+調整 `data/abilities.json` 的範圍只影響新遊戲，見 [ABILITY_SYSTEM](ABILITY_SYSTEM.md)，但不可移除已發布的資質。`data/traits.json` 也相同，已發布的天賦 ID 不可移除或改變種類。`data/courses.json` 的課程 ID 不可移除，也不可改成訓練別的能力，已發布的課程不可改為不開放。調整課程的數值不影響既有的帳本。調整 `data/opening.json` 時，若只改平衡數值且舊存檔仍合理，`version` 不變。移除 ID，或改變開局現金、`final_week`、`debt_grace_weeks`，都會讓部分舊存檔無法核對。這些改動須提高 `version`，並先決定舊存檔的處理方式。例如把遊戲延長到 4 週以後，已在第 4 週結束的存檔會不符合新的結束條件。

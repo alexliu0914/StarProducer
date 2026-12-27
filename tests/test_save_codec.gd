@@ -70,7 +70,7 @@ func test_saved_layout_uses_stable_text_ids() -> void:
 	check_eq(body["ledger"][0], {
 		"week": 1, "slot": 0, "reason": "planned", "planned_id": "shift", "action_id": "shift",
 		"income": 2000, "artist_income": 3000, "expense": 0, "cash_after": 62000, "stat": "",
-		"ability_before": 0, "ability_after": 0, "effect": 0, "rest": 0, "fatigue_before": 0, "fatigue_after": 12,
+		"ability_before": 0, "ability_after": 0, "formula": "", "gain": 0, "stage": 0, "effect": 0, "condition": 0, "rest": 0, "fatigue_before": 0, "fatigue_after": 12,
 	}, "帳本欄位")
 	check_eq([body["ledger"][21]["reason"], body["ledger"][21]["slot"]], ["rent", -1], "租金紀錄")
 
@@ -264,12 +264,44 @@ func test_rejects_illegal_content() -> void:
 		["進度為零", func(b: Dictionary) -> void: b["scouting"]["mu"]["traits"]["progress"] = {"ideas": 0.0}, "ideas"],
 		["未來的天賦版本", func(b: Dictionary) -> void: b["scouting"]["yuan"]["traits"]["generation"] = 2.0, "generation"],
 		["缺少零頭", func(b: Dictionary) -> void: b["roster"][0].erase("rests"), "rests"],
-		["零頭超過 1 點", func(b: Dictionary) -> void: b["roster"][0]["rests"]["sing"] = 100.0, "sing"],
+		["零頭超過 1 點", func(b: Dictionary) -> void: b["roster"][0]["rests"]["sing"] = 1000000.0, "sing"],
 		["到達上限仍有零頭", func(b: Dictionary) -> void:
-			var lesson: Dictionary = b["ledger"].filter(func(entry: Dictionary) -> bool: return entry["stat"] == "sing").back()
-			b["scouting"]["mu"]["potential"]["caps"]["sing"] = lesson["ability_after"]
-			lesson["rest"] = 40.0
-			b["roster"][0]["rests"]["sing"] = 40.0, "上限"],
+			b["scouting"]["mu"]["potential"]["caps"]["sing"] = _lesson(b)["ability_after"]
+			_lesson(b)["rest"] = 40.0
+			b["roster"][0]["rests"]["sing"] = 40.0, "成長與紀錄的倍率不符"],
+		["到達上限後仍有舊零頭", func(b: Dictionary) -> void:
+			for entry: Dictionary in b["ledger"]:
+				if entry["stat"]:
+					entry.merge({"formula": "legacy", "gain": 0.0, "stage": 0.0, "condition": 0.0}, true)
+			b["scouting"]["mu"]["potential"]["caps"]["sing"] = _lesson(b)["ability_after"]
+			_lesson(b)["rest"] = 400000.0
+			b["roster"][0]["rests"]["sing"] = 400000.0, "到達上限後"],
+		["改大能力階段", func(b: Dictionary) -> void: _lesson(b)["stage"] = 200.0, "倍率不符"],
+		["改大基礎成長", func(b: Dictionary) -> void: _lesson(b)["gain"] = 26.0, "倍率不符"],
+		["改大天賦倍率", func(b: Dictionary) -> void: _lesson(b)["effect"] = 180.0, "倍率不符"],
+		["改小疲勞倍率", func(b: Dictionary) -> void: _lesson(b)["condition"] = 50.0, "倍率不符"],
+		["倍率為零", func(b: Dictionary) -> void:
+			_lesson(b).merge({"stage": 0.0, "ability_after": _lesson(b)["ability_before"]}, true)
+			b["roster"][0]["sing"] = _lesson(b)["ability_before"], "成長倍率"],
+		["倍率過大", func(b: Dictionary) -> void: _lesson(b)["effect"] = 1001.0, "effect"],
+		["未知公式", func(b: Dictionary) -> void: _lesson(b)["formula"] = "magic", "formula"],
+		["課程沒有公式", func(b: Dictionary) -> void: _lesson(b)["formula"] = "", "公式版本"],
+		["不是課程卻有公式", func(b: Dictionary) -> void: b["ledger"][0]["formula"] = "staged", "沒有訓練"],
+		["不是課程卻有階段", func(b: Dictionary) -> void: b["ledger"][0]["stage"] = 100.0, "沒有訓練"],
+		["舊公式帶有新欄位", func(b: Dictionary) -> void: b["ledger"][1]["formula"] = "legacy", "舊公式的紀錄不正確"],
+		["舊公式只多出基礎成長", func(b: Dictionary) -> void: b["ledger"][1].merge({"formula": "legacy", "gain": 12.0, "stage": 0.0, "condition": 0.0}, true), "舊公式的紀錄不正確"],
+		["舊公式只多出能力階段", func(b: Dictionary) -> void: b["ledger"][1].merge({"formula": "legacy", "gain": 0.0, "stage": 100.0, "condition": 0.0}, true), "舊公式的紀錄不正確"],
+		["舊公式只多出疲勞倍率", func(b: Dictionary) -> void: b["ledger"][1].merge({"formula": "legacy", "gain": 0.0, "stage": 0.0, "condition": 100.0}, true), "舊公式的紀錄不正確"],
+		["舊公式的零頭太細", func(b: Dictionary) -> void:
+			b["ledger"][1].merge({"formula": "legacy", "gain": 0.0, "stage": 0.0, "condition": 0.0, "rest": 1234.0}, true), "舊公式的紀錄不正確"],
+		["舊公式出現在新公式之後", func(b: Dictionary) -> void: _lesson(b).merge({"formula": "legacy", "gain": 0.0, "stage": 0.0, "condition": 0.0}, true), "舊公式的紀錄出現在新公式之後"],
+		["課程訓練了別的能力", func(b: Dictionary) -> void:
+			b["roster"][0]["sing"] = _lesson(b)["ability_before"]
+			b["roster"][0]["act"] = 192.0
+			_lesson(b).merge({"stat": "act", "ability_before": 180.0, "ability_after": 192.0}, true), "訓練的能力與動作不同"],
+		["還能成長卻標示到達上限", func(b: Dictionary) -> void:
+			b["ledger"][2].merge({"reason": "capped", "planned_id": "vocal"}, true)
+			b["plan"] = {}, "還有成長空間"],
 		["零頭與帳本不同", func(b: Dictionary) -> void: b["roster"][0]["rests"]["sing"] = 40.0, "零頭"],
 		["劇情紀錄型別", func(b: Dictionary) -> void: b["story"] = [], "story"],
 		["已讀型別", func(b: Dictionary) -> void: b["story"]["read"] = [], "read"],
@@ -405,3 +437,8 @@ func test_illegal_talks_and_contracts_are_refused() -> void:
 func _agree(body: Dictionary, kind: String, asked: int, offer: int) -> void:
 	body["scouting"]["mu"]["talks"]["moves"].append({"day": 1, "kind": kind, "asked": asked, "offer": offer})
 	body["roster"][0]["contract"]["company_share"] = offer
+
+
+## 最後一堂歌藝課的紀錄。
+func _lesson(body: Dictionary) -> Dictionary:
+	return body["ledger"].filter(func(entry: Dictionary) -> bool: return entry["stat"] == "sing").back()

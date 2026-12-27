@@ -7,7 +7,7 @@ extends RefCounted
 ##
 ## 步驟描述的是已發布的舊格式，寫成後不再修改，也不讀取目前的遊戲內容。
 
-const CURRENT_SCHEMA: int = 7
+const CURRENT_SCHEMA: int = 8
 ## 第 1 版只可能出現的兩位新人，以及各自試演會揭露的能力。
 const SCHEMA_1_ABILITIES: Dictionary[String, String] = {"mu": "sing", "yuan": "act"}
 ## 第 3 版發布時兩位新人認識玩家之前的關係數值。
@@ -92,7 +92,7 @@ func _init(steps: Dictionary[int, Callable] = released_steps()) -> void:
 
 ## 正式發布過的格式所需的步驟。
 static func released_steps() -> Dictionary[int, Callable]:
-	return {1: _add_scouting, 2: _add_relationships, 3: _add_contracts, 4: _add_terms, 5: _add_potential, 6: _add_traits}
+	return {1: _add_scouting, 2: _add_relationships, 3: _add_contracts, 4: _add_terms, 5: _add_potential, 6: _add_traits, 7: _add_courses}
 
 
 ## 缺少步驟或任何一步失敗時回傳空字典。不修改傳入的內容。
@@ -291,3 +291,28 @@ static func _add_schema_6_trait(rules: Traits, id: String, kind: Traits.Kind, ra
 	rules.all[id].id = id
 	rules.all[id].kind = kind
 	rules.all[id].rarity = rarity
+
+
+## 第 7 版的零頭只到百分之一點，換算成百萬分之一點，數值完全相同。過去的課程標示為舊公式，結果原封不動。
+## 課程 ID 沒有改變，因此行程不必轉換。
+static func _add_courses(body: Dictionary) -> Dictionary:
+	if not body.get("roster") is Array or not body.get("ledger") is Array:
+		return {}
+	for artist: Variant in body["roster"]:
+		if not artist is Dictionary or not artist.get("rests") is Dictionary:
+			return {}
+		for ability: Variant in artist["rests"]:
+			if not _is_number(artist["rests"][ability]):
+				return {}
+			artist["rests"][ability] *= 10000
+	for entry: Variant in body["ledger"]:
+		if not entry is Dictionary or entry.has("formula") or not _is_number(entry.get("rest")) or not entry.get("stat") is String:
+			return {}
+		entry["rest"] *= 10000
+		entry["formula"] = "legacy" if entry["stat"] else ""
+		entry.merge({"gain": 0, "stage": 0, "condition": 0})
+	return body
+
+
+static func _is_number(value: Variant) -> bool:
+	return value is int or value is float

@@ -13,16 +13,13 @@ static func kind(rules: Traits, item: Traits.Trait) -> String:
 	return "%s天賦" % rules.rarity_of(item).name
 
 
-## 每個效果一行。還沒有對應課程的能力會明白寫出來。
+## 每個效果一行。
 static func effects(catalog: Catalog, item: Traits.Trait) -> Array[String]:
 	var lines: Array[String] = []
 	for effect: Traits.Effect in item.effects:
 		var is_every: bool = effect.abilities.size() == Abilities.IDS.size()
 		var target: String = "所有課程" if is_every else "%s課程" % _names(effect.abilities)
 		lines.append("%s%s的成長 %+d%%" % [_condition(catalog, effect), target, effect.percent])
-		var closed: Array[String] = effect.abilities.filter(func(ability: String) -> bool: return not catalog.has_course(ability))
-		if not closed.is_empty() and not is_every:
-			lines.append("%s課程還沒有開放" % _names(closed))
 	return lines
 
 
