@@ -70,10 +70,12 @@ func sign_artist(artist_id: String, share: int) -> Outcome:
 	if share != talks.offer():
 		return Outcome.INVALID_SHARE
 	var contract: Contract = Contract.new()
+	contract.terms = talks.terms
 	contract.company_share = share
 	contract.signed_day = state.prep_day
 	contract.promises = promises_to(artist_id)
-	state.artist = ArtistState.from_catalog(catalog.artists[artist_id], contract)
+	# 唯一結算忠誠度的地方。簽約只會成功一次，因此不會重複增加。
+	state.artist = ArtistState.from_catalog(catalog.artists[artist_id], contract, LoyaltyRules.at_signing(catalog.people, share_ceiling(artist_id), share))
 	state.rival_id = other_artist(artist_id)
 	state.phase = GameState.Phase.PLANNING
 	progressed.emit()
@@ -104,10 +106,15 @@ func open_talks(artist_id: String) -> Outcome:
 	if talks.is_closed() and talks.moves[-1].day == state.prep_day:
 		return Outcome.TOO_SOON
 	var before: int = talks.moves.size()
-	var ceiling: int = share_ceiling(artist_id)
-	if ceiling > talks.basis:
+	# 舊條款的這一輪談完之後才改用目前的條款。改用之後不會再變回來，因此最多只會多一次重新開價。
+	var is_outdated: bool = talks.is_closed() and talks.terms != catalog.people.current_terms
+	if is_outdated or share_ceiling(artist_id) > talks.basis:
+		var terms: People.Terms = catalog.people.current()
+		if talks.terms != terms.id:
+			talks.terms = terms.id
+			talks.basis = 0
 		# 重新開價不會比已經同意過的條件差。
-		var offer: int = mini(maxi(talks.offer(), ContractRules.opening(catalog.people, artist_id, state.candidates[artist_id].relationship)), ceiling)
+		var offer: int = mini(maxi(talks.offer(), ContractRules.opening(catalog.people, terms, artist_id, state.candidates[artist_id].relationship)), RelationshipRules.share_ceiling(terms, contract_score(artist_id)))
 		_add_move(artist_id, ContractTalks.Kind.OPENED, offer)
 	elif talks.is_closed():
 		_add_move(artist_id, ContractTalks.Kind.REOPENED, talks.offer())
@@ -139,11 +146,11 @@ func propose(artist_id: String, share: int, turn: int) -> Outcome:
 		return Outcome.TALKS_CLOSED
 	if turn != talks.moves.size():
 		return Outcome.STALE_TALKS
-	if not ContractRules.is_share(catalog.people, share) or share == talks.offer():
+	if not ContractRules.is_share(terms_of(artist_id), share) or share == talks.offer():
 		return Outcome.INVALID_SHARE
 	if share > talks.offer() and counters_left(artist_id) == 0:
 		return Outcome.NO_COUNTERS
-	var move: ContractTalks.Move = ContractRules.respond(catalog.people, artist_id, talks, share_ceiling(artist_id), share, has_explained_plan(artist_id), state.prep_day)
+	var move: ContractTalks.Move = ContractRules.respond(terms_of(artist_id).styles[artist_id], catalog.people.patience, talks, share_ceiling(artist_id), share, has_explained_plan(artist_id), state.prep_day)
 	if move.kind == ContractTalks.Kind.BROKE:
 		# 傷了感情之後，願意保留的條件也可能變低，重新接觸時再決定。
 		RelationshipRules.act(catalog.people, artist_id, state.candidates[artist_id].relationship, People.OVERREACH, "talks@%d" % talks.moves.size())
@@ -169,6 +176,11 @@ func is_negotiating(artist_id: String) -> bool:
 	return state.phase == GameState.Phase.SCOUTING and talks.is_open() and talks.moves[-1].kind != ContractTalks.Kind.OPENED and not is_refused(artist_id)
 
 
+## 這位新人目前談判使用的條款。還沒談過時為新的條款。
+func terms_of(artist_id: String) -> People.Terms:
+	return catalog.people.terms_of(state.candidates[artist_id].talks)
+
+
 func counters_left(artist_id: String) -> int:
 	return ContractRules.counters_left(catalog.people, state.candidates[artist_id].talks)
 
@@ -188,7 +200,7 @@ func _review_offer(artist_id: String, is_at_table: bool) -> void:
 	var talks: ContractTalks = state.candidates[artist_id].talks
 	var ceiling: int = share_ceiling(artist_id)
 	if ceiling != People.REFUSED and talks.offer() > ceiling:
-		_add_move(artist_id, ContractTalks.Kind.LOWERED, ContractRules.lowered(catalog.people, ceiling))
+		_add_move(artist_id, ContractTalks.Kind.LOWERED, ContractRules.lowered(terms_of(artist_id), ceiling))
 	if is_at_table:
 		talks.basis = maxi(talks.basis, ceiling)
 
@@ -275,7 +287,7 @@ func contract_score(artist_id: String) -> int:
 
 ## 這位新人目前願意接受的公司分成上限，People.REFUSED 代表暫時拒絕。不可顯示給玩家。
 func share_ceiling(artist_id: String) -> int:
-	return RelationshipRules.share_ceiling(catalog.people, contract_score(artist_id))
+	return RelationshipRules.share_ceiling(terms_of(artist_id), contract_score(artist_id))
 
 
 ## 全部成立才算符合。沒有條件時一律符合。
@@ -364,6 +376,8 @@ func _holds(condition: Story.Condition) -> bool:
 			return talks.is_started() and talks.moves[-1].kind == condition.move
 		Story.ConditionType.TALKS:
 			return _is_in_talks(condition)
+		Story.ConditionType.LOYALTY:
+			return is_signed(condition.target) and state.artist.loyalty >= condition.at_least
 		Story.ConditionType.AWAY:
 			return days_since_visit(condition.target) >= condition.at_least
 	return false
@@ -385,7 +399,7 @@ func _is_in_talks(condition: Story.Condition) -> bool:
 		Story.TalksState.FINAL:
 			return talks.is_open() and counters_left(condition.target) == 0
 		Story.TalksState.STRAINED:
-			return talks.is_open() and ContractRules.strain(talks) > 0
+			return talks.is_open() and ContractRules.strain(terms_of(condition.target).styles[condition.target], talks) > 0
 		Story.TalksState.BROKEN_BEFORE:
 			return talks.moves.any(func(move: ContractTalks.Move) -> bool: return move.kind == ContractTalks.Kind.BROKE)
 		Story.TalksState.PLAN_EXPLAINED:

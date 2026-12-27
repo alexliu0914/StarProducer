@@ -132,8 +132,10 @@ func test_reads_the_recorded_schema_2_file() -> void:
 			written["scouting"][id].erase(field)
 	check_eq(written["prep_day"], 1.0, "視為準備期第 1 天")
 	written.erase("prep_day")
-	check_eq(written["roster"][0]["contract"], {"company_share": 40.0, "signed_day": 1.0, "promises": []}, "維持公司 40%")
+	check_eq(written["roster"][0]["contract"], {"terms": "trial", "company_share": 40.0, "signed_day": 1.0, "promises": []}, "維持公司 40%")
 	written["roster"][0].erase("contract")
+	check_eq(written["roster"][0]["loyalty"], 50.0, "忠誠度從基準開始")
+	written["roster"][0].erase("loyalty")
 	written["story"].erase("skipped")
 	# 第 3 版改以節點對應日期，並補上兩人已完成的章節。
 	written["story"]["read"] = written["story"]["read"].keys().filter(func(node: String) -> bool: return node in body["story"]["read"])
@@ -215,8 +217,10 @@ func _without_contracts(result: LoadResult) -> Dictionary:
 	var written: Dictionary = JSON.parse_string(JSON.stringify(SaveCodec.encode(result.session, result.saved_at, result.game_version)))
 	for artist: Dictionary in written["roster"]:
 		artist.erase("contract")
+		check_eq(artist["loyalty"], 50.0, "忠誠度從基準開始")
+		artist.erase("loyalty")
 	for id: String in written["scouting"]:
-		check_eq(written["scouting"][id]["talks"], {"moves": [], "basis": 0.0}, "%s 還沒談過" % id)
+		check_eq(written["scouting"][id]["talks"], {"terms": "", "moves": [], "basis": 0.0}, "%s 還沒談過" % id)
 		written["scouting"][id].erase("talks")
 	return written
 
@@ -253,7 +257,7 @@ func test_schema_3_players_can_negotiate_right_away() -> void:
 	check_eq(journey.sit_down(), GameSession.Outcome.OK, "坐下來談")
 	journey.bargain()
 	check_eq(journey.sign(), GameSession.Outcome.OK, "簽約")
-	check(result.session.state.artist.contract.company_share > 40, "相處得好，可以談到比 40% 高")
+	check_eq([result.session.state.artist.contract.terms, result.session.state.artist.contract.company_share >= 75], ["rookie", true], "還沒談過，直接使用新的條款")
 
 
 func test_damaged_schema_3_content_is_refused() -> void:
@@ -266,20 +270,81 @@ func test_damaged_schema_3_content_is_refused() -> void:
 		check_eq(SaveMigrations.new().upgrade(body, 3), {}, "無法升級")
 
 
-## 第 4 版的正式樣本：談判破裂、重談、讓利與結束，以及以 60% 簽約並結算一週。
-## 重新寫出必須完全相同，因此欄位的意義改變時一定要升級版本。
-func test_reads_the_recorded_schema_4_files() -> void:
-	for sample: String in ["schema_4_talks", "schema_4_signed"]:
-		var bytes: PackedByteArray = read_bytes("res://tests/fixtures/saves/%s.json" % sample)
-		write_bytes(store.path(ONE), bytes)
-		var result: LoadResult = store.load_slot(ONE, catalog())
-		check_eq(result.status, LOADED, "%s：%s" % [sample, "；".join(result.errors)])
+## 重新寫出的內容，去掉第 5 版新增的條款與忠誠度。
+func _without_terms(result: LoadResult) -> Dictionary:
+	var written: Dictionary = JSON.parse_string(JSON.stringify(SaveCodec.encode(result.session, result.saved_at, result.game_version)))
+	for artist: Dictionary in written["roster"]:
+		check_eq([artist["contract"]["terms"], artist["loyalty"]], ["trial", 50.0], "舊合約保留當時的條款，忠誠度從基準開始，不追溯讓利")
+		artist["contract"].erase("terms")
+		artist.erase("loyalty")
+	for id: String in written["scouting"]:
+		var talks: Dictionary = written["scouting"][id]["talks"]
+		check_eq(talks["terms"], "" if (talks["moves"] as Array).is_empty() else "trial", "%s 談判的條款" % id)
+		talks.erase("terms")
+	return written
+
+
+func _load_sample(sample: String) -> LoadResult:
+	write_bytes(store.path(ONE), read_bytes("res://tests/fixtures/saves/%s.json" % sample))
+	var result: LoadResult = store.load_slot(ONE, catalog())
+	check_eq(result.status, LOADED, "%s：%s" % [sample, "；".join(result.errors)])
+	return result
+
+
+## 第 4 版的正式樣本，由已交付試玩的版本寫出，涵蓋未談、談到一半、次數用完、破裂、結束，以及八種已簽約的分成。
+## 除了第 5 版新增的欄位，重新寫出必須完全相同，因此欄位的意義改變時一定要升級版本。
+func test_reads_every_recorded_schema_4_file() -> void:
+	var samples: Array[String] = ["schema_4_talks", "schema_4_signed", "schema_4_open", "schema_4_final", "schema_4_broke", "schema_4_ended", "schema_4_ready"]
+	for share: int in [25, 30, 35, 40, 45, 50, 55, 60]:
+		samples.append("schema_4_signed_%d" % share)
+	for sample: String in samples:
+		var result: LoadResult = _load_sample(sample)
+		if result.session:
+			check_eq(_without_terms(result), SaveEnvelope.unpack(read_bytes("res://tests/fixtures/saves/%s.json" % sample), 4).body, "%s：重新寫出的內容完全相同" % sample)
+
+
+## 已簽約的舊合約維持原本的分成。過去的帳本不變，之後的收入、預覽與存讀檔也都用原本的分成。
+func test_schema_4_contracts_keep_their_share_forever() -> void:
+	for share: int in [25, 30, 35, 40, 45, 50, 55, 60]:
+		var session: GameSession = _load_sample("schema_4_signed_%d" % share).session
+		if session == null:
+			continue
+		check_eq([session.state.artist.contract.company_share, session.state.artist.loyalty], [share, 50], "%d%% 不變" % share)
+		check_eq([session.state.ledger[1][0].income, session.state.ledger[1][0].artist_income], [50 * share, 5000 - 50 * share], "%d%% 過去的帳本" % share)
+		if session.state.phase == GameState.Phase.REPORT:
+			session.close_report()
+		session.set_slot(0, "shift")
+		var preview: WeekReport = session.preview(session.state.plan)
+		var before: int = session.state.cash
+		session.commit_week(session.state.plan)
+		var entry: LedgerEntry = session.state.ledger[session.state.week][0]
+		check_eq([entry.income, entry.artist_income, preview.cash_end], [50 * share, 5000 - 50 * share, session.state.cash], "%d%% 之後的收入" % share)
+		check(session.state.cash < before + 50 * 65, "沒有被提高到新合約的分成")
+		check_eq(store.save(TWO, session).status, SaveResult.Status.SAVED, "以第 5 版寫入")
+		check_same(store.load_slot(TWO, catalog()).session, session, "%d%% 再次讀取" % share)
+
+
+func test_damaged_schema_4_content_is_refused() -> void:
+	for break_it: Callable in [
+		func(body: Dictionary) -> void: body["roster"] = {}, func(body: Dictionary) -> void: body["roster"] = [1],
+		func(body: Dictionary) -> void: body["roster"][0].erase("contract"), func(body: Dictionary) -> void: body["scouting"] = [],
+		func(body: Dictionary) -> void: body["scouting"]["mu"].erase("talks"), func(body: Dictionary) -> void: body["scouting"]["mu"]["talks"]["moves"] = 1,
+	]:
+		var body: Dictionary = SaveEnvelope.unpack(read_bytes("res://tests/fixtures/saves/schema_4_signed.json"), 4).body
+		break_it.call(body)
+		check_eq(SaveMigrations.new().upgrade(body, 4), {}, "無法升級")
+
+
+## 第 5 版的正式樣本：舊談判改用新條款之後談到一半，以及讓利簽約並結算一週。重新寫出必須完全相同。
+func test_reads_the_recorded_schema_5_files() -> void:
+	for sample: String in ["schema_5_talks", "schema_5_signed"]:
+		var result: LoadResult = _load_sample(sample)
 		if result.session == null:
 			continue
-		check_eq(JSON.parse_string(JSON.stringify(SaveCodec.encode(result.session, result.saved_at, result.game_version))), SaveEnvelope.unpack(bytes, 4).body, "%s：重新寫出的內容完全相同" % sample)
-		if sample == "schema_4_talks":
-			var kinds: Array = result.session.state.candidates["mu"].talks.moves.map(func(move: ContractTalks.Move) -> ContractTalks.Kind: return move.kind)
-			for kind: ContractTalks.Kind in [ContractTalks.Kind.BROKE, ContractTalks.Kind.REOPENED, ContractTalks.Kind.CONCEDED, ContractTalks.Kind.ENDED]:
-				check(kind in kinds, "包含 %s" % ContractTalks.KIND_IDS[kind])
+		check_eq(JSON.parse_string(JSON.stringify(SaveCodec.encode(result.session, result.saved_at, result.game_version))), SaveEnvelope.unpack(read_bytes("res://tests/fixtures/saves/%s.json" % sample), 5).body, "%s：重新寫出的內容完全相同" % sample)
+		var state: GameState = result.session.state
+		if sample == "schema_5_talks":
+			var talks: ContractTalks = state.candidates["yuan"].talks
+			check_eq([talks.terms, talks.moves[0].offer < 50, talks.offer() >= 50], ["rookie", true, true], "保留舊條款的經過")
 		else:
-			check_eq([result.session.state.artist.contract.company_share, result.session.state.ledger[1][0].income], [60, 3000], "合約與收入")
+			check_eq([state.artist.contract.terms, state.artist.contract.company_share, state.artist.loyalty, state.ledger[1][0].income], ["rookie", 70, 65, 3500], "合約、忠誠度與收入")

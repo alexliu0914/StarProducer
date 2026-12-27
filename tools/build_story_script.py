@@ -39,6 +39,7 @@ def describe(condition: dict) -> str:
         "can_start_over": lambda: f"{who}暫時不願意簽約，而且今天還沒重新拿出誠意",
         "offer": lambda: f"公司分成談到 {condition['at_least']}% 以上",
         "asked": lambda: f"這次要求公司 {condition['at_least']}% 以上",
+        "loyalty": lambda: f"{who}的忠誠度達 {condition['at_least']}",
         "last_move": lambda: MOVES[condition["move"]],
         "talks": lambda: TALKS[condition["state"]],
         "hurt_by": lambda: f"最近一次失望是因為「{APPROACHES[condition['approach']]}」",

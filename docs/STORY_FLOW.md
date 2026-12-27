@@ -46,6 +46,7 @@ flowchart TD
   mu_terms["談判：開出條件"]
   mu_terms_again["談判：重新開價"]
   mu_worry_song["顧慮：歌賣不出去"]
+  mu_worry_share["顧慮：學費與進度"]
   mu_worry_credit["顧慮：作者的名字"]
   mu_worry_time["顧慮：咖啡店的工作"]
   mu_worry_more["顧慮：都問完了"]
@@ -53,6 +54,9 @@ flowchart TD
   mu_plan_stage["方向：第一場演出"]
   mu_plan_money["方向：多拿的那一份"]
   mu_plan_more["方向：都說完了"]
+  mu_yes_top["回應：同意 85%"]
+  mu_yes_high["回應：同意 75%～80%"]
+  mu_yes_mid["回應：同意 65%～70%"]
   mu_yes_again["回應：再次同意提高"]
   mu_why_again["回應：再次問原因"]
   mu_meet_again["回應：再次折衷"]
@@ -663,6 +667,26 @@ flowchart LR
   mu_worry_song_end["好。這題，我問完了。"]
 ```
 
+### 顧慮：學費與進度（mu_worry_share）
+
+```mermaid
+flowchart LR
+  mu_worry_share_open["再來是錢的事。我不是要殺價，你…<br/>⋯<br/>她用指甲在「公司付」三個字下面…"]
+  mu_worry_share_open -->|"那就多上幾堂。慢的份，我算進去了。"| mu_worry_share_more1
+  mu_worry_share_open -->|"先上一個月，再一起看要補什麼。"| mu_worry_share_plan1
+  mu_worry_share_open -->|"那要跟得上公司的進度才行。"| mu_worry_share_hurry1
+  mu_worry_share_open -->|"妳怕自己學得慢？"| mu_worry_share_why1
+  mu_worry_share_more1["你連我學不會的份，都算進去了喔。"]
+  mu_worry_share_more1 --> mu_worry_share_end
+  mu_worry_share_plan1["一個月。好，那我把上課的東西錄…"]
+  mu_worry_share_plan1 --> mu_worry_share_end
+  mu_worry_share_hurry1["嗯。跟不上的時候，我不會講。你…"]
+  mu_worry_share_hurry1 --> mu_worry_share_end
+  mu_worry_share_why1["我都是自己亂學的。老師一聽，可…"]
+  mu_worry_share_why1 --> mu_worry_share_end
+  mu_worry_share_end["好，錢的事問完了。我知道，你們…"]
+```
+
 ### 顧慮：作者的名字（mu_worry_credit）
 
 ```mermaid
@@ -777,6 +801,50 @@ flowchart LR
   mu_plan_money_end["她在合約邊邊寫了「多的」兩個字…"]
 ```
 
+### 回應：同意 85%（mu_yes_top）
+
+```mermaid
+flowchart LR
+  mu_yes_top_open1["等一下……我是不是算錯了？<br/>⋯<br/>可是……我想知道，你願意花多少…"]
+  mu_yes_top_open1 -->|"先把基本功練好，再找適合妳的舞台。"| mu_yes_top_base1
+  mu_yes_top_open1 -->|"從付得起的課開始，每一步都跟妳說。"| mu_yes_top_step1
+  mu_yes_top_open1 -->|"這是公司的條件，妳可以自己決定。"| mu_yes_top_own1
+  mu_yes_top_open1 -->|"有顧慮的話，分成可以再談。"| mu_yes_top_talk1
+  mu_yes_top_base1["練基本功，要很久喔。"]
+  mu_yes_top_base1 --> mu_yes_top_yes
+  mu_yes_top_step1["每一步？錢不夠的時候，也會說嗎？"]
+  mu_yes_top_step1 --> mu_yes_top_yes
+  mu_yes_top_own1["嗯。是可以自己決定。"]
+  mu_yes_top_own1 --> mu_yes_top_end
+  mu_yes_top_talk1["你都談到這裡了，還說可以再談？"]
+  mu_yes_top_talk1 --> mu_yes_top_yes
+  mu_yes_top_yes["好。你要等我喔。不是等我紅，是…"]
+  mu_yes_top_yes --> mu_yes_top_end
+  mu_yes_top_end["她用手掌把合約壓平，等你說下一…"]
+```
+
+### 回應：同意 75%～80%（mu_yes_high）
+
+```mermaid
+flowchart LR
+  mu_yes_high_open1["……你等一下，我再看一次。<br/>⋯<br/>她沒有抬頭，手指還停在那個數字…"]
+  mu_yes_high_open1 -->|"課跟場地，公司先付。"| mu_yes_high_pay1
+  mu_yes_high_open1 -->|"先排兩個小場，一場一場來。"| mu_yes_high_stage1
+  mu_yes_high_open1 -->|"所以，妳要快一點紅。"| mu_yes_high_fast1
+  mu_yes_high_open1 -->|"妳怕我們付到一半，就不付了？"| mu_yes_high_fear1
+  mu_yes_high_pay1["先付。那如果歌沒有賣，會不會有…"]
+  mu_yes_high_pay1 --> mu_yes_high_yes
+  mu_yes_high_stage1["兩個小場。好，這個我想像得出來。"]
+  mu_yes_high_stage1 --> mu_yes_high_yes
+  mu_yes_high_fast1["快一點。"]
+  mu_yes_high_fast1 --> mu_yes_high_end
+  mu_yes_high_fear1["……對。就是這個。"]
+  mu_yes_high_fear1 --> mu_yes_high_yes
+  mu_yes_high_yes["好。我答應的，是你剛剛講的那些…"]
+  mu_yes_high_yes --> mu_yes_high_end
+  mu_yes_high_end["她把合約翻到背面，用很小的字，…"]
+```
+
 ## 許知遠：章節
 
 ```mermaid
@@ -814,6 +882,7 @@ flowchart TD
   yuan_terms_offer["談判：對稿開價"]
   yuan_terms_again["談判：第二版條件"]
   yuan_worry_backup["顧慮：更好的人選"]
+  yuan_worry_share["顧慮：怎麼介紹我"]
   yuan_worry_name["顧慮：沒有名字的工作"]
   yuan_worry_eye["顧慮：看不看得懂"]
   yuan_worry_more["顧慮：都問完了"]
@@ -821,6 +890,9 @@ flowchart TD
   yuan_plan_side["方向：側台的椅子"]
   yuan_plan_money["方向：多拿的那一份"]
   yuan_plan_more["方向：都說完了"]
+  yuan_yes_top["回應：同意 85%"]
+  yuan_yes_high["回應：同意 75%～80%"]
+  yuan_yes_mid["回應：同意 65%～70%"]
   yuan_yes_again["回應：再次同意提高"]
   yuan_why_again["回應：再次問原因"]
   yuan_meet_again["回應：再次折衷"]
@@ -1367,6 +1439,26 @@ flowchart LR
   yuan_worry_backup_end["他把本子翻到下一頁，用手掌把摺…"]
 ```
 
+### 顧慮：怎麼介紹我（yuan_worry_share）
+
+```mermaid
+flowchart LR
+  yuan_worry_share_open["這裡夾了一張便條，不算在顧慮裡…<br/>⋯<br/>在我替公司賺到錢之前，你要怎麼…"]
+  yuan_worry_share_open -->|"說你是我們的演員。"| yuan_worry_share_actor1
+  yuan_worry_share_open -->|"說你是公司正在投資的人。"| yuan_worry_share_invest1
+  yuan_worry_share_open -->|"等有作品了，再介紹。"| yuan_worry_share_wait1
+  yuan_worry_share_open -->|"你想怎麼被介紹？"| yuan_worry_share_you1
+  yuan_worry_share_actor1["沒有「之後會是」，也沒有「目前…"]
+  yuan_worry_share_actor1 --> yuan_worry_share_end
+  yuan_worry_share_invest1["投資。所以我會漲，還是會跌？"]
+  yuan_worry_share_invest1 --> yuan_worry_share_end
+  yuan_worry_share_wait1["了解。作品出來以前，我先不存在。"]
+  yuan_worry_share_wait1 --> yuan_worry_share_end
+  yuan_worry_share_you1["……許知遠，演員。就這樣。"]
+  yuan_worry_share_you1 --> yuan_worry_share_end
+  yuan_worry_share_end["他把便條對摺，夾回本子裡，夾得…"]
+```
+
 ### 顧慮：沒有名字的工作（yuan_worry_name）
 
 ```mermaid
@@ -1480,4 +1572,48 @@ flowchart LR
   yuan_plan_money_plan1["有日期。好，這樣我就知道哪天不…"]
   yuan_plan_money_plan1 --> yuan_plan_money_end
   yuan_plan_money_end["他在合約空白的地方寫下「動機」…"]
+```
+
+### 回應：同意 85%（yuan_yes_top）
+
+```mermaid
+flowchart LR
+  yuan_yes_top_open1["{asked}？<br/>⋯<br/>你會替我選哪一個？"]
+  yuan_yes_top_open1 -->|"值得演的。錢，公司再想辦法。"| yuan_yes_top_role1
+  yuan_yes_top_open1 -->|"兩個都講給你聽，你來選。"| yuan_yes_top_ask1
+  yuan_yes_top_open1 -->|"有錢賺的。公司要先撐下去。"| yuan_yes_top_money1
+  yuan_yes_top_open1 -->|"先看時間。不撞期，就兩個都去。"| yuan_yes_top_both1
+  yuan_yes_top_role1["那房租呢？"]
+  yuan_yes_top_role1 --> yuan_yes_top_yes_mother
+  yuan_yes_top_ask1["我可能會選錯喔。"]
+  yuan_yes_top_ask1 --> yuan_yes_top_yes_mother
+  yuan_yes_top_money1["合理。真的，很合理。"]
+  yuan_yes_top_money1 --> yuan_yes_top_end
+  yuan_yes_top_both1["你的第一個反應，是查行事曆。"]
+  yuan_yes_top_both1 --> yuan_yes_top_yes_mother
+  yuan_yes_top_yes_mother["好，我接。剩下的一成五，夠我買…"]
+  yuan_yes_top_yes_mother --> yuan_yes_top_end
+  yuan_yes_top_end["他看著那一格，看了很久，像在看…"]
+```
+
+### 回應：同意 75%～80%（yuan_yes_high）
+
+```mermaid
+flowchart LR
+  yuan_yes_high_open1["{asked}。<br/>⋯<br/>如果我試鏡落選十次，第十一次，…"]
+  yuan_yes_high_open1 -->|"會。落選的理由，我一個一個去問。"| yuan_yes_high_yes1
+  yuan_yes_high_open1 -->|"一個月兩場。第十一次，在第六個月。"| yuan_yes_high_plan1
+  yuan_yes_high_open1 -->|"要看那時候的狀況。"| yuan_yes_high_look1
+  yuan_yes_high_open1 -->|"前面十次，你最在意哪一次？"| yuan_yes_high_ten1
+  yuan_yes_high_yes1["他們會記住你的。不是好的那種。"]
+  yuan_yes_high_yes1 --> yuan_yes_high_deal
+  yuan_yes_high_plan1["你剛剛，真的算了。"]
+  yuan_yes_high_plan1 --> yuan_yes_high_deal
+  yuan_yes_high_look1["看狀況。"]
+  yuan_yes_high_look1 --> yuan_yes_high_end
+  yuan_yes_high_ten1["第一次。那時候，我還相信會有人…"]
+  yuan_yes_high_ten1 --> yuan_yes_high_deal
+  yuan_yes_high_deal["好，這個數字我接。你剛剛的答案…"]
+  yuan_yes_high_deal --> yuan_yes_high_end
+  yuan_yes_high_end["他在合約最下面寫了一個很小的「…"]
 ```

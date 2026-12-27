@@ -54,7 +54,7 @@ func test_careful_careless_and_mixed_players_get_different_relationships() -> vo
 	for id: String in IDS:
 		var best: Playthrough = _play(id, Playthrough.by_score(1))
 		var worst: Playthrough = _play(id, Playthrough.by_score(-1))
-		check(best.session.share_ceiling(id) >= 55, "%s 用心相處可談到 %d%%" % [id, best.session.share_ceiling(id)])
+		check(best.session.share_ceiling(id) >= 80, "%s 用心相處可談到 %d%%" % [id, best.session.share_ceiling(id)])
 		check_eq(worst.session.share_ceiling(id), 0, "%s 一再冒犯時不願意簽約" % id)
 		check(best.session.can_sign(id), "%s 走得到簽約" % id)
 		for scene: String in HIDDEN[id]:
@@ -65,7 +65,7 @@ func test_careful_careless_and_mixed_players_get_different_relationships() -> vo
 		for route: int in RANDOM_ROUTES:
 			var share: int = _play(id, Playthrough.at_random(rng), rng.roll(0, 1) == 1, rng.roll(1, 4)).session.share_ceiling(id)
 			shares[share] = shares.get(share, 0) + 1
-		var middle: int = shares.get(35, 0) + shares.get(40, 0) + shares.get(45, 0)
+		var middle: int = shares.get(60, 0) + shares.get(65, 0) + shares.get(70, 0)
 		check(middle * 2 > RANDOM_ROUTES, "%s 隨意相處多半落在中間：%s" % [id, shares])
 		check(shares.size() >= 5, "%s 結果有層次：%s" % [id, shares])
 
@@ -126,7 +126,7 @@ func test_even_the_worst_relationship_can_start_over() -> void:
 		check(session.is_refused(id), "%s 冒犯到底會被拒絕" % id)
 		var days: int = journey.start_over()
 		check(days >= 1 and days <= 4, "%s 用了 %d 天" % [id, days])
-		check_eq(session.share_ceiling(id), 25, "%s 只回到最低的分成" % id)
+		check_eq(session.share_ceiling(id), 50, "%s 只回到最低的分成" % id)
 	check_eq(Scout.deal(session, "yuan"), GameSession.Outcome.OK, "可以簽約")
 
 
@@ -264,7 +264,7 @@ func test_every_share_ceiling_is_reachable() -> void:
 		var rng: SeededRng = SeededRng.new(1)
 		for route: int in 200:
 			found[_play(id, policies[route] if route < policies.size() else Playthrough.at_random(rng), route % 2 == 0).session.share_ceiling(id)] = true
-		for share: int in range(25, 65, 5):
+		for share: int in range(50, 90, 5):
 			check(found.has(share), "%s 沒有走到 %d%% 的路線" % [id, share])
 
 
@@ -338,6 +338,39 @@ func test_every_line_can_be_reached() -> void:
 			var talker: Playthrough = _talk_at_random(id, route, rng)
 			for node: String in talker.seen():
 				seen[node] = true
+		# 關係最好時談到 85%，每一種回答都試過。
+		for pick: int in 4:
+			var close: Playthrough = Playthrough.new(_content.story, GameSession.new_game(_content.catalog, 1), id, Playthrough.by_score(1)).run()
+			close.sit_down()
+			close.play(Story.DIRECTION)
+			close.policy = func(_player: Playthrough, options: Array[Story.Option]) -> Story.Option: return options[mini(pick, options.size() - 1)]
+			close.bargain()
+			close.sign()
+			for node: String in close.seen():
+				seen[node] = true
+		# 不熟的時候，每天提高又讓回來，直到次數用完。
+		var cold: Playthrough = Playthrough.new(_content.story, GameSession.new_game(_content.catalog, 1), id, Playthrough.by_score(-1)).run()
+		cold.start_over()
+		cold.sit_down()
+		for day: int in 3:
+			cold.propose(55 if cold.session.share_ceiling(id) > 50 else 60)
+			cold.propose(50)
+			cold.session.end_day()
+			if day == 0:
+				cold.relationship().start["preference"] += 60
+		for node: String in cold.seen():
+			seen[node] = true
+		# 舊存檔裡還在談的條件，讓利到 25%。
+		var old: Playthrough = Playthrough.new(_content.story, GameSession.new_game(_content.catalog, 1), id, Playthrough.in_the_middle()).run()
+		Scout.agree(old.session, id, 35)
+		old.propose(30)
+		old.propose(25)
+		old.session.end_day()
+		old.propose(30)
+		old.propose(25)
+		old.sign()
+		for node: String in old.seen():
+			seen[node] = true
 		# 一路冒犯，每天都談簽約而被拒絕，最後重新來過。
 		for route: int in 8:
 			var worst: Playthrough = Playthrough.new(_content.story, GameSession.new_game(_content.catalog, 1), id, Playthrough.by_score(-1))
@@ -407,9 +440,9 @@ func _talk_at_random(id: String, route: int, rng: SeededRng) -> Playthrough:
 					journey.play(Story.END_TALKS)
 				_ when route % 6 == 0 and day == 0:
 					# 同一天一直小幅提高，都不說明規劃。
-					journey.propose(mini(journey.talks().offer() + 5, 60))
+					journey.propose(mini(journey.talks().offer() + 5, 85))
 				_:
-					journey.propose(clampi(journey.talks().offer() + [-10, 5, 5, 10, 10, 15, 25][rng.roll(0, 6)], 25, 60))
+					journey.propose(clampi(journey.talks().offer() + [-10, 5, 5, 10, 10, 15, 25][rng.roll(0, 6)], 50, 85))
 		journey.play(Story.INVITE)
 		for passed: int in [1, 1, 4][rng.roll(0, 2)]:
 			journey.session.end_day()

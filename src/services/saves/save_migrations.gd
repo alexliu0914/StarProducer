@@ -7,7 +7,7 @@ extends RefCounted
 ##
 ## 步驟描述的是已發布的舊格式，寫成後不再修改，也不讀取目前的遊戲內容。
 
-const CURRENT_SCHEMA: int = 4
+const CURRENT_SCHEMA: int = 5
 ## 第 1 版只可能出現的兩位新人，以及各自試演會揭露的能力。
 const SCHEMA_1_ABILITIES: Dictionary[String, String] = {"mu": "sing", "yuan": "act"}
 ## 第 3 版發布時兩位新人認識玩家之前的關係數值。
@@ -23,6 +23,10 @@ const SCHEMA_2_CHAPTERS: Dictionary[String, String] = {"met": "first_end", "talk
 const SCHEMA_2_FACTS: Dictionary[String, String] = {"mu": "had_offer", "yuan": "credit_wish"}
 ## 第 3 版以前的合約一律是公司 40%。
 const SCHEMA_3_SHARE: int = 40
+## 第 4 版只有一套條款，公司 25% 到 60%。
+const SCHEMA_4_TERMS: String = "trial"
+## 第 4 版沒有忠誠度，已簽約的藝人一律從基準開始，不追溯讓利。
+const SCHEMA_4_LOYALTY: int = 50
 
 var _steps: Dictionary[int, Callable]
 
@@ -33,7 +37,7 @@ func _init(steps: Dictionary[int, Callable] = released_steps()) -> void:
 
 ## 正式發布過的格式所需的步驟。
 static func released_steps() -> Dictionary[int, Callable]:
-	return {1: _add_scouting, 2: _add_relationships, 3: _add_contracts}
+	return {1: _add_scouting, 2: _add_relationships, 3: _add_contracts, 4: _add_terms}
 
 
 ## 缺少步驟或任何一步失敗時回傳空字典。不修改傳入的內容。
@@ -116,4 +120,23 @@ static func _add_contracts(body: Dictionary) -> Dictionary:
 		if not scouting[id] is Dictionary:
 			return {}
 		scouting[id]["talks"] = {"moves": [], "basis": 0}
+	return body
+
+
+## 第 4 版沒有條款與忠誠度。已簽下的合約與進行中的談判都標記為當時的條款，分成、經過與剩餘次數完全不變。
+## 還沒談過的不標記，之後直接使用新的條款。
+static func _add_terms(body: Dictionary) -> Dictionary:
+	var roster: Variant = body.get("roster")
+	var scouting: Variant = body.get("scouting")
+	if not roster is Array or not scouting is Dictionary:
+		return {}
+	for artist: Variant in roster:
+		if not artist is Dictionary or not artist.get("contract") is Dictionary:
+			return {}
+		artist["contract"]["terms"] = SCHEMA_4_TERMS
+		artist["loyalty"] = SCHEMA_4_LOYALTY
+	for id: Variant in scouting:
+		if not scouting[id] is Dictionary or not scouting[id].get("talks") is Dictionary or not scouting[id]["talks"].get("moves") is Array:
+			return {}
+		scouting[id]["talks"]["terms"] = "" if (scouting[id]["talks"]["moves"] as Array).is_empty() else SCHEMA_4_TERMS
 	return body

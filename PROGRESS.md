@@ -1,5 +1,57 @@
 # 進度
-## P1.3E-3 動態合約談判，2026-12-26，待審查
+## P1.3E-3 修訂 1：素人分成、議價空間與忠誠度，2026-12-27，待複審
+ChatGPT 第一輪審查通過核心架構，專案擁有者決定提高素人合約的公司分成。直接在 PR #11 的分支上修改，審查基準為 `1e53804`。規則見 [CONTRACT_SYSTEM](docs/CONTRACT_SYSTEM.md)。
+* 新合約改為公司 50% 到 85%。評價公式、人格、事件記憶、隱藏上限、破裂與修復、防止刷分都不變。
+* 開價離上限更遠：江沐禾 10% 到 20%，許知遠 5% 到 15%。說明規劃之後一定能在 3 次內談到上限。江沐禾一次最多退 10%，而且沒聽到規劃就被要求提高較多時會失去耐心。
+* 台詞依四個分成區間而不同。談到 75% 以上時，對方會提出問題，玩家必須回答。
+* 新增忠誠度，只在簽約成功時依讓利結算一次，不顯示數字，也不影響評價。
+* 條款版本化。舊合約維持原本的分成，談到一半的舊談判依舊規則談完，之後才改用新條款，而且每人最多一次。
+* 存檔第 5 版。第 1 到 4 版都能升級。
+### 驗收結果
+|項目|狀態|證據|
+|---|---|---|
+|啟動、資料與劇情驗證、審稿文件一致、382 項測試、18 項金鑰測試|PASS|`tools/verify.sh`|
+|八種新分成的所有評價邊界，最低 50%、最高 85%|PASS|`test_relationships.gd`、`test_negotiation.gd`|
+|兩人八種分成的真實成交與收入|PASS|`test_negotiation.gd`、[NEGOTIATION_ROUTES](docs/NEGOTIATION_ROUTES.md)|
+|3 次內可達上限，兩人 20 到 100 分每一個評價|PASS|`test_the_ceiling_is_always_within_three_counters`|
+|新合約拒絕 25% 到 45%，舊合約 25% 到 60% 持續有效|PASS|`test_negotiation.gd`、`test_save_codec.gd`、`test_save_migration.gd`|
+|忠誠度每一級、只結算一次、讀檔與重試不重複|PASS|`test_loyalty.gd`|
+|談判桌、口語、合約、確認視窗與寫入結果一致|PASS|`test_every_share_reads_the_same_everywhere`|
+|第 1 到 4 版存檔升級，八種舊合約的分成、帳本與之後的收入|PASS|`test_save_migration.gd`，第 4 版樣本由交付試玩的 `1e53804` 寫出|
+|舊談判的條件、次數與耐心不變，不能藉由更新重複取得次數|PASS|`test_contract_terms.gd`|
+|五種解析度、大字、兩側瀏海、連點、返回鍵|PASS|`test_screen_layout*.gd`、`test_talks_screens.gd`、[截圖](docs/images/p1-3e-3-r1)|
+|開發端內部審查|執行中|不取代 ChatGPT 的獨立審查|
+|測試有效性|執行中|`tools/check_mutations.py`|
+|Android 實機|未驗證|需使用者以 APK 確認|
+
+### 因規格修改而替換的測試
+|原本的測試|改為|原因|
+|---|---|---|
+|八種分成 25% 到 60% 的收入、開價、回應、重新開價|50% 到 85%。收入計算另外保留 25% 到 45%|新合約的範圍|
+|評價門檻對照|同時檢查新條款與舊條款|舊條款仍供舊存檔使用|
+|`test_only_the_lowest_share_cannot_cover_rent`|`test_only_the_oldest_lowest_share_cannot_cover_rent`|新合約不再有付不出租金的分成|
+|談判桌最低 25% 並提醒租金|最低 50% 沒有提醒。舊談判仍為 25% 到 60% 並提醒|移除新合約的警告，保留舊存檔的處理|
+|`test_the_two_people_negotiate_differently`|改以新條款的幅度檢查，另加「沒有說明規劃時失去耐心」|談判個性調整|
+|`test_reads_the_recorded_schema_4_files`|`test_reads_every_recorded_schema_4_file`，樣本由 2 份增加為 15 份|第 4 版已成為舊版本|
+|40% 的標準攻略與單週樣例|不變，改以舊條款簽約|保留原始規則的驗收結果|
+
+### 經濟
+租金、課程費用、工作收入與成長都沒有修改。四週結果見 [ECONOMY_SIMULATION](docs/ECONOMY_SIMULATION.md)。標準攻略四週後的現金由原本 40% 的 64,000 元，變成 50% 的 76,000 元到 85% 的 118,000 元，首月壓力明顯降低。改善方案列在 [CONTRACT_SYSTEM](docs/CONTRACT_SYSTEM.md) 的「經濟影響」，等待審查，沒有實作。
+### 重現
+```bash
+godot --headless --script res://tools/negotiation_routes.gd -- docs/NEGOTIATION_ROUTES.md
+godot --headless --script res://tools/simulate_contracts.gd -- docs/ECONOMY_SIMULATION.md
+tools/capture_all.sh
+```
+### 限制
+* 忠誠度目前只影響台詞與印象。續約、挖角與離職都沒有實作。
+* 每週行程、預覽與週報的畫面屬於 P1.4，還沒有開放，收入整合由自動測試與模擬驗證。
+* 答應過的事只是劇情約定，沒有數值效果。
+* 未來各階段的合約制度只寫入 [CONTRACT_ROADMAP](docs/CONTRACT_ROADMAP.md)。
+### 下一步
+等待 ChatGPT 複審與玩家實機試玩。P1.3E-4 與 P1.4 尚未開始。
+
+## P1.3E-3 動態合約談判，2026-12-26，第一輪審查通過，數值由修訂 1 取代
 由已合併的 main（`00e3efa`）建立分支 `claude/p1-3e-3-negotiation`。規則見 [CONTRACT_SYSTEM](docs/CONTRACT_SYSTEM.md)。
 * 人格、關係、做過的承諾與看過的劇情，決定對方的開價、態度與願意接受的分成。上限不顯示，也不自動套用。
 * 談判桌可以接受、提高、讓利、問顧慮、談培養方向、暫緩與結束。每次開價最多 3 次反提案。

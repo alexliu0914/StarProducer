@@ -67,6 +67,8 @@ class Move extends RefCounted:
 
 ## 依發生順序。寫入後不再修改。
 var moves: Array[Move] = []
+## 目前這一輪使用的條款 ID，見 People.Terms。還沒談過時為空字串。
+var terms: String = ""
 ## 談過的最高接受上限。只有上限高於它時才會重新開價，不可顯示給玩家。
 var basis: int = 0
 
@@ -129,6 +131,7 @@ func copy() -> ContractTalks:
 	# 每一步寫入後不再修改，因此共用內容、只複製索引。
 	other.moves = moves.duplicate()
 	other.basis = basis
+	other.terms = terms
 	return other
 
 

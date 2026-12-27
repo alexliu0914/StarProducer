@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# 產生 docs/images/p1-3e-3/ 的全部截圖與總覽。需要 Xvfb、Python 3 與 Pillow，在 Linux 以軟體繪圖執行。
+# 產生 docs/images/p1-3e-3-r1/ 的全部截圖與總覽。需要 Xvfb、Python 3 與 Pillow，在 Linux 以軟體繪圖執行。
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 require_godot
-OUT="$ROOT/docs/images/p1-3e-3"
+OUT="$ROOT/docs/images/p1-3e-3-r1"
 # 整個目錄都由這支腳本產生，先清空才不會留下過期的圖。
 rm -rf "$OUT"
 import_project

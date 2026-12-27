@@ -12,7 +12,10 @@ static func qualify(session: GameSession, artist_id: String) -> void:
 static func agree(session: GameSession, artist_id: String, share: int = Contract.ORIGINAL_SHARE) -> void:
 	qualify(session, artist_id)
 	var candidate: CandidateState = session.state.candidates[artist_id]
-	if session.share_ceiling(artist_id) < share:
+	# 新合約至少公司 50%。較低的分成只存在於舊條款，供原始規則的樣例與舊合約的測試使用。
+	var people: People = session.catalog.people
+	candidate.talks.terms = people.current_terms if ContractRules.is_share(people.current(), share) else "trial"
+	if RelationshipRules.share_ceiling(people.terms[candidate.talks.terms], session.contract_score(artist_id)) < share:
 		candidate.relationship.events.clear()
 		for axis: String in People.AXES:
 			candidate.relationship.start[axis] = 0 if axis == People.WARINESS else People.AXIS_MAX
@@ -20,11 +23,15 @@ static func agree(session: GameSession, artist_id: String, share: int = Contract
 	candidate.talks.basis = session.share_ceiling(artist_id)
 
 
-## 原始規則的基準為公司 40%。
+## 預設為原始規則的公司 40%，屬於舊條款。
 static func sign(session: GameSession, artist_id: String, share: int = Contract.ORIGINAL_SHARE) -> GameSession.Outcome:
 	if session.catalog.artists.has(artist_id) and session.state.phase == GameState.Phase.SCOUTING:
 		agree(session, artist_id, share)
-	return session.sign_artist(artist_id, share)
+	var outcome: GameSession.Outcome = session.sign_artist(artist_id, share)
+	# 舊合約簽下時還沒有忠誠度，讀進來一律從基準開始。
+	if outcome == GameSession.Outcome.OK and session.state.artist.contract.terms != session.catalog.people.current_terms:
+		session.state.artist.loyalty = session.catalog.people.loyalty_initial
+	return outcome
 
 
 ## 坐下來，直接接受對方目前的條件。

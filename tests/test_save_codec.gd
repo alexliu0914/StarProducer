@@ -46,16 +46,16 @@ func test_saved_layout_uses_stable_text_ids() -> void:
 	check_eq(body, {
 		"catalog": 1, "game_version": "9.9.9", "saved_at": 1700000000, "seed": "42",
 		"week": 1, "phase": "planning", "cash": 60000, "debt_weeks": 0,
-		"roster": [{"id": "mu", "sing": 320, "act": 180, "fatigue": 0, "contract": {"company_share": 40, "signed_day": 1, "promises": []}}],
+		"roster": [{"id": "mu", "sing": 320, "act": 180, "fatigue": 0, "contract": {"terms": "trial", "company_share": 40, "signed_day": 1, "promises": []}, "loyalty": 50}],
 		"plan": {"0": "shift", "20": "vocal"}, "ledger": [],
 		"rival_id": "yuan",
 		"scouting": {
 			"mu": {"marks": ["met", "talked", "auditioned"], "revealed": [], "visits": [], "facts": [], "relationship": {
 				"start": {"trust": 100, "preference": 100, "respect": 100, "familiarity": 100, "affinity": 100, "wariness": 0}, "events": []},
-				"talks": {"basis": 60, "moves": [{"day": 1, "kind": "opened", "asked": 0, "offer": 40}]}},
+				"talks": {"terms": "trial", "basis": 60, "moves": [{"day": 1, "kind": "opened", "asked": 0, "offer": 40}]}},
 			"yuan": {"marks": [], "revealed": [], "visits": [1, 3], "facts": ["saved_show"], "relationship": {
 				"start": {"trust": 30, "preference": 30, "respect": 30, "familiarity": 0, "affinity": 35, "wariness": 45},
-				"events": [{"source": "node", "approach": "pity", "change": {"trust": -5, "preference": -6, "respect": -8, "affinity": -4, "wariness": 8}, "setback": true}]}, "talks": {"basis": 0, "moves": []}},
+				"events": [{"source": "node", "approach": "pity", "change": {"trust": -5, "preference": -6, "respect": -8, "affinity": -4, "wariness": 8}, "setback": true}]}, "talks": {"terms": "", "basis": 0, "moves": []}},
 		},
 		"story": {"read": {}, "choices": {}, "skipped": []}, "prep_day": 4,
 	}, "存檔欄位")
@@ -329,22 +329,28 @@ func test_illegal_talks_and_contracts_are_refused() -> void:
 		"沒有中斷就重談": func(body: Dictionary) -> void: talks.call(body)["moves"].append({"day": 1, "kind": "reopened", "asked": 0, "offer": 40}),
 		"結束後還在提案": func(body: Dictionary) -> void: talks.call(body)["moves"].append_array([{"day": 1, "kind": "ended", "asked": 0, "offer": 40}, {"day": 1, "kind": "accepted", "asked": 45, "offer": 45}]),
 		"多出欄位": func(body: Dictionary) -> void: talks.call(body)["note"] = "x",
-		"沒有談過卻不是 40%": func(body: Dictionary) -> void: talks.call(body)["moves"] = []; talks.call(body)["basis"] = 0; body["roster"][0]["contract"]["company_share"] = 45,
+		"沒有談過卻不是 40%": func(body: Dictionary) -> void: talks.call(body).merge({"terms": "", "basis": 0, "moves": []}, true); body["roster"][0]["contract"]["company_share"] = 45,
 		"簽約前談判已結束": func(body: Dictionary) -> void: talks.call(body)["moves"].append({"day": 1, "kind": "ended", "asked": 0, "offer": 40}),
 		"同意的不是要求的": func(body: Dictionary) -> void: talks.call(body)["moves"].append({"day": 1, "kind": "accepted", "asked": 45, "offer": 40}),
 		"同意的比要求少": func(body: Dictionary) -> void: _agree(body, "accepted", 50, 45),
 		"讓利的比要求多": func(body: Dictionary) -> void: _agree(body, "conceded", 30, 35),
-		"收回條件卻變高": func(body: Dictionary) -> void: _agree(body, "lowered", 0, 95),
+		"收回條件卻變高": func(body: Dictionary) -> void: _agree(body, "lowered", 0, 60),
 		"讓利卻變高": func(body: Dictionary) -> void: _agree(body, "conceded", 60, 60),
 		"同意提高卻變低": func(body: Dictionary) -> void: _agree(body, "accepted", 25, 25),
 		"折衷超過要求": func(body: Dictionary) -> void: _agree(body, "countered", 45, 60),
 		"問理由超過要求": func(body: Dictionary) -> void: _agree(body, "asked_why", 45, 60),
 		"聽條件時條件改變": func(body: Dictionary) -> void: talks.call(body)["moves"].append({"day": 1, "kind": "heard", "asked": 0, "offer": 45}); body["roster"][0]["contract"]["company_share"] = 45,
 		"沒有基準": func(body: Dictionary) -> void: talks.call(body)["basis"] = 0,
-		"沒有談過也沒有試演": func(body: Dictionary) -> void: talks.call(body)["moves"] = []; talks.call(body)["basis"] = 0; body["scouting"]["mu"]["marks"].erase("auditioned"),
+		"沒有談過也沒有試演": func(body: Dictionary) -> void: talks.call(body).merge({"terms": "", "basis": 0, "moves": []}, true); body["scouting"]["mu"]["marks"].erase("auditioned"),
 		"合約與談判不同": func(body: Dictionary) -> void: body["roster"][0]["contract"]["company_share"] = 45,
 		"合約分成不合法": func(body: Dictionary) -> void: body["roster"][0]["contract"]["company_share"] = 0,
 		"簽約日期不同": func(body: Dictionary) -> void: body["roster"][0]["contract"]["signed_day"] = 2,
+		"未知的合約條款": func(body: Dictionary) -> void: body["roster"][0]["contract"]["terms"] = "star",
+		"未知的談判條款": func(body: Dictionary) -> void: talks.call(body)["terms"] = "star",
+		"合約與談判的條款不同": func(body: Dictionary) -> void: body["roster"][0]["contract"].merge({"terms": "rookie", "company_share": 50}, true); talks.call(body)["moves"][0]["offer"] = 50,
+		"新合約低於 50%": func(body: Dictionary) -> void: body["roster"][0]["contract"]["terms"] = "rookie"; talks.call(body).merge({"terms": "rookie", "basis": 85}, true),
+		"舊合約高於 60%": func(body: Dictionary) -> void: _agree(body, "accepted", 65, 65),
+		"還沒談過卻有條款": func(body: Dictionary) -> void: body["scouting"]["yuan"]["talks"]["terms"] = "rookie",
 		"沒有合約": func(body: Dictionary) -> void: body["roster"][0].erase("contract"),
 	}
 	for label: String in broken:
@@ -354,10 +360,10 @@ func test_illegal_talks_and_contracts_are_refused() -> void:
 		check(_decode(body).session == null, "%s 應被拒絕" % label)
 	# 由第 3 版升級的合約沒有談判紀錄，這樣是正常的。
 	var migrated: Dictionary = body_of(new_session())
-	talks.call(migrated).merge({"basis": 0, "moves": []}, true)
+	talks.call(migrated).merge({"terms": "", "basis": 0, "moves": []}, true)
 	check(_decode(migrated).session != null, "沒有談判紀錄的 40% 合約可以讀取")
 	var early: Dictionary = body_of(GameSession.new_game(catalog(), 42))
-	early["scouting"]["mu"]["talks"] = {"basis": 40, "moves": [{"day": 1, "kind": "opened", "asked": 0, "offer": 40}]}
+	early["scouting"]["mu"]["talks"] = {"terms": "trial", "basis": 40, "moves": [{"day": 1, "kind": "opened", "asked": 0, "offer": 40}]}
 	check(_decode(early).session == null, "還沒試演不可能談過")
 
 

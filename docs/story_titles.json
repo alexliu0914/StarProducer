@@ -122,5 +122,13 @@
  "mu_plan_money": "方向：多拿的那一份",
  "yuan_yes_cold": "回應：同意提高（冷淡）",
  "yuan_meet_cold": "回應：提出折衷（冷淡）",
- "yuan_plan_money": "方向：多拿的那一份"
+ "yuan_plan_money": "方向：多拿的那一份",
+ "mu_worry_share": "顧慮：學費與進度",
+ "mu_yes_mid": "回應：同意 65%～70%",
+ "mu_yes_high": "回應：同意 75%～80%",
+ "mu_yes_top": "回應：同意 85%",
+ "yuan_worry_share": "顧慮：怎麼介紹我",
+ "yuan_yes_mid": "回應：同意 65%～70%",
+ "yuan_yes_high": "回應：同意 75%～80%",
+ "yuan_yes_top": "回應：同意 85%"
 }

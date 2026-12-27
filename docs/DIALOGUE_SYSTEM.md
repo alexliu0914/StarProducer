@@ -75,6 +75,7 @@
 |`can_start_over`|`artist`|暫時不願意簽約，而且今天還沒重新拿出誠意|
 |`offer`|`artist`、`at_least`|對方目前同意的公司分成達到這個百分比|
 |`asked`|`artist`、`at_least`|玩家最近一次要求的公司分成達到這個百分比|
+|`loyalty`|`artist`、`at_least`|已簽約，而且忠誠度達到門檻|
 |`last_move`|`artist`、`move`|談判的最後一步是這一種，代號見 `ContractTalks.KIND_IDS`|
 |`talks`|`artist`、`state`|談判的狀態：`started`、`open`、`closed_today`、`again`（第二次以後開價）、`last_counter`、`final`（次數用完）、`strained`、`broken_before`、`plan_explained`、`cannot_cover_rent`、`same_again`（這一輪在今天已經這樣回應過）、`today`（今天談過）|
 |`hurt_by`|`artist`、`approach`|最近一次讓他失望是因為這種做法，道歉後仍成立|

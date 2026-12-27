@@ -7,17 +7,48 @@
  "setback_trust": 4,
  "start_over": {"trust": 8, "preference": 6, "respect": 6, "familiarity": 4, "affinity": 5, "wariness": -10},
  "talks": {"counters": 3, "second_chance": 1, "patience": 3},
- "share_bands": [
-  {"score": 95, "company_share": 60},
-  {"score": 85, "company_share": 55},
-  {"score": 75, "company_share": 50},
-  {"score": 65, "company_share": 45},
-  {"score": 50, "company_share": 40},
-  {"score": 40, "company_share": 35},
-  {"score": 30, "company_share": 30},
-  {"score": 20, "company_share": 25},
-  {"score": 0, "company_share": 0}
+ "current_terms": "rookie",
+ "contract_terms": [
+  {"id": "trial", "label": "修訂前的分成，公司 25% 到 60%。只供舊存檔使用，不可再修改",
+   "share_bands": [
+    {"score": 95, "company_share": 60},
+    {"score": 85, "company_share": 55},
+    {"score": 75, "company_share": 50},
+    {"score": 65, "company_share": 45},
+    {"score": 50, "company_share": 40},
+    {"score": 40, "company_share": 35},
+    {"score": 30, "company_share": 30},
+    {"score": 20, "company_share": 25},
+    {"score": 0, "company_share": 0}
+   ],
+   "talk_styles": {
+    "mu": {"gaps": [5, 10, 15], "open_axis": "trust", "open_until": 40, "meet_step": 5, "meet_step_planned": 5, "plan_step": 35, "vague_strain": 0, "greedy_over": 10},
+    "yuan": {"gaps": [5, 5, 10], "open_axis": "respect", "open_until": 40, "meet_step": 10, "meet_step_planned": 10, "plan_step": 35, "vague_strain": 0, "greedy_over": 15}
+   }},
+  {"id": "rookie", "label": "尚未出道的素人，公司 50% 到 85%",
+   "share_bands": [
+    {"score": 95, "company_share": 85},
+    {"score": 85, "company_share": 80},
+    {"score": 75, "company_share": 75},
+    {"score": 65, "company_share": 70},
+    {"score": 50, "company_share": 65},
+    {"score": 40, "company_share": 60},
+    {"score": 30, "company_share": 55},
+    {"score": 20, "company_share": 50},
+    {"score": 0, "company_share": 0}
+   ],
+   "talk_styles": {
+    "mu": {"gaps": [10, 15, 20], "open_axis": "trust", "open_until": 40, "meet_step": 5, "meet_step_planned": 10, "plan_step": 10, "vague_strain": 1, "greedy_over": 10},
+    "yuan": {"gaps": [5, 10, 15], "open_axis": "respect", "open_until": 40, "meet_step": 10, "meet_step_planned": 10, "plan_step": 35, "vague_strain": 0, "greedy_over": 15}
+   }}
  ],
+ "loyalty": {"initial": 50, "concessions": [
+  {"gap": 20, "bonus": 20},
+  {"gap": 15, "bonus": 15},
+  {"gap": 10, "bonus": 10},
+  {"gap": 5, "bonus": 5},
+  {"gap": 0, "bonus": 0}
+ ]},
  "approaches": [
   {"id": "honest_small", "label": "坦白公司剛成立"},
   {"id": "stress_income", "label": "強調未來收入"},
@@ -89,7 +120,6 @@
     {"id": "far_listener", "text": "有位提菜籃的婦人，站在很遠的地方聽她唱歌"}
    ],
    "promises": {"offer_credit": "詞曲作者只寫她的名字", "fair_chance": "演出的機會公平安排"},
-   "talk_style": {"gaps": [5, 10, 15], "open_axis": "trust", "open_until": 40, "meet_step": 5, "greedy_over": 10},
    "reactions": {
     "honest_small": [{"change": {"trust": 8, "preference": 3, "respect": 4, "familiarity": 4, "affinity": 3, "wariness": -6}}],
     "stress_income": [{"after": ["listen", "clear_plan"], "change": {"trust": -1, "preference": -1, "wariness": 1}},
@@ -176,7 +206,6 @@
     {"id": "credit_wish", "text": "媽媽想在片尾看到他的名字"}
    ],
    "promises": {"offer_credit": "參與的作品要有他的名字", "fair_chance": "正式演出的機會公平安排"},
-   "talk_style": {"gaps": [5, 5, 10], "open_axis": "respect", "open_until": 40, "meet_step": 10, "greedy_over": 15},
    "reactions": {
     "honest_small": [{"change": {"trust": 4, "preference": 2, "respect": 3, "familiarity": 4, "affinity": 2, "wariness": -3}}],
     "stress_income": [{"after": ["clear_plan"], "change": {"trust": 4, "preference": 5, "respect": 2, "familiarity": 3, "affinity": 1, "wariness": -2}},

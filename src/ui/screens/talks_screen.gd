@@ -50,7 +50,7 @@ static func sample_text(ui: UiContext, id: String, share: int) -> String:
 		ui.content.catalog.artists[id].name, UiTokens.money(RevenueShare.artist_part(SAMPLE_INCOME, share))]
 
 
-## 排滿工作也付不出租金時的說明。沒有這個問題時為空字串。
+## 排滿工作也付不出租金時的說明。沒有這個問題時為空字串。新合約至少 50%，因此只有舊存檔裡還在談的 25% 會看到。
 static func rent_warning(catalog: Catalog, share: int) -> String:
 	if not ContractRules.cannot_cover_rent(catalog, share):
 		return ""
@@ -66,13 +66,14 @@ func _artist_name() -> String:
 
 
 func _adjust(change: int) -> void:
-	var people: People = context.content.catalog.people
-	draft = clampi(draft + change, ContractRules.lowest_share(people), ContractRules.highest_share(people))
+	var terms: People.Terms = context.service.session.terms_of(artist_id)
+	draft = clampi(draft + change, ContractRules.lowest_share(terms), ContractRules.highest_share(terms))
 	_show_draft()
 
 
 func _show_draft() -> void:
 	var catalog: Catalog = context.content.catalog
+	var terms: People.Terms = context.service.session.terms_of(artist_id)
 	var offer: int = _talks().offer()
 	var left: int = context.service.session.counters_left(artist_id)
 	(%ShareBar as ShareBar).setup(draft, _artist_name())
@@ -83,8 +84,8 @@ func _show_draft() -> void:
 	%WarningLabel.modulate.a = 0.0 if %WarningLabel.text.is_empty() else 1.0
 	%CountersLabel.text = "反提案剩 %d 次" % left
 	# 到底之後只變淡、不停用。停用會讓焦點移走，連按的下一次就會按到別的按鈕。
-	_show_limit(%LessButton, draft <= ContractRules.lowest_share(catalog.people))
-	_show_limit(%MoreButton, draft >= ContractRules.highest_share(catalog.people))
+	_show_limit(%LessButton, draft <= ContractRules.lowest_share(terms))
+	_show_limit(%MoreButton, draft >= ContractRules.highest_share(terms))
 	%AcceptButton.text = "接受 %d%%" % offer
 	%CounterButton.disabled = draft == offer or (draft > offer and left == 0)
 	%CounterButton.text = "反提案"

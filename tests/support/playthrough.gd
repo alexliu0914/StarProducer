@@ -105,11 +105,11 @@ func sign() -> GameSession.Outcome:
 
 ## 已經坐上談判桌時，談到對方目前願意接受的上限。真正的玩家看不到上限，這裡只用來找出走得到的路線。
 func bargain() -> void:
-	if session.share_ceiling(artist_id) - talks().offer() > ContractRules.STEP and not session.has_explained_plan(artist_id):
+	if session.share_ceiling(artist_id) > talks().offer() and not session.has_explained_plan(artist_id):
 		play(Story.DIRECTION)
 	while talks().is_open() and talks().offer() < session.share_ceiling(artist_id):
-		var ceiling: int = session.share_ceiling(artist_id)
-		if propose(ceiling if session.has_explained_plan(artist_id) else mini(talks().offer() + ContractRules.STEP, ceiling)) != GameSession.Outcome.OK:
+		var step: int = session.terms_of(artist_id).styles[artist_id].plan_step if session.has_explained_plan(artist_id) else ContractRules.STEP
+		if propose(mini(talks().offer() + step, session.share_ceiling(artist_id))) != GameSession.Outcome.OK:
 			return
 
 

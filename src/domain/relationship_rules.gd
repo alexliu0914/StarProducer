@@ -78,8 +78,8 @@ static func score(people: People, state: RelationshipState) -> int:
 
 
 ## 這個評價願意接受的公司分成上限。People.REFUSED 代表暫時拒絕。
-static func share_ceiling(people: People, contract_score: int) -> int:
-	for band: People.Band in people.bands:
+static func share_ceiling(terms: People.Terms, contract_score: int) -> int:
+	for band: People.Band in terms.bands:
 		if contract_score >= band.score:
 			return band.company_share
 	return People.REFUSED

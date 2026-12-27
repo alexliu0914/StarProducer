@@ -72,22 +72,66 @@ func test_adjusting_only_changes_the_draft() -> void:
 	var shell: AppShell = await _open("10d-talks-mu")
 	var before: int = _talks(shell, "mu").moves.size()
 	check(_button(shell, "CounterButton").disabled, "還沒調整不能反提案")
-	check_eq([_text(shell, "AcceptButton"), _text(shell, "CountersLabel")], ["接受 45%", "反提案剩 3 次"], "目前的條件")
-	for share: int in [50, 55, 60]:
+	check_eq([_text(shell, "AcceptButton"), _text(shell, "CountersLabel")], ["接受 70%", "反提案剩 3 次"], "目前的條件")
+	for share: int in [75, 80, 85]:
 		_press(shell, "MoreButton")
-		check_eq([_text(shell, "CounterButton"), _text(shell, "AcceptButton")], ["提出 %d%%" % share, "接受 45%"], "提高時，接受的仍是對方目前的條件")
+		check_eq([_text(shell, "CounterButton"), _text(shell, "AcceptButton")], ["提出 %d%%" % share, "接受 70%"], "提高時，接受的仍是對方目前的條件")
 		check_eq(_text(shell, "SampleLabel"), "每 10,000 元　公司得 %s　江沐禾得 %s" % [UiTokens.money(share * 100), UiTokens.money(10000 - share * 100)], "試算")
 		check_eq((shell.screen.get_node("%ShareBar") as ShareBar).company_share, share, "比例圖")
-		check(_text(shell, "DraftLabel").contains("公司 %d%%" % share) and _text(shell, "DraftLabel").contains("目前公司 45%"), "同時看得到目前談到的條件")
+		check(_text(shell, "DraftLabel").contains("公司 %d%%" % share) and _text(shell, "DraftLabel").contains("目前公司 70%"), "同時看得到目前談到的條件")
 	_press(shell, "MoreButton")
-	check_eq((shell.screen as TalksScreen).draft, 60, "最高 60%")
+	check_eq((shell.screen as TalksScreen).draft, 85, "最高 85%")
 	for step: int in 9:
 		_press(shell, "LessButton")
-	check_eq([_text(shell, "CounterButton"), (shell.screen as TalksScreen).draft], ["讓利到 25%", 25], "最低 25%")
-	check(_text(shell, "WarningLabel").contains("打工排滿只收 7,500 元") and shell.screen.get_node("%WarningLabel").modulate.a == 1.0, "25% 提醒付不出租金")
-	_press(shell, "MoreButton")
-	check_eq([_text(shell, "WarningLabel"), shell.screen.get_node("%WarningLabel").modulate.a], ["", 0.0], "30% 沒有這個問題")
+	check_eq([_text(shell, "CounterButton"), (shell.screen as TalksScreen).draft], ["讓利到 50%", 50], "最低 50%")
+	check_eq([_text(shell, "WarningLabel"), shell.screen.get_node("%WarningLabel").modulate.a], ["", 0.0], "新合約沒有付不出租金的問題")
 	check_eq(_talks(shell, "mu").moves.size(), before, "沒有提出任何提案")
+
+
+## 八種分成：談判桌、口語、正式合約、確認視窗與寫入的合約完全一致。
+func test_every_share_reads_the_same_everywhere() -> void:
+	var shell: AppShell = await _open("01-title")
+	for share: int in range(50, 90, 5):
+		for id: String in PLACES:
+			var person: String = shell.context.content.catalog.artists[id].name
+			var sample: String = "每 10,000 元　公司得 %s　%s得 %s" % [UiTokens.money(share * 100), person, UiTokens.money(10000 - share * 100)]
+			_gallery.show("03-office")
+			_gallery._open_table(id, share)
+			await tree.process_frame
+			check_eq([_text(shell, "AcceptButton"), _text(shell, "SampleLabel")], ["接受 %d%%" % share, sample], "談判桌")
+			check(_text(shell, "StanceLabel").contains(SpokenText.SHARES[share]), "%d%% 的口語：%s" % [share, _text(shell, "StanceLabel")])
+			_check_bar(shell, share)
+			_press(shell, "AcceptButton")
+			await tree.process_frame
+			check_eq(_text(shell, "SampleLabel"), sample, "正式合約")
+			_check_bar(shell, share)
+			_press(shell, "SignButton")
+			check(_text(shell, "NoticeBody").contains("公司 %d%%，藝人 %d%%" % [share, 100 - share]), "確認視窗")
+			check(not _text(shell, "NoticeBody").contains("付不出"), "新合約沒有租金警告")
+			_press(shell, "NoticeConfirmButton")
+			var contract: Contract = shell.context.service.session.state.artist.contract
+			check_eq([contract.company_share, contract.artist_share()], [share, 100 - share], "寫入的合約")
+
+
+func _check_bar(shell: AppShell, share: int) -> void:
+	var bar: ShareBar = shell.screen.get_node("%ShareBar")
+	var company: Label = bar.get_child(0)
+	var artist: Label = bar.get_child(1)
+	check(company.text.ends_with("%d%%" % share) and artist.text.ends_with("%d%%" % (100 - share)), "比例圖的文字：%s｜%s" % [company.text, artist.text])
+	check(absf(company.size.x / bar.size.x - share / 100.0) < 0.06, "比例圖的長度：%d%% 畫成 %.2f" % [share, company.size.x / bar.size.x])
+	check(artist.position.x + artist.size.x <= bar.size.x + 1.0, "%d%% 時沒有超出比例圖" % share)
+
+
+## 舊存檔裡還在談的條件，仍以原本的範圍調整，25% 也仍會提醒付不出租金。
+func test_old_talks_keep_their_range_and_warning() -> void:
+	var shell: AppShell = await _open("10r-talks-old")
+	check_eq(_text(shell, "AcceptButton"), "接受 25%", "目前的條件")
+	check(_text(shell, "WarningLabel").contains("打工排滿只收 7,500 元") and shell.screen.get_node("%WarningLabel").modulate.a == 1.0, "25% 提醒付不出租金")
+	_press(shell, "LessButton")
+	check_eq((shell.screen as TalksScreen).draft, 25, "最低 25%")
+	for step: int in 12:
+		_press(shell, "MoreButton")
+	check_eq([(shell.screen as TalksScreen).draft, _text(shell, "WarningLabel")], [60, ""], "最高 60%")
 
 
 ## 提出之前先確認。連點只提出一次，對方回應後回到談判桌。
@@ -113,7 +157,7 @@ func test_a_counter_offer_is_confirmed_and_sent_once() -> void:
 		check_eq(shell.current_route(), Routes.DIALOGUE, "由對方回應")
 		shell.context.motion.instant = true
 		_read(shell)
-		check_eq([shell.current_route(), _text(shell, "AcceptButton"), _text(shell, "CountersLabel")], [Routes.TALKS, "接受 50%", "反提案剩 2 次"], "回到談判桌")
+		check_eq([shell.current_route(), _text(shell, "AcceptButton"), _text(shell, "CountersLabel")], [Routes.TALKS, "接受 75%", "反提案剩 2 次"], "回到談判桌")
 		tear_down()
 		await tree.process_frame
 
@@ -152,7 +196,7 @@ func test_accepting_shows_the_contract_and_can_be_cancelled() -> void:
 	check(shell.context.service.session.state.artist == null, "取消確認，沒有簽約")
 	_press(shell, "SignButton")
 	_press(shell, "NoticeConfirmButton")
-	check_eq(shell.context.service.session.state.artist.contract.company_share, 40, "以談妥的條件簽約")
+	check_eq(shell.context.service.session.state.artist.contract.company_share, 65, "以談妥的條件簽約")
 
 
 ## 暫緩與結束都回到原處。結束後當天只會婉拒，隔天可以重新提起。
@@ -191,13 +235,13 @@ func test_breaking_talks_and_coming_back() -> void:
 	for id: String in PLACES:
 		var shell: AppShell = await _open("10d-talks-mu" if id == "mu" else "10g-talks-yuan")
 		var talks: ContractTalks = _talks(shell, id)
-		talks.moves.append(ContractTalks.Move.new(talks.moves[-1].day, ContractTalks.Kind.STRAINED, talks.offer(), 60))
-		# 上限定在目前的條件，再要求 60% 就會破裂。
+		talks.moves.append(ContractTalks.Move.new(talks.moves[-1].day, ContractTalks.Kind.STRAINED, talks.offer(), 85))
+		# 上限定在目前的條件，再要求 85% 就會破裂。
 		for axis: String in People.AXES:
 			shell.context.service.session.state.candidates[id].relationship.start[axis] -= -30 if axis == People.WARINESS else 30
 		shell.open(Routes.LOCATION, {"location": PLACES[id]}, true)
 		shell.open(Routes.TALKS, {"artist": id})
-		while (shell.screen as TalksScreen).draft < 60:
+		while (shell.screen as TalksScreen).draft < 85:
 			_press(shell, "MoreButton")
 		_press(shell, "CounterButton")
 		_press(shell, "NoticeConfirmButton")
@@ -297,7 +341,7 @@ func test_a_failed_save_never_signs_twice() -> void:
 	files.broken = false
 	_press(shell, "NoticeConfirmButton")
 	var stored: GameSession = _gallery.store.load_slot(SaveStore.Slot.AUTO, shell.context.content.catalog).session
-	check(stored != null and stored.is_signed("yuan") and stored.state.artist.contract.company_share == 40, "重試後存好同一份合約")
+	check(stored != null and stored.is_signed("yuan") and stored.state.artist.contract.company_share == 65, "重試後存好同一份合約")
 	check_eq(session.state.cash, 60000, "沒有扣款")
 
 
@@ -319,8 +363,8 @@ func test_the_ceiling_never_reaches_the_screen() -> void:
 		seen[score] = text
 		tear_down()
 		await tree.process_frame
-	check_eq(seen[70], seen[80], "上限 45% 與 50%")
-	check_eq(seen[70], seen[90], "上限 45% 與 55%")
+	check_eq(seen[70], seen[80], "上限 70% 與 75%")
+	check_eq(seen[70], seen[90], "上限 70% 與 80%")
 	for word: String in ["評價", "上限", "最高", "信任", "好感"]:
 		check(not seen[70].contains(word), "不應出現「%s」" % word)
 
@@ -354,7 +398,7 @@ func test_keyboard_moves_along_each_row_and_stops_at_the_limits() -> void:
 		for index: int in range(row.size() - 2, -1, -1):
 			_type(KEY_LEFT)
 			check(_button(shell, row[index]).has_focus(), "往左到 %s" % row[index])
-	for sample: Array in [["MoreButton", 60], ["LessButton", 25]]:
+	for sample: Array in [["MoreButton", 85], ["LessButton", 50]]:
 		_button(shell, sample[0]).grab_focus()
 		for press: int in 10:
 			_type(KEY_ENTER)
@@ -376,21 +420,21 @@ func _type(key: Key) -> void:
 func test_buttons_stay_in_place_while_adjusting() -> void:
 	var shell: AppShell = await _open("10d-talks-mu")
 	var places: Dictionary = {}
-	while (shell.screen as TalksScreen).draft < 60:
+	while (shell.screen as TalksScreen).draft < 85:
 		_press(shell, "MoreButton")
-	while (shell.screen as TalksScreen).draft > 25:
+	while (shell.screen as TalksScreen).draft > 50:
 		await tree.process_frame
 		places[["LessButton", "MoreButton", "CounterButton", "AcceptButton"].map(func(button: String) -> Rect2: return _button(shell, button).get_global_rect())] = true
 		_press(shell, "LessButton")
 	await tree.process_frame
 	places[["LessButton", "MoreButton", "CounterButton", "AcceptButton"].map(func(button: String) -> Rect2: return _button(shell, button).get_global_rect())] = true
-	check_eq(places.size(), 1, "25% 到 60% 的位置都相同")
+	check_eq(places.size(), 1, "50% 到 85% 的位置都相同")
 
 
 func test_status_texts_follow_the_talks() -> void:
 	var shell: AppShell = await _open("10d-talks-mu")
 	var session: GameSession = shell.context.service.session
-	check_eq(CandidatesScreen.stage_text(session, "mu"), "合約談到公司 45%", "談判中")
+	check_eq(CandidatesScreen.stage_text(session, "mu"), "合約談到公司 70%", "談判中")
 	session.end_talks("mu")
 	check_eq(CandidatesScreen.stage_text(session, "mu"), "合約沒有談成，隔天可以重談", "結束後")
 	session.end_day()
@@ -401,4 +445,4 @@ func test_status_texts_follow_the_talks() -> void:
 	check(session.is_refused("mu"), "暫時不願意簽約")
 	check_eq(CandidatesScreen.stage_text(session, "mu"), "試演完成，可以談簽約", "不顯示已經不算數的分成")
 	_gallery.show("13c-profile-signed")
-	check(_text(shell, "FactsLabel").contains("合約　公司 40%，藝人 60%"), "人物資料看得到合約")
+	check(_text(shell, "FactsLabel").contains("合約　公司 70%，藝人 30%"), "人物資料看得到合約")

@@ -182,7 +182,7 @@ func test_contract_shows_the_agreed_terms() -> void:
 	_gallery.show("11-contract-mu")
 	await tree.process_frame
 	var paper: String = _texts(shell.screen)
-	for expected: String in ["公司 55%", "江沐禾 45%", "公司得 5,500", "江沐禾得 4,500", shell.context.world.company, "不分帳", "詞曲作者只寫她的名字", "劇情約定"]:
+	for expected: String in ["公司 80%", "20%", "公司得 8,000", "江沐禾得 2,000", shell.context.world.company, "不分帳", "詞曲作者只寫她的名字", "劇情約定"]:
 		check(paper.contains(expected), "合約應顯示「%s」" % expected)
 	check(not paper.contains("付不出"), "付得出租金時沒有警告")
 	catalog.rent = 9100
@@ -1011,8 +1011,8 @@ func test_relationship_values_never_reach_the_screen() -> void:
 		# 存檔時間會隨執行時刻改變，與關係無關。
 		if screen_name.begins_with("14"):
 			continue
-		# 會走完整條路線的畫面，信任不同時看到的劇情本來就不同，另外檢查。
-		if screen_name in ["07f-studio-mu", "07g-mother-yuan", "08g-notes-mu-full", "08h-notes-yuan-full"]:
+		# 會走完整條路線的畫面，信任不同時看到的劇情本來就不同，另外檢查。簽約後的印象會反映忠誠度，見 test_loyalty。
+		if screen_name in ["07f-studio-mu", "07g-mother-yuan", "08g-notes-mu-full", "08h-notes-yuan-full"] or screen_name == "13c-profile-signed":
 			continue
 		# 先看過一次，兩次比較才會同樣出現快轉。
 		_gallery.show(screen_name)

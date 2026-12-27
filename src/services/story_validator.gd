@@ -30,6 +30,7 @@ const CONDITION_FIELDS: Dictionary[String, Array] = {
 	"asked": ["artist", "at_least"],
 	"last_move": ["artist", "move"],
 	"talks": ["artist", "state"],
+	"loyalty": ["artist", "at_least"],
 }
 const EFFECT_FIELDS: Dictionary[String, Array] = {
 	"mark": ["artist", "mark"],

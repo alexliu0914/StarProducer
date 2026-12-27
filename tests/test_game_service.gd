@@ -20,7 +20,7 @@ func test_autosaves_after_each_milestone_only() -> void:
 	check_eq(_autosaves.size(), 0, "開局尚未簽約不存檔")
 	Scout.sign(service.session, "nobody")
 	check_eq(_autosaves.size(), 0, "簽約失敗不存檔")
-	Scout.sign(service.session, "mu")
+	Scout.sign(service.session, "mu", 70)
 	check_eq(_autosaves.size(), 1, "簽約後")
 	check_same(_autosaved_session(), service.session, "簽約後")
 

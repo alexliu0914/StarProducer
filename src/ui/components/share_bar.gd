@@ -1,6 +1,7 @@
 class_name ShareBar
 extends Control
 ## 公司與藝人的分成比例。左邊是公司，右邊是藝人，長度就是比例。
+## 只有放不下數字時，較窄的一邊才保留剛好放得下的寬度。
 
 const HEIGHT: float = 60.0
 
@@ -31,7 +32,7 @@ func setup(share: int, artist_name: String) -> void:
 
 
 func _place() -> void:
-	var split: float = size.x * company_share / 100.0
+	var split: float = _split()
 	_write(_company, "公司", company_share, split)
 	_write(_artist, _artist_name, 100 - company_share, size.x - split)
 	_company.position = Vector2.ZERO
@@ -41,15 +42,24 @@ func _place() -> void:
 	queue_redraw()
 
 
+## 兩邊的交界。
+func _split() -> float:
+	var room: float = _width("%d%%" % mini(company_share, 100 - company_share)) + size.y * UiTokens.SKEW * 1.5
+	return clampf(size.x * company_share / 100.0, minf(room, size.x * 0.5), maxf(size.x - room, size.x * 0.5))
+
+
+func _width(text: String) -> float:
+	return _company.get_theme_font("font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, _company.get_theme_font_size("font_size")).x
+
+
 ## 太窄時只寫比例，不縮小字級。
 func _write(label: Label, party: String, share: int, width: float) -> void:
 	var full: String = "%s %d%%" % [party, share]
-	var needed: float = label.get_theme_font("font").get_string_size(full, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
-	label.text = full if needed + size.y * UiTokens.SKEW * 2.0 <= width else "%d%%" % share
+	label.text = full if _width(full) + size.y * UiTokens.SKEW * 2.0 <= width else "%d%%" % share
 
 
 func _draw() -> void:
-	var split: float = size.x * company_share / 100.0
+	var split: float = _split()
 	var lean: float = size.y * UiTokens.SKEW
 	if split <= lean or size.x - split <= lean + 4:
 		return

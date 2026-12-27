@@ -55,7 +55,7 @@
 |`PlaceSign`、`MapPin`|月台燈箱與地圖標記|
 |`StatMeter`|能力值|
 |`SaveTicket`、`ContractPaper`|票根與合約，共用 `Ticket` 的外形|
-|`ShareBar`|公司與藝人的分成比例。左邊公司、右邊藝人，太窄時只寫百分比|
+|`ShareBar`|公司與藝人的分成比例。左邊公司、右邊藝人，太窄時只寫百分比，並保留放得下數字的寬度|
 |`Scrim`|由一側淡出的暗角|
 |`ScreenTransition`|換場的交叉淡化，並在換場時擋住操作|
 |`ArtView`、`CharacterView`、`PortraitView`、`IconView`|背景、立繪、頭像、圖示|

@@ -37,7 +37,7 @@ $GODOT --headless --path . --script res://tools/bench_saves.gd  # 4、52、520�
 ```
 `tests/support/faulty_files.gd` 可在指定的檔案操作注入錯誤。修改存檔流程時，`test_save_store.gd` 會讓每一步各失敗一次。
 
-`tests/fixtures/saves/schema_1*.json` 與 `schema_2.json` 由當時發布的程式寫出，是正式格式的樣本，不可重新產生來讓測試通過。`schema_3*.json` 由合併到 main 的第 3 版程式寫出，適用同一條規則。`schema_4_*.json` 在第 4 版發布給玩家後也適用。`schema_0_test_only.json` 只用來測試升級流程，從未發布。
+`tests/fixtures/saves/schema_1*.json` 與 `schema_2.json` 由當時發布的程式寫出，是正式格式的樣本，不可重新產生來讓測試通過。`schema_3*.json` 由合併到 main 的第 3 版程式寫出，適用同一條規則。`schema_4_*.json` 由交付試玩的第 4 版程式寫出，涵蓋八種已簽約的分成與談判的每個階段，適用同一條規則。`schema_5_*.json` 在第 5 版交付後也適用。`schema_0_test_only.json` 只用來測試升級流程，從未發布。
 ## 探索與劇情
 |檔案|確認內容|
 |---|---|
@@ -45,11 +45,13 @@ $GODOT --headless --path . --script res://tools/bench_saves.gd  # 4、52、520�
 |`test_relationships.gd`|人格資料檢查、不同人物與順序的反應、遞減、失望與修復、評價公式與門檻、通用攻略不可取代了解對方、準備期日期與日期用語|
 |`test_story.gd`|劇情資料檢查，走過所有選項組合，每個節點都能出現，略過與逐句閱讀結果相同。使用固定的測試劇本，不受正式劇情改寫影響|
 |`test_negotiation.gd`|分帳加總、八種分成的預覽與結算、開價與不洩漏上限、每一種回應、次數用完、破裂與重談、重新開價、收回條件、隨機操作後的保證、連點與非法分成，以及兩人八種分成的真實成交路線|
-|`test_talks_screens.gd`|談判桌與正式合約的按鈕、試算、連點、返回鍵、途中強制關閉、存檔失敗、不洩漏上限|
+|`test_contract_terms.gd`|舊存檔的談判維持舊條款、談完才改用新條款而且只有一次、剩餘次數不回復、新舊範圍互不影響|
+|`test_loyalty.gd`|讓利的每一級、只結算一次、讀檔與重試不重複、不影響評價、反應不說出數字|
+|`test_talks_screens.gd`|八種分成在談判桌、口語、合約、確認視窗與寫入結果一致，以及談判桌與正式合約的按鈕、試算、連點、返回鍵、途中強制關閉、存檔失敗、不洩漏上限|
 |`test_reading_aids.gd`|已讀紀錄跨次保存、損壞時視為沒讀過、回顧的數量上限|
 |`test_transitions.gd`|轉場時間、逐格檢查背景與文字、關閉動畫時的保護、連點與返回鍵、結束今天只過一天、反覆切換不累積、設定保存|
 |`test_full_story.gd`|正式劇本：份量、高中低路線、隱藏故事、衝突與修復、每天一段、等待與重複沒有好處、每句台詞都走得到、相隔天數不同說法就不同、中途離開一定能接著看完、道歉說得出原因、筆記不提前揭露、評價太低不能簽約、任何低點都回得來、八種分成都走得到|
-|`test_save_migration.gd`|第 1 版五種階段的存檔升級後，現金、能力、行程與帳本完全保留|
+|`test_save_migration.gd`|第 1 到 4 版的正式樣本升級後，現金、能力、行程、帳本與已簽約的分成完全保留|
 |`test_scouting_flow.gd`|以按鈕操作走完兩條路線、比較、婉拒、返回、重複簽約、自動存檔失敗與重試、各階段存讀檔|
 
 `tests/support/scout.gd` 以正式劇情推進探索，供其他測試準備局面。

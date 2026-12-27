@@ -2,7 +2,7 @@ class_name Story
 extends RefCounted
 ## 型別化的劇情。只接受已通過 StoryValidator 的資料，格式見 docs/DIALOGUE_SYSTEM.md。
 
-enum ConditionType { MARK, CHOSE, READ, SIGNED, RIVAL, DID, ORDER, SETBACK, REPAIRED, RELATION, FACT, VISITS, PASSED, AWAY, HURT_BY, REFUSED, START_OVER, OFFER, ASKED, LAST_MOVE, TALKS }
+enum ConditionType { MARK, CHOSE, READ, SIGNED, RIVAL, DID, ORDER, SETBACK, REPAIRED, RELATION, FACT, VISITS, PASSED, AWAY, HURT_BY, REFUSED, START_OVER, OFFER, ASKED, LAST_MOVE, TALKS, LOYALTY }
 ## 合約談判的進度，供劇情選擇說法。都是玩家已經知道的事，不含隱藏的上限。
 enum TalksState { STARTED, OPEN, CLOSED_TODAY, AGAIN, LAST_COUNTER, FINAL, STRAINED, BROKEN_BEFORE, PLAN_EXPLAINED, CANNOT_COVER_RENT, SAME_AGAIN, TODAY }
 enum EffectType { MARK, REVEAL, ACT, LEARN, START_OVER }
@@ -29,6 +29,7 @@ const CONDITION_IDS: Dictionary[String, ConditionType] = {
 	"asked": ConditionType.ASKED,
 	"last_move": ConditionType.LAST_MOVE,
 	"talks": ConditionType.TALKS,
+	"loyalty": ConditionType.LOYALTY,
 }
 const TALKS_IDS: Dictionary[String, TalksState] = {
 	"started": TalksState.STARTED,
