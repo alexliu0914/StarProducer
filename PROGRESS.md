@@ -61,11 +61,13 @@ tools/capture_all.sh
 |啟動、資料、文件一致與 395 項測試、18 項金鑰測試|PASS|`tools/verify.sh`|
 |手機介面：五種解析度、大字、兩側瀏海、連點、返回鍵|PASS|版面與畫面測試。畫面與實機驗收過的 `4ed1620` 完全相同|
 |八種分成的四週經濟與三個改善方案的比較|完成|[ECONOMY_SIMULATION](docs/ECONOMY_SIMULATION.md)|
-|是否採用改善方案|待決定|建議見 [CONTRACT_SYSTEM](docs/CONTRACT_SYSTEM.md) 的「經濟影響」|
+|12、26、52 週經濟，含訓練優先、高疲勞、資金不足與救援|完成|[ECONOMY_LONG_TERM](docs/ECONOMY_LONG_TERM.md)，結論見 [CONTRACT_SYSTEM](docs/CONTRACT_SYSTEM.md) 的「長期經濟」|
+|是否採用改善方案|不採用|專案擁有者於 2026-12-27 決定維持原有數值|
 ### 重現
 ```bash
 tools/verify.sh
 godot --headless --script res://tools/simulate_contracts.gd -- docs/ECONOMY_SIMULATION.md
+godot --headless --script res://tools/simulate_long_term.gd -- docs/ECONOMY_LONG_TERM.md
 ```
 ### 限制
 * 每週行程與週報的畫面屬於 P1.4，因此四週經營由規則測試驗證，還不能在手機上操作。
