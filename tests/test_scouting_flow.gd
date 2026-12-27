@@ -171,7 +171,7 @@ func test_full_game_from_title_to_signed_studio() -> void:
 		for expected: String in [catalog.artists[id].name, "疲勞 0", "60,000 元", "第 1 週", shell.context.world.rival, catalog.artists[other].name, "還沒有開放"]:
 			check(office.contains(expected), "工作室應顯示「%s」" % expected)
 		for ability: String in Abilities.IDS:
-			check(office.contains("%s %d" % [StatMeter.ABILITY_NAMES[ability], session.state.candidates[id].potential.start[ability]]), "工作室應顯示六項能力的 %s" % ability)
+			check(office.contains("%s %d" % [Abilities.NAMES[ability], session.state.candidates[id].potential.start[ability]]), "工作室應顯示六項能力的 %s" % ability)
 		check_eq(_potentials(session), drawn, "走過所有畫面後，兩人的先天條件都不變")
 		check(_button(shell, "ScheduleButton").disabled and _button(shell, "ScheduleButton").text.contains("未開放"), "行程標示未開放")
 		check_eq([session.state.week, session.state.cash], [1, catalog.starting_cash], "探索與簽約不花錢也不過週")
@@ -1057,7 +1057,8 @@ func test_relationship_values_never_reach_the_screen() -> void:
 				for axis: String in People.AXES:
 					person.initial[axis] = value
 			_gallery.show(screen_name)
-			seen.append(_texts(shell.screen))
+			# 天賦頁左側的印象也反映忠誠度，因此只比對天賦的內容。
+			seen.append(_texts(shell.screen.get_node("%Traits") if screen_name.contains("-traits-") else shell.screen))
 		check(seen[0] and seen[0] == seen[1], "%s 的文字受到關係數值影響" % screen_name)
 	for id: String in PLACES:
 		_gallery.show("08%s-notes-%s-full" % ["g" if id == "mu" else "h", id])
@@ -1066,7 +1067,7 @@ func test_relationship_values_never_reach_the_screen() -> void:
 		for axis: String in start:
 			start[axis] = 5
 		shell.open(Routes.PROFILE, {"artist": id})
-		shell.screen.show_abilities(false)
+		shell.screen.show_tab(ProfileScreen.Tab.NOTES)
 		check_eq(_texts(shell.screen), before, "%s 的筆記只看得知的事" % id)
 
 

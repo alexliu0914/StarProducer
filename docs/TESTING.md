@@ -8,7 +8,7 @@ tools/verify.sh
 |---|---|
 |匯入|全新 checkout 可匯入資源，腳本無編譯錯誤|
 |啟動|headless 開啟標題畫面 30 影格並印出「啟動完成」|
-|資料驗證|`data/opening.json`、`data/abilities.json`、`data/people.json` 與 `data/story.json` 通過，重複 ID 的樣本必須被拒|
+|資料驗證|`data/opening.json`、`data/abilities.json`、`data/people.json`、`data/traits.json` 與 `data/story.json` 通過，重複 ID 的樣本必須被拒|
 |美術需求文件|`docs/ASSET_MANIFEST.md` 與 `data/art_manifest.json` 一致|
 |測試|`tests/test_*.gd` 全數通過，刻意失敗的樣本必須回傳非零|
 |測試金鑰|`tools/test_debug_keystore.sh`，18 種情境。需要 JDK，CI 缺少時視為失敗，本機缺少時標示未驗證|
@@ -42,6 +42,8 @@ $GODOT --headless --path . --script res://tools/bench_saves.gd  # 4、52、520�
 |檔案|確認內容|
 |---|---|
 |`test_abilities.gd`|六項能力與等級邊界、每人 10,000 次的範圍與資質比例、相同種子、不受順序與新增人物影響、整局不重新抽取、跨平台固定指紋、錯誤資料|
+|`test_traits.gd`|天賦資料、核心天賦、抽取與稀有度、互斥、重現性、生效條件、倍率上下限、零頭、預覽等於結算、逐步揭露、效果文字與不合法的資料|
+|`test_trait_screens.gd`|天賦頁籤的五張卡片、說明、未揭露的內容不洩漏、連點與長文字|
 |`test_radar_chart.gd`|雷達圖的方向、兩種刻度、共用刻度、未知能力、名稱不重疊，人物頁面的刻度切換、頁籤、成長來源與不洩漏|
 |`test_scouting.gd`|探索順序、揭露、試演的一次性、簽約資格與對手歸屬，不經畫面|
 |`test_relationships.gd`|人格資料檢查、不同人物與順序的反應、遞減、失望與修復、評價公式與門檻、通用攻略不可取代了解對方、準備期日期與日期用語|
@@ -55,7 +57,7 @@ $GODOT --headless --path . --script res://tools/bench_saves.gd  # 4、52、520�
 |`test_full_story.gd`|正式劇本：份量、高中低路線、隱藏故事、衝突與修復、每天一段、等待與重複沒有好處、相隔天數不同說法就不同、中途離開一定能接著看完、道歉說得出原因、筆記不提前揭露、評價太低不能簽約、任何低點都回得來、八種分成都走得到|
 |`test_story_coverage.gd`|正式劇本的每一句台詞都走得到|
 |`test_month_journey.gd`|整合驗收：兩人八種分成由真實劇情談成，再經營完首月，每一步存讀檔，預覽等於週報，金額與手算相同|
-|`test_save_migration.gd`|第 1 到 5 版的正式樣本升級後，現金、能力、行程、帳本與已簽約的分成完全保留。補上的潛力每次相同，升級前的原檔永久保留|
+|`test_save_migration.gd`|第 1 到 6 版的正式樣本升級後，現金、能力、行程、帳本與已簽約的分成完全保留。補上的潛力與天賦每次相同，升級前的原檔永久保留|
 |`test_scouting_flow.gd`|以按鈕操作走完兩條路線、比較、婉拒、返回、重複簽約、自動存檔失敗與重試、各階段存讀檔|
 
 `tests/support/baseline.gd` 是固定能力的基準角色，供手算樣例使用，正式新遊戲不使用。`tests/support/scout.gd` 以正式劇情推進探索，供其他測試準備局面。
@@ -66,7 +68,7 @@ $GODOT --headless --path . --script res://tools/bench_saves.gd  # 4、52、520�
 ## 畫面檢查
 `test_screen_layout.gd` 在五種解析度、大字模式與兩側瀏海下，檢查每個畫面的按鈕大小、重疊、文字截斷、安全區、臉部遮擋與背景比例。新增畫面時，加到 `tests/support/screen_gallery.gd` 就會納入檢查與截圖。
 
-重新產生 `docs/images/p1-3f-2/` 的截圖與總覽，需要 Xvfb、Python 3 與 Pillow：
+重新產生 `docs/images/p1-3f-3/` 的截圖與總覽，需要 Xvfb、Python 3 與 Pillow：
 ```bash
 tools/capture_all.sh
 ```

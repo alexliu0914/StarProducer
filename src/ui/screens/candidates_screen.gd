@@ -47,7 +47,7 @@ func _fill(column: Control, id: String) -> void:
 		meter.name = "Meter_%s" % ability
 		meter.make_compact()
 		meter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		meter.setup(StatMeter.ABILITY_NAMES[ability], session.known_ability(id, ability), location.accent)
+		meter.setup(Abilities.NAMES[ability], session.known_ability(id, ability), location.accent)
 		column.get_node("Abilities").add_child(meter)
 
 

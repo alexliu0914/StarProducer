@@ -40,7 +40,7 @@ func _show_artist_status(session: GameSession) -> void:
 	%HeadlineLabel.text = catalog.artists[artist.id].name
 	var numbers: Array[String] = []
 	for ability: String in Abilities.IDS:
-		numbers.append("%s %d" % [StatMeter.ABILITY_NAMES[ability], artist.abilities[ability]])
+		numbers.append("%s %d" % [Abilities.NAMES[ability], artist.abilities[ability]])
 	%StatusLabel.text = "%s\n%s　疲勞 %d／100" % ["　".join(numbers.slice(0, 3)), "　".join(numbers.slice(3)), artist.fatigue]
 	%RivalLabel.text = "對手　%s簽下了%s" % [context.world.rival, catalog.artists[session.state.rival_id].name]
 	%HintLabel.text = "每週行程還沒有開放。現在可以存檔，或和%s聊聊。" % catalog.artists[artist.id].name

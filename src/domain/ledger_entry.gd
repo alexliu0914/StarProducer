@@ -29,6 +29,9 @@ var cash_after: int
 var stat: String
 var ability_before: int
 var ability_after: int
+## 成長倍率的百分比與結算後的零頭。沒有訓練時都是 0。倍率包含還沒揭露的天賦，因此不可直接顯示給玩家。
+var effect: int
+var rest: int
 var fatigue_before: int
 var fatigue_after: int
 
@@ -47,6 +50,8 @@ func copy() -> LedgerEntry:
 	other.stat = stat
 	other.ability_before = ability_before
 	other.ability_after = ability_after
+	other.effect = effect
+	other.rest = rest
 	other.fatigue_before = fatigue_before
 	other.fatigue_after = fatigue_after
 	return other

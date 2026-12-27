@@ -14,6 +14,9 @@ const TEAL: Color = Color("#4fb7b3")
 const CORAL: Color = Color("#ff7d5c")
 const DANGER: Color = Color("#d8432f")
 const SUCCESS: Color = Color("#6cc98f")
+## 天賦稀有度。一定同時搭配文字與菱形數量，不只靠顏色分辨。
+const RARE: Color = Color("#6aa8ff")
+const EPIC: Color = Color("#bd93ff")
 const FOCUS: Color = Color("#8ec5ff")
 const MUTED: Color = Color("#b9c1dc")
 

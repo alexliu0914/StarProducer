@@ -7,6 +7,8 @@ extends Node
 
 const SAVES: String = "user://walkthrough_saves"
 const SETTINGS: String = "user://walkthrough_settings.json"
+## 這兩個種子的隨機天賦都和目前開放的課程有關，練兩週就會發現。
+const TRAIT_SEEDS: Dictionary[String, int] = {"mu": 13, "yuan": 32}
 const READ_LOG: String = "user://walkthrough_read_log.json"
 
 ## 每次換頁前發出，內容為接下來的步驟名稱。
@@ -123,6 +125,52 @@ func inspect_profile(artist_id: String) -> void:
 	await tap("一週後的藝人", "ArtistButton")
 	await _wait(pace * 3)
 	await tap("返回工作室", "TopBar/BackButton")
+
+
+## 天賦頁籤：五項都不知道、試演得知一項、簽約得知兩項，以及實際練習兩週後發現的天賦。
+func inspect_traits(artist_id: String) -> void:
+	var service: GameService = shell.context.service
+	service.start_new_game(TRAIT_SEEDS[artist_id])
+	Scout.play(shell.context.content.story, service.session, artist_id, Story.MEET)
+	service.session.end_day()
+	service.session.visit(artist_id)
+	for action: String in [Story.OBSERVE, Story.TALK]:
+		Scout.play(shell.context.content.story, service.session, artist_id, action)
+	shell.open(Routes.LOCATION, {"location": shell.context.world.location_of(artist_id).id}, true)
+	await _wait(pace)
+	await tap("人物資料", "ProfileButton")
+	await _read_traits(2)
+	await tap("返回", "TopBar/BackButton")
+	await tap("安排試演", "NextButton")
+	await _read()
+	await _wait(pace)
+	await _read_traits(2)
+	Scout.deal(service.session, artist_id)
+	shell.open(Routes.OFFICE, {}, true)
+	await _wait(pace)
+	await tap("旗下藝人", "ArtistButton")
+	await _read_traits(3)
+	# 每週行程的畫面還沒有開放，這裡以正式規則結算兩週。
+	for week: int in 2:
+		for slot: int in [0, 3, 6, 9]:
+			service.session.set_slot(slot, "vocal" if artist_id == "mu" else "drama")
+		service.session.commit_week(service.session.state.plan)
+		service.session.close_report()
+	shell.open(Routes.OFFICE, {}, true)
+	await _wait(pace)
+	await tap("兩週後的藝人", "ArtistButton")
+	await _read_traits(TraitSet.CORES + TraitSet.POSITIVES + 1)
+	await tap("能力", "AbilityTab")
+	await _wait(pace * 2)
+	await tap("返回工作室", "TopBar/BackButton")
+
+
+## 依序點開前幾張卡片。
+func _read_traits(count: int) -> void:
+	await tap("天賦", "TraitTab")
+	for index: int in count:
+		await tap("第 %d 張卡片" % (index + 1), "Traits/Cards/TraitCard%d" % index)
+		await _wait(pace)
 
 
 func _change_scale() -> void:

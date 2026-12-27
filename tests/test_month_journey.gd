@@ -35,7 +35,14 @@ func _play_every_deal(id: String) -> void:
 			session = _reload(session, "%s 第 %d 週週報" % [label, week])
 			# 六份打工共 30,000 元，兩堂課 3,000 元，租金 8,000 元。
 			check_eq(session.state.cash, 60000 + week * (300 * share - 11000), "%s 第 %d 週現金" % [label, week])
-			check_eq(session.state.artist.abilities[MAIN_ABILITY[id]], ability + 24 * week, "%s 第 %d 週主能力" % [label, week])
+			# 每堂課 12 點，乘上帳本記錄的倍率後加總，最後才捨去零頭。
+			var hundredths: int = 0
+			for page: Array in session.state.ledger.values():
+				for entry: LedgerEntry in page:
+					hundredths += 12 * entry.effect
+			@warning_ignore("integer_division")
+			check_eq(session.state.artist.abilities[MAIN_ABILITY[id]], ability + hundredths / 100, "%s 第 %d 週主能力" % [label, week])
+			check(hundredths > 2400 * week, "%s 的核心天賦讓主能力成長更快" % label)
 			session.close_report()
 		session = _reload(session, label + " 月底")
 		check_eq([session.state.phase, session.is_bankrupt()], [GameState.Phase.FINISHED, false], "%s 正常走完首月" % label)

@@ -9,7 +9,7 @@ static func settle(catalog: Catalog, before: GameState, plan: WeekPlan) -> GameS
 	state.plan = plan.copy()
 	var entries: Array[LedgerEntry] = []
 	for slot: int in WeekPlan.SLOT_COUNT:
-		entries.append(_run_slot(catalog, state, slot, plan.action_at(slot)))
+		entries.append(_run_slot(catalog, state, slot, plan.action_at(slot), entries))
 	entries.append(_pay_rent(catalog, state))
 	entries.make_read_only()
 	state.ledger[state.week] = entries
@@ -18,7 +18,7 @@ static func settle(catalog: Catalog, before: GameState, plan: WeekPlan) -> GameS
 	return state
 
 
-static func _run_slot(catalog: Catalog, state: GameState, slot: int, planned_id: String) -> LedgerEntry:
+static func _run_slot(catalog: Catalog, state: GameState, slot: int, planned_id: String, earlier: Array[LedgerEntry]) -> LedgerEntry:
 	var artist: ArtistState = state.artist
 	var planned: Catalog.Action = catalog.actions[planned_id]
 	var reason: LedgerEntry.Reason = _check_slot(catalog, state, planned)
@@ -40,12 +40,20 @@ static func _run_slot(catalog: Catalog, state: GameState, slot: int, planned_id:
 
 	# 訓練量看動作前的疲勞，因此先成長再改變疲勞。
 	if action.stat:
-		var gain: int = action.gain if artist.fatigue < catalog.tired_fatigue else action.gain_tired
-		var cap: int = state.candidates[artist.id].potential.caps[action.stat]
+		var is_tired: bool = artist.fatigue >= catalog.tired_fatigue
+		var candidate: CandidateState = state.candidates[artist.id]
+		var lesson: TraitRules.Lesson = TraitRules.lesson(earlier, action.stat, artist.abilities[action.stat], is_tired)
 		entry.stat = action.stat
 		entry.ability_before = artist.abilities[action.stat]
-		entry.ability_after = AbilityRules.trained(entry.ability_before, gain, cap)
-		artist.abilities[action.stat] = entry.ability_after
+		entry.effect = TraitRules.percent(catalog.traits, candidate.traits, lesson)
+		var growth: AbilityRules.Growth = AbilityRules.train(entry.ability_before, artist.rests[action.stat], action.gain_tired if is_tired else action.gain, candidate.potential.caps[action.stat], entry.effect)
+		entry.ability_after = growth.value
+		entry.rest = growth.rest
+		artist.abilities[action.stat] = growth.value
+		artist.rests[action.stat] = growth.rest
+		# 已經到達上限時沒有成長，也就看不出天賦有沒有作用。
+		if entry.ability_after > entry.ability_before or entry.rest > 0:
+			TraitRules.learn(catalog.traits, candidate, lesson)
 	entry.fatigue_before = artist.fatigue
 	entry.fatigue_after = clampi(artist.fatigue + action.fatigue, 0, 100)
 	artist.fatigue = entry.fatigue_after

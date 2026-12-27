@@ -9,6 +9,13 @@ const CAP: String = "cap"
 const FULL_EFFECT: int = 100
 
 
+## 一次訓練的結果。
+class Growth extends RefCounted:
+	var value: int
+	## 還不足 1 點的成長，以百分之一點為單位，0 到 99。
+	var rest: int
+
+
 ## 決定一位人物的初始能力、潛力上限與資質。結果只取決於傳入的內容，與呼叫順序及其他人物無關。
 static func generate(rules: Abilities, template_id: String, seed_value: int, artist_id: String) -> Potential:
 	var template: Abilities.Template = rules.templates[template_id]
@@ -37,9 +44,14 @@ static func grade_of(rules: Abilities, value: int) -> String:
 	return result
 
 
-## 訓練後的能力。effect 為成長倍率的百分比，向下取整，供之後的天賦與課程使用，目前一律 100。
-static func trained(value: int, gain: int, cap: int, effect: int = FULL_EFFECT) -> int:
-	return mini(value + gain * effect / FULL_EFFECT, mini(cap, Abilities.MAXIMUM))
+## 訓練後的能力與剩餘的零頭。全程使用整數，倍率為百分比，因此長期累積沒有誤差。
+## 到達個人上限或 1000 時零頭歸零，不會囤積到之後使用。
+static func train(value: int, rest: int, gain: int, cap: int, effect: int = FULL_EFFECT) -> Growth:
+	var growth: Growth = Growth.new()
+	var total: int = rest + gain * effect
+	growth.value = mini(value + total / FULL_EFFECT, mini(cap, Abilities.MAXIMUM))
+	growth.rest = total % FULL_EFFECT if growth.value < mini(cap, Abilities.MAXIMUM) else 0
+	return growth
 
 
 static func _pick_aptitude(rules: Abilities, rng: SeededRng) -> Abilities.Aptitude:

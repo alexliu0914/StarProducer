@@ -16,14 +16,44 @@ const FROZEN: Array[Array] = [
 	["mu", "ordinary", [320, 180, 128, 225, 175, 313], [900, 500, 644, 770, 733, 901]],
 	["yuan", "ordinary", [180, 320, 227, 325, 265, 190], [500, 900, 844, 953, 901, 658]],
 ]
+## 由種子 42 的第 6 版存檔補上的天賦，依核心、正面、負面排列。
+const FROZEN_TRAITS: Array[Array] = [
+	["mu", ["born_voice","writing_spark","stage_confident","witty","stiff"]],
+	["yuan", ["immersion","quick_wit","clear_diction","good_memory","uninspired"]],
+]
+const CORES: Dictionary[String, Array] = {"mu": ["born_voice", "writing_spark"], "yuan": ["immersion", "quick_wit"]}
 const NEW_ABILITIES: Array[String] = ["dance", "charm", "speech", "create"]
 ## 第 5 版的正式樣本，由已核准並合併的版本寫出：剛開局、可以簽約、談判中、已簽約、週報、排程中與結束。
+## 第 6 版的正式樣本，由已核准並合併的版本寫出。
+const SCHEMA_6_SAMPLES: Array[String] = ["scouting", "ready", "talks", "report", "planning_mu", "planning_yuan", "finished", "upgraded"]
 const SCHEMA_5_SAMPLES: Array[String] = ["scouting", "ready", "talks", "signed", "report", "planning", "finished"]
 
 
-## 重新寫出的內容，去掉第 6 版新增的潛力與四項能力。
-func _written(result: LoadResult) -> Dictionary:
+## 重新寫出的內容，去掉第 7 版新增的天賦與零頭。舊的訓練一律記為 100%，沒有零頭。
+func _without_traits(result: LoadResult) -> Dictionary:
 	var written: Dictionary = JSON.parse_string(JSON.stringify(SaveCodec.encode(result.session, result.saved_at, result.game_version)))
+	for id: String in written["scouting"]:
+		var traits: Dictionary = written["scouting"][id]["traits"]
+		var known: Array = []
+		if "auditioned" in written["scouting"][id]["marks"]:
+			known.append(CORES[id][0])
+		if result.session.is_signed(id):
+			known.append(CORES[id][1])
+		check_eq([traits["generation"], traits["cores"], traits["known"], traits["progress"]], [0.0, CORES[id], known, {}], "%s 依進度知道核心天賦" % id)
+		written["scouting"][id].erase("traits")
+	for artist: Dictionary in written["roster"]:
+		check(artist["rests"].values().all(func(rest: float) -> bool: return rest == 0.0) and artist["rests"].size() == 6, "零頭從 0 開始")
+		artist.erase("rests")
+	for entry: Dictionary in written["ledger"]:
+		check_eq([entry["effect"], entry["rest"]], [100.0 if entry["stat"] else 0.0, 0.0], "舊的訓練沒有追溯天賦")
+		entry.erase("effect")
+		entry.erase("rest")
+	return written
+
+
+## 重新寫出的內容，再去掉第 6 版新增的潛力與四項能力。
+func _written(result: LoadResult) -> Dictionary:
+	var written: Dictionary = _without_traits(result)
 	for id: String in written["scouting"]:
 		var potential: Dictionary = written["scouting"][id]["potential"]
 		check_eq([potential["generation"], potential["start"][MAIN[id]], potential["caps"][MAIN[id]]], [0.0, 320.0, 900.0], "%s 的主能力與上限和更新前相同" % id)
@@ -406,9 +436,10 @@ func test_schema_5_growth_and_caps_are_kept() -> void:
 	var session: GameSession = _load_sample("schema_5_planning").session
 	var before: int = session.state.artist.abilities["act"]
 	check_eq([session.state.artist.id, before], ["yuan", 344], "已取得的成長")
-	check_eq(session.preview(session.state.plan).ability_gains, {"act": 24} as Dictionary[String, int], "排好的課程仍然有效")
+	var gained: int = session.preview(session.state.plan).ability_gains["act"]
+	check(gained > 24, "排好的課程仍然有效，而且更新後的訓練開始受天賦影響")
 	session.commit_week(session.state.plan)
-	check_eq(session.state.artist.abilities["act"], 368, "接著成長")
+	check_eq(session.state.artist.abilities["act"], 344 + gained, "接著成長")
 	check_eq([session.state.candidates["mu"].potential.caps["act"], session.state.candidates["yuan"].potential.caps["sing"]], [500, 500], "原本的個人上限不變")
 
 
@@ -489,12 +520,71 @@ func test_nothing_is_written_when_the_original_cannot_be_kept() -> void:
 				DirAccess.remove_absolute(directory.path_join(file))
 
 
-## 第 6 版的正式樣本：剛開局、可以簽約、週報，以及由第 5 版升級的排程中。重新寫出必須完全相同。
+## 第 6 版的正式樣本：剛開局、可以簽約、談判中、週報、兩人的排程中、結束，以及由第 5 版升級的存檔。
 func test_reads_the_recorded_schema_6_files() -> void:
-	for name: String in ["scouting", "ready", "report", "upgraded"]:
+	for name: String in SCHEMA_6_SAMPLES:
 		var result: LoadResult = _load_sample("schema_6_%s" % name)
 		if result.session == null:
 			continue
-		check_eq(JSON.parse_string(JSON.stringify(SaveCodec.encode(result.session, result.saved_at, result.game_version))), SaveEnvelope.unpack(read_bytes("res://tests/fixtures/saves/schema_6_%s.json" % name), 6).body, "%s：重新寫出的內容完全相同" % name)
+		check_eq(_without_traits(result), SaveEnvelope.unpack(read_bytes("res://tests/fixtures/saves/schema_6_%s.json" % name), 6).body, "%s：除了第 7 版新增的欄位，重新寫出的內容完全相同" % name)
 		var generation: int = Potential.FROM_OLD_SAVE if name == "upgraded" else 1
 		check(result.session.state.candidates.values().all(func(candidate: CandidateState) -> bool: return candidate.potential.generation == generation), "%s 的產生版本" % name)
+
+
+## 補上的天賦只取決於存檔的種子，讀取多少次都相同，而且與新遊戲使用相同的規則。
+func test_added_traits_are_stable_and_frozen() -> void:
+	for name: String in SCHEMA_6_SAMPLES:
+		var first: GameSession = _load_sample("schema_6_%s" % name).session
+		check_same(SaveStore.new(directory).load_slot(ONE, catalog()).session, first, "%s 再次讀取" % name)
+		check_eq(store.save(TWO, first).status, SaveResult.Status.SAVED, "%s 寫入" % name)
+		check_same(store.load_slot(TWO, catalog()).session, first, "%s 寫入後讀取" % name)
+	var candidates: Dictionary[String, CandidateState] = _load_sample("schema_6_scouting").session.state.candidates
+	for sample: Array in FROZEN_TRAITS:
+		check_eq(candidates[sample[0]].traits.ids(), Array(sample[1], TYPE_STRING, "", null), "%s 的固定結果" % sample[0])
+
+
+## 凍結的抽取名單在目前的規則還是第 1 版時必須相同，否則新增天賦時忘了提高版本。
+func test_frozen_pool_matches_generation_one() -> void:
+	var current: Traits = catalog().traits
+	if current.generation != 1:
+		return
+	for id: String in CORES:
+		for seed_value: int in range(1, 301):
+			var body: Dictionary = SaveEnvelope.unpack(read_bytes("res://tests/fixtures/saves/schema_6_scouting.json"), 6).body
+			body["seed"] = str(seed_value)
+			var upgraded: Dictionary = SaveMigrations.new().upgrade(body, 6)["scouting"][id]["traits"]
+			var cores: Array[String] = []
+			cores.assign(CORES[id])
+			var expected: TraitSet = TraitRules.generate(current, cores, seed_value, id)
+			check_eq([upgraded["cores"], upgraded["positives"], upgraded["negative"]], [cores, expected.positives, expected.negative], "%s 種子 %d" % [id, seed_value])
+
+
+## 升級後從零頭 0 開始，之後的訓練才受天賦影響。舊的上限仍然有效。
+func test_schema_6_training_continues_after_upgrading() -> void:
+	var session: GameSession = _load_sample("schema_6_planning_yuan").session
+	var before: int = session.state.artist.abilities["act"]
+	var history: Array = session.state.ledger.keys()
+	session.commit_week(session.state.plan)
+	var hundredths: int = 0
+	for entry: LedgerEntry in session.state.ledger[session.state.week]:
+		if entry.stat == "act":
+			hundredths += 12 * entry.effect
+	@warning_ignore("integer_division")
+	check_eq([session.state.artist.abilities["act"], session.state.artist.rests["act"]], [before + hundredths / 100, hundredths % 100], "由零頭 0 開始累積")
+	check(hundredths > 2400, "沉浸式演技生效")
+	check_eq(history.size(), 3, "先前的三週都還在")
+	check_eq(store.save(TWO, session).status, SaveResult.Status.SAVED, "寫入")
+	check_same(store.load_slot(TWO, catalog()).session, session, "含零頭的存檔再次讀取")
+
+
+func test_damaged_schema_6_content_is_refused() -> void:
+	for break_it: Callable in [
+		func(body: Dictionary) -> void: body["roster"] = {}, func(body: Dictionary) -> void: body["roster"][0]["id"] = 7.0,
+		func(body: Dictionary) -> void: body["roster"][0]["rests"] = {}, func(body: Dictionary) -> void: body["scouting"]["mu"]["traits"] = {},
+		func(body: Dictionary) -> void: body["scouting"]["mu"].erase("marks"), func(body: Dictionary) -> void: body["scouting"].erase("yuan"),
+		func(body: Dictionary) -> void: body["ledger"] = {}, func(body: Dictionary) -> void: body["ledger"][0]["effect"] = 100.0,
+		func(body: Dictionary) -> void: body.erase("seed"),
+	]:
+		var body: Dictionary = SaveEnvelope.unpack(read_bytes("res://tests/fixtures/saves/schema_6_planning_mu.json"), 6).body
+		break_it.call(body)
+		check_eq(SaveMigrations.new().upgrade(body, 6), {}, "無法升級")

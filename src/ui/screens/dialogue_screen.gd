@@ -172,7 +172,7 @@ func _show_reveal(step: Story.Step) -> void:
 	for effect: Story.Effect in step.effects:
 		if effect.type == Story.EffectType.REVEAL:
 			var meter: StatMeter = StatMeter.new()
-			meter.setup(StatMeter.ABILITY_NAMES[effect.ability], context.service.session.known_ability(artist_id, effect.ability),
+			meter.setup(Abilities.NAMES[effect.ability], context.service.session.known_ability(artist_id, effect.ability),
 				context.world.location_of(artist_id).accent)
 			%Reveal.add_child(meter)
 	%Reveal.visible = %Reveal.get_child_count() > 0

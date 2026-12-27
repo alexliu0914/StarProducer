@@ -5,6 +5,9 @@ extends RefCounted
 
 ## 雷達圖由正上方開始順時針的順序，也是所有畫面列出能力的順序。
 const IDS: Array[String] = ["sing", "act", "dance", "charm", "speech", "create"]
+const NAMES: Dictionary[String, String] = {
+	"sing": "歌藝", "act": "演技", "dance": "舞藝", "charm": "魅力", "speech": "口才", "create": "創作",
+}
 const MAXIMUM: int = 1000
 const LOWEST: String = "lowest"
 const HIGHEST: String = "highest"

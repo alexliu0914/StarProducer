@@ -4,9 +4,6 @@ extends VBoxContainer
 
 const CELLS: int = 14
 const HIDDEN_TEXT: String = "？"
-const ABILITY_NAMES: Dictionary[String, String] = {
-	"sing": "歌藝", "act": "演技", "dance": "舞藝", "charm": "魅力", "speech": "口才", "create": "創作",
-}
 
 var value: int = 0
 var accent: Color = UiTokens.AMBER

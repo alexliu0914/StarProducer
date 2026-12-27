@@ -21,13 +21,21 @@
    "id": "mu",
    "name": "江沐禾",
    "age": 23,
-   "template": "songwriter"
+   "template": "songwriter",
+   "core_traits": [
+    "born_voice",
+    "writing_spark"
+   ]
   },
   {
    "id": "mu",
    "name": "許知遠",
    "age": 26,
-   "template": "songwriter"
+   "template": "songwriter",
+   "core_traits": [
+    "born_voice",
+    "writing_spark"
+   ]
   }
  ],
  "actions": [

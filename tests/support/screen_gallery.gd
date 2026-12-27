@@ -4,6 +4,8 @@ extends RefCounted
 
 const DIRECTORY: String = "user://gallery_saves"
 const SETTINGS_PATH: String = "user://gallery_settings.json"
+## 這個種子的江沐禾有節奏感與絕對音感，以正式結算上兩週歌唱課就會發現。
+const LEARNING_SEED: int = 13
 const READ_LOG_PATH: String = "user://gallery_read_log.json"
 ## 截圖檔名與標題。
 const NAMES: Dictionary[String, String] = {
@@ -76,6 +78,13 @@ const NAMES: Dictionary[String, String] = {
 	"13i-profile-thousand": "能力：手動改用 1000",
 	"13j-profile-grown": "能力：實際結算一週後的成長",
 	"13k-profile-forced": "能力：超過 500，自動改用 1000（測試數值）",
+	"08j-traits-unknown": "天賦：五項都還不知道",
+	"08k-traits-auditioned": "天賦：試演後知道一項",
+	"13m-traits-mu": "天賦：江沐禾簽約後",
+	"13n-traits-yuan": "天賦：許知遠簽約後",
+	"13o-traits-learned": "天賦：訓練後發現隨機天賦",
+	"13p-traits-legendary": "天賦：全部揭露，史詩與傳奇（指定的天賦）",
+	"13q-traits-negative": "天賦：弱點的說明（指定的天賦）",
 	"13l-profile-longest": "能力：最長的文字，全部 1000（測試數值）",
 	"13d-empty-riverside": "簽約後的河岸廣場",
 	"13e-rival-place": "對手所在的小劇場",
@@ -198,15 +207,15 @@ func show(screen_name: String) -> void:
 		"08g-notes-mu-full":
 			_play_until("mu", "mu_idle")
 			shell.open(Routes.PROFILE, {"artist": "mu"})
-			shell.screen.show_abilities(false)
+			shell.screen.show_tab(ProfileScreen.Tab.NOTES)
 		"08h-notes-yuan-full":
 			_play_until("yuan", "yuan_idle")
 			shell.open(Routes.PROFILE, {"artist": "yuan"})
-			shell.screen.show_abilities(false)
+			shell.screen.show_tab(ProfileScreen.Tab.NOTES)
 		"08i-radar-unknown":
 			play("mu", [Story.MEET, Story.OBSERVE, Story.TALK])
 			shell.open(Routes.PROFILE, {"artist": "mu"})
-			shell.screen.show_abilities(true)
+			shell.screen.show_tab(ProfileScreen.Tab.ABILITIES)
 		"08-profile-mu-unknown":
 			play("mu", [Story.MEET])
 			shell.open(Routes.PROFILE, {"artist": "mu"})
@@ -350,6 +359,30 @@ func show(screen_name: String) -> void:
 			# 測試數值。目前的課程還練不到這麼高。
 			service.session.state.artist.abilities["act"] = 612
 			shell.open(Routes.PROFILE, {"artist": "yuan"})
+		"08j-traits-unknown":
+			play("mu", [Story.MEET, Story.OBSERVE, Story.TALK])
+			_open_traits("mu")
+		"08k-traits-auditioned":
+			play("mu")
+			_open_traits("mu")
+		"13m-traits-mu":
+			sign_with("mu")
+			_open_traits("mu")
+		"13n-traits-yuan":
+			sign_with("yuan")
+			_open_traits("yuan")
+		"13o-traits-learned":
+			_train_until_learned()
+			_open_traits("mu")
+			shell.screen.get_node("%Traits").select(service.session.known_traits("mu").size() - 1)
+		"13p-traits-legendary":
+			_assign_traits("yuan", ["all_rounder", "one_take"], "slow_starter")
+			_open_traits("yuan")
+			shell.screen.get_node("%Traits").select(2)
+		"13q-traits-negative":
+			_assign_traits("mu", ["musicality", "stage_charm"], "perfectionist")
+			_open_traits("mu")
+			shell.screen.get_node("%Traits").select(4)
 		"13l-profile-longest":
 			sign_with("yuan")
 			service.session.set_slot(0, "drama")
@@ -394,6 +427,36 @@ func play(artist_id: String, actions: Array = [Story.MEET, Story.OBSERVE, Story.
 			session.end_day()
 		session.visit(artist_id)
 		Playthrough.new(story, session, artist_id, _pick_for_show).play(action)
+
+
+func _open_traits(artist_id: String) -> void:
+	shell.open(Routes.PROFILE, {"artist": artist_id})
+	shell.screen.show_tab(ProfileScreen.Tab.TRAITS)
+
+
+func _train_until_learned() -> void:
+	shell.context.service.start_new_game(LEARNING_SEED)
+	sign_with("mu")
+	var session: GameSession = shell.context.service.session
+	for week: int in 2:
+		for slot: int in [0, 3, 6, 9]:
+			session.set_slot(slot, "vocal")
+		session.commit_week(session.state.plan)
+		session.close_report()
+
+
+## 指定隨機天賦並全部揭露，用來展示不同稀有度。
+func _assign_traits(artist_id: String, positives: Array[String], negative: String) -> void:
+	var candidate: CandidateState = shell.context.service.session.state.candidates[artist_id]
+	var traits: TraitSet = TraitSet.new()
+	traits.generation = candidate.traits.generation
+	traits.cores = candidate.traits.cores
+	traits.positives = positives
+	traits.negative = negative
+	candidate.traits = traits
+	sign_with(artist_id)
+	for id: String in traits.ids():
+		shell.context.service.session.state.candidates[artist_id].known_traits[id] = true
 
 
 func _pick_for_show(journey: Playthrough, options: Array[Story.Option]) -> Story.Option:

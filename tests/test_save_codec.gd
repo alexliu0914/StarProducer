@@ -46,15 +46,17 @@ func test_saved_layout_uses_stable_text_ids() -> void:
 	check_eq(body, {
 		"catalog": 1, "game_version": "9.9.9", "saved_at": 1700000000, "seed": "42",
 		"week": 1, "phase": "planning", "cash": 60000, "debt_weeks": 0,
-		"roster": [{"id": "mu", "sing": 320, "act": 180, "dance": 160, "charm": 270, "speech": 180, "create": 350, "fatigue": 0, "contract": {"terms": "trial", "company_share": 40, "signed_day": 1, "promises": []}, "loyalty": 50}],
+		"roster": [{"id": "mu", "sing": 320, "act": 180, "dance": 160, "charm": 270, "speech": 180, "create": 350, "rests": {"sing": 0, "act": 0, "dance": 0, "charm": 0, "speech": 0, "create": 0}, "fatigue": 0, "contract": {"terms": "trial", "company_share": 40, "signed_day": 1, "promises": []}, "loyalty": 50}],
 		"plan": {"0": "shift", "20": "vocal"}, "ledger": [],
 		"rival_id": "yuan",
 		"scouting": {
 			"mu": {"potential": {"generation": 1, "aptitude": "promising", "start": {"sing": 320, "act": 180, "dance": 160, "charm": 270, "speech": 180, "create": 350}, "caps": {"sing": 900, "act": 500, "dance": 740, "charm": 865, "speech": 750, "create": 950}},
+				"traits": {"generation": 1, "cores": ["writing_spark", "quick_wit"], "positives": ["ideas", "camera_ease"], "negative": "stiff", "known": ["writing_spark", "quick_wit"], "progress": {}},
 				"marks": ["met", "talked", "auditioned"], "revealed": [], "visits": [], "facts": [], "relationship": {
 				"start": {"trust": 100, "preference": 100, "respect": 100, "familiarity": 100, "affinity": 100, "wariness": 0}, "events": []},
 				"talks": {"terms": "trial", "basis": 60, "moves": [{"day": 1, "kind": "opened", "asked": 0, "offer": 40}]}},
 			"yuan": {"potential": {"generation": 1, "aptitude": "promising", "start": {"sing": 180, "act": 320, "dance": 170, "charm": 290, "speech": 290, "create": 215}, "caps": {"sing": 500, "act": 900, "dance": 750, "charm": 895, "speech": 895, "create": 800}},
+				"traits": {"generation": 1, "cores": ["writing_spark", "quick_wit"], "positives": ["ideas", "camera_ease"], "negative": "stiff", "known": [], "progress": {}},
 				"marks": [], "revealed": [], "visits": [1, 3], "facts": ["saved_show"], "relationship": {
 				"start": {"trust": 30, "preference": 30, "respect": 30, "familiarity": 0, "affinity": 35, "wariness": 45},
 				"events": [{"source": "node", "approach": "pity", "change": {"trust": -5, "preference": -6, "respect": -8, "affinity": -4, "wariness": 8}, "setback": true}]}, "talks": {"terms": "", "basis": 0, "moves": []}},
@@ -68,7 +70,7 @@ func test_saved_layout_uses_stable_text_ids() -> void:
 	check_eq(body["ledger"][0], {
 		"week": 1, "slot": 0, "reason": "planned", "planned_id": "shift", "action_id": "shift",
 		"income": 2000, "artist_income": 3000, "expense": 0, "cash_after": 62000, "stat": "",
-		"ability_before": 0, "ability_after": 0, "fatigue_before": 0, "fatigue_after": 12,
+		"ability_before": 0, "ability_after": 0, "effect": 0, "rest": 0, "fatigue_before": 0, "fatigue_after": 12,
 	}, "帳本欄位")
 	check_eq([body["ledger"][21]["reason"], body["ledger"][21]["slot"]], ["rent", -1], "租金紀錄")
 
@@ -249,6 +251,26 @@ func test_rejects_illegal_content() -> void:
 		["初始值為負", func(b: Dictionary) -> void: b["scouting"]["yuan"]["potential"]["start"]["dance"] = -1.0, "dance"],
 		["未知資質", func(b: Dictionary) -> void: b["scouting"]["yuan"]["potential"]["aptitude"] = "god", "god"],
 		["未來的產生版本", func(b: Dictionary) -> void: b["scouting"]["yuan"]["potential"]["generation"] = 2.0, "generation"],
+		["缺少天賦", func(b: Dictionary) -> void: b["scouting"]["yuan"].erase("traits"), "traits"],
+		["天賦型別", func(b: Dictionary) -> void: b["scouting"]["yuan"]["traits"] = [], "traits"],
+		["天賦多出欄位", func(b: Dictionary) -> void: b["scouting"]["yuan"]["traits"]["luck"] = 1.0, "luck"],
+		["不存在的天賦", func(b: Dictionary) -> void: b["scouting"]["yuan"]["traits"]["positives"][0] = "flying", "flying"],
+		["正面天賦放在核心", func(b: Dictionary) -> void: b["scouting"]["yuan"]["traits"]["cores"][0] = "ideas", "ideas"],
+		["天賦重複", func(b: Dictionary) -> void: b["scouting"]["yuan"]["traits"]["positives"] = ["ideas", "ideas"], "重複"],
+		["天賦太少", func(b: Dictionary) -> void: b["scouting"]["yuan"]["traits"]["positives"] = ["ideas"], "數量"],
+		["負面特質種類錯誤", func(b: Dictionary) -> void: b["scouting"]["yuan"]["traits"]["negative"] = "ideas", "ideas"],
+		["知道沒有的天賦", func(b: Dictionary) -> void: b["scouting"]["yuan"]["traits"]["known"] = ["nervous"], "nervous"],
+		["已知天賦還有進度", func(b: Dictionary) -> void: b["scouting"]["mu"]["traits"]["progress"] = {"quick_wit": 1.0}, "quick_wit"],
+		["進度為零", func(b: Dictionary) -> void: b["scouting"]["mu"]["traits"]["progress"] = {"ideas": 0.0}, "ideas"],
+		["未來的天賦版本", func(b: Dictionary) -> void: b["scouting"]["yuan"]["traits"]["generation"] = 2.0, "generation"],
+		["缺少零頭", func(b: Dictionary) -> void: b["roster"][0].erase("rests"), "rests"],
+		["零頭超過 1 點", func(b: Dictionary) -> void: b["roster"][0]["rests"]["sing"] = 100.0, "sing"],
+		["到達上限仍有零頭", func(b: Dictionary) -> void:
+			var lesson: Dictionary = b["ledger"].filter(func(entry: Dictionary) -> bool: return entry["stat"] == "sing").back()
+			b["scouting"]["mu"]["potential"]["caps"]["sing"] = lesson["ability_after"]
+			lesson["rest"] = 40.0
+			b["roster"][0]["rests"]["sing"] = 40.0, "上限"],
+		["零頭與帳本不同", func(b: Dictionary) -> void: b["roster"][0]["rests"]["sing"] = 40.0, "零頭"],
 		["劇情紀錄型別", func(b: Dictionary) -> void: b["story"] = [], "story"],
 		["已讀型別", func(b: Dictionary) -> void: b["story"]["read"] = [], "read"],
 		["選擇型別", func(b: Dictionary) -> void: b["story"]["choices"] = [], "choices"],

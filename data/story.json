@@ -1371,7 +1371,7 @@
   {"id": "yuan_observe", "artist": "yuan", "action": "observe", "when": [{"type": "read", "node": "yuan_observe_note", "is": false}], "nodes": [
    {"id": "yuan_observe_return", "speaker": "narrator", "expression": "neutral", "text": "你走到巷口又折回來，說想再坐一會兒。他聳聳肩，把燈重新打開，從頭走了一遍今晚的戲。", "when": [{"type": "passed", "node": "yuan_first_end", "at_least": 1, "is": false}]},
    {"id": "yuan_observe_seat", "speaker": "narrator", "expression": "neutral", "text": "你說想再坐一會兒。他聳聳肩，把整齣戲從頭走了一遍。", "when": [{"type": "passed", "node": "yuan_first_end", "at_least": 1}]},
-   {"id": "yuan_observe_pause1", "speaker": "narrator", "expression": "neutral", "text": "有一段他忽然停了兩秒，像是忘了詞，接著即興演出一段獨白。"},
+   {"id": "yuan_observe_pause1", "speaker": "narrator", "expression": "neutral", "text": "有一段他忽然停了兩秒，像是忘了詞，接著即興演了一段獨白。"},
    {"id": "yuan_observe_note", "speaker": "narrator", "expression": "neutral", "text": "再走一次，他把那兩秒也留了下來。他沒有笑，只在劇本上記了一筆。", "effects": [{"type": "mark", "artist": "yuan", "mark": "observed"}, {"type": "act", "artist": "yuan", "approach": "quiet_watch"}]}
   ]},
   {"id": "yuan_observe_line", "artist": "yuan", "action": "observe", "when": [{"type": "passed", "node": "yuan_observe_note", "at_least": 1}, {"type": "read", "node": "yuan_observe_line_side", "is": false}, {"type": "read", "node": "yuan_matinee_end", "is": false}], "nodes": [
