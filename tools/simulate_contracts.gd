@@ -12,6 +12,13 @@ const PLANS: Dictionary[String, Array] = {
 	"工作與課程混合：每週 4 份打工、2 堂課": [[0, 3, 6, 9], [1, 4], []],
 	"原始標準攻略：每週 6 份打工、2 堂課、2 格排練": [[0, 3, 6, 9, 12, 15], [1, 4], [7, 10]],
 }
+## 供審查的改善方案，只在模擬中套用。內容為 [每週租金, 每高於 50% 一級的每週津貼, 每堂課程費用]。
+const PROPOSALS: Dictionary[String, Array] = {
+	"現行": [8000, 0, 1500],
+	"A 培訓津貼": [8000, 500, 1500],
+	"B 課程 3,000 元": [8000, 0, 3000],
+	"C 租金 12,000 元": [12000, 0, 1500],
+}
 const LESSONS: Dictionary[String, Array] = {"mu": ["vocal", "sing"], "yuan": ["drama", "act"]}
 
 
@@ -27,9 +34,27 @@ func _initialize() -> void:
 				push_error("兩位新人的結果不同")
 			lines.append(row)
 		lines.append("")
+	lines.append_array(_compare())
 	var file: FileAccess = FileAccess.open(OS.get_cmdline_user_args()[0], FileAccess.WRITE)
 	file.store_string("\n".join(lines).strip_edges() + "\n")
 	quit()
+
+
+## 每個方案在三種經營方式下的四週結果。津貼是每週固定支出，因此併入租金計算。
+func _compare() -> PackedStringArray:
+	var lines: PackedStringArray = ["# 改善方案比較", "",
+		"以下只在模擬中套用，正式數值沒有修改。A 為每週支付培訓津貼，分成每高於 50% 一級（5%）多付 500 元。每格為四週後現金。", ""]
+	for plan: String in PLANS:
+		lines.append_array(["## %s" % plan, "", "|方案|50%%|70%%|85%%|85%% 比 50%% 多|50%% 長期（%d 週）|" % LONG_RUN, "|---|---|---|---|---|---|"])
+		for proposal: String in PROPOSALS:
+			var cash: Array[int] = []
+			for share: int in [50, 70, 85]:
+				cash.append(_play("mu", share, PLANS[plan], WEEKS, PROPOSALS[proposal]).state.cash)
+			var long: GameSession = _play("mu", 50, PLANS[plan], LONG_RUN, PROPOSALS[proposal])
+			lines.append("|%s|%d|%d|%d|%d|%s|" % [proposal, cash[0], cash[1], cash[2], cash[2] - cash[0],
+				"第 %d 週破產" % long.state.week if long.is_bankrupt() else "剩 %d 元" % long.state.cash])
+		lines.append("")
+	return lines
 
 
 func _row(artist_id: String, share: int, slots: Array) -> String:
@@ -52,9 +77,11 @@ func _row(artist_id: String, share: int, slots: Array) -> String:
 		"第 %d 週破產" % long.state.week if long.is_bankrupt() else "剩 %d 元" % long.state.cash]
 
 
-func _play(artist_id: String, share: int, slots: Array, weeks: int) -> GameSession:
+func _play(artist_id: String, share: int, slots: Array, weeks: int, costs: Array = PROPOSALS["現行"]) -> GameSession:
 	var catalog: Catalog = ContentLoader.load_catalog().catalog
 	catalog.final_week = weeks
+	catalog.rent = costs[0] + costs[1] * (share - 50) / 5
+	catalog.actions[LESSONS[artist_id][0]].cost = costs[2]
 	var session: GameSession = GameSession.new_game(catalog, 42)
 	Scout.sign(session, artist_id, share)
 	while session.state.phase != GameState.Phase.FINISHED:

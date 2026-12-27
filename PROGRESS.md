@@ -1,5 +1,28 @@
 # 進度
-## P1.3E-3 修訂 1：素人分成、議價空間與忠誠度，2026-12-27，待複審
+## P1.3E-4 整合與平衡，2026-12-27，待審查
+由已合併的 main（`02da1ed`）建立分支 `claude/p1-3e-4-integration`。只加入整合驗收與經濟比較，**沒有修改任何遊戲規則、數值、畫面或存檔格式**。
+|項目|狀態|證據|
+|---|---|---|
+|兩人八種分成，由真實劇情談成後經營完首月，每一步存讀檔|PASS|`test_month_journey.gd`|
+|預覽等於正式結算，雙方所得相加等於總收入，現金與手算相同|PASS|`test_month_journey.gd`|
+|合約與忠誠度在首月內不改變|PASS|`test_month_journey.gd`|
+|啟動、資料、文件一致與 395 項測試、18 項金鑰測試|PASS|`tools/verify.sh`|
+|手機介面：五種解析度、大字、兩側瀏海、連點、返回鍵|PASS|版面與畫面測試。畫面與實機驗收過的 `4ed1620` 完全相同|
+|八種分成的四週經濟與三個改善方案的比較|完成|[ECONOMY_SIMULATION](docs/ECONOMY_SIMULATION.md)|
+|12、26、52 週經濟，含訓練優先、高疲勞、資金不足與救援|完成|[ECONOMY_LONG_TERM](docs/ECONOMY_LONG_TERM.md)，結論見 [CONTRACT_SYSTEM](docs/CONTRACT_SYSTEM.md) 的「長期經濟」|
+|是否採用改善方案|不採用|專案擁有者於 2026-12-27 決定維持原有數值|
+### 重現
+```bash
+tools/verify.sh
+godot --headless --script res://tools/simulate_contracts.gd -- docs/ECONOMY_SIMULATION.md
+godot --headless --script res://tools/simulate_long_term.gd -- docs/ECONOMY_LONG_TERM.md
+```
+### 限制
+* 每週行程與週報的畫面屬於 P1.4，因此四週經營由規則測試驗證，還不能在手機上操作。
+### 下一步
+以此為基準建立 P1.3F-1 六維能力的獨立分支。
+
+## P1.3E-3 修訂 1：素人分成、議價空間與忠誠度，2026-12-27，已核准並合併
 ChatGPT 第一輪審查通過核心架構，專案擁有者決定提高素人合約的公司分成。直接在 PR #11 的分支上修改，審查基準為 `1e53804`。規則見 [CONTRACT_SYSTEM](docs/CONTRACT_SYSTEM.md)。
 * 新合約改為公司 50% 到 85%。評價公式、人格、事件記憶、隱藏上限、破裂與修復、防止刷分都不變。
 * 開價離上限更遠：江沐禾 10% 到 20%，許知遠 5% 到 15%。說明規劃之後一定能在 3 次內談到上限。江沐禾一次最多退 10%，而且沒聽到規劃就被要求提高較多時會失去耐心。
@@ -56,7 +79,7 @@ tools/capture_all.sh
 * 答應過的事只是劇情約定，沒有數值效果。
 * 未來各階段的合約制度只寫入 [CONTRACT_ROADMAP](docs/CONTRACT_ROADMAP.md)。
 ### 下一步
-等待 ChatGPT 複審與玩家實機試玩。P1.3E-4 與 P1.4 尚未開始。
+2026-12-27 玩家實機驗收通過，ChatGPT 複審通過，以 Merge Commit `02da1ed` 合併 PR #11。
 
 ## P1.3E-3 動態合約談判，2026-12-26，第一輪審查通過，數值由修訂 1 取代
 由已合併的 main（`00e3efa`）建立分支 `claude/p1-3e-3-negotiation`。規則見 [CONTRACT_SYSTEM](docs/CONTRACT_SYSTEM.md)。
