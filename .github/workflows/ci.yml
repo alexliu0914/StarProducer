@@ -1,7 +1,9 @@
 name: CI
 
 on:
+  workflow_dispatch:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
 
@@ -14,23 +16,62 @@ concurrency:
 
 jobs:
   verify:
+    outputs:
+      windows: ${{ steps.scope.outputs.windows }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+          fetch-depth: 2
+      - name: 判斷本次需要的測試
+        id: scope
+        env:
+          BEFORE: ${{ github.event.before }}
+          FULL: ${{ github.event_name == 'workflow_dispatch' || github.event.action == 'ready_for_review' || contains(github.event.pull_request.title, '[full-ci]') }}
+        run: |
+          set -euo pipefail
+          linux=false
+          windows=false
+          base=HEAD^1
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then base="$BEFORE"; fi
+          # PR 比較合併結果與目標分支。多次推送或缺少基準時保守跑完整測試。
+          if [[ "$FULL" == true ]] || ! git diff --no-renames --name-only -z "$base" HEAD -- > "$RUNNER_TEMP/changes"; then
+            linux=true
+            windows=true
+          else
+            while IFS= read -r -d '' file; do
+              case "$file" in
+                docs/STORY*.md|docs/NEGOTIATION_ROUTES.md|docs/ASSET*.md) linux=true ;;
+                *.md|docs/images/*|docs/videos/*) continue ;;
+                *) linux=true ;;
+              esac
+              case "${file,,}" in
+                *save*|*persist*|*storage*|*migration*|*windows*|*platform*|*filesystem*|*file_*|*settings*|*game_state*|*game_service*|*input*|*.sh|*.ps1|*.bat|*.cs|*.gdextension|.github/*|tools/*|project.godot|export_presets.cfg|.gitattributes)
+                  windows=true ;;
+              esac
+            done < "$RUNNER_TEMP/changes"
+          fi
+          echo "linux=$linux" >> "$GITHUB_OUTPUT"
+          echo "windows=$windows" >> "$GITHUB_OUTPUT"
+          echo "Linux=$linux Windows=$windows" >> "$GITHUB_STEP_SUMMARY"
+      - if: steps.scope.outputs.linux == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .toolchain/godot-*
           key: godot-editor-${{ hashFiles('tools/versions.env', 'tools/common.sh', 'tools/install_godot.sh') }}
       - name: 安裝固定版本的 Godot
+        if: steps.scope.outputs.linux == 'true'
         run: tools/install_godot.sh
       - name: 啟動、資料與測試驗證
+        if: steps.scope.outputs.linux == 'true'
         run: tools/verify.sh
 
   # 檔案替換與鎖定的行為和 Linux 不同，因此在真正的 Windows 上執行同一組測試。
   windows:
+    needs: verify
+    if: needs.verify.outputs.windows == 'true'
     runs-on: windows-2025
     timeout-minutes: 15
     steps:
