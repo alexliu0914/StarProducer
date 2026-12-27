@@ -22,26 +22,28 @@ static func load_all() -> ContentLoader:
 	return result
 
 
-static func load_catalog(path: String = OPENING_PATH) -> ContentLoader:
+static func load_catalog(path: String = OPENING_PATH, courses_path: String = COURSES_PATH) -> ContentLoader:
 	var result: ContentLoader = ContentLoader.new()
 	var data: Variant = result._read(path)
 	if result.errors.is_empty():
 		result.errors = ContentValidator.validate(data)
 	if result.errors.is_empty():
-		result._load_rules(Catalog.from_data(data))
+		result._load_rules(Catalog.from_data(data), courses_path)
 	return result
 
 
-func _load_rules(loaded: Catalog) -> void:
+func _load_rules(loaded: Catalog, courses_path: String) -> void:
 	var abilities: Variant = _read(ABILITIES_PATH)
 	if errors.is_empty():
 		errors = AbilitiesValidator.validate(abilities, loaded.artists.values().map(func(artist: Catalog.Artist) -> String: return artist.template))
-	var courses: Variant = _read(COURSES_PATH)
+	var courses: Variant = _read(courses_path)
 	if errors.is_empty():
 		errors = CoursesValidator.validate(courses, loaded.actions.keys())
 	var traits: Variant = _read(TRAITS_PATH)
 	if errors.is_empty():
 		errors = TraitsValidator.validate(traits, loaded.artists.values().map(func(artist: Catalog.Artist) -> Array: return artist.core_traits))
+	if errors.is_empty():
+		errors = CoursesValidator.validate_names(courses, traits)
 	var people: Variant = _read(PEOPLE_PATH)
 	if errors.is_empty():
 		errors = PeopleValidator.validate(people, loaded.artists.keys())

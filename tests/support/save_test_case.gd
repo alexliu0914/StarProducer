@@ -143,6 +143,7 @@ func as_legacy(session: GameSession) -> GameSession:
 			entry.stage = 0
 			entry.effect = 100
 			entry.condition = 0
+			entry.crossed = []
 			entry.rest = 0
 	return session
 

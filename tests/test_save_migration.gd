@@ -31,9 +31,18 @@ const SCHEMA_7_SAMPLES: Array[String] = ["scouting", "talks", "planning_mu", "pl
 const SCHEMA_5_SAMPLES: Array[String] = ["scouting", "ready", "talks", "signed", "report", "planning", "finished"]
 
 
+## 重新寫出的內容，去掉第 9 版新增的欄位。
+func _without_crossed(result: LoadResult) -> Dictionary:
+	var written: Dictionary = JSON.parse_string(JSON.stringify(SaveCodec.encode(result.session, result.saved_at, result.game_version)))
+	for entry: Dictionary in written["ledger"]:
+		check_eq(entry["crossed"], [], "過去的課程沒有跨過階段的紀錄")
+		entry.erase("crossed")
+	return written
+
+
 ## 重新寫出的內容，去掉第 8 版新增的公式欄位，並把零頭換回百分之一點。
 func _without_courses(result: LoadResult) -> Dictionary:
-	var written: Dictionary = JSON.parse_string(JSON.stringify(SaveCodec.encode(result.session, result.saved_at, result.game_version)))
+	var written: Dictionary = _without_crossed(result)
 	for artist: Dictionary in written["roster"]:
 		for ability: String in artist["rests"]:
 			check(int(artist["rests"][ability]) % 10000 == 0, "零頭等值轉換，沒有多出更細的部分")
@@ -586,7 +595,8 @@ func test_schema_6_training_continues_after_upgrading() -> void:
 	for entry: LedgerEntry in session.state.ledger[session.state.week]:
 		if entry.stat == "act":
 			check(entry.effect >= 125, "沉浸式演技生效")
-			total += 12 * (100 if entry.ability_before < 400 else 75) * entry.effect * 100
+			check(entry.ability_before >= 400, "這份樣本不會跨過階段")
+			total += 12 * 75 * entry.effect * 100
 	@warning_ignore("integer_division")
 	check_eq([session.state.artist.abilities["act"], session.state.artist.rests["act"]], [before + total / 1000000, total % 1000000], "由零頭 0 開始累積")
 	check_eq(history.size(), 3, "先前的三週都還在")
@@ -636,7 +646,7 @@ func test_schema_7_rests_and_plans_carry_over() -> void:
 	var total: int = 433160000
 	for entry: LedgerEntry in session.state.ledger[3]:
 		if entry.stat == "sing":
-			check_eq([entry.formula, entry.stage], [LedgerEntry.Formula.STAGED, 75], "使用新的公式")
+			check_eq([entry.formula, entry.stage], [LedgerEntry.Formula.SEGMENTED, 75], "使用新的公式")
 			total += 12 * 75 * entry.effect * 100
 	@warning_ignore("integer_division")
 	check_eq([session.state.artist.abilities["sing"], session.state.artist.rests["sing"]], [total / 1000000, total % 1000000], "沒有遺失零頭")
@@ -667,3 +677,111 @@ func test_damaged_schema_7_content_is_refused() -> void:
 		var body: Dictionary = SaveEnvelope.unpack(read_bytes("res://tests/fixtures/saves/schema_7_planning_mu.json"), 7).body
 		break_it.call(body)
 		check_eq(SaveMigrations.new().upgrade(body, 7), {}, "無法升級")
+
+
+## 不合法的第 7 版零頭由讀檔的檢查拒絕：藝人與帳本、課程與其他行程、只改一邊或兩邊同時改。
+func test_illegal_schema_7_rests_are_refused() -> void:
+	for rest: Variant in [-1, -0.5, 0.5, 15.5, 99.5, 100, 1000000, 1e18, 1e300, INF, -INF, "16", null, true, [], {}]:
+		for place: int in 4:
+			var body: Dictionary = SaveEnvelope.unpack(read_bytes("res://tests/fixtures/saves/schema_7_planning_mu.json"), 7).body
+			if place in [0, 2]:
+				body["roster"][0]["rests"]["sing"] = rest
+			if place in [1, 2]:
+				_last_lesson(body)["rest"] = rest
+			if place == 3:
+				body["ledger"][0]["rest"] = rest
+			_check_refused(body, 7, "零頭 %s，%s" % [rest, ["藝人", "帳本", "兩邊同時", "不是課程"][place]])
+
+
+## 第 8 版才有的欄位不屬於第 7 版。即使只有一個、即使是 0，也拒絕，不默默忽略。
+func test_schema_8_fields_are_refused_in_schema_7() -> void:
+	for field: String in ["formula", "gain", "stage", "condition"]:
+		for value: Variant in [0, 0.0, 12, "", "legacy", null]:
+			for index: int in 2:
+				var body: Dictionary = SaveEnvelope.unpack(read_bytes("res://tests/fixtures/saves/schema_7_planning_mu.json"), 7).body
+				(body["ledger"][0] if index == 0 else _last_lesson(body))[field] = value
+				_check_refused(body, 7, "%s 為 %s，%s" % [field, value, ["不是課程", "課程"][index]])
+
+
+## 第 8 版才有的課程與停課原因也不屬於第 7 版。
+func test_schema_8_content_is_refused_in_schema_7() -> void:
+	for break_it: Callable in [
+		func(body: Dictionary) -> void: body["ledger"][2].merge({"reason": "locked", "planned_id": "pop_singing"}, true),
+		func(body: Dictionary) -> void: body["ledger"][2].merge({"reason": "capped", "planned_id": "vocal"}, true),
+		func(body: Dictionary) -> void: _last_lesson(body).merge({"planned_id": "vocal_master", "action_id": "vocal_master"}, true),
+		func(body: Dictionary) -> void: body["plan"]["20"] = "pop_singing",
+		func(body: Dictionary) -> void: body["plan"] = [], func(body: Dictionary) -> void: body["plan"]["20"] = 3.0,
+		func(body: Dictionary) -> void: body["ledger"][2]["reason"] = 1.0, func(body: Dictionary) -> void: body["ledger"][2]["planned_id"] = [], func(body: Dictionary) -> void: body["ledger"][2]["action_id"] = null,
+	]:
+		var body: Dictionary = SaveEnvelope.unpack(read_bytes("res://tests/fixtures/saves/schema_7_planning_mu.json"), 7).body
+		break_it.call(body)
+		_check_refused(body, 7, "不屬於第 7 版的內容")
+	# 其他檢查都通過，只有這一項不屬於第 7 版。
+	var capped: Dictionary = SaveEnvelope.unpack(read_bytes("res://tests/fixtures/saves/schema_7_capped.json"), 7).body
+	var free: Array = capped["ledger"].filter(func(entry: Dictionary) -> bool: return entry["action_id"] == "rest" and entry["planned_id"] == "rest")
+	free.back().merge({"reason": "capped", "planned_id": "vocal"}, true)
+	_check_refused(capped, 7, "已經到達上限，但第 7 版沒有這種停課原因")
+	var tired: Dictionary = SaveEnvelope.unpack(read_bytes("res://tests/fixtures/saves/schema_7_planning_mu.json"), 7).body
+	tired["ledger"][2].merge({"reason": "exhausted", "planned_id": "scene_acting"}, true)
+	_check_refused(tired, 7, "排定的課程不屬於第 7 版")
+
+
+func _check_refused(body: Dictionary, schema: int, label: String) -> void:
+	write_bytes(store.path(ONE), SaveEnvelope.pack(schema, body))
+	check(store.load_slot(ONE, catalog()).status != LOADED, label)
+
+
+## 第 8 版的正式樣本，由審查基準 9b9219c 寫出：含零頭、五種停課原因、到達上限，以及新舊公式並存的帳本。
+func test_reads_the_recorded_schema_8_files() -> void:
+	var formulas: Dictionary[LedgerEntry.Formula, bool] = {}
+	for name: String in ["scouting", "talks", "planning_mu", "planning_yuan", "report", "mixed", "finished"]:
+		var original: Dictionary = SaveEnvelope.unpack(read_bytes("res://tests/fixtures/saves/schema_8_%s.json" % name), 8).body
+		var result: LoadResult = _load_sample("schema_8_%s" % name)
+		if result.session == null:
+			continue
+		check_eq(_without_crossed(result), original, "%s：除了新增的欄位，重新寫出的內容完全相同" % name)
+		for page: Array in result.session.state.ledger.values():
+			for entry: LedgerEntry in page:
+				formulas[entry.formula] = true
+		if result.session.state.phase == GameState.Phase.PLANNING:
+			result.session.commit_week(result.session.state.plan)
+			for entry: LedgerEntry in result.session.state.ledger[result.session.state.week]:
+				check(not entry.stat or entry.formula == LedgerEntry.Formula.SEGMENTED, "%s 更新後的課程使用分段公式" % name)
+		check_eq(store.save(TWO, result.session).status, SaveResult.Status.SAVED, "%s 寫入" % name)
+		check_same(store.load_slot(TWO, catalog()).session, result.session, "%s 寫入後讀取" % name)
+	check(formulas.has(LedgerEntry.Formula.LEGACY) and formulas.has(LedgerEntry.Formula.STAGED), "樣本涵蓋兩種舊公式")
+
+
+## 第 8 版的紀錄整堂課只用一個階段。竄改之後，舊公式的檢查仍然有效。
+func test_schema_8_growth_is_still_verified() -> void:
+	for sample: Array in [["gain", 18.0], ["stage", 100.0], ["effect", 180.0], ["condition", 50.0], ["rest", 1.0], ["ability_after", 999.0]]:
+		var body: Dictionary = SaveEnvelope.unpack(read_bytes("res://tests/fixtures/saves/schema_8_planning_mu.json"), 8).body
+		_last_lesson(body)[sample[0]] = sample[1] if _last_lesson(body)[sample[0]] != sample[1] else sample[1] + 1
+		_check_refused(body, 8, "修改 %s" % sample[0])
+	for break_it: Callable in [
+		func(body: Dictionary) -> void: body["ledger"] = {}, func(body: Dictionary) -> void: body["ledger"][0] = 1.0,
+		func(body: Dictionary) -> void: body["ledger"][0]["crossed"] = [], func(body: Dictionary) -> void: body["ledger"][0].erase("formula"),
+		func(body: Dictionary) -> void: body["ledger"][0]["formula"] = 2.0,
+		func(body: Dictionary) -> void: _last_lesson(body)["formula"] = "segmented",
+	]:
+		var body: Dictionary = SaveEnvelope.unpack(read_bytes("res://tests/fixtures/saves/schema_8_planning_mu.json"), 8).body
+		break_it.call(body)
+		check_eq(SaveMigrations.new().upgrade(body.duplicate(true), 8), {}, "無法升級")
+		_check_refused(body, 8, "完整讀檔")
+
+
+## 零頭 0 到 99 全部合法，JSON 讀成浮點數的整數也相同。
+func test_every_legal_schema_7_rest_is_converted() -> void:
+	for rest: int in 100:
+		for value: Variant in [rest, float(rest)]:
+			var body: Dictionary = SaveEnvelope.unpack(read_bytes("res://tests/fixtures/saves/schema_7_planning_mu.json"), 7).body
+			body["roster"][0]["rests"]["sing"] = value
+			_last_lesson(body)["rest"] = value
+			write_bytes(store.path(ONE), SaveEnvelope.pack(7, body))
+			var result: LoadResult = store.load_slot(ONE, catalog())
+			check(result.status == LOADED and result.session.state.artist.rests["sing"] == rest * 10000, "零頭 %s" % value)
+
+
+## 最後一堂歌藝課的紀錄。
+func _last_lesson(body: Dictionary) -> Dictionary:
+	return body["ledger"].filter(func(entry: Dictionary) -> bool: return entry["stat"] == "sing").back()

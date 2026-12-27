@@ -548,12 +548,12 @@ func courses_at(plan: WeekPlan, slot: int) -> Array[CourseOffer]:
 			continue
 		var entry: LedgerEntry = WeekRules.run_slot(catalog, before.copy(), slot, course.id, earlier)
 		var offer: CourseOffer = CourseOffer.new()
-		offer.course = course
+		offer.course = course.copy()
 		offer.reason = entry.reason
 		offer.value = before.artist.abilities[course.ability]
 		offer.gain = entry.ability_after - entry.ability_before
 		offer.is_partial = offer.can_join() and offer.gain == 0
-		offer.is_slowed = catalog.courses.stage_percent(offer.value) < 100
+		offer.is_slowed = catalog.courses.stage_percent(offer.value) < 100 or entry.crossed.any(func(stage: Vector2i) -> bool: return stage.y < 100)
 		offer.is_tired = before.artist.fatigue >= catalog.tired_fatigue
 		offers.append(offer)
 	return offers

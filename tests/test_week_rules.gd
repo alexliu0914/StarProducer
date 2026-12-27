@@ -52,8 +52,8 @@ func test_sample_month_for_both_routes() -> void:
 			var report: WeekReport = _settle(session)
 			var artist: ArtistState = session.state.artist
 			check_eq(report.cash_end - report.cash_start, 1000, "%s 第 %d 週淨增" % [route[0], week])
-			# 每堂 12 點。第 4 週第二堂課前已經 404，效率 75%，因此只加 9。
-			check_eq(artist.abilities[route[2]], [344, 368, 392, 413][week - 1], "%s 第 %d 週主能力" % [route[0], week])
+			# 每堂 12 點。第 4 週第一堂由 392 開始，先升 8 點到 400，剩下 4 點以 75% 計算加 3，到 403。第二堂加 9。
+			check_eq(artist.abilities[route[2]], [344, 368, 392, 412][week - 1], "%s 第 %d 週主能力" % [route[0], week])
 			check_eq(artist.fatigue, 0, "週日結束疲勞")
 			check_eq(session.close_report(), GameSession.Outcome.OK, "關閉週報")
 		# 徵選收入於 P1.5 加入，完整樣例為 100000。

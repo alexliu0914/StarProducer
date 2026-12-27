@@ -3,6 +3,7 @@ extends RefCounted
 ## 某一格行程可以選的一門課程，以及選了之後會發生什麼。供行程畫面顯示。
 ## 只包含玩家可以知道的結果，不包含天賦的名稱與倍率，也不包含潛力上限。
 
+## 課程資料的副本，修改它不影響正式課程。
 var course: Courses.Course
 ## PLANNED 代表可以上課，其餘為會改成免費休息的原因。
 var reason: LedgerEntry.Reason
@@ -12,7 +13,7 @@ var value: int
 var gain: int
 ## 有成長但還不足 1 點，會累積到之後。
 var is_partial: bool
-## 能力已經高到學習效率低於 100%。
+## 這堂課有一部分的學習效率低於 100%，因為能力已經高到，或在途中達到較慢的階段。
 var is_slowed: bool
 ## 上課前的疲勞已經讓成長減少。
 var is_tired: bool

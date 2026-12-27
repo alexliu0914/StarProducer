@@ -23,6 +23,16 @@ static func validate(content: Variant, actions: Array) -> PackedStringArray:
 	return validator._errors
 
 
+## 課程與天賦都會顯示給玩家，因此名稱不可相同。兩份資料都必須已經通過檢查。
+static func validate_names(courses: Dictionary, traits: Dictionary) -> PackedStringArray:
+	var errors: PackedStringArray = []
+	var names: Array = traits["traits"].map(func(item: Dictionary) -> String: return item["name"])
+	for course: Dictionary in courses["courses"]:
+		if course["name"] in names:
+			errors.append("courses[%s]：名稱「%s」與天賦相同" % [course["id"], course["name"]])
+	return errors
+
+
 func _check_stages(stages: Array) -> void:
 	var previous: int = -1
 	var percent: int = Abilities.MAXIMUM
@@ -35,6 +45,11 @@ func _check_stages(stages: Array) -> void:
 		_check(stage["percent"] <= percent, "stages：能力越高，效率不可增加")
 		previous = stage["from"]
 		percent = stage["percent"]
+	var steps: Array[Vector2i] = []
+	for stage: Dictionary in stages:
+		steps.append(Vector2i(int(stage["from"]), int(stage["percent"])))
+	_check(stages.size() <= SaveCodec.MAX_CROSSED + 1, "stages：最多 %d 個階段，否則存檔記不下一堂課跨過的階段" % (SaveCodec.MAX_CROSSED + 1))
+	_check(AbilityRules.common_multiple(steps) > 0, "stages：效率的公倍數太大，成長計算可能超出範圍")
 	_check(not stages.is_empty() and stages[0] is Dictionary and stages[0].get("from") == 0, "stages：必須從 0 開始")
 
 

@@ -14,7 +14,8 @@ enum Reason {
 enum Formula {
 	NONE, ## 不是課程
 	LEGACY, ## 存檔第 7 版以前，只記得結果
-	STAGED, ## 基礎 × 能力階段 × 天賦 × 疲勞，全部的數字都有記錄
+	STAGED, ## 存檔第 8 版，整堂課只使用上課前的能力階段
+	SEGMENTED, ## 跨過能力階段時分段計算，記錄經過的每一段
 }
 
 const RENT_SOURCE: String = "rent"
@@ -38,12 +39,14 @@ var stat: String
 var ability_before: int
 var ability_after: int
 var formula: Formula
-## 課程的基礎成長，以及能力階段、天賦與疲勞的百分比。不是課程時都是 0，舊公式只有 effect。
+## 課程的基礎成長，以及上課前的能力階段、天賦與疲勞的百分比。不是課程時都是 0，舊公式只有 effect。
 var gain: int
 var stage: int
 ## 天賦倍率包含還沒揭露的天賦，因此不可直接顯示給玩家。
 var effect: int
 var condition: int
+## 途中跨進的能力階段，每一筆為 (起點, 效率百分比)。保存當時的數字，因此日後調整課程資料不影響核對。
+var crossed: Array[Vector2i] = []
 ## 結算後的零頭，以百萬分之一點為單位。
 var rest: int
 var fatigue_before: int
@@ -69,6 +72,7 @@ func copy() -> LedgerEntry:
 	other.stage = stage
 	other.effect = effect
 	other.condition = condition
+	other.crossed = crossed.duplicate()
 	other.rest = rest
 	other.fatigue_before = fatigue_before
 	other.fatigue_after = fatigue_after

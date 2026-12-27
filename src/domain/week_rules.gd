@@ -7,13 +7,17 @@ extends RefCounted
 static func settle(catalog: Catalog, before: GameState, plan: WeekPlan) -> GameState:
 	var state: GameState = before.copy()
 	state.plan = plan.copy()
-	var entries: Array[LedgerEntry] = run_slots(catalog, state, WeekPlan.SLOT_COUNT)
+	finish_week(catalog, state, run_slots(catalog, state, WeekPlan.SLOT_COUNT))
+	return state
+
+
+## 21 格都執行完之後，付租金、寫入帳本並判斷負債。直接修改 state。
+static func finish_week(catalog: Catalog, state: GameState, entries: Array[LedgerEntry]) -> void:
 	entries.append(_pay_rent(catalog, state))
 	entries.make_read_only()
 	state.ledger[state.week] = entries
 	state.debt_weeks = state.debt_weeks + 1 if state.cash < 0 else 0
 	state.phase = GameState.Phase.REPORT
-	return state
 
 
 ## 依 state 的行程執行前 count 格，直接修改 state。
@@ -53,13 +57,14 @@ static func run_slot(catalog: Catalog, state: GameState, slot: int, planned_id: 
 		var lesson: TraitRules.Lesson = TraitRules.lesson(earlier, course.ability, artist.abilities[course.ability], is_tired)
 		entry.stat = course.ability
 		entry.ability_before = artist.abilities[course.ability]
-		entry.formula = LedgerEntry.Formula.STAGED
+		entry.formula = LedgerEntry.Formula.SEGMENTED
 		entry.gain = course.gain
 		entry.stage = catalog.courses.stage_percent(entry.ability_before)
 		entry.effect = TraitRules.percent(catalog.traits, candidate.traits, lesson)
 		entry.condition = course.tired_percent if is_tired else 100
-		var growth: AbilityRules.Growth = AbilityRules.grow(entry.ability_before, artist.rests[course.ability],
-			AbilityRules.growth_of(entry.gain, entry.stage, entry.effect, entry.condition), candidate.potential.caps[course.ability])
+		var growth: AbilityRules.Growth = AbilityRules.train(entry.ability_before, artist.rests[course.ability], entry.gain * entry.effect * entry.condition,
+			catalog.courses.stages_from(entry.ability_before), candidate.potential.caps[course.ability])
+		entry.crossed = growth.crossed
 		entry.ability_after = growth.value
 		entry.rest = growth.rest
 		artist.abilities[course.ability] = growth.value

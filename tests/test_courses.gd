@@ -8,15 +8,17 @@ const COURSES: Array[Array] = [
 	["dance", ["rhythm_basics", "基礎律動"], ["pop_dance", "流行舞蹈"], ["choreography", "專業編舞"]],
 	["charm", ["posture", "儀態訓練"], ["camera_styling", "鏡頭造型"], ["star_image", "明星形象塑造"]],
 	["speech", ["speech_basics", "基礎表達"], ["hosting", "主持訓練"], ["improv_show", "即興綜藝實戰"]],
-	["create", ["idea_sparks", "創意發想"], ["songwriting", "詞曲創作"], ["production", "專業作品製作"]],
+	["create", ["idea_sparks", "靈感採集"], ["songwriting", "詞曲創作"], ["production", "專業作品製作"]],
 ]
 ## 等級、門檻、費用、基礎成長、疲勞。
 const LEVELS: Array[Array] = [["basic", 0, 1500, 12, 15], ["advanced", 400, 3000, 18, 20], ["professional", 600, 6000, 26, 25]]
 ## 每個能力階段的第一個與最後一個數值。
 const STAGES: Array[Array] = [[0, 199, 120], [200, 299, 110], [300, 399, 100], [400, 549, 75], [550, 699, 50], [700, 849, 25], [850, 949, 10], [950, 1000, 5]]
 const POINT: int = 1000000
+## 合計 180% 以上，因此固定為上限。
+const TOP: Array[String] = ["heavenly_voice", "absolute_pitch", "steady_pitch"]
 ## Linux 與 Windows 都必須得到的結果：隨機行程四週的全部帳本。
-const FINGERPRINT: String = "0317eae6ee7e8067392671976db59928e7f0f062f50169be1451561cba79712b"
+const FINGERPRINT: String = "31f28d3fc06abd1086c92b55c4619e38c3ddc0896aea671b3e70315168d22c6b"
 
 var _catalog: Catalog = ContentLoader.load_catalog().catalog
 
@@ -118,7 +120,9 @@ func test_every_stage_boundary() -> void:
 			check_eq(_catalog.courses.stage_percent(value), stage[2], "能力 %d 的效率" % value)
 			if value < Abilities.MAXIMUM:
 				var entry: LedgerEntry = _settle(_session([], "create", value), {0: "idea_sparks"})[0]
-				check_eq([entry.stage, _exact(entry)], [stage[2], mini(value * POINT + 12 * stage[2] * 10000, Abilities.MAXIMUM * POINT)], "能力 %d 上一堂基礎課" % value)
+				check_eq(entry.stage, stage[2], "能力 %d 上一堂基礎課時的階段" % value)
+				if value == stage[0]:
+					check_eq(_exact(entry), mini(value * POINT + 12 * stage[2] * 10000, Abilities.MAXIMUM * POINT), "能力 %d 沒有跨過階段" % value)
 
 
 ## 規格的範例：18 × 75% × 120% = 16.2，疲勞時 8.1。
@@ -129,18 +133,210 @@ func test_the_worked_example() -> void:
 		check_eq(_exact(_settle(session, {0: "pop_singing"})[0]), sample[1], "疲勞 %d" % sample[0])
 
 
-## 四個倍率全部相乘後才取整。最小的成長是 12 × 5% × 60% × 50% = 0.18，也不會遺失。
+## 同一個階段內，四個倍率全部相乘後才取整。最小的成長是 12 × 5% × 60% × 50% = 0.18，也不會遺失。
 func test_no_multiplier_is_rounded_early() -> void:
 	for gain: int in [12, 18, 26]:
 		for stage: int in [120, 110, 100, 75, 50, 25, 10, 5]:
+			var stages: Array[Vector2i] = [Vector2i(0, stage)]
 			for effect: int in [60, 97, 103, 120, 180]:
 				for condition: int in [50, 100]:
-					var each: int = gain * stage * effect * condition
-					check_eq(AbilityRules.growth_of(gain, stage, effect, condition), each, "乘積")
 					var growth: AbilityRules.Growth = AbilityRules.Growth.new()
 					for lesson: int in 15:
-						growth = AbilityRules.grow(growth.value, growth.rest, each, 1000000)
-					check_eq(growth.value * POINT + growth.rest, each * 15, "%d × %d%% × %d%% × %d%% 上 15 堂" % [gain, stage, effect, condition])
+						growth = AbilityRules.train(growth.value, growth.rest, gain * effect * condition, stages, 1000000)
+					check_eq(growth.value * POINT + growth.rest, gain * stage * effect * condition * 15, "%d × %d%% × %d%% × %d%% 上 15 堂" % [gain, stage, effect, condition])
+
+
+## 審查指出的四組反轉，手算修正後的結果。天賦 180%、正常疲勞、零頭為零、上限 1000。
+## 例如 399 上基礎課程：訓練量 21.6，升到 400 用掉 1，剩下 20.6 以 75% 成長 15.45，因此是 415.45。
+func test_the_reported_inversions_are_gone() -> void:
+	for sample: Array in [
+		["vocal", 399, 415450000, 400, 416200000, [[400, 75]]], ["pop_singing", 549, 565533333, 550, 566200000, [[550, 50]]],
+		["vocal_master", 699, 711200000, 700, 711700000, [[700, 25]]], ["vocal_master", 849, 854280000, 850, 854680000, [[850, 10]]],
+	]:
+		var below: LedgerEntry = _settle(_session(TOP, "sing", sample[1]), {0: sample[0]})[0]
+		var above: LedgerEntry = _settle(_session(TOP, "sing", sample[3]), {0: sample[0]})[0]
+		check_eq([_exact(below), _exact(above)], [sample[2], sample[4]], "%s：%d 與 %d" % [sample[0], sample[1], sample[3]])
+		check_eq([below.crossed.map(func(stage: Vector2i) -> Array: return [stage.x, stage.y]), above.crossed.size()], [sample[5], 0], "帳本記錄跨過的階段")
+
+
+## 六項能力在每一個門檻前後都符合相同的規則，而且只有真的跨過才記錄。
+func test_every_threshold_for_every_ability() -> void:
+	for row: Array in COURSES:
+		for index: int in range(1, STAGES.size()):
+			var from: int = STAGES[index][0]
+			var before: int = STAGES[index - 1][2]
+			var after: int = STAGES[index][2]
+			var entry: LedgerEntry = _settle(_session([], row[0], from - 1), {0: row[1][0]})[0]
+			# 升 1 點用掉 100 / before 的訓練量，剩下的使用下一段的效率。
+			var used: float = 100.0 / before
+			var expected: float = from + (12.0 - used) * after / 100.0 if used < 12.0 else from - 1 + 12.0 * before / 100.0
+			check(absf(_exact(entry) / float(POINT) - minf(expected, 1000.0)) < 0.000002, "%s 由 %d 開始：%.6f，實際 %.6f" % [row[1][1], from - 1, expected, _exact(entry) / float(POINT)])
+			check_eq(entry.crossed, [Vector2i(from, after)] as Array[Vector2i] if used < 12.0 else [] as Array[Vector2i], "%s 跨過 %d" % [row[1][1], from])
+
+
+## 以另一種方式核對精確度：把「由 0 練到某個數值需要的總訓練量」當成座標，上完課的位置必須是付得起的最高位置。
+func test_segmented_growth_is_exact() -> void:
+	var rng: SeededRng = SeededRng.new(99)
+	for sample: int in 4000:
+		var start: int = rng.roll(0, Abilities.MAXIMUM * POINT - 1)
+		@warning_ignore("integer_division")
+		var value: int = start / POINT
+		var work: int = [12, 18, 26][rng.roll(0, 2)] * rng.roll(60, 180) * [50, 100][rng.roll(0, 1)]
+		var growth: AbilityRules.Growth = AbilityRules.train(value, start % POINT, work, _catalog.courses.stages_from(value), Abilities.MAXIMUM)
+		var end: int = growth.value * POINT + growth.rest
+		var budget: int = _training_to(start) + work * 6600
+		check(_training_to(end) <= budget and (end == Abilities.MAXIMUM * POINT or budget < _training_to(end + 1)), "由 %d 開始，訓練量 %d，結果 %d" % [start, work, end])
+
+
+## 由 0 練到 position 需要的訓練量，以 1/6600 為單位。6600 是八種效率的最小公倍數。
+func _training_to(position: int) -> int:
+	var total: int = 0
+	for stage: Array in STAGES:
+		var width: int = clampi(position - stage[0] * POINT, 0, (mini(stage[1] + 1, Abilities.MAXIMUM) - stage[0]) * POINT)
+		@warning_ignore("integer_division")
+		total += width * (6600 / stage[2])
+	return total
+
+
+## 一堂課連續跨過許多很窄的階段時也一樣精確，每一段剩下的訓練量都沒有遺失。階段與效率隨機產生。
+func test_many_narrow_stages_are_still_exact() -> void:
+	var rng: SeededRng = SeededRng.new(31)
+	var most: int = 0
+	for sample: int in 3000:
+		var stages: Array[Vector2i] = [Vector2i(0, [110, 90, 70][rng.roll(0, 2)])]
+		for index: int in 5:
+			stages.append(Vector2i(stages[-1].x + rng.roll(1, 3), [7, 11, 13, 30, 75, 100][rng.roll(0, 5)]))
+		var start: int = rng.roll(0, POINT)
+		var work: int = rng.roll(1, 60000)
+		@warning_ignore("integer_division")
+		var growth: AbilityRules.Growth = AbilityRules.train(start / POINT, start % POINT, work, stages, Abilities.MAXIMUM)
+		var end: int = growth.value * POINT + growth.rest
+		var scale: int = 7 * 11 * 13 * 9900
+		var budget: int = _price_to(start, stages, scale) + work * scale
+		check(_price_to(end, stages, scale) <= budget and budget < _price_to(end + 1, stages, scale), "%s 由 %d 開始，訓練量 %d，結果 %d" % [stages, start, work, end])
+		most = maxi(most, growth.crossed.size())
+	check(most >= 4, "樣本包含一堂課跨過 4 個以上的階段，實際最多 %d" % most)
+
+
+## 由 0 練到 position 需要的訓練量，以 1/scale 為單位。scale 必須是所有效率的公倍數。
+func _price_to(position: int, stages: Array[Vector2i], scale: int) -> int:
+	var total: int = 0
+	for index: int in stages.size():
+		var end: int = stages[index + 1].x * POINT if index + 1 < stages.size() else position
+		@warning_ignore("integer_division")
+		total += maxi(mini(position, end) - stages[index].x * POINT, 0) * (scale / stages[index].y)
+	return total
+
+
+## 距離上限只差百萬分之一點時，零頭仍然保留。
+func test_the_last_fraction_before_the_cap_is_kept() -> void:
+	var stages: Array[Vector2i] = [Vector2i(0, 1)]
+	var growth: AbilityRules.Growth = AbilityRules.train(899, 999998, 1, stages, 900)
+	check_eq([growth.value, growth.rest], [899, 999999], "還沒到上限")
+	growth = AbilityRules.train(899, 999999, 1, stages, 900)
+	check_eq([growth.value, growth.rest], [900, 0], "剛好到達上限")
+
+
+## 相同的課程、倍率、疲勞與上限下，上課前能力較高的人，上完課不會較低。逐一檢查每個整數能力。
+func test_higher_ability_never_falls_behind() -> void:
+	for gain: int in [12, 18, 26]:
+		for effect: int in [60, 73, 88, 100, 105, 120, 125, 137, 150, 166, 180]:
+			for condition: int in [50, 100]:
+				for cap: int in [1000, 877]:
+					var previous: int = -1
+					for value: int in cap:
+						var growth: AbilityRules.Growth = AbilityRules.train(value, 0, gain * effect * condition, _catalog.courses.stages_from(value), cap)
+						var end: int = growth.value * POINT + growth.rest
+						if end < previous:
+							check(false, "%d × %d%% × %d%%，上限 %d：能力 %d 只到 %d，低於 %d" % [gain, effect, condition, cap, value, end, previous])
+						previous = end
+					check(previous <= cap * POINT, "不超過上限")
+
+
+## 帶有零頭時也一樣。每次隨機取兩個很接近的位置比較，包含剛好在門檻兩側。
+func test_rests_never_reverse_the_order() -> void:
+	var rng: SeededRng = SeededRng.new(7)
+	for sample: int in 6000:
+		var center: int = STAGES[rng.roll(1, 7)][0] * POINT + rng.roll(-3 * POINT, 3 * POINT)
+		var work: int = [12, 18, 26][rng.roll(0, 2)] * rng.roll(60, 180) * [50, 100][rng.roll(0, 1)]
+		var ends: Array[int] = []
+		for position: int in [center, center + [1, 7, 1000, 400000][rng.roll(0, 3)]]:
+			@warning_ignore("integer_division")
+			var growth: AbilityRules.Growth = AbilityRules.train(position / POINT, position % POINT, work, _catalog.courses.stages_from(position / POINT), Abilities.MAXIMUM)
+			ends.append(growth.value * POINT + growth.rest)
+		check(ends[1] >= ends[0], "由 %d 開始，訓練量 %d：%s" % [center, work, ends])
+
+
+## 能力階段本身不再造成反轉。只有以能力高低為條件的天賦還會，因為過了 400 之後加成真的不同，這是天賦的設計。
+## 影響只出現在剛好跨過 400 的那一堂，最多是 12 × 75% × 10% = 0.9 點。兩種同時擁有時加倍，為 1.8 點。
+func test_only_conditional_traits_can_still_reverse() -> void:
+	var worst: Dictionary[String, int] = {}
+	for item: Traits.Trait in _catalog.traits.all.values():
+		var gap: int = _worst_reversal([item.id])
+		if gap > 0:
+			worst[item.id] = gap
+	var affected: Array = worst.keys()
+	affected.sort()
+	check_eq(affected, ["mimic", "perfectionist"], "只有善於模仿與完美主義")
+	check(worst.values().max() <= 900000, "單獨一種最多 0.9 點，實際 %s" % worst)
+	check(not _catalog.traits.are_conflicting("mimic", "perfectionist"), "兩種可以同時擁有")
+	var both: int = _worst_reversal(["mimic", "perfectionist"])
+	check(both > 900000 and both <= 1800000, "兩種同時擁有時最多 1.8 點，實際 %d" % both)
+
+
+## 由 370 到 410 每 0.1 點各上一堂課，能力較高卻落後最多的差距。包含最接近 400 的位置。
+func _worst_reversal(owned: Array[String]) -> int:
+	var traits: TraitSet = OwnedTraits.new()
+	traits.positives = owned
+	var worst: int = 0
+	var positions: Array = range(370 * POINT, 410 * POINT, 100000) + [400 * POINT - 1]
+	positions.sort()
+	for gain: int in [12, 18, 26]:
+		var highest: int = -1
+		for position: int in positions:
+			@warning_ignore("integer_division")
+			var value: int = position / POINT
+			# 進階與專業課程在 400 以前還不能上。
+			if gain > 12 and value < 400:
+				continue
+			var lesson: TraitRules.Lesson = TraitRules.Lesson.new()
+			lesson.ability = "sing"
+			lesson.order = 2
+			lesson.value = value
+			var growth: AbilityRules.Growth = AbilityRules.train(value, position % POINT, gain * TraitRules.percent(_catalog.traits, traits, lesson) * 100, _catalog.courses.stages_from(value), Abilities.MAXIMUM)
+			var end: int = growth.value * POINT + growth.rest
+			worst = maxi(worst, highest - end)
+			highest = maxi(highest, end)
+	return worst
+
+
+## 一堂課連續跨過多個階段，以及途中到達上限。
+func test_crossing_several_stages_and_the_cap() -> void:
+	var stages: Array[Vector2i] = [Vector2i(0, 100), Vector2i(10, 50), Vector2i(12, 25), Vector2i(20, 10)]
+	# 訓練量 26：9 到 10 用 1，10 到 12 用 4，剩下 21 以 25% 成長 5.25。
+	var growth: AbilityRules.Growth = AbilityRules.train(9, 0, 26 * 100 * 100, stages, 1000)
+	check_eq([growth.value, growth.rest, growth.crossed], [17, 250000, [Vector2i(10, 50), Vector2i(12, 25)] as Array[Vector2i]], "17.25")
+	growth = AbilityRules.train(9, 0, 26 * 100 * 100, stages, 11)
+	check_eq([growth.value, growth.rest, growth.crossed], [11, 0, [Vector2i(10, 50)] as Array[Vector2i]], "上限 11")
+	growth = AbilityRules.train(9, 0, 1 * 100 * 100, stages, 1000)
+	check_eq([growth.value, growth.rest, growth.crossed.size()], [10, 0, 0], "剛好停在門檻，沒有進入下一段")
+	var session: GameSession = _session(["born_voice"], "sing", 895)
+	session.state.candidates["mu"].potential.caps["sing"] = 896
+	session.state.artist.rests["sing"] = 700000
+	var entry: LedgerEntry = _settle(session, {0: "vocal"})[0]
+	check_eq([entry.ability_after, entry.rest], [896, 0], "到達個人上限後零頭歸零")
+
+
+## 資料允許的最大數字也不會超出 64 位元整數。
+func test_the_largest_numbers_do_not_overflow() -> void:
+	var stages: Array[Vector2i] = [Vector2i(0, 1000), Vector2i(1, 999), Vector2i(2, 997)]
+	check_eq(AbilityRules.common_multiple(stages), 996003000, "接近上限的公倍數")
+	var growth: AbilityRules.Growth = AbilityRules.train(0, 0, 1000 * 1000 * 1000, stages, 1000)
+	check_eq([growth.value, growth.rest], [1000, 0], "一堂課練滿")
+	growth = AbilityRules.train(0, 0, 1, stages, 1000)
+	check_eq([growth.value, growth.rest], [0, 1000], "最小的訓練量")
+	stages.append(Vector2i(3, 991))
+	check_eq(AbilityRules.common_multiple(stages), 0, "公倍數太大時拒絕")
 
 
 ## 正式結算中，低倍率與高倍率的零頭都會累積到下一週。
@@ -154,9 +350,19 @@ func test_rests_accumulate_over_real_weeks() -> void:
 			for entry: LedgerEntry in _settle(session, {0: "vocal", 3: "vocal", 6: "vocal"}):
 				if entry.stat:
 					check_eq(entry.stage, _catalog.courses.stage_percent(entry.ability_before), "效率依上課前的能力")
-					exact += 12 * entry.stage * entry.effect * entry.condition
+					var stages: Array[Vector2i] = _catalog.courses.stages_from(entry.ability_before)
+					@warning_ignore("integer_division")
+					exact = _reach(exact, 12 * entry.effect * entry.condition, stages[1].x * POINT if stages.size() > 1 else Abilities.MAXIMUM * POINT, entry.stage, stages[1].y if stages.size() > 1 else 0)
 					check_eq(_exact(entry), exact, "%s 第 %d 週" % [traits, week + 1])
 			session.close_report()
+
+
+## 最多跨過一個門檻時的位置，以分數直接計算。
+func _reach(position: int, work: int, border: int, percent: int, next: int) -> int:
+	if position + work * percent <= border:
+		return position + work * percent
+	@warning_ignore("integer_division")
+	return border + (work * percent - (border - position)) * next / percent
 
 
 func test_a_course_can_unlock_in_the_middle_of_the_week() -> void:
@@ -165,7 +371,7 @@ func test_a_course_can_unlock_in_the_middle_of_the_week() -> void:
 	session.set_slot(1, "vocal")
 	session.set_slot(3, "pop_singing")
 	var preview: WeekReport = session.preview(session.state.plan)
-	check_eq([preview.entries[0].reason, preview.entries[1].ability_after, preview.entries[3].reason, preview.entries[3].ability_before], [LedgerEntry.Reason.LOCKED, 407, LedgerEntry.Reason.PLANNED, 407], "星期一達到 407，星期二可以上流行演唱")
+	check_eq([preview.entries[0].reason, preview.entries[1].ability_after, preview.entries[3].reason, preview.entries[3].ability_before], [LedgerEntry.Reason.LOCKED, 405, LedgerEntry.Reason.PLANNED, 405], "星期一達到 405，星期二可以上流行演唱")
 	check_eq(session.courses_at(session.state.plan, 1).filter(func(offer: CourseOffer) -> bool: return offer.can_join() and offer.course.ability == "sing").size(), 1, "第 2 格只能上基礎發聲")
 	check_eq(session.courses_at(session.state.plan, 3).filter(func(offer: CourseOffer) -> bool: return offer.can_join() and offer.course.ability == "sing").size(), 2, "第 4 格已經可以上流行演唱")
 	session.commit_week(session.state.plan)
@@ -173,7 +379,7 @@ func test_a_course_can_unlock_in_the_middle_of_the_week() -> void:
 
 
 func _numbers(entry: LedgerEntry) -> Array:
-	return [entry.reason, entry.action_id, entry.cash_after, entry.stat, entry.ability_before, entry.ability_after, entry.gain, entry.stage, entry.effect, entry.condition, entry.rest, entry.fatigue_after]
+	return [entry.reason, entry.action_id, entry.cash_after, entry.stat, entry.ability_before, entry.ability_after, entry.gain, entry.stage, entry.effect, entry.condition, entry.crossed, entry.rest, entry.fatigue_after]
 
 
 ## 途中到達上限時，之後的課改為免費休息，零頭歸零。
@@ -382,6 +588,12 @@ func test_offers_equal_the_real_result() -> void:
 
 
 ## 還有成長空間時，換一個潛力上限看不出差別。查詢內容也沒有天賦的名稱與倍率。
+## 上課前還是 100%，但途中跨進較慢的階段，也算效率降低。跨進 100% 的階段則不算。
+func test_offers_mark_lessons_that_slow_down_on_the_way() -> void:
+	for sample: Array in [[299, false], [380, false], [387, false], [389, true], [399, true], [400, true]]:
+		check_eq(_offer(_session([], "sing", sample[0]), "vocal").is_slowed, sample[1], "能力 %d" % sample[0])
+
+
 func test_offers_do_not_leak_hidden_information() -> void:
 	var seen: Array = []
 	for cap: int in [700, 1000]:
@@ -460,6 +672,10 @@ func test_rejects_illegal_course_data() -> void:
 		["階段順序錯誤", func(d: Dictionary) -> void: d["stages"][2]["from"] = 100.0, "由小到大"],
 		["階段效率增加", func(d: Dictionary) -> void: d["stages"][2]["percent"] = 130.0, "不可增加"],
 		["階段效率為零", func(d: Dictionary) -> void: d["stages"][7]["percent"] = 0.0, "percent"],
+		["效率的公倍數太大", func(d: Dictionary) -> void:
+			for index: int in 8:
+				d["stages"][index]["percent"] = [997.0, 991.0, 983.0, 977.0, 971.0, 967.0, 953.0, 947.0][index], "公倍數"],
+		["階段太多", func(d: Dictionary) -> void: d["stages"] = [{"from": 0.0, "percent": 100.0}] + range(301, 322).map(func(from: int) -> Dictionary: return {"from": float(from), "percent": 100.0}), "最多"],
 		["沒有階段", func(d: Dictionary) -> void: d["stages"] = [], "從 0 開始"],
 		["版本", func(d: Dictionary) -> void: d["version"] = 2.0, "version"],
 		["多餘的根欄位", func(d: Dictionary) -> void: d["note"] = "", "根節點"],
@@ -474,3 +690,58 @@ func test_rejects_illegal_course_data() -> void:
 
 func _data() -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string(ContentLoader.COURSES_PATH))
+
+
+## 查詢結果只是顯示用的資料。任何欄位被改動，都不影響正式課程、其他結果、重新查詢、預覽與結算。
+func test_changing_an_offer_never_reaches_the_game() -> void:
+	var wrong: Dictionary = {"id": "rest", "name": "免費", "text": "", "ability": "luck", "level": "legend", "requires": 0, "cost": 0, "gain": 900, "fatigue": -50, "tired_percent": 100, "icon": "none", "order": 99, "is_open": false}
+	var fields: Array = Courses.Course.new().get_property_list().filter(func(field: Dictionary) -> bool: return field["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE).map(func(field: Dictionary) -> String: return field["name"])
+	fields.sort()
+	var tried: Array = wrong.keys()
+	tried.sort()
+	check_eq(tried, fields, "每一個課程欄位都要檢查")
+	var clean: GameSession = _session([], "sing", 610)
+	var expected: Array = _settle(clean, {0: "vocal", 1: "vocal_master", 3: "pop_singing"}).map(_numbers)
+	for field: String in fields:
+		var session: GameSession = _session([], "sing", 610)
+		var official: Array = _describe_courses()
+		var first: Array[CourseOffer] = session.courses_at(session.state.plan, 0)
+		var other: Array[CourseOffer] = session.courses_at(session.state.plan, 0)
+		for offer: CourseOffer in first:
+			offer.course.set(field, wrong[field])
+		check_eq(_describe_courses(), official, "改動 %s 不影響正式課程" % field)
+		check_eq(other.map(_describe_offer), session.courses_at(session.state.plan, 0).map(_describe_offer), "改動 %s 不影響其他查詢" % field)
+		check_eq(session.courses_at(session.state.plan, 0).map(func(offer: CourseOffer) -> Array: return _describe_course(offer.course)), official.slice(0, 18), "改動 %s 後重新查詢" % field)
+		for slot: int in [0, 1, 3]:
+			session.set_slot(slot, ["vocal", "vocal_master", "", "pop_singing"][slot])
+		var preview: WeekReport = session.preview(session.state.plan)
+		check(preview != null and preview.entries.map(_numbers) == expected, "改動 %s 後重新預覽" % field)
+		session.commit_week(session.state.plan)
+		check(session.report(1) != null and session.report(1).entries.map(_numbers) == expected, "改動 %s 後正式結算" % field)
+		_catalog = ContentLoader.load_catalog().catalog
+
+
+func _describe_courses() -> Array:
+	return _catalog.courses.all.map(_describe_course) + _catalog.courses.all.map(func(course: Courses.Course) -> Array: return [_catalog.actions[course.id].cost, _catalog.actions[course.id].fatigue] if _catalog.actions.has(course.id) else [])
+
+
+func _describe_course(course: Courses.Course) -> Array:
+	return [course.id, course.name, course.text, course.ability, course.level, course.requires, course.cost, course.gain, course.fatigue, course.tired_percent, course.icon, course.order, course.is_open]
+
+
+func _describe_offer(offer: CourseOffer) -> Array:
+	return _describe_course(offer.course) + [offer.reason, offer.value, offer.gain, offer.is_partial, offer.is_slowed, offer.is_tired]
+
+
+func test_no_course_shares_a_name_with_a_trait() -> void:
+	var traits: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ContentLoader.TRAITS_PATH))
+	var courses: Dictionary = _data()
+	check_eq(CoursesValidator.validate_names(courses, traits), PackedStringArray(), "正式資料")
+	courses["courses"][15]["name"] = "創意發想"
+	check("；".join(CoursesValidator.validate_names(courses, traits)).contains("與天賦相同"), "檢查會指出同名")
+	var loaded: ContentLoader = ContentLoader.load_catalog(ContentLoader.OPENING_PATH, "res://tests/fixtures/content/course_named_like_a_trait.json")
+	check(loaded.catalog == null and "；".join(loaded.errors).contains("創意發想"), "載入時拒絕同名：%s" % "；".join(loaded.errors))
+	var names: Array = _catalog.traits.all.values().map(func(item: Traits.Trait) -> String: return item.name)
+	for course: Courses.Course in _catalog.courses.all:
+		check(not course.name in names, "課程「%s」與天賦同名" % course.name)
+	check_eq(_catalog.actions["idea_sparks"].course.name, "靈感採集", "基礎創作課程")

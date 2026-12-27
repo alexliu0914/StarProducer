@@ -80,7 +80,7 @@ func _standard_score(potential: Potential, ability: String, lessons: int) -> int
 	var growth: AbilityRules.Growth = AbilityRules.Growth.new()
 	growth.value = potential.start[ability]
 	for lesson: int in lessons:
-		growth = AbilityRules.grow(growth.value, growth.rest, AbilityRules.growth_of(12, _catalog.courses.stage_percent(growth.value), 100, 100), potential.caps[ability])
+		growth = AbilityRules.train(growth.value, growth.rest, 12 * 100 * 100, _catalog.courses.stages_from(growth.value), potential.caps[ability])
 	return growth.value + 30
 
 

@@ -210,7 +210,7 @@ func test_small_bonuses_are_never_lost() -> void:
 
 
 func _train_once(value: int, rest: int, gain: int, percent: int, cap: int) -> AbilityRules.Growth:
-	return AbilityRules.grow(value, rest, AbilityRules.growth_of(gain, 100, percent, 100), cap)
+	return AbilityRules.train(value, rest, gain * percent * 100, [Vector2i(0, 100)] as Array[Vector2i], cap)
 
 
 ## 到達上限後零頭歸零，之後也不再囤積。

@@ -11,7 +11,7 @@ scout 在程式中為播放劇情，由 `read_step` 與 `choose` 記錄，見 [S
 ## 存檔
 user:// 下三個手動槽及獨立自動槽，寫暫存、重讀驗證、保留前版備份後替換。每週結算與事件暫停時保存。讀檔先在副本完成版本遷移及驗證，未知新版拒讀且保留原檔。長整數亂數狀態以十進位字串寫入。
 
-流程與中斷恢復見 [SAVE_SYSTEM](SAVE_SYSTEM.md)，欄位見 [SAVE_FORMAT](SAVE_FORMAT.md)。畫面透過 `GameService` 存讀檔，不直接操作檔案。第 2 版加入 `rival_id`、`scouting` 與 `story`，第 3 版在 `scouting` 加入關係與事件記憶，第 4 版加入談判經過與合約，第 5 版加入條款與忠誠度，第 6 版加入六項能力與 `potential`，第 7 版加入 `traits`、成長零頭與帳本的倍率，第 8 版加入成長公式的版本與各項倍率。`enter`、`pending_event`、`career` 與藝人的 `fans` 在對應玩法完成時，隨存檔版本遷移加入。
+流程與中斷恢復見 [SAVE_SYSTEM](SAVE_SYSTEM.md)，欄位見 [SAVE_FORMAT](SAVE_FORMAT.md)。畫面透過 `GameService` 存讀檔，不直接操作檔案。第 2 版加入 `rival_id`、`scouting` 與 `story`，第 3 版在 `scouting` 加入關係與事件記憶，第 4 版加入談判經過與合約，第 5 版加入條款與忠誠度，第 6 版加入六項能力與 `potential`，第 7 版加入 `traits`、成長零頭與帳本的倍率，第 8 版加入成長公式的版本與各項倍率，第 9 版加入跨過的能力階段。`enter`、`pending_event`、`career` 與藝人的 `fans` 在對應玩法完成時，隨存檔版本遷移加入。
 
 phase 目前為 scouting、planning、report、finished，choice 於 P1.5 加入。待選事件保存週次、選項與唯一鍵，讀回不得再次發錢。
 ## 能力與潛力

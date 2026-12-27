@@ -1,9 +1,9 @@
 # 存檔格式
-目前版本為 8。實作在 `src/services/saves/save_envelope.gd` 與 `save_codec.gd`，各版的正式樣本在 `tests/fixtures/saves/`。
+目前版本為 9。實作在 `src/services/saves/save_envelope.gd` 與 `save_codec.gd`，各版的正式樣本在 `tests/fixtures/saves/`。
 ## 外層
 每個存檔是一份 UTF-8 JSON 物件，開頭固定為：
 ```json
-{"schema":8,"checksum":"<64 個十六進位字元>","cash":60000, ...}
+{"schema":9,"checksum":"<64 個十六進位字元>","cash":60000, ...}
 ```
 * `{"schema":數字,` 永久不變。其他任何部分改版後，舊版遊戲仍能認出這是新版存檔。若換成支援的版本號後校驗碼完全吻合，代表損壞的是版本號本身，視為一般損壞。
 * `checksum` 是移除 `"checksum":"…",` 之後整個檔案的 SHA-256。用來發現意外損壞，不是防竄改機制。
@@ -64,9 +64,9 @@
 ```json
 {"week":1,"slot":1,"reason":"planned","planned_id":"vocal","action_id":"vocal",
  "income":0,"artist_income":0,"expense":1500,"cash_after":60500,
- "stat":"sing","ability_before":320,"ability_after":334,"formula":"staged","gain":12,"stage":100,"effect":120,"condition":100,"rest":400000,"fatigue_before":12,"fatigue_after":27}
+ "stat":"sing","ability_before":320,"ability_after":334,"formula":"segmented","gain":12,"stage":100,"effect":120,"condition":100,"crossed":[],"rest":400000,"fatigue_before":12,"fatigue_after":27}
 ```
-`formula` 為成長公式的版本：`staged` 為目前的公式，`legacy` 為第 7 版以前，不是課程時為空字串。`gain` 為課程的基礎成長，`stage`、`effect`、`condition` 為能力階段、天賦與疲勞的百分比，`rest` 為結算後這項能力的零頭。`legacy` 只有 `effect` 與 `rest`。不是課程時都是 0。規則見 [COURSE_SYSTEM](COURSE_SYSTEM.md)。
+`formula` 為成長公式的版本：`segmented` 為目前的公式，`staged` 為第 8 版，`legacy` 為第 7 版以前，不是課程時為空字串。`crossed` 為途中跨進的能力階段，每一筆是起點與效率，例如 `[[400,75]]`。只有 `segmented` 會有內容。`gain` 為課程的基礎成長，`stage`、`effect`、`condition` 為能力階段、天賦與疲勞的百分比，`rest` 為結算後這項能力的零頭。`legacy` 只有 `effect` 與 `rest`。不是課程時都是 0。規則見 [COURSE_SYSTEM](COURSE_SYSTEM.md)。
 
 `reason` 為 `planned`、`exhausted`、`capped`、`locked`、`no_cash`、`rent`。週報不另外儲存，讀檔後由帳本重建。
 ## 數字
@@ -77,7 +77,8 @@ Godot 的 JSON 解析器把所有數字讀成浮點數，超過 9007199254740991
 * 帳本依固定順序逐筆核對，因此缺漏、重複與順序錯誤都會被發現。
 * `potential` 必須剛好有六項，初始值不高於上限，上限不超過 1000，資質必須存在。不與目前模板的範圍比較。
 * 從開局現金與 `potential.start` 逐筆推算，結果必須等於存檔記錄的現金、能力、零頭、疲勞與負債週數。到達上限的能力不可有零頭。途中若已破產，就不可再有之後的週次。
-* `staged` 的紀錄以自己的四個數字重算，能力與零頭必須完全相同。`legacy` 的紀錄只檢查是否連續，零頭必須是 10000 的倍數，而且不可出現在 `staged` 之後。兩者都不讀取目前的課程數值。
+* `segmented` 與 `staged` 的紀錄以自己的數字和當時的公式重算，能力、零頭與跨過的階段必須完全相同。`legacy` 的紀錄只檢查是否連續，零頭必須是 10000 的倍數。較舊的公式不可出現在較新的公式之後。都不讀取目前的課程數值。
+* `crossed` 最多 20 筆，起點必須高於上課前的能力、由低到高而且不超過 1000，效率為 1 到 1000。
 * `capped` 的能力必須真的等於上限。
 * `traits` 必須剛好有兩項核心、兩項不同的正面與一項負面，種類正確而且存在。`known` 與 `progress` 只能是自己的天賦，不可同時出現在兩邊。不與人物目前的核心天賦比較，也不重新檢查互斥，因此日後調整資料不會讓舊存檔失效。
 * 尚未執行的排程必須符合目前規則。週報與結束階段的行程只需與帳本相同，不重新套用每週上限。
@@ -103,6 +104,7 @@ Godot 的 JSON 解析器把所有數字讀成浮點數，超過 9007199254740991
 |6|P1.3F-1|`scouting` 的每位新人新增 `potential`，`roster` 的藝人新增四項能力|
 |7|P1.3F-3|`scouting` 的每位新人新增 `traits`，`roster` 的藝人新增 `rests`，帳本新增 `effect` 與 `rest`|
 |8|P1.3F-4|零頭改為百萬分之一點，帳本新增 `formula`、`gain`、`stage`、`condition`，`reason` 新增 `locked` 與 `capped`|
+|9|P1.3F-4 修訂 1|帳本新增 `crossed`，`formula` 新增 `segmented`|
 ### 第 1 版升級到第 2 版
 讀檔時在記憶體中補上三個欄位，其他內容原封不動。下次存檔才寫成新版，舊檔成為備份。
 |舊存檔|補上的內容|
@@ -170,6 +172,14 @@ Godot 的 JSON 解析器把所有數字讀成浮點數，超過 9007199254740991
 |帳本的 `gain`、`stage`、`condition`|0，因為當時沒有記錄|
 
 能力、上限、天賦、揭露進度、行程、現金與歷史週報都不改變。課程 ID 沒有改變，因此排好的行程直接沿用，執行時使用新的公式。已經到達上限的能力，排好的課改為免費休息。
+
+不屬於第 7 版的內容會被拒絕：帳本若出現 `formula`、`gain`、`stage` 或 `condition`，即使只有一個、即使是 0，都視為損壞。零頭必須是 0 到 99 的整數，由讀檔的檢查把關，JSON 讀成浮點數的整數不受影響。
+### 第 8 版升級到第 9 版
+|欄位|補上的內容|
+|---|---|
+|帳本的 `crossed`|空白，因為第 8 版的課程整堂只使用一個能力階段|
+
+`formula`、能力與零頭都不改變。`staged` 的紀錄仍以第 8 版的公式核對，更新後的課程才使用 `segmented`。第 8 版只隨 PR #17 的測試 APK 發布，仍然完整支援。
 
 步驟寫在 `SaveMigrations`，使用當時的固定資料，不讀取目前的遊戲內容，發布後不再修改。
 ## 擴充方式

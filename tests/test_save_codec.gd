@@ -70,7 +70,7 @@ func test_saved_layout_uses_stable_text_ids() -> void:
 	check_eq(body["ledger"][0], {
 		"week": 1, "slot": 0, "reason": "planned", "planned_id": "shift", "action_id": "shift",
 		"income": 2000, "artist_income": 3000, "expense": 0, "cash_after": 62000, "stat": "",
-		"ability_before": 0, "ability_after": 0, "formula": "", "gain": 0, "stage": 0, "effect": 0, "condition": 0, "rest": 0, "fatigue_before": 0, "fatigue_after": 12,
+		"ability_before": 0, "ability_after": 0, "formula": "", "gain": 0, "stage": 0, "effect": 0, "condition": 0, "crossed": [], "rest": 0, "fatigue_before": 0, "fatigue_after": 12,
 	}, "帳本欄位")
 	check_eq([body["ledger"][21]["reason"], body["ledger"][21]["slot"]], ["rent", -1], "租金紀錄")
 
@@ -287,6 +287,9 @@ func test_rejects_illegal_content() -> void:
 		["未知公式", func(b: Dictionary) -> void: _lesson(b)["formula"] = "magic", "formula"],
 		["課程沒有公式", func(b: Dictionary) -> void: _lesson(b)["formula"] = "", "公式版本"],
 		["不是課程卻有公式", func(b: Dictionary) -> void: b["ledger"][0]["formula"] = "staged", "沒有訓練"],
+		["不是課程卻有跨過的階段", func(b: Dictionary) -> void: b["ledger"][0]["crossed"] = [[400.0, 75.0]], "沒有訓練"],
+		["缺少跨過的階段", func(b: Dictionary) -> void: _lesson(b).erase("crossed"), "crossed"],
+		["舊公式帶有跨過的階段", func(b: Dictionary) -> void: b["ledger"][1].merge({"formula": "legacy", "gain": 0.0, "stage": 0.0, "condition": 0.0, "crossed": [[400.0, 75.0]]}, true), "舊公式的紀錄不正確"],
 		["不是課程卻有階段", func(b: Dictionary) -> void: b["ledger"][0]["stage"] = 100.0, "沒有訓練"],
 		["舊公式帶有新欄位", func(b: Dictionary) -> void: b["ledger"][1]["formula"] = "legacy", "舊公式的紀錄不正確"],
 		["舊公式只多出基礎成長", func(b: Dictionary) -> void: b["ledger"][1].merge({"formula": "legacy", "gain": 12.0, "stage": 0.0, "condition": 0.0}, true), "舊公式的紀錄不正確"],
@@ -294,14 +297,23 @@ func test_rejects_illegal_content() -> void:
 		["舊公式只多出疲勞倍率", func(b: Dictionary) -> void: b["ledger"][1].merge({"formula": "legacy", "gain": 0.0, "stage": 0.0, "condition": 100.0}, true), "舊公式的紀錄不正確"],
 		["舊公式的零頭太細", func(b: Dictionary) -> void:
 			b["ledger"][1].merge({"formula": "legacy", "gain": 0.0, "stage": 0.0, "condition": 0.0, "rest": 1234.0}, true), "舊公式的紀錄不正確"],
-		["舊公式出現在新公式之後", func(b: Dictionary) -> void: _lesson(b).merge({"formula": "legacy", "gain": 0.0, "stage": 0.0, "condition": 0.0}, true), "舊公式的紀錄出現在新公式之後"],
+		["舊公式出現在新公式之後", func(b: Dictionary) -> void: _lesson(b).merge({"formula": "legacy", "gain": 0.0, "stage": 0.0, "condition": 0.0}, true), "較舊公式的紀錄出現在新公式之後"],
+		["能力憑空增加但數字自洽", func(b: Dictionary) -> void:
+			_lesson(b)["ability_before"] += 5.0
+			_lesson(b)["ability_after"] += 5.0
+			b["roster"][0]["sing"] += 5.0, "能力與前一筆不連續"],
 		["課程訓練了別的能力", func(b: Dictionary) -> void:
 			b["roster"][0]["sing"] = _lesson(b)["ability_before"]
 			b["roster"][0]["act"] = 192.0
 			_lesson(b).merge({"stat": "act", "ability_before": 180.0, "ability_after": 192.0}, true), "訓練的能力與動作不同"],
 		["還能成長卻標示到達上限", func(b: Dictionary) -> void:
 			b["ledger"][2].merge({"reason": "capped", "planned_id": "vocal"}, true)
-			b["plan"] = {}, "還有成長空間"],
+			b["plan"] = {}, "停課的原因與能力上限不符"],
+		["打工卻標示門檻不足", func(b: Dictionary) -> void: b["ledger"][2].merge({"reason": "locked", "planned_id": "shift"}, true), "只有課程會"],
+		["排練卻標示到達上限", func(b: Dictionary) -> void: b["ledger"][2].merge({"reason": "capped", "planned_id": "rehearse"}, true), "只有課程會"],
+		["已經到達上限卻標示門檻不足", func(b: Dictionary) -> void:
+			b["scouting"]["mu"]["potential"]["caps"]["act"] = 180.0
+			b["ledger"][2].merge({"reason": "locked", "planned_id": "scene_acting"}, true), "停課的原因與能力上限不符"],
 		["零頭與帳本不同", func(b: Dictionary) -> void: b["roster"][0]["rests"]["sing"] = 40.0, "零頭"],
 		["劇情紀錄型別", func(b: Dictionary) -> void: b["story"] = [], "story"],
 		["已讀型別", func(b: Dictionary) -> void: b["story"]["read"] = [], "read"],
@@ -442,3 +454,38 @@ func _agree(body: Dictionary, kind: String, asked: int, offer: int) -> void:
 ## 最後一堂歌藝課的紀錄。
 func _lesson(body: Dictionary) -> Dictionary:
 	return body["ledger"].filter(func(entry: Dictionary) -> bool: return entry["stat"] == "sing").back()
+
+
+## 跨過能力階段的紀錄：任何一段被改動都會發現，損壞的內容也只會被拒絕。
+func test_crossed_stages_are_verified() -> void:
+	var session: GameSession = new_session()
+	session.state.candidates["mu"].potential.start["sing"] = 395
+	session.state.artist.abilities["sing"] = 395
+	session.set_slot(0, "vocal")
+	session.commit_week(session.state.plan)
+	var body: Dictionary = body_of(session)
+	check_eq([body["ledger"][0]["crossed"], body["ledger"][0]["ability_after"], body["ledger"][0]["rest"]], [[[400.0, 75.0]], 405.0, 250000.0], "5 點之後的 7 點以 75% 計算")
+	check_same(SaveCodec.decode(body, catalog()).session, session, "讀回")
+	for sample: Array in [
+		["起點改早", [[399.0, 75.0]], "倍率不符"], ["效率改高", [[400.0, 100.0]], "倍率不符"], ["刪除階段", [], "倍率不符"], ["多出沒有到達的階段", [[400.0, 75.0], [550.0, 50.0]], "倍率不符"],
+		["起點不高於上課前", [[395.0, 75.0]], "crossed"], ["順序錯誤", [[402.0, 50.0], [400.0, 75.0]], "crossed"], ["起點重複", [[400.0, 75.0], [400.0, 75.0]], "crossed"],
+		["效率為零", [[400.0, 0.0]], "crossed"], ["效率為負", [[400.0, -75.0]], "crossed"], ["效率太大", [[400.0, 1001.0]], "crossed"], ["起點超過 1000", [[1001.0, 75.0]], "crossed"],
+		["不是整數", [[400.5, 75.0]], "crossed"], ["無限大", [[INF, 75.0]], "crossed"], ["不是清單", {}, "crossed"], ["階段不是清單", [400.0], "crossed"], ["階段少一個數字", [[400.0]], "crossed"], ["文字", [["400", "75"]], "crossed"],
+		["公倍數太大", [[396.0, 997.0], [397.0, 991.0], [398.0, 983.0], [399.0, 977.0]], "不合理"], ["階段太多", range(396, 420).map(func(from: int) -> Array: return [float(from), 100.0]), "crossed"],
+	]:
+		var broken: Dictionary = body.duplicate(true)
+		broken["ledger"][0]["crossed"] = sample[1]
+		var result: LoadResult = SaveCodec.decode(broken, catalog())
+		check(result.session == null and "；".join(result.errors).contains(sample[2]), "%s：應提到「%s」，實際「%s」" % [sample[0], sample[2], "；".join(result.errors)])
+	# 第 8 版的公式沒有跨階段，因此不可帶有跨過的階段。
+	var older: Dictionary = body.duplicate(true)
+	older["ledger"][0]["formula"] = "staged"
+	check(SaveCodec.decode(older, catalog()).session == null, "舊公式不可跨階段")
+	# 日後調整課程資料，不影響既有的紀錄。
+	var changed: Catalog = catalog()
+	for stage: Courses.Stage in changed.courses.stages:
+		stage.percent = 7
+	for action: Catalog.Action in changed.actions.values():
+		if action.course:
+			action.course.gain = 1
+	check_same(SaveCodec.decode(body, changed).session, session, "修改課程與能力階段後仍然讀得到")

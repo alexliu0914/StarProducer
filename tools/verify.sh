@@ -34,6 +34,7 @@ step "美術需求文件"
 run_godot --headless --script res://tools/build_asset_doc.gd -- --check
 run_godot --headless --script res://tools/build_trait_doc.gd -- --check
 run_godot --headless --script res://tools/build_course_doc.gd -- --check
+python3 "$ROOT/tools/build_balance_report.py" --check
 
 step "劇本文件"
 python3 "$ROOT/tools/build_story_script.py" --check

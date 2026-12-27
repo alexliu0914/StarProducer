@@ -60,7 +60,7 @@ func test_meter_cells_are_drawable_at_any_width() -> void:
 func test_training_never_passes_either_limit() -> void:
 	for sample: Array in [[320, 12, 900, 100, 332], [895, 12, 900, 100, 900], [900, 12, 900, 100, 900], [995, 12, 1200, 100, 1000],
 			[320, 12, 900, 150, 338], [320, 13, 900, 50, 326], [320, 12, 900, 0, 320]]:
-		check_eq(AbilityRules.grow(sample[0], 0, AbilityRules.growth_of(sample[1], 100, sample[3], 100), sample[2]).value, sample[4], "%d 加 %d，上限 %d，倍率 %d%%" % sample.slice(0, 4))
+		check_eq(AbilityRules.train(sample[0], 0, sample[1] * sample[3] * 100, [Vector2i(0, 100)] as Array[Vector2i], sample[2]).value, sample[4], "%d 加 %d，上限 %d，倍率 %d%%" % sample.slice(0, 4))
 
 
 ## 每一項都在規格範圍內，而且兩端都抽得到，沒有無法產生的區間。同時檢查資質比例與各資質的平均潛力。

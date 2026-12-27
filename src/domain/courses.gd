@@ -26,6 +26,24 @@ class Course extends RefCounted:
 	var is_open: bool
 
 
+	func copy() -> Course:
+		var other: Course = Course.new()
+		other.id = id
+		other.name = name
+		other.text = text
+		other.ability = ability
+		other.level = level
+		other.requires = requires
+		other.cost = cost
+		other.gain = gain
+		other.fatigue = fatigue
+		other.tired_percent = tired_percent
+		other.icon = icon
+		other.order = order
+		other.is_open = is_open
+		return other
+
+
 ## 能力達到 from 之後的學習效率。
 class Stage extends RefCounted:
 	var from: int
@@ -65,10 +83,16 @@ static func from_data(data: Dictionary) -> Courses:
 	return result
 
 
-## 以上課前的能力決定的學習效率。
+## 這項能力目前的學習效率。
 func stage_percent(value: int) -> int:
-	var result: int = stages[0].percent
+	return stages_from(value)[0].y
+
+
+## 由目前的階段開始，依序列出之後會跨過的階段。每一筆為 (起點, 效率百分比)。
+func stages_from(value: int) -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
 	for stage: Stage in stages:
 		if value >= stage.from:
-			result = stage.percent
+			result.clear()
+		result.append(Vector2i(stage.from, stage.percent))
 	return result

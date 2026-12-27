@@ -25,7 +25,7 @@
  {"id":"speech_basics","name":"基礎表達","ability":"speech","level":"basic","text":"把心裡的話，說成別人聽得懂的句子。","requires":0,"cost":1500,"gain":12,"fatigue":15,"tired_percent":50,"icon":"bubble","order":13,"open":true},
  {"id":"hosting","name":"主持訓練","ability":"speech","level":"advanced","text":"在倒數的秒數裡，把場子接好。","requires":400,"cost":3000,"gain":18,"fatigue":20,"tired_percent":50,"icon":"clock","order":14,"open":true},
  {"id":"improv_show","name":"即興綜藝實戰","ability":"speech","level":"professional","text":"沒有腳本，只有觀眾和下一句話。","requires":600,"cost":6000,"gain":26,"fatigue":25,"tired_percent":50,"icon":"flame","order":15,"open":true},
- {"id":"idea_sparks","name":"創意發想","ability":"create","level":"basic","text":"每天寫十個點子，留下一個。","requires":0,"cost":1500,"gain":12,"fatigue":15,"tired_percent":50,"icon":"bulb","order":16,"open":true},
+ {"id":"idea_sparks","name":"靈感採集","ability":"create","level":"basic","text":"每天寫十個點子，留下一個。","requires":0,"cost":1500,"gain":12,"fatigue":15,"tired_percent":50,"icon":"bulb","order":16,"open":true},
  {"id":"songwriting","name":"詞曲創作","ability":"create","level":"advanced","text":"從一句歌詞開始，寫完一整首歌。","requires":400,"cost":3000,"gain":18,"fatigue":20,"tired_percent":50,"icon":"pen","order":17,"open":true},
  {"id":"production","name":"專業作品製作","ability":"create","level":"professional","text":"從編曲到混音，陪一首作品走到最後。","requires":600,"cost":6000,"gain":26,"fatigue":25,"tired_percent":50,"icon":"beat","order":18,"open":true}]
 }
