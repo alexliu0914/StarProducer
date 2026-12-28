@@ -37,6 +37,8 @@ python3 tools/art/experiments/release_compare.py 基準專案目錄 . build/art/
 |手機實機|PENDING DEVICE VALIDATION|未執行|
 ### 畫面位置
 `docs/images/art-opt-002/`，套用前後的人物與遊戲畫面。
+### 獨立審查
+兩輪共 5 項成立，全部修正並補上測試：未登記種類的圖片也會擋下二次有損、專案設定的平台覆寫、會改變畫面的匯入選項，以及實驗表格的重現方式。
 ### 限制與下一步
 * 頭像尚未交付。512×512 能否達到 50 KiB 的目標還不知道，交付後再決定壓縮方式。
 * 字型精簡暫緩。

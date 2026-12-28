@@ -28,7 +28,7 @@ MEASURED。由 main `7328784` 與套用後的版本，以相同的工具在本�
 比較圖：[江沐禾](images/art-opt-002/release-mu.jpg)、[許知遠](images/art-opt-002/release-yuan.jpg)、[S23 Ultra 解析度的遊戲畫面](images/art-opt-002/release-game.jpg)。實機 PENDING DEVICE VALIDATION。
 ### 防止設定走樣
 `tools/verify.sh` 與 CI 會擋下以下情況：
-* 背景、立繪、覆蓋圖與頭像的 `.import`，或 `project.godot` 的編碼器設定，與 `tools/art/art_budget.json` 不同。包含會改變畫面的預乘透明度、色版對調與縮小，以及針對個別平台的覆寫。
+* 背景、立繪、覆蓋圖與頭像的 `.import`，或 `project.godot` 的編碼器設定，與 `tools/art/art_budget.json` 不同。包含會改變畫面的預乘透明度、色版對調、反轉綠色色版與縮小，以及針對個別平台的覆寫。
 * `assets/` 的圖片本身已是有損壓縮，匯入時會壓縮第二次。先有損、再另存成無損的圖無法由檔案判斷，現有七張另由「與核准原圖逐像素相同」的測試把關。
 * 匯入後的透明度與原始檔不同，或臉部低於 40 dB。改用品質 0.90 時，這項測試會失敗。
 

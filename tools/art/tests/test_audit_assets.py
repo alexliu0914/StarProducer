@@ -91,7 +91,7 @@ class Audit(support.FolderCase):
         self.write(OFFICE, support.webp(4, 4))
         self.assertTrue(self.run_audit()[1][OFFICE]["import_mismatches"], "沒有匯入設定")
         good = ("compress/mode=1\ncompress/lossy_quality=0.95\nmipmaps/generate=true\nprocess/size_limit=0\nprocess/premult_alpha=false\n"
-                "process/channel_remap/red=0\nprocess/channel_remap/green=1\nprocess/channel_remap/blue=2\nprocess/channel_remap/alpha=3\n")
+                "process/channel_remap/red=0\nprocess/channel_remap/green=1\nprocess/channel_remap/blue=2\nprocess/channel_remap/alpha=3\nprocess/normal_map_invert_y=false\n")
         self.write(OFFICE + ".import", good)
         self.write("project.godot", "[rendering]\ntextures/webp_compression/compression_method=6\ntextures/webp_compression/lossless_compression_factor=100.0\n")
         report, assets = self.run_audit()
@@ -108,7 +108,8 @@ class Audit(support.FolderCase):
             self.write(path, support.webp(4, 4))
             self.write(f"{path}.import", good)
             self.assertEqual(self.run_audit()[1][path]["import_mismatches"], [])
-            for line, other in (("premult_alpha=false", "premult_alpha=true"), ("channel_remap/red=0", "channel_remap/red=2"), ("size_limit=0", "size_limit=256")):
+            for line, other in (("premult_alpha=false", "premult_alpha=true"), ("channel_remap/red=0", "channel_remap/red=2"), ("size_limit=0", "size_limit=256"),
+                                ("normal_map_invert_y=false", "normal_map_invert_y=true")):
                 with self.subTest(path=path, setting=other):
                     self.assertIn(line, good)
                     self.write(f"{path}.import", good.replace(line, other))
