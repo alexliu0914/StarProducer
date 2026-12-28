@@ -37,7 +37,7 @@ $GODOT --headless --path . --script res://tools/bench_saves.gd  # 4、52、520�
 ```
 `tests/support/faulty_files.gd` 可在指定的檔案操作注入錯誤。修改存檔流程時，`test_save_store.gd` 會讓每一步各失敗一次。
 
-`tests/fixtures/saves/schema_1*.json` 與 `schema_2.json` 由當時發布的程式寫出，是正式格式的樣本，不可重新產生來讓測試通過。`schema_3*.json` 由合併到 main 的第 3 版程式寫出，適用同一條規則。`schema_4_*.json` 由交付試玩的第 4 版程式寫出，涵蓋八種已簽約的分成與談判的每個階段，適用同一條規則。`schema_5_*.json`、`schema_6_*.json` 、`schema_7_*.json` 、`schema_8_*.json` 與 `schema_9_*.json` 在各版交付後也適用。`schema_0_test_only.json` 只用來測試升級流程，從未發布。
+`tests/fixtures/saves/schema_1*.json` 與 `schema_2.json` 由當時發布的程式寫出，是正式格式的樣本，不可重新產生來讓測試通過。`schema_3*.json` 由合併到 main 的第 3 版程式寫出，適用同一條規則。`schema_4_*.json` 由交付試玩的第 4 版程式寫出，涵蓋八種已簽約的分成與談判的每個階段，適用同一條規則。`schema_5_*.json`、`schema_6_*.json` 、`schema_7_*.json` 、`schema_8_*.json`、`schema_9_*.json` 與 `schema_10_*.json` 在各版交付後也適用。第 10 版由 P1.3G-1 的凍結基準寫出，內容見 [BASELINE](BASELINE.md)。`schema_0_test_only.json` 只用來測試升級流程，從未發布。
 ## 探索與劇情
 |檔案|確認內容|
 |---|---|
@@ -60,9 +60,13 @@ $GODOT --headless --path . --script res://tools/bench_saves.gd  # 4、52、520�
 |`test_story_coverage.gd`|正式劇本的每一句台詞都走得到|
 |`test_month_journey.gd`|整合驗收：兩人八種分成由真實劇情談成，再經營完首月，每一步存讀檔，預覽等於週報，金額與手算相同|
 |`test_save_migration.gd`|第 1 到 9 版的正式樣本升級後，現金、能力、行程、帳本與已簽約的分成完全保留。補上的潛力與天賦每次相同，升級前的原檔永久保留|
+|`test_baseline_saves.gd`、`test_baseline_damage.gd`|第 1 到 10 版的全部樣本升級到第 10 版的內容，以及少見、不合法與逐欄改壞的內容的判定，都與凍結的結果相同，見 [BASELINE](BASELINE.md)|
+|`test_baseline_play.gd`|兩位人物、八種分成的四週經營，每一份樣本接著玩到結束，開新遊戲與亂數，都與凍結的結果逐欄相同|
+|`test_baseline_screens.gd`|106 個畫面的文字、按鈕狀態與顯示的內容與凍結的結果相同|
+|`test_baseline_tools.gd`|對照工具能發現每一種不同，其他程式不能產生預期結果|
 |`test_scouting_flow.gd`|以按鈕操作走完兩條路線、比較、婉拒、返回、重複簽約、自動存檔失敗與重試、各階段存讀檔|
 
-`tests/support/baseline.gd` 是固定能力的基準角色，供手算樣例使用，正式新遊戲不使用。`tests/support/scout.gd` 以正式劇情推進探索，供其他測試準備局面。
+`tests/support/baseline.gd` 是固定能力的基準角色，供手算樣例使用，正式新遊戲不使用。`tests/support/scout.gd` 以正式劇情推進探索，供其他測試準備局面。測試與工具一律經由 `tests/support/state_access.gd` 讀寫遊戲狀態。
 ## 延後的實機驗收
 2026-12-28 專案擁有者決定：P1.3F-4 的 Android 與 Windows 實機驗收延後到 P1.4 行程畫面完成後統一進行，不阻擋開發與合併。**狀態一律為 DEFERRED，不是 PASS。** 每一項在實際執行之後才可更新。
 

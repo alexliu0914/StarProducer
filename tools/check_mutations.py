@@ -629,7 +629,7 @@ MUTATIONS = [
     (SESSION, "\tfor effect: Story.Effect in effects:\n\t\tmatch effect.type:", "\tfor effect: Story.Effect in effects if state.phase == GameState.Phase.SCOUTING else [] as Array[Story.Effect]:\n\t\tmatch effect.type:"),
     (CODEC, "\"visits\": state.candidates[id].visits.duplicate(),", "\"visits\": state.candidates[id].visits.duplicate() if state.rival_id != id else [],"),
     (CODEC, "\"rng_state\": random[\"rng_state\"],", "\"rng_state\": SeededRng.new(random[\"seed\"].to_int()).to_save()[\"rng_state\"],"),
-    (CODEC, "\t\tvar kind: ContractTalks.Kind = _id(record, \"kind\", ContractTalks.KIND_IDS)\n", "\t\tvar kind: ContractTalks.Kind = _id(record, \"kind\", ContractTalks.KIND_IDS)\n\t\t_check(kind != ContractTalks.Kind.LOWERED, \"\")\n"),
+    (CODEC, "\t\tvar kind: ContractTalks.Kind = _id(record, \"kind\", ContractTalks.KIND_IDS)\n", "\t\tvar kind: ContractTalks.Kind = _id(record, \"kind\", ContractTalks.KIND_IDS)\n\t\t_check(kind != ContractTalks.Kind.LOWERED, \"x\")\n"),
     # 每週堂數、已知天賦的副本
     (RULES, ">= catalog.courses.weekly_limit:", "> catalog.courses.weekly_limit:"),
     (RULES, ">= catalog.courses.weekly_limit:", ">= 3:"),

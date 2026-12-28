@@ -18,14 +18,17 @@
      * ~~P1.3F-3 天賦、負面特質與揭露~~，規則見 [TRAIT_SYSTEM](docs/TRAIT_SYSTEM.md)
      * ~~P1.3F-4 六類課程、成長公式與平衡~~，規則見 [COURSE_SYSTEM](docs/COURSE_SYSTEM.md)。每週最多 3 堂已採用，方案 E 等 P1.5 之後再評估，見 [COURSE_BALANCE](docs/COURSE_BALANCE.md)
    * P1.3G 多藝人與演藝圈基礎架構，排在 P1.3F-4 之後、P1.4 之前，計畫見 [P1.3G-PLAN](docs/P1.3G-PLAN.md)
-     * P1.3G-1 多藝人資料架構與存檔第 11 版，分三個 PR（G-1a、G-1b、G-1c），決策已核准、未實作，計畫待最終複審，見 [P1.3G-1-PLAN](docs/P1.3G-1-PLAN.md)
+     * P1.3G-1 多藝人資料架構與存檔第 11 版，分三個 PR，見 [P1.3G-1-PLAN](docs/P1.3G-1-PLAN.md)
+       * G-1a 行為對照基準，完成，等待審查，見 [BASELINE](docs/BASELINE.md)
+       * G-1b 記憶體架構，已核准、未實作
+       * G-1c 存檔第 11 版，已核准、未實作
      * P1.3G-2 同時簽下多位、個人行程、帳本的 `artist_id`、`joined_order`、公司帳本與帳本摘要
      * P1.3G-3 NPC 公司的經營狀態與策略、產生的人物、分層模擬、世界事件
      * P1.3G-4 效能與整合驗證，實機量測後決定人數上限
    * 十張表情與兩張頭像，由 ChatGPT 製作，規格見 [ART_DIRECTION](docs/ART_DIRECTION.md)。劇情已指定表情，放入圖片即生效。
    * 地圖的演唱會場館在 20:9 會被裁掉，該地點開放時處理。
 4. P1.4 每週行程介面、預覽與週報，正式規格見 [P1.4-PLAN](docs/P1.4-PLAN.md)。
-   * **開始前必須完成**：`terms_of()`、`decided_option()`、`StoryPlayer.options()`、`StoryPlayer.step` 與 `StoryPlayer.scene` 五條路徑全部隔離，`GameSession.choose()` 改為依 ID 查找正式選項並重新確認條件。已核准、未實作，另開 PR。範圍與測試見 [P1.4-PLAN](docs/P1.4-PLAN.md) 的「開始前必須完成」。
+   * **開始前必須完成**：`terms_of()`、`decided_option()`、`StoryPlayer.options()`、`StoryPlayer.step` 與 `StoryPlayer.scene` 五條路徑全部隔離，`GameSession.choose()`、`read_step()` 與 `skip_step()` 改為依 ID 查找正式節點並重新確認條件。已核准、未實作，排在 G-1c 之後另開 PR。範圍與測試見 [P1.4-PLAN](docs/P1.4-PLAN.md) 的「開始前必須完成」。
    * 完成後統一進行延後的 Android 與 Windows 實機驗收，清單見 [TESTING](docs/TESTING.md) 的「延後的實機驗收」。
    * Android 進入背景時呼叫 `GameService.autosave()`，保存排程草稿。探索中會寫入探索槽，簽約後寫入自動槽。只在這一局有未保存的變動時呼叫，避免覆寫另一局。
    * 選課使用 `GameSession.courses_at`，見 [COURSE_SYSTEM](docs/COURSE_SYSTEM.md)。週報要分別說明疲勞、沒錢、門檻不足、沒有成長空間與每週上滿五種停課原因。不可直接顯示帳本的天賦倍率。
@@ -39,6 +42,8 @@
 * 善於模仿與完美主義以能力 400 為條件，剛好跨過 400 的那一堂會有最多 1.8 點的反轉。2026-12-28 決定暫時接受，新增類似的天賦或調整課程時重新評估。
 ## 已知的技術限制
 * `GameSession.terms_of`、`decided_option`、`StoryPlayer.options`、`step` 與 `scene` 仍然能取得正式資料，`GameSession.choose` 直接執行傳入選項的效果，列為 P1.4 開始前的必要處理事項。
+* `Story.scene_for()` 與公開的 `Catalog`、`Story` 也是正式物件，在 P1.4 前置隔離修正時重新盤點。
+* 讀檔沒有核對帳本的 `artist_income`，也不會發現某一筆 `income` 與之後全部現金一起增加的竄改。對手沒有試演卻有揭露的能力、少了一筆劇情或天賦進度、關係事件的變化被改寫，同樣不會發現。這些是建立 [BASELINE](docs/BASELINE.md) 時確認的既有缺口，只影響手動竄改的存檔，沒有在 G-1a 修正。
 ## 待企劃確認
 * 正式套件名稱。目前為 `com.starproducer.game`，上架後不能更改。
 ## 待專案擁有者操作
