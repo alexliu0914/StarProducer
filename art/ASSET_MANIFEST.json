@@ -819,6 +819,32 @@
         1024
       ],
       "status": "APPROVED"
+    },
+    {
+      "size": 2523196,
+      "sha256": "be072ea40c1a3e1480be1550bd481849cf18ace8e057a748e7fa491ddd7702cd",
+      "sha": "7637dc80b3f2aded1c17b5e38d7662f0d993f09a",
+      "dimensions": [
+        1774,
+        887
+      ],
+      "mode": "RGB",
+      "name": "mu-v1.png",
+      "path": "art/source/outfits/mu-v1.png",
+      "status": "APPROVED"
+    },
+    {
+      "size": 1994322,
+      "sha256": "4c8f803994b631813b44e0dd70557c5996fd07d4554f1e8daae81957fa304186",
+      "sha": "7809016db8f00b26a9a9892d9d8a562631518a4e",
+      "dimensions": [
+        1774,
+        887
+      ],
+      "mode": "RGB",
+      "name": "yuan-v1.png",
+      "path": "art/source/outfits/yuan-v1.png",
+      "status": "REVIEW"
     }
   ]
 }
