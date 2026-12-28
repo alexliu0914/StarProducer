@@ -78,6 +78,11 @@ $GODOT --headless --path . --script res://tools/bench_saves.gd  # 4、52、520�
 |`test_scouting_flow.gd`|以按鈕操作走完兩條路線、比較、婉拒、返回、重複簽約、自動存檔失敗與重試、各階段存讀檔|
 
 `tests/support/baseline.gd` 是固定能力的基準角色，供手算樣例使用，正式新遊戲不使用。`tests/support/scout.gd` 以正式劇情推進探索，供其他測試準備局面。
+## 已核准、尚未進行的測試變更
+2026-12-28 決定，見 [P1-DELIVERY-PLAN](P1-DELIVERY-PLAN.md)。上表描述現行的測試。
+* 第 1 到 9 版退役時，`test_save_migration.gd` 與舊版樣本中只屬於舊版的部分移除。同時保護現行版本的檢查（損壞內容被拒絕、升級失敗時保護原檔、原檔保留）改以第 10 版樣本重寫，不可直接刪除。
+* 直接執行 `tests/run_tests.gd` 時，測試中途出錯目前仍會顯示通過，只有 `tools/verify.sh` 與 CI 會另外檢查錯誤訊息。修正之前，請以 `tools/verify.sh` 或 `tools/common.sh` 的 `run_godot` 執行。
+* 純重構以逐位元相同驗證，跨版本升級以狀態、帳本與後續行為相同驗證。
 ## 延後的實機驗收
 2026-12-28 專案擁有者決定：P1.3F-4 的 Android 與 Windows 實機驗收延後到 P1.4 行程畫面完成後統一進行，不阻擋開發與合併。**狀態一律為 DEFERRED，不是 PASS。** 每一項在實際執行之後才可更新。
 
