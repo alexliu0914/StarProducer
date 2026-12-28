@@ -1,5 +1,11 @@
 # 多藝人經營架構
 2026-12-27 由專案擁有者確定的長期方向。**目前沒有實作**，正式遊戲仍然只能簽約一位。分階段的實作計畫見 [P1.3G-PLAN](P1.3G-PLAN.md)，演藝圈見 [INDUSTRY_WORLD](INDUSTRY_WORLD.md)。
+
+|狀態|內容|
+|---|---|
+|已完成|無。目前是單一藝人架構與存檔第 10 版|
+|已核准，未實作|歸屬只記在 `company_id`、帳本保留期限、永久生涯紀錄，以及 P1.3G-1 的範圍與存檔第 11 版，見 [P1.3G-1-PLAN](P1.3G-1-PLAN.md)|
+|未來規劃|本文的其他內容，包含多人結算、公司等級、設施、管理方式與共同活動|
 ## 目標
 從個人工作室開始，同時培養多位藝人、聘用經紀人，最後成為大型娛樂集團。首月體驗版維持一位。
 
@@ -21,46 +27,50 @@
 
 最後一級能不能在手機上流暢運作，要等 P1.3G-4 實測後才能決定，不在此承諾。
 ## 目前的單人假設
-以下由程式碼盤點，都是重構時必須處理的位置。
+以下由程式碼盤點，都是重構時必須處理的位置。P1.3G-1 的完整盤點以 [P1.3G-1-PLAN](P1.3G-1-PLAN.md) 為準。
 
-|位置|目前的假設|改為|
-|---|---|---|
-|`GameState.artist`|最多一位已簽約藝人|由名冊取得玩家公司的藝人|
-|`GameState.candidates`|同時放「先天條件」與「玩家對他的了解」|先天條件移到人物本身，了解留在玩家的紀錄|
-|`GameState.rival_id`、`GameSession.other_artist()`|簽下一位，另一位加入唯一的對手|人物的 `company_id`。「未簽約者加入對手」成為首月劇情的資料設定|
-|`GameState.plan`|全公司只有一份行程|每位藝人各一份|
-|`GameState.cash`、`debt_weeks`|直接放在遊戲狀態|移到玩家公司|
-|`GameState.ledger`|每週固定 22 筆，全部屬於同一人|公司帳本，每筆記錄 `artist_id`，筆數不固定|
-|`GameSession.sign_artist()`|簽約後直接進入排程階段|簽約只改變歸屬與合約，階段由遊戲流程決定|
-|`GameSession.set_slot()`、`check_plan()`、`preview()`|沒有指定藝人|加上 `artist_id`，共用資源以整間公司檢查|
-|`WeekRules.settle()`|只跑一位藝人的 21 格|依下方的固定順序執行全部藝人|
-|`WeekReport.from_ledger()`|一週就是一個人的週報|公司總表，以及依 `artist_id` 篩選的個人週報|
-|`SaveCodec`|`roster` 最多一筆，帳本依固定格數核對|見下方的存檔|
-|`Story` 的 `signed`、`rival` 條件|依人物判斷|語意不變，改讀 `company_id`|
-|劇本 `mu_signed_rival`、`yuan_signed_rival`、`yuan_rival_first_hello1`，以及 `ContractScreen` 的確認文字|一定有「另一位加入了對手」|加上對手條件。`{other}` 目前來自 `other_artist()`，要改為明確指定的人物|
-|`Phase.SCOUTING` 與 `prep_day`|第一次簽約後探索永久結束，之後不能再探索或談判|探索與談判改為每週都能進行的行動，準備期只是首週之前的特例|
-|`SaveCodec` 的 `signed_day`|必須等於 `prep_day`，因此不能有兩位不同天簽約的藝人|改為不晚於目前日期，並記錄簽約的週次|
-|`ContractRules.cannot_cover_rent()`、`best_weekly_income()`|以一份合約的收入對照整間公司的租金，用於合約、談判畫面與劇情條件|改以全公司的收入計算|
-|`GameSession.new_game()` 與 `_read_scouting()`|人物剛好等於 `opening.json` 的名單|固定人物與產生的人物都在名冊中，存檔檢查固定人物不可缺少|
-|`OfficeScreen`、`ProfileScreen`、`SaveTicket`、`ContractScreen`、`DialogueScreen`、`CandidatesScreen`、`CityMapScreen`、`LocationScreen`|讀取唯一的藝人、另一位新人，或一個地點只有一人|名單與指定人物。介面在 P1.4 之後調整|
+|位置|目前的假設|改為|階段|
+|---|---|---|---|
+|`GameState.artist`|最多一位已簽約藝人|由名冊取得玩家公司的藝人|P1.3G-1|
+|`GameState.candidates`|同時放「先天條件」與「玩家對他的了解」|先天條件移到人物本身，了解留在玩家的紀錄|P1.3G-1|
+|`GameState.rival_id`、`GameSession.other_artist()`|簽下一位，另一位加入唯一的對手|人物的 `company_id`。「未簽約者加入對手」成為首月劇情的資料設定|P1.3G-1|
+|`GameState.plan`|全公司只有一份行程|每位藝人各一份|P1.3G-2|
+|`GameState.cash`、`debt_weeks`|直接放在遊戲狀態|移到玩家公司|P1.3G-1|
+|`GameState.ledger`|每週固定 22 筆，全部屬於同一人|公司帳本，每筆記錄 `artist_id`，筆數不固定|P1.3G-2|
+|`GameSession.sign_artist()`|簽約後直接進入排程階段|簽約只改變歸屬與合約，階段由遊戲流程決定|歸屬 P1.3G-1，階段流程 P1.3G-2|
+|`GameSession.set_slot()`、`check_plan()`、`preview()`|沒有指定藝人|加上 `artist_id`，共用資源以整間公司檢查|P1.3G-2|
+|`WeekRules.settle()`|只跑一位藝人的 21 格|依下方的固定順序執行全部藝人|P1.3G-2|
+|`WeekReport.from_ledger()`|一週就是一個人的週報|公司總表，以及依 `artist_id` 篩選的個人週報|P1.3G-2|
+|`SaveCodec`|`roster` 最多一筆，帳本依固定格數核對|見下方的存檔|名冊 P1.3G-1，帳本 P1.3G-2|
+|`Story` 的 `signed`、`rival` 條件|依人物判斷|語意不變，改讀 `company_id`|P1.3G-1|
+|劇本 `mu_signed_rival`、`yuan_signed_rival`、`yuan_rival_first_hello1`，以及 `ContractScreen` 的確認文字|前兩句的 `{other}` 是加入對手的人，第三句是玩家簽下的人，都來自 `other_artist()`|每句明確指定人物，並加上對應的「已加入對手」或「已簽約」條件|P1.3G-1|
+|`Phase.SCOUTING` 與 `prep_day`|第一次簽約後探索永久結束，之後不能再探索或談判|探索與談判改為每週都能進行的行動，準備期只是首週之前的特例|P1.3G-2 之後|
+|`SaveCodec` 的 `signed_day`|必須等於 `prep_day`，因此不能有兩位不同天簽約的藝人|改為不晚於目前日期，並記錄簽約的週次|P1.3G-2|
+|`ContractRules.cannot_cover_rent()`、`best_weekly_income()`|以一份合約的收入對照整間公司的租金，用於合約、談判畫面與劇情條件|改以全公司的收入計算|P1.3G-2|
+|`GameSession.new_game()` 與 `_read_scouting()`|人物剛好等於 `opening.json` 的名單|固定人物與產生的人物都在名冊中，存檔檢查固定人物不可缺少|名冊 P1.3G-1，產生的人物 P1.3G-3|
+|`OfficeScreen`、`ProfileScreen`、`SaveTicket`、`ContractScreen`、`DialogueScreen`、`CandidatesScreen`、`CityMapScreen`、`LocationScreen`|讀取唯一的藝人、另一位新人，或一個地點只有一人|名單與指定人物。介面在 P1.4 之後調整|資料來源 P1.3G-1，多人畫面 P1.4 以後|
 ## 資料架構
+這是長期的完整架構，不是目前的狀態。各欄位在哪個階段加入見類別表。
 ```mermaid
 flowchart TB
     State[GameState<br/>week、phase、公司名冊、人物名冊] --> Companies[companies<br/>CompanyState]
     State --> Artists[artists<br/>ArtistState，全部人物]
-    State --> Player[player_company_id]
     State --> Known[knowledge<br/>玩家對每個人的了解]
     State --> Book[ledger<br/>玩家公司的帳本]
-    Artists -- company_id --> Companies
+    Artists -- company_id --> Ids[Catalog.companies<br/>所有合法的公司 ID]
+    Companies -- 公司 ID --> Ids
     Known -- 同一個 ID --> Artists
     Book -- artist_id --> Artists
 ```
-|類別|內容|
-|---|---|
-|`GameState`|`week`、`phase`、`prep_day`、`player_company_id`、`companies`、`artists`、`knowledge`、`story`、`ledger`、`world`|
-|`CompanyState`|`id`、`name`、`cash`、`debt_weeks`、`reputation`、`level`、`facilities`、`manager_ids`、`strategy`（NPC 才有）|
-|`ArtistState`|`id`、`template`、`company_id`、`potential`、`abilities`、`rests`、`traits`、`fatigue`、`loyalty`、`popularity`、`fame`、`contract`、`plan`、`management`、`career`、`joined_order`|
-|`Knowledge`（原本的 `CandidateState`）|`marks`、`revealed`、`known_traits`、`trait_progress`、`visits`、`facts`、`relationship`、`talks`|
+|類別|P1.3G-1|之後的階段|
+|---|---|---|
+|`GameState`|`week`、`phase`、`prep_day`、`companies`、`artists`、`knowledge`、`story`、`plan`、`ledger`|P1.3G-2 把 `plan` 移到每位藝人。P1.3G-3 加入 `world`|
+|`CompanyState`|`id`、`cash`、`debt_weeks`，只有玩家公司|P1.3G-3 加入 NPC 公司與 `strategy`。`level`、`reputation`、`facilities`、`manager_ids` 在有規則時才加入|
+|`ArtistState`|`id`、`company_id`、`potential`、`abilities`、`rests`、`traits`、`fatigue`、`loyalty`、`contract`|P1.3G-2 加入 `plan`、`joined_order`、`career`。`template`、`popularity`、`fame`、`management` 在有規則時才加入|
+|`Knowledge`（原本的 `CandidateState`）|`marks`、`revealed`、`known_traits`、`trait_progress`、`visits`、`facts`、`relationship`、`talks`|不變|
+
+* 玩家公司的 ID 固定為 `player`。公司名稱由顯示資料依 ID 查出，不寫入狀態與存檔。
+* **合法的公司 ID 不代表有 `CompanyState`。** P1.3G-1 的岸線娛樂只有 ID，規則見 [P1.3G-1-PLAN](P1.3G-1-PLAN.md) 的「公司 ID 與經營狀態」。
 
 ### 一份權威資料
 * 每位人物不論是素人、玩家的藝人或其他公司的藝人，都只有一筆 `ArtistState`，由唯一且永不重複使用的 `id` 識別。
@@ -163,15 +173,17 @@ flowchart TB
 
 手機通常更慢，因此 20 人以上不能只靠減少週數。P1.3G-4 要比較的做法是：縮短明細格式、減少保留週數、把明細分檔只寫入改變的部分，以及在背景寫入。摘要每筆約 135 位元組，100 人 52 週約 0.7 MB，之後每年只增加約 14 KB。
 ## 存檔與升級
-P1.3F-4 已為課程升級為第 10 版，因此 P1.3G-1 最早是第 11 版，以下稱「多人版」。P1.3G-2 加入摘要、核對點與每週名單，再升級一版。每次改變欄位都必須提高版本，不能共用同一版。
+目前的正式存檔是第 10 版。P1.3G-1 核准升級為第 11 版，**尚未實作**。P1.3G-2 加入多人行程、帳本的 `artist_id`、摘要、核對點與每週名單，再升級。每次改變欄位都必須提高版本，不能共用同一版。
 ### 新格式
+第 11 版只包含玩家公司、所有人物與玩家的了解，完整格式與每個欄位的合法值見 [P1.3G-1-PLAN](P1.3G-1-PLAN.md)。
 ```json
-{"week":2,"phase":"planning","prep_day":4,"player_company":"player",
- "companies":{"player":{"cash":61000,"debt_weeks":0,"level":1,"reputation":0,"facilities":[],"managers":[]},
-              "shoreline":{"cash":0,"debt_weeks":0,"level":0,"reputation":0,"facilities":[],"managers":[]}},
- "artists":{"mu":{"company_id":"player","joined_order":1,"potential":{},"abilities":{},"fatigue":0,"loyalty":65,"contract":{},"plan":{},"management":"self"},
-            "yuan":{"company_id":"shoreline","joined_order":1,"potential":{},"abilities":{},"fatigue":0}},
- "knowledge":{"mu":{"marks":[],"revealed":[],"visits":[],"facts":[],"relationship":{},"talks":{}},"yuan":{}},
+{"companies":{"player":{"cash":61000,"debt_weeks":0}},
+ "artists":{"mu":{"company_id":"player"},"yuan":{"company_id":"shoreline"}},
+ "knowledge":{"mu":{},"yuan":{}}}
+```
+P1.3G-2 為每位藝人加入 `plan` 與 `joined_order`，為帳本的每一筆加入 `artist_id`：
+```json
+{"artists":{"mu":{"company_id":"player","joined_order":1,"plan":{}}},
  "ledger":[{"artist_id":"mu","week":1,"slot":0}]}
 ```
 P1.3G-2 另外加入：
@@ -181,20 +193,21 @@ P1.3G-2 另外加入：
  "checkpoint":{"week":0,"cash":60000,"debt_weeks":0,"artists":{"mu":{"abilities":{},"fatigue":0}}}}
 ```
 ### 由單人版升級
-|原本|升級後|
-|---|---|
-|`cash`、`debt_weeks`|`companies.player`|
-|`roster[0]` 的能力、疲勞、忠誠度、合約|同一位的 `artists`，`company_id` 為玩家公司，`joined_order` 為 1|
-|`plan`|已簽約藝人的 `plan`。未簽約時本來就是空的|
-|`scouting[id].potential`|`artists[id].potential`，未簽約者的 `abilities` 等於初始值|
-|`scouting[id].traits`、`roster[0].rests`|天賦本身與零頭移到 `artists[id]`，`known` 與 `progress` 移到 `knowledge[id]`|
-|`scouting[id]` 的其餘內容|`knowledge[id]`，逐欄搬移，不改內容|
-|`rival_id`|該人物的 `company_id` 為岸線娛樂。未簽約時兩人的 `company_id` 都是空字串|
-|`ledger` 的每一筆|加上 `artist_id`，租金為空字串。順序與金額不變|
-|`story`、`week`、`phase`、`prep_day`、種子|不變|
+|原本|升級後|版本|
+|---|---|---|
+|`cash`、`debt_weeks`|`companies.player`|第 11 版|
+|`roster[0]` 的能力、疲勞、忠誠度、合約|同一位的 `artists`，`company_id` 為 `player`|第 11 版|
+|只有一位藝人|`joined_order` 為 1|P1.3G-2|
+|`plan`|已簽約藝人的 `plan`。未簽約時本來就是空的|P1.3G-2|
+|`scouting[id].potential`|`artists[id].potential`，未簽約者的 `abilities` 等於初始值|第 11 版|
+|`scouting[id].traits`、`roster[0].rests`|天賦本身與零頭移到 `artists[id]`，`known` 與 `progress` 移到 `knowledge[id]`|第 11 版|
+|`scouting[id]` 的其餘內容|`knowledge[id]`，逐欄搬移，不改內容|第 11 版|
+|`rival_id`|該人物的 `company_id` 為 `shoreline`，不建立公司狀態。未簽約時兩人的 `company_id` 都是空字串|第 11 版|
+|`ledger` 的每一筆|加上 `artist_id`，租金為空字串。順序與金額不變|P1.3G-2|
+|`story`、`week`、`phase`、`prep_day`、`seed`、`rng_state`|不變|不變|
 
 ### 保證不遺失
-需求列出的六維能力、潛力、資質、天賦、忠誠度、疲勞、合約、歷史帳本、探索記憶與行程，各有一項獨立的測試，以第 1 到 10 版的全部正式樣本比對升級前後的值。另外：
+需求列出的六維能力、潛力、資質、天賦、忠誠度、疲勞、合約、歷史帳本、探索記憶與行程，各有一項獨立的測試，以第 1 到 10 版的全部正式樣本比對。預期結果由重構前的正式程式先行凍結，不由升級後的程式產生。另外：
 * 升級後接著玩到第 4 週結束，結果必須與舊版接著玩完全相同。已經結束的樣本只比對讀取後的狀態。
 * P1.3G-1 不壓縮帳本，因此能以原本的方式完整核對。P1.3G-2 才加入壓縮，並以同一份帳本比對壓縮前後的結果。
 * 升級前的原檔依現有機制永久保留。
