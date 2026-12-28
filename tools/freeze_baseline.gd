@@ -214,6 +214,14 @@ func _write_samples() -> void:
 		_add_sample("debt_%s" % id, spending.session)
 		spending.manage("spend")
 		_add_sample("bankrupt_%s" % id, spending.session)
+		# 只上最貴的課。江沐禾的創作一開始就接近 400，很快解鎖高階課程，因此第三週就破產。
+		if id == "mu":
+			var lavish: GoldenScript = GoldenScript.new(_copy(deals[GoldenBaseline.SHARES[0]].session), _base.content.story)
+			lavish.seal(id)
+			lavish.manage("lavish")
+			if lavish.session.state.week >= 4 or not lavish.session.is_bankrupt():
+				push_error("沒有提早破產")
+			_add_sample("bankrupt_early_%s" % id, lavish.session)
 	# 聽完開價就簽約，沒有任何提案。停在簽約的那一刻，還沒有聽到任何劇情。
 	var opening: GoldenScript = _script(17)
 	opening.court("mu")

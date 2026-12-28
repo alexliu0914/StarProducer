@@ -100,6 +100,13 @@ static func person(session: GameSession, id: String) -> Dictionary:
 		"signed": session.is_signed(id),
 		"rival": session.is_rival(id),
 		"shown_abilities": session.known_abilities(id),
+		# 由紀錄推算的每人查詢。別人的紀錄混進來時，只看原始紀錄不會發現。
+		"queries": {
+			"days_since_visit": session.days_since_visit(id), "contract_score": session.contract_score(id), "share_ceiling": session.share_ceiling(id), "counters_left": session.counters_left(id),
+			"can_sign": session.can_sign(id), "is_refused": session.is_refused(id), "can_start_over": session.can_start_over(id), "is_negotiating": session.is_negotiating(id),
+			"has_explained_plan": session.has_explained_plan(id), "unknown_traits": session.unknown_trait_count(id), "promises": session.promises_to(id), "terms": session.terms_of(id).id,
+			"latest_gains": session.latest_gains(id),
+		},
 		"potential": {"generation": potential.generation, "aptitude": potential.aptitude, "start": potential.start.duplicate(), "caps": potential.caps.duplicate()},
 		"traits": {"generation": traits.generation, "cores": traits.cores.duplicate(), "positives": traits.positives.duplicate(), "negative": traits.negative},
 		"known_traits": known.known_traits.keys(),

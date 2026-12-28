@@ -33,6 +33,14 @@ func load_bytes(bytes: PackedByteArray) -> LoadResult:
 	return load_body(envelope.body, envelope.schema)
 
 
+## 拒絕的結果以第 10 版的角度表示。舊版的損壞內容一律算升級失敗，與正式的 SaveStore 相同。
+## 存檔版本提高之後，第 10 版也會變成舊版，只需要在這裡換回原本的「損壞」。
+static func status_as_v10(status: LoadResult.Status, schema: int) -> String:
+	if schema < SaveMigrations.CURRENT_SCHEMA and status == LoadResult.Status.DAMAGED:
+		status = LoadResult.Status.MIGRATION_FAILED
+	return LoadResult.Status.find_key(status)
+
+
 func load_body(body: Dictionary, schema: int) -> LoadResult:
 	var upgraded: Dictionary = upgrade(body, schema)
 	if upgraded.is_empty():
@@ -56,6 +64,13 @@ static func as_v10(session: GameSession, saved_at: int, game_version: String) ->
 
 ## 只使用公開指令走完的經營：從可以簽約的存檔開始，簽約後經營四週。
 func run(id: String, share: int, style: String) -> Array:
+	if style == "alternate":
+		var explorer: GoldenScript = GoldenScript.new(GameSession.new_game(catalog, 31), content.story)
+		explorer.is_detailed = true
+		explorer.alternate(id)
+		explorer.court_and_sign(id)
+		explorer.manage("steady")
+		return _finish(explorer)
 	var script: GoldenScript = GoldenScript.new(load_sample(READY % [id, share]).session, content.story)
 	script.is_detailed = true
 	script.seal(id)
@@ -76,6 +91,10 @@ static func run_names() -> Dictionary[String, Array]:
 			for style: String in GoldenScript.PLANS:
 				result["%s_%d_%s" % [id, share, style]] = [id, share, style]
 		result["%s_%d_edge" % [id, EDGE_SHARE]] = [id, EDGE_SHARE, "edge"]
+		# 分成最低的樣本也最快花光。
+		result["%s_%d_lavish" % [id, SHARES[0]]] = [id, SHARES[0], "lavish"]
+		# 由新遊戲開始，輪流拜訪兩位之後才談成，分成由談判決定。
+		result["%s_alternate" % id] = [id, 0, "alternate"]
 	return result
 
 
@@ -128,7 +147,7 @@ func judge_cases() -> Dictionary:
 	for case: Array in GoldenCases.all():
 		var built: Dictionary = GoldenCases.build(case)
 		var loaded: LoadResult = store._parse(SaveEnvelope.pack(built["schema"], built["body"]), catalog, "")
-		result[case[0]] = {"kind": case[1], "sample": case[2], "status": LoadResult.Status.find_key(loaded.status), "written": written_v10(loaded) if loaded.session else null}
+		result[case[0]] = {"kind": case[1], "sample": case[2], "status": status_as_v10(loaded.status, built["schema"]), "written": written_v10(loaded) if loaded.session else null}
 	return result
 
 
@@ -158,6 +177,6 @@ func judge_damage_of(name: String) -> Dictionary:
 		if loaded.session:
 			accepted[where] = Golden.sha256(JSON.stringify(written_v10(loaded), "", true).to_utf8_buffer()).left(16)
 		else:
-			var status: String = LoadResult.Status.find_key(loaded.status)
+			var status: String = status_as_v10(loaded.status, envelope.schema)
 			rejected[status] = rejected.get(status, 0) + 1)
 	return {"total": total[0], "rejected": rejected, "accepted": accepted}

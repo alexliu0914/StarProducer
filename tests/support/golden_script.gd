@@ -22,7 +22,7 @@ var story: Story
 var steps: Array = []
 ## 記下簽約當下的全部內容，以及課程查詢的結果。其他時候只記指紋，檔案才不會太大。
 var is_detailed: bool = false
-## 上一步之後發出的訊號，以及發出當時的階段與旗下藝人。自動存檔依賴這個順序。
+## 上一步之後發出的訊號，以及發出當時的內容。自動存檔依賴這個順序。
 var _signals: Array = []
 
 
@@ -35,7 +35,7 @@ func _init(game: GameSession, content: Story) -> void:
 
 func _heard(name: String) -> void:
 	var artist: ArtistState = StateAccess.artist(session.state)
-	_signals.append("%s %s %s" % [name, GameState.Phase.find_key(session.state.phase), artist.id if artist else ""])
+	_signals.append("%s %s %s 第 %d 週 第 %d 天 行程 %d 格" % [name, GameState.Phase.find_key(session.state.phase), artist.id if artist else "-", session.state.week, session.state.prep_day, session.state.plan.slots.size()])
 
 
 func _take_signals() -> Array:
@@ -108,7 +108,10 @@ func manage(style: String, keep_plan: bool = false, weeks: int = 99) -> void:
 		if session.state.phase != GameState.Phase.PLANNING:
 			break
 		if not keep_plan or count > 0 or session.state.plan.slots.is_empty():
-			_arrange(plan_for(style, session.state.week, StateAccess.artist(session.state).id))
+			if style == "lavish":
+				_arrange_lavishly()
+			else:
+				_arrange(plan_for(style, session.state.week, StateAccess.artist(session.state).id))
 		run_week()
 
 
@@ -168,6 +171,26 @@ func _arrange(plan: Dictionary[int, String]) -> void:
 	steps.append({"do": "plan", "outcomes": outcomes, "check": _outcome(session.check_plan(session.state.plan))})
 
 
+## 每一格都排當時能上的最貴課程，沒有收入。價格相同時選還沒到 400、但最接近的能力，才會儘早解鎖高階課程。
+## 花費快到第三週就可能破產，也會實際上到高階課程。
+func _arrange_lavishly() -> void:
+	var outcomes: Dictionary = {}
+	for slot: int in WeekPlan.SLOT_COUNT:
+		var best: CourseOffer = null
+		for offer: CourseOffer in session.courses_at(session.state.plan, slot):
+			if offer.can_join() and (best == null or _is_better(offer, best)):
+				best = offer
+		var outcome: String = _outcome(session.set_slot(slot, best.course.id if best else Catalog.REST))
+		outcomes[outcome] = outcomes.get(outcome, 0) + 1
+	steps.append({"do": "plan", "outcomes": outcomes, "check": _outcome(session.check_plan(session.state.plan)), "plan": GoldenCapture.brief(session)["plan"]})
+
+
+static func _is_better(offer: CourseOffer, best: CourseOffer) -> bool:
+	if offer.course.cost != best.course.cost:
+		return offer.course.cost > best.course.cost
+	return (offer.value if offer.value < 400 else -1) > (best.value if best.value < 400 else -1)
+
+
 ## 與這位相處到可以談合約，坐下來談，再以談到的條件簽約。
 func court_and_sign(id: String) -> void:
 	_try_early(id)
@@ -179,6 +202,7 @@ func court_and_sign(id: String) -> void:
 
 ## 還不能談合約時的指令，以及探索階段不能使用的指令。已經可以談的人只試後者。
 func _try_early(id: String) -> void:
+	_take_signals()
 	var before: Dictionary = GoldenCapture.full(session)
 	var outcomes: Dictionary = {
 		"set_slot": _outcome(session.set_slot(0, "shift")), "commit_week": _outcome(session.commit_week(session.state.plan)), "close_report": _outcome(session.close_report()),
@@ -187,8 +211,22 @@ func _try_early(id: String) -> void:
 	}
 	if not session.can_sign(id) or session.is_refused(id):
 		outcomes["person"] = [_outcome(session.open_talks(id)), _outcome(session.sign_artist(id, 60)), _outcome(session.propose(id, 60, 0))]
-	steps.append({"do": "try_early", "outcomes": outcomes, "changed": _changes(before, GoldenCapture.full(session))})
-	_take_signals()
+	steps.append({"do": "try_early", "outcomes": outcomes, "signals": _take_signals(), "changed": _changes(before, GoldenCapture.full(session))})
+
+
+## 兩位第一天都見面，之後連續幾天只找另一位，再回來找這位。隔幾天沒去、當天聊過沒有，都必須各自計算。
+func alternate(id: String) -> void:
+	var other: String = session.catalog.artists.keys().filter(func(person: String) -> bool: return person != id)[0]
+	for day: Array in [[id, other], [other], [other], [], [other], [id], [id, other]]:
+		for person: String in day:
+			session.visit(person)
+			for action: String in [Story.MEET] if not session.knows(person, StateAccess.MET) else [Story.TALK, Story.OBSERVE]:
+				play(person, action)
+		var people: Dictionary = {}
+		for person: String in session.catalog.artists:
+			people[person] = {"record": GoldenCapture.person(session, person), "news": story.has_news(session, person), "news_tomorrow": story.has_news_tomorrow(session, person), "impression": story.impression_of(session, person)}
+		steps.append({"do": "day", "people": people, "read": session.state.story.read.keys().size(), "signals": _take_signals()})
+		_note("end_day", session.end_day())
 
 
 ## 每天看完新的劇情、觀察並試演，直到願意坐下來談。
@@ -260,11 +298,11 @@ func quarrel(id: String) -> void:
 func seal(id: String) -> void:
 	_take_signals()
 	_note("sign", session.sign_artist(id, StateAccess.talks(session.state, id).offer()))
-	steps.append({"do": "signed", "after": GoldenCapture.full(session) if is_detailed else GoldenCapture.outline(session), "signals": _take_signals()})
+	steps.append({"do": "signed", "after": GoldenCapture.full(session) if is_detailed else GoldenCapture.outline(session)})
 	play(id, Story.SIGNED)
 	for person: String in session.catalog.artists:
 		play(person, Story.TALK)
-	steps.append({"do": "chat", "after": GoldenCapture.outline(session)})
+	steps.append({"do": "chat", "after": GoldenCapture.outline(session), "signals": _take_signals()})
 	_try_invalid(id)
 
 
@@ -288,7 +326,7 @@ func _try_in_report() -> void:
 		"commit_week": _outcome(session.commit_week(plan)), "check_plan": _outcome(session.check_plan(plan)), "set_slot": _outcome(session.set_slot(0, "rest")),
 		"preview": session.preview(plan) == null, "offers": session.courses_at(plan, 0).size(), "end_day": _outcome(session.end_day()), "people": _try_people(),
 	}
-	steps.append({"do": "try_in_report", "outcomes": outcomes, "changed": _changes(before, GoldenCapture.full(session))})
+	steps.append({"do": "try_in_report", "outcomes": outcomes, "signals": _take_signals(), "changed": _changes(before, GoldenCapture.full(session))})
 
 
 ## 排程階段不合法的指令。每一種都必須拒絕，而且不改變任何內容。
@@ -307,7 +345,7 @@ func _try_invalid(id: String) -> void:
 	outcomes["set_slot"] = [_outcome(session.set_slot(-1, "shift")), _outcome(session.set_slot(0, "nothing")), _outcome(session.set_slot(0, "joint"))]
 	outcomes["scouting"] = _try_people()
 	outcomes["other"] = [_outcome(session.end_day()), _outcome(session.close_report())]
-	steps.append({"do": "try_invalid", "outcomes": outcomes, "changed": _changes(before, GoldenCapture.full(session))})
+	steps.append({"do": "try_invalid", "outcomes": outcomes, "signals": _take_signals(), "changed": _changes(before, GoldenCapture.full(session))})
 
 
 ## 播放一種行動到結束，每次都選第一個可以選的選項。沒有場景時略過。
@@ -340,7 +378,7 @@ func try_everything() -> void:
 	outcomes["people"] = _try_people()
 	for id: String in session.catalog.artists:
 		outcomes[id] = {"can_sign": session.can_sign(id), "is_negotiating": session.is_negotiating(id)}
-	steps.append({"do": "try_everything", "outcomes": outcomes, "changed": _changes(before, GoldenCapture.full(session))})
+	steps.append({"do": "try_everything", "outcomes": outcomes, "signals": _take_signals(), "changed": _changes(before, GoldenCapture.full(session))})
 
 
 func finish() -> Array:
@@ -349,7 +387,7 @@ func finish() -> Array:
 
 
 func _note(command: String, outcome: GameSession.Outcome) -> void:
-	steps.append({"do": command, "outcome": _outcome(outcome)})
+	steps.append({"do": command, "outcome": _outcome(outcome), "signals": _take_signals()})
 
 
 static func _outcome(outcome: GameSession.Outcome) -> String:

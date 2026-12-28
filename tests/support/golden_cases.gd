@@ -81,6 +81,15 @@ static func all() -> Array[Array]:
 		["帳本現金改變", ILLEGAL, REPORT, [["add", ["ledger", 4, "cash_after"], 1]]],
 		["帳本的藝人收入改變", GAP, REPORT, [["add", ["ledger", 0, "artist_income"], 1]]],
 		["帳本收入與之後的現金一起改變", GAP, REPORT, [["raise_income", 0, 1000]]],
+		["帳本費用與之後的現金一起改變", GAP, REPORT, [["raise_expense", 1, 777]]],
+		["租金與之後的現金一起改變", GAP, REPORT, [["raise_expense", 21, 777]]],
+		["最後一格的疲勞與目前的疲勞一起改變", GAP, REPORT, [["set", ["ledger", 20, "fatigue_after"], 0], ["set", ["roster", 0, "fatigue"], 0]]],
+		["旗下還沒發現的天賦全部已知", GAP, SIGNED, [["set", mu + ["traits", "progress"], {}], ["know_everything", "mu"]]],
+		["對手還沒發現的天賦全部已知", GAP, KNOWN, [["set", yuan + ["traits", "progress"], {}], ["know_everything", "yuan"]]],
+		["天賦進度遠超過揭露需要的次數", GAP, KNOWN, [["set", yuan + ["traits", "progress"], {"@negative": 99999}]]],
+		["少了一次拜訪", GAP, KNOWN, [["erase", yuan + ["visits", 0]]]],
+		["少了一件關係事件", GAP, KNOWN, [["erase", yuan + ["relationship", "events", -1]]]],
+		["少了一項情報", GAP, KNOWN, [["erase", yuan + ["facts", 0]]]],
 		["帳本倍率改變", ILLEGAL, REPORT, [["add", ["ledger", 1, "effect"], 1]]],
 		["週報階段的行程與帳本不同", ILLEGAL, REPORT, [["set", ["plan", "0"], "rehearse"]]],
 		["破產後仍在排程", ILLEGAL, "schema_10_bankrupt_mu", [["set", ["phase"], "planning"]]],
@@ -143,7 +152,7 @@ static func _apply(body: Dictionary, step: Array) -> void:
 		"erase":
 			var parent: Variant = _at(body, step[1].slice(0, -1))
 			if parent is Array:
-				parent.remove_at(step[1][-1])
+				parent.remove_at(posmod(step[1][-1], parent.size()))
 			else:
 				parent.erase(step[1][-1])
 		"append":
@@ -163,6 +172,14 @@ static func _apply(body: Dictionary, step: Array) -> void:
 				body["ledger"][index]["cash_after"] += step[2]
 			body["ledger"][step[1]]["income"] += step[2]
 			body["cash"] += step[2]
+		"raise_expense":
+			for index: int in range(step[1], body["ledger"].size()):
+				body["ledger"][index]["cash_after"] -= step[2]
+			body["ledger"][step[1]]["expense"] += step[2]
+			body["cash"] -= step[2]
+		"know_everything":
+			var traits: Dictionary = body["scouting"][step[1]]["traits"]
+			traits["known"] = traits["cores"] + traits["positives"] + [traits["negative"]]
 		"from":
 			var other: Dictionary = JSON.parse_string(Golden.sample_bytes(step[1]).get_string_from_utf8())
 			_put(body, step[2], _at(other, step[2]))
