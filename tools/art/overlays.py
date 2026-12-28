@@ -31,6 +31,8 @@ LIMITS = {
     "ring_p99": 8.0,  # 羽化帶：99% 的像素不超過
     "outside_pixels": 0,  # 臉部輪廓以外改變的像素數，包含覆蓋範圍內的頭髮、耳環與領口
     "outside_mean": 1.8,  # 臉部輪廓以外的平均差，擋下低於 CHANGED 但遍布整張的色差
+    "beside_mean": 1.8,  # 覆蓋圖會畫到的頭髮、耳朵與配件的平均差。人物很大，整張平均看不出這一小塊
+    "beside_p99": 8.0,  # 同一範圍 99% 的像素不超過
     "uncovered_pixels": 0,  # 改變了卻沒有完全蓋住的像素數，大於 0 就會看到原本的五官
     "shared_pixels": 0,  # 共用的服裝之間，作用範圍內不同的像素數。耳環只有約 200 像素，平均值看不出來
     "neutral": 2,  # 交付的普通表情與核准立繪的最大差
@@ -207,9 +209,11 @@ def patch_masks(alpha: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return hard, np.minimum(inside, feather_mask((alpha.shape[1], alpha.shape[0]))).astype(np.uint8)
 
 
-def build_patch(base: np.ndarray, full: np.ndarray, area: list[int]) -> np.ndarray:
-    """顏色取自完整表情圖，Alpha 是遮罩。輪廓以基礎立繪為準。"""
+def build_patch(base: np.ndarray, full: np.ndarray, area: list[int], face: np.ndarray | None = None) -> np.ndarray:
+    """臉部輪廓以內取自完整表情圖，以外一律沿用立繪，Alpha 是遮罩。省略 face 只用來製造反例。"""
     crop = full[region(area)]
+    if face is not None:
+        crop = np.where(face[region(area)][..., None], crop, base[region(area)])
     return np.dstack([crop[..., :3], patch_masks(base[region(area)][..., 3])[1]])
 
 
@@ -246,6 +250,9 @@ def check_expression(base: np.ndarray, full: np.ndarray, area: list[int], face: 
     check.values["outside_max"], check.values["face_mean"] = round(float(shown[~face].max(initial=0)), 1), round(float(shown[face].mean()), 2)
     check.limit("outside_pixels", int(outside.sum()), "outside-change", "臉部以外有改變的像素")
     check.limit("outside_mean", body.mean() if body.size else 0, "outside-change", "臉部以外的平均色差")
+    beside = shown[~face & (weight > 0)]
+    check.limit("beside_mean", beside.mean() if beside.size else 0, "outside-change", "臉旁的頭髮、耳朵或配件的平均色差")
+    check.limit("beside_p99", np.percentile(beside, 99) if beside.size else 0, "outside-change", "臉旁的頭髮、耳朵或配件 99% 像素的色差")
     check.limit("uncovered_pixels", int((changed & face & (weight < 255)).sum()), "show-through", "有改變但沒有完全蓋住的像素，原本的五官會透出來")
     check.values["clearance"] = clearance((changed & face)[region(area)], weight[region(area)])
     ring = (weight > 0) & (weight < 255)

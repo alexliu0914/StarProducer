@@ -181,6 +181,19 @@ class Checks(unittest.TestCase):
                 self.assertEqual(codes(self.check(full)), {"outside-change"})
                 self.assertEqual(build_overlays.outcome(self.check(full)), "rejected")
 
+    def test_faint_drift_beside_the_face_is_rejected_and_never_drawn(self):
+        """反例：只有覆蓋圖內的頭髮與配件差 12 階。每個像素都不算改變，整張平均也看不出來。"""
+        full = expression()
+        beside = np.zeros((SIZE, SIZE), bool)
+        beside[62:74, 62:162] = True
+        beside &= ~outline()
+        full[..., :3][beside] += 12
+        check = self.check(full)
+        self.assertEqual((check.values["outside_pixels"], codes(check)), (0, {"outside-change"}))
+        self.assertLess(check.values["outside_mean"], overlays.LIMITS["outside_mean"])
+        result = overlays.compose(body(), overlays.build_patch(body(), full, AREA, outline()), AREA)
+        self.assertTrue((result[~outline()] == body()[~outline()]).all())
+
     def test_faint_drift_over_the_whole_figure_is_rejected(self):
         for levels, allowed in ((1, True), (3, False), (11, False)):
             full = expression()
@@ -266,6 +279,7 @@ class Verdict(unittest.TestCase):
     def test_every_item_is_enforced(self):
         report = json.loads((overlay_acceptance.OUT / "acceptance-results.json").read_text(encoding="utf-8"))
         self.assertEqual(overlay_acceptance.verdict(report), [])
+        plain = next(key for key in report["display"] if "-lossless-" in key)
         q95 = next(key for key in report["display"] if "-q95-" in key)
 
         def broken(change):
@@ -279,6 +293,8 @@ class Verdict(unittest.TestCase):
         cases = {
             "A 畫質": lambda d: d["A"]["mu"].update(psnr=39.9), "A 透明度": lambda d: d["A"]["yuan"].update(alpha=1),
             "A 反例失效": lambda d: d.update(A_broken=d["A"]), "檢查": lambda d: d["checks"]["mu-smile"].update(problems=["silhouette"]),
+            "無損的 B": lambda d: d["display"][plain]["B"].update({"smile-white": [3, 0]}),
+            "分兩次繪製的反例失效": lambda d: d["display"][q95]["fade"]["50"].update(twice=0),
             "B": lambda d: d["display"][q95]["B"].update({"smile-white": [5, 0]}), "變暗": lambda d: d["display"][q95].update(dim=9),
             "跳動": lambda d: d["display"][q95]["C"].update({"smile-white": [2.1, 0]}), "偏移": lambda d: d["display"][q95]["C"].update({"smile-white": [0, 1.9]}),
             "切換": lambda d: d["display"][q95]["switch"].update({"smile-patch": [0, 0, 3]}), "切換反例失效": flicker,

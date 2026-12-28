@@ -36,7 +36,7 @@ def read_source(path: pathlib.Path, foot: list[int], size: tuple[int, int]) -> t
             if image.mode != "RGBA" or image.size != size:
                 return None, Problem("format", f"必須是 {size[0]}×{size[1]} 的 RGBA，實際為 {image.width}×{image.height} 的 {image.mode}")
             return overlays.to_canvas(image, foot), None
-    except (UnidentifiedImageError, OSError, SyntaxError, ValueError) as error:
+    except (UnidentifiedImageError, Image.DecompressionBombError, OSError, SyntaxError, ValueError) as error:
         return None, Problem("unreadable", f"無法解碼：{error}")
 
 
@@ -82,7 +82,7 @@ def build(record: dict, owner: str, source: pathlib.Path, output: pathlib.Path) 
         result = outcome(check)
         report["expressions"][name] = {"outcome": result, "values": check.values, "problems": [vars(item) for item in check.problems]}
         if result == "patch":
-            Image.fromarray(overlays.build_patch(base, full, area)).save(output / f"patch_{name}.webp", "WEBP", lossless=True, quality=80, method=6, exact=True)
+            Image.fromarray(overlays.build_patch(base, full, area, face)).save(output / f"patch_{name}.webp", "WEBP", lossless=True, quality=80, method=6, exact=True)
     (output / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     (output / "report.md").write_text(render(report), encoding="utf-8")
     return report
@@ -90,11 +90,11 @@ def build(record: dict, owner: str, source: pathlib.Path, output: pathlib.Path) 
 
 def render(report: dict) -> str:
     lines = [f"# {report['set']} 的表情覆蓋圖", "", f"依據 `{report['owner']}`，範圍 {report['patch']}。", "",
-             "|表情|結果|輪廓最大差|羽化帶平均／99%|臉部以外改變的像素|臉部以外平均／最大差|臉部平均差|沒有蓋住的像素|間距|", "|---|---|---:|---:|---:|---:|---:|---:|---:|"]
+             "|表情|結果|輪廓最大差|羽化帶平均／99%|臉部以外改變的像素|臉部以外平均／最大差|臉旁平均／99%|臉部平均差|沒有蓋住的像素|間距|", "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
     for name, item in report["expressions"].items():
         value = item["values"].get
         lines.append(f"|{name}|{item['outcome']}|{value('alpha', '—')}|{value('ring_mean', '—')}／{value('ring_p99', '—')}|{value('outside_pixels', '—')}|"
-                     f"{value('outside_mean', '—')}／{value('outside_max', '—')}|{value('face_mean', '—')}|"
+                     f"{value('outside_mean', '—')}／{value('outside_max', '—')}|{value('beside_mean', '—')}／{value('beside_p99', '—')}|{value('face_mean', '—')}|"
                      f"{value('uncovered_pixels', '—')}|{value('clearance', '—')}|")
     problems = [f"* {name}：{problem['message']}" for name, item in report["expressions"].items() for problem in item["problems"]]
     problems += [f"* 不可與 {body} 共用：{problem['message']}" for body, item in report["sharing"].items() for problem in item["problems"]]

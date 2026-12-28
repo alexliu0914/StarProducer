@@ -130,7 +130,7 @@ def build() -> tuple[Project, list[dict], dict]:
         area = records[character]["patch"]
         face = overlays.face_mask(records[character]["face"], body.shape[:2])
         full = {name: expression_of(body, character, name, face) for name in FACES} | {"neutral": body}
-        patches = {name: overlays.build_patch(body, image, area) for name, image in full.items()}
+        patches = {name: overlays.build_patch(body, image, area, face) for name, image in full.items()}
         for name, patch in patches.items():
             project.save(f"{character}_patch_{name}", patch, LOSSLESS, fix_border=False)
         people[character] = {"base": body, "area": area, "face": face, "full": full, "patches": patches}
@@ -297,9 +297,12 @@ def compression_error(person: dict, imported: str = "q95") -> dict:
     return {key: values[key] for key in ("psnr", "ssim", "max_difference")} | {"alpha": int(np.abs(person["base"][..., 3].astype(int) - person[imported][..., 3].astype(int)).max())}
 
 
-def checked(person: dict, name: str) -> dict:
+def checked(character: str, person: dict, name: str) -> dict:
+    """reverted_pixels 是模擬工具原本會動到、而被還原的輪廓以外像素。真正的交付圖若有這些改變會退件。"""
     check = overlays.check_expression(person["base"], person["full"][name], person["area"], person["face"])
-    return check.values | {"problems": [problem.code for problem in check.problems]}
+    raw = warp(person["base"], CHARACTERS[character], FACES[name]) if name in FACES else person["base"]
+    reverted = int((overlays.changed_pixels(person["base"], raw) & ~person["face"]).sum())
+    return check.values | {"problems": [problem.code for problem in check.problems], "reverted_pixels": reverted}
 
 
 def render() -> None:
@@ -333,7 +336,7 @@ def main() -> None:
         "renders": count, "A": {character: compression_error(person) for character, person in people.items()},
         "A_broken": {character: compression_error(person, "q90") for character, person in people.items()}, "display": scores,
         "patch_bytes": sizes,
-        "checks": {f"{character}-{name}": checked(person, name) for character, person in people.items() for name in person["patches"]}}
+        "checks": {f"{character}-{name}": checked(character, person, name) for character, person in people.items() for name in person["patches"]}}
     log("計分")
     (WORK / "results.json").write_text(json.dumps(finite(report), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     summarize(finite(report))
