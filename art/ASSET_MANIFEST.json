@@ -870,7 +870,7 @@
       "mode": "RGB",
       "name": "tang-v1.png",
       "path": "art/source/expressions/tang-v1.png",
-      "status": "REVIEW"
+      "status": "APPROVED"
     },
     {
       "size": 2767626,
@@ -883,7 +883,7 @@
       "mode": "RGB",
       "name": "zhou-v1.png",
       "path": "art/source/expressions/zhou-v1.png",
-      "status": "REVIEW"
+      "status": "APPROVED"
     },
     {
       "size": 2432275,
@@ -909,7 +909,7 @@
       "mode": "RGB",
       "name": "zhou-v1.png",
       "path": "art/source/outfits/zhou-v1.png",
-      "status": "REVIEW"
+      "status": "APPROVED"
     }
   ]
 }
