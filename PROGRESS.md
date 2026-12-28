@@ -12,7 +12,8 @@
 ## 最近一次更新：開發順序與規劃文件修訂，2026-12-28，待審查
 只修改規劃與流程文件。**沒有修改 `src`、`data`、素材、測試、`project.godot` 與 CI 設定，沒有移除任何升級程式或測試，也沒有修改數值。**
 ### 完成範圍
-* 新增 [P1-DELIVERY-PLAN](docs/P1-DELIVERY-PLAN.md)：九項決策與被取代的內容、工作順序、12 個後續 PR、存檔原則、首月規模、數值平衡方向、美術規格與五種驗收。
+* 新增 [P1-DELIVERY-PLAN](docs/P1-DELIVERY-PLAN.md)：九項決策與被取代的內容、工作順序、12 個後續 PR、PR #22 的成果移轉清單、存檔原則與 SAVE-001 的驗收條件、首月規模、數值平衡方向、美術規格與五種驗收。
+* [P1.4-PLAN](docs/P1.4-PLAN.md) 新增「中斷恢復」：四種中斷情況、安全保存點、恢復的邊界與對存檔格式的影響。
 * [04-Roadmap](docs/04-Roadmap.md)、[P1.3G-PLAN](docs/P1.3G-PLAN.md)、[P1.3G-1-PLAN](docs/P1.3G-1-PLAN.md)、[P1.4-PLAN](docs/P1.4-PLAN.md)、[MULTI_ARTIST_SYSTEM](docs/MULTI_ARTIST_SYSTEM.md)、[INDUSTRY_WORLD](docs/INDUSTRY_WORLD.md)、[SAVE_SYSTEM](docs/SAVE_SYSTEM.md)、[SAVE_FORMAT](docs/SAVE_FORMAT.md)、[TESTING](docs/TESTING.md)、[BACKLOG](BACKLOG.md) 依新順序修訂。被取代的內容保留並標示，沒有刪除。
 * 本檔原本的 932 行移到 [docs/progress/2026-12.md](docs/progress/2026-12.md)，只修正連結路徑。
 * `CLAUDE.md` 的閱讀規則改為先讀本檔與 P1-DELIVERY-PLAN。
@@ -31,8 +32,9 @@ tools/verify.sh
 沒有新的畫面。
 ### 限制
 * 全部是規劃，後續的 PR 都還沒有開始。
-* PR #22（P1.3G-1a 對照基準）依已取消的規則製作，尚未合併，如何處理待專案擁有者決定。它與本次修改相同的規劃文件，後合併的一方需要處理衝突。
+* PR #22（P1.3G-1a 對照基準）決定不照原案合併，成果的移轉清單見 P1-DELIVERY-PLAN 的「PR #22 的成果移轉」。本次只盤點，沒有移轉任何測試，PR #22 與來源分支保持原狀。
 * SAVE-005 需要的「讀檔時依賴目前資料的項目」盤點尚未進行。
+* P1.4 的中斷恢復目前判斷不需要新增存檔欄位。若畫面設計需要保存新的內容，必須併入 SAVE-005 或另外升版。
 * 512×512 的頭像、`low_processor_mode` 與圖片載入在手機上的效果都沒有量測。
 ## 下一步
 依 [P1-DELIVERY-PLAN](docs/P1-DELIVERY-PLAN.md) 的「後續的 PR」。第一批可以同時開始、彼此沒有依賴：
@@ -41,7 +43,7 @@ tools/verify.sh
 3. FIX-002 待機不重繪
 4. P1.4-PRE 前置修正
 
-SAVE-002 接在 SAVE-001 之後。SAVE-003 需要先決定 PR #22 的處理。
+SAVE-002 接在 SAVE-001 之後，SAVE-003 再接在其後。SAVE-001 的驗收條件見 P1-DELIVERY-PLAN 的「SAVE-001 的驗收條件」。
 ## 已知的問題
 2026-12-28 全專案審查發現，尚未修正。編號對應 P1-DELIVERY-PLAN 的 PR。
 

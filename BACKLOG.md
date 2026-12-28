@@ -60,7 +60,6 @@
 * `world.json` 沒有驗證器，`src/services/world.gd` 依賴畫面層的 `UiTokens`。
 * `GameSession.terms_of`、`decided_option`、`StoryPlayer.options`、`step` 與 `scene` 仍然能取得正式資料，`GameSession.choose` 直接執行傳入選項的效果，列為 P1.4 開始前的必要處理事項。
 ## 待企劃確認
-* PR #22（P1.3G-1a 對照基準）如何處理，見 [P1-DELIVERY-PLAN](docs/P1-DELIVERY-PLAN.md) 的「待專案擁有者確認」。
 * 正式套件名稱。目前為 `com.starproducer.game`，上架後不能更改。
 ## 待專案擁有者操作
 * 已完成：GitHub Secret `ANDROID_DEBUG_KEYSTORE_BASE64`，P1.3A 的 Actions 建置已使用固定金鑰。
