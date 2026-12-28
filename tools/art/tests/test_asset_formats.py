@@ -77,6 +77,17 @@ class ReadCtex(unittest.TestCase):
                 read_ctex(data[:size])
 
 
+    def test_reads_png_encoded_textures(self):
+        def level(width, height):
+            image = b"PNG " + support.png(width, height, alpha=True)
+            return support.struct.pack("<I", len(image)) + image
+
+        header = support.ctex(8, 4)[:36] + support.struct.pack("<IHHII", 1, 8, 4, 1, 5)
+        info = read_ctex(header + level(8, 4) + level(4, 2))
+        self.assertEqual((info.data, info.lossy, info.mipmaps), ("png", False, 1))
+        with self.assertRaises(BrokenAsset):
+            read_ctex(header + level(8, 4) + level(4, 2).replace(b"PNG ", b"ABC "))
+
     def test_every_mipmap_is_checked(self):
         good = support.ctex(64, 64, mipmaps=2)
         for level in (1, 2):

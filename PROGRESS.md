@@ -32,10 +32,10 @@ tools/build_android.sh && python3 tools/art/analyze_apk.py build/android/StarPro
 |項目|狀態|證據|
 |---|---|---|
 |遊戲原有測試 532 項、金鑰測試 18 項|PASS|本機 `tools/verify.sh`|
-|美術容量工具測試 76 項|PASS|本機，含畫質與圖層。另以 18 種故意改壞的版本確認抓得到|
-|獨立審查|已修正|四位審查者共 21 項，經第二位審查者重現後全部成立並修正|
-|Linux 與 Windows CI|PASS|[Actions 52291086255](https://github.com/alexliu0914/StarProducer/actions/runs/52291086255)|
-|官方 APK 建置與容量比較|PASS|[Actions 52291075964](https://github.com/alexliu0914/StarProducer/actions/runs/52291075964)，與 main 相同，55,468,948 位元組|
+|美術容量工具測試 77 項|PASS|本機，含畫質與圖層。另以 18 種故意改壞的版本確認抓得到|
+|獨立審查|已修正|四位審查者共 21 項，經第二位審查者重現後全部成立並修正。Codex 的 3 項與合併後複查的 3 項也已處理|
+|Linux 與 Windows CI|以 PR 的檢查為準|合入 main 之前的 `5ac037e` 為 PASS，[Actions 52291086255](https://github.com/alexliu0914/StarProducer/actions/runs/52291086255)|
+|官方 APK 建置與容量比較|PASS|合入 main `d7c6542` 後的 `050ed98`，[Actions 52298552053](https://github.com/alexliu0914/StarProducer/actions/runs/52298552053)。與 main 相同，55,468,948 位元組|
 |底稿沒有進入 APK|PASS|本機實際 APK 逐檔核對|
 |反覆開啟 85 個畫面五輪，記憶體不成長|PASS（桌面）|`tools/art/measure_memory.gd`|
 |手機畫面、記憶體與載入時間|PENDING DEVICE VALIDATION|未執行|

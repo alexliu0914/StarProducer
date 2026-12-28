@@ -203,6 +203,11 @@ def _walk_ctex(data: bytes) -> tuple[CtexInfo, list[bytes]]:
             payload = data[position + 4:position + 4 + size]
             if len(payload) != size:
                 raise BrokenAsset("ctex 被截斷")
+            if name == "png":
+                # Godot 的 PNG 在檔頭之前另外加上 4 個位元組。
+                if payload[:4] != b"PNG ":
+                    raise BrokenAsset("ctex 內的 PNG 標記不符")
+                payload = payload[4:]
             payloads.append(payload)
             position += 4 + size
     lossy = True
