@@ -16,7 +16,7 @@ BODY = texture_bytes(1136, 1704, "RGBA8", True)
 BACKGROUND = texture_bytes(1672, 941, "RGB8", True)
 PATCH = texture_bytes(160, 160, "RGBA8", True)
 PORTRAIT_LARGE = texture_bytes(1024, 1024, "RGB8", True)
-PORTRAIT_SMALL = texture_bytes(256, 256, "RGB8", True)
+PORTRAIT_SMALL = texture_bytes(512, 512, "RGB8", True)
 # 標題畫面扣掉背景後的貼圖用量：字型圖集、繪圖緩衝區與圖示。1280×720 軟體繪圖實測，高解析度螢幕會更大。
 FIXED = 26808061 - BACKGROUND
 # 匯入後的單檔平均位元組，江沐禾與許知遠各半。
@@ -33,8 +33,8 @@ def memory(artists: int) -> dict[str, float]:
         "換場瞬間：2 背景＋2 立繪": FIXED + 2 * BACKGROUND + 2 * BODY,
         "名單：全部藝人以全身圖裁頭像（現行做法）": FIXED + BACKGROUND + artists * BODY,
         "名單：全部藝人用 1024 頭像": FIXED + BACKGROUND + artists * PORTRAIT_LARGE,
-        "名單：全部藝人用 256 頭像": FIXED + BACKGROUND + artists * PORTRAIT_SMALL,
-        f"名單：只載入看得到的 {VISIBLE} 位，256 頭像": FIXED + BACKGROUND + shown * PORTRAIT_SMALL,
+        "名單：全部藝人用 512 頭像": FIXED + BACKGROUND + artists * PORTRAIT_SMALL,
+        f"名單：只載入看得到的 {VISIBLE} 位，512 頭像": FIXED + BACKGROUND + shown * PORTRAIT_SMALL,
         "全部預先載入：每人 6 張整張表情": FIXED + BACKGROUND + artists * EXPRESSIONS * BODY,
         "全部預先載入：每人 1 立繪＋6 覆蓋圖": FIXED + BACKGROUND + artists * (BODY + EXPRESSIONS * PATCH),
     }

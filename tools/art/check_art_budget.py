@@ -134,7 +134,7 @@ def check_audit(audit: dict, budget: dict, sources: dict[str, str]) -> list[Find
         if size > kind["max_kib"] * KIB:
             findings.append(Finding("WARNING", "over-budget", path,
                                     f"{kind['label']} {basis} {size / KIB:.0f} KiB，目標 {kind['max_kib']} KiB"))
-        width, height = asset["width"], asset["height"]
+        width, height = asset.get("imported_size") or (asset["width"], asset["height"])
         if width > kind["max_size"][0] or height > kind["max_size"][1]:
             findings.append(Finding("WARNING", "over-resolution", path,
                                     f"{width}×{height} 超過 {kind['max_size'][0]}×{kind['max_size'][1]}"))
@@ -162,13 +162,18 @@ def check_package(package: dict, budget: dict, sources: dict[str, str]) -> list[
         lowered = path.lower()
         if lowered.endswith(RAW_IMAGES):
             findings.append(Finding("ERROR", "raw-image-in-package", path, "未經匯入的圖片直接進入套件"))
-        if lowered.endswith(".ctex"):
-            if source == path:
-                findings.append(Finding("ERROR", "untraceable-texture", path, "套件內沒有對應的 .import，無法追溯來源"))
-            elif not source.startswith("assets/"):
+        if lowered.endswith(".ctex") and source == path:
+            findings.append(Finding("ERROR", "untraceable-texture", path, "套件內沒有對應的 .import，無法追溯來源"))
+        # 匯入檔依來源判斷，不看輸出的副檔名。Godot 有多種圖片匯入器，輸出各不相同。
+        elif source != path and source.lower().endswith((*RAW_IMAGES, ".svg")):
+            if not lowered.endswith(".ctex"):
+                # Image 匯入器的 .image 只在原檔前面加上標頭，整張原圖都在裡面。
+                findings.append(Finding("ERROR", "raw-image-in-package", path, f"{source} 沒有匯入成貼圖，套件可能含有完整的原圖"))
+            if not source.startswith("assets/"):
                 findings.append(Finding("ERROR", "outside-game-roots", path, f"來源 {source} 不在 assets/"))
             elif pathlib.PurePosixPath(source).stem in drafts:
                 findings.append(Finding("ERROR", "source-in-package", path, f"來源 {source} 與底稿 {drafts[pathlib.PurePosixPath(source).stem]} 同名"))
+        if lowered.endswith(".ctex"):
             if entry["texture"].get("error"):
                 findings.append(Finding("ERROR", "broken-asset", path, entry["texture"]["error"]))
         elif "/" in source and not source.startswith((*roots, ".godot/")):
@@ -185,6 +190,13 @@ def check_package(package: dict, budget: dict, sources: dict[str, str]) -> list[
     return findings
 
 
+REPORT_FIELDS = {
+    "package": {"kind": str, "commit": str, "size": int, "sha256": str, "architectures": list, "build_mode": str, "engine": str,
+                "problems": list, "categories": dict, "entries": list},
+    "audit": {"assets": list, "totals": dict, "duplicates": list},
+}
+
+
 def load_report(path: pathlib.Path, kind: str) -> dict:
     try:
         report = json.loads(path.read_text(encoding="utf-8"))
@@ -192,6 +204,9 @@ def load_report(path: pathlib.Path, kind: str) -> dict:
         raise InvalidReport(f"{path.name} 無法讀取：{error}") from error
     if not isinstance(report, dict) or report.get("report") != kind or report.get("schema") != 1:
         raise InvalidReport(f"{path.name} 不是第 1 版的 {kind} 報告")
+    wrong = [name for name, expected in REPORT_FIELDS[kind].items() if not isinstance(report.get(name), expected)]
+    if wrong:
+        raise InvalidReport(f"{path.name} 缺少欄位或型別錯誤：{'、'.join(wrong)}")
     return report
 
 

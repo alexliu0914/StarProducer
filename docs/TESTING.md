@@ -33,7 +33,7 @@ tools/check_mutations.py
 在暫存副本逐項改壞規則、存檔與金鑰檢查，任何一項沒被測試抓到就回傳非零。需要 Python 3 與 JDK，約數分鐘，不在 CI 內。修改清單列出的程式時，要同步更新清單。
 ## 美術容量
 ```bash
-python3 -m unittest discover -s tools/art/tests   # 沒有 Pillow 時略過畫質與圖層的測試，CI 不允許略過
+python3 -m unittest discover -s tools/art/tests   # 沒有 Pillow 時略過畫質與圖層的測試。Linux CI 不允許略過，Windows CI 會略過
 tools/art/size_report.sh pck origin/main          # 與 main 比較遊戲內容的大小，不需要 Android SDK
 ```
 |檔案|確認內容|

@@ -72,6 +72,10 @@ class PackageRules(unittest.TestCase):
             "分層檔": ({"assets/mu.psd": b"8BPS"}, "raw-image-in-package"),
             "匯入了備份目錄的底稿": (support.import_pair("art_sources/p13b/backgrounds/title.png", support.ctex()), "outside-game-roots"),
             "以草稿原名匯入": (support.import_pair("assets/art/backgrounds/末班車前的搭檔.webp", support.ctex()), "source-in-package"),
+            "以 Image 匯入，原圖完整保留": (support.import_pair("src/草稿.png", b"GDIM\x03\0\0\0png" + SOURCE, "image"), "raw-image-in-package"),
+            "同上，放在 assets": (support.import_pair("assets/art/backgrounds/office.png", b"GDIM" + SOURCE, "image"), "raw-image-in-package"),
+            "放在程式目錄的貼圖": (support.import_pair("src/x.webp", support.ctex()), "outside-game-roots"),
+            "放在資料目錄的 SVG": (support.import_pair("data/x.svg", support.ctex()), "outside-game-roots"),
             "工具與文件": ({"docs/note.txt": b"x"}, "outside-game-roots"),
             "藏在巢狀封裝": ({"assets/more.pck": support.pck({"a.png": SOURCE})}, "source-in-package"),
             "來源不明的貼圖": ({".godot/imported/x.ctex": support.ctex()}, "untraceable-texture"),
@@ -105,6 +109,9 @@ class AuditRules(unittest.TestCase):
 
     def test_quality_and_ownership_problems(self):
         self.assertEqual(codes(self.check(width=3344), "WARNING"), ["over-resolution"])
+        self.assertEqual(self.check(width=3344, imported_size=[1672, 941]), [])
+        duplicated = check_audit({"assets": [], "duplicates": [["assets/a.png", "assets/b.png"]]}, load_budget(), SOURCES)
+        self.assertEqual(codes(duplicated, "WARNING"), ["duplicate"])
         self.assertEqual(codes(self.check(lossy_source=True), "WARNING"), ["lossy-source"])
         self.assertEqual(codes(self.check(path="assets/other/x.webp"), "WARNING"), ["unknown-kind"])
         self.assertEqual(codes(self.check(usage="unreferenced"), "INFO"), ["maybe-unused"])
@@ -124,7 +131,11 @@ class CommandLine(support.FolderCase):
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(analyze_apk.main([str(apk), "--json", str(report)]), 0)
             self.assertEqual(self.run_tool("--package", report)[0], expected)
+        big = json.loads(report.read_text(encoding="utf-8")) | {"size": 450 * 1024 * 1024, "entries": []}
+        status, output = self.run_tool("--package", self.write("big.json", json.dumps(big)))
+        self.assertEqual((status, "WARNING capacity" in output), (0, True))
         self.assertEqual(self.run_tool("--package", self.folder / "missing.json")[0], 2)
+        self.assertEqual(self.run_tool("--package", self.write("少欄位.json", '{"report": "package", "schema": 1}'))[0], 2)
         self.assertEqual(self.run_tool("--package", report, "--budget", self.write("bad.json", "{}"))[0], 2)
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(analyze_apk.main([str(self.write("壞掉.apk", b"PK")), "--json", str(report)]), 2)

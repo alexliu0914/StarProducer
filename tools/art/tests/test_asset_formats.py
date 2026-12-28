@@ -24,11 +24,43 @@ class ReadImage(unittest.TestCase):
             with self.subTest(label), self.assertRaises(BrokenAsset):
                 read_image(data)
 
-    def test_svg_size(self):
-        self.assertEqual(read_svg_size('<svg xmlns="x" width="96" height="48">'), (96, 48))
-        self.assertEqual(read_svg_size('<svg viewBox="0 0 24 12">'), (24, 12))
+    def test_lossy_webp_keeps_its_alpha_flag(self):
+        """品質 95 的人物就是這種格式：VP8X 標頭、ALPH 區塊與有損的顏色。"""
+        def chunk(kind, body):
+            return kind + support.struct.pack("<I", len(body)) + body + b"\0" * (len(body) & 1)
+
+        color = support.webp(20, 30, lossy=True)[12:]
+        for extended, alpha in ((chunk(b"VP8X", b"\x10\0\0\0" + bytes([19, 0, 0, 29, 0, 0])), b""), (b"", chunk(b"ALPH", b"\0\0"))):
+            body = b"WEBP" + extended + alpha + color
+            info = read_image(b"RIFF" + support.struct.pack("<I", len(body)) + body)
+            self.assertEqual((info.width, info.height, info.alpha, info.lossy), (20, 30, True, True))
+
+    def test_reads_jpeg(self):
+        data = b"\xff\xd8\xff\xe0\0\x04JF\xff\xc0\0\x0b\x08" + support.struct.pack(">HH", 30, 20) + b"\x01\x01\x11\0" + b"\xff\xd9"
+        info = read_image(data)
+        self.assertEqual((info.format, info.width, info.height, info.lossy), ("jpeg", 20, 30, True))
+
+    def test_png_checksums_are_verified(self):
+        data = bytearray(support.png(8, 8))
+        data[-13] ^= 1
+        with self.assertRaisesRegex(BrokenAsset, "損壞"):
+            read_image(bytes(data))
+
+    def test_impossible_lengths_are_reported_as_damage(self):
+        header = support.struct.pack(">I", 2) + b"IHDR\0\0"
+        short = b"\x89PNG\r\n\x1a\n" + header + support.struct.pack(">I", support.zlib.crc32(b"IHDR\0\0")) + support.png()[33:]
         with self.assertRaises(BrokenAsset):
-            read_svg_size("<html>")
+            read_image(short)
+
+    def test_svg_size(self):
+        for text, expected in {
+            '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="48"/>': (96, 48), "<svg width='96' height='48px'/>": (96, 48),
+            '<svg viewBox="0 0 24 12"/>': (24, 12), '<svg width="100%" height="100%" viewBox="0 0 24 12"/>': (24, 12),
+        }.items():
+            self.assertEqual(read_svg_size(text), expected)
+        for text in ("<html/>", "<svg", "<svg/>", '<svg viewBox="0 0 24"/>', '<svg viewBox="a b c d"/>', '<svg width="1.2.3" height="4"/>'):
+            with self.subTest(text), self.assertRaises(BrokenAsset):
+                read_svg_size(text)
 
 
 class ReadCtex(unittest.TestCase):
@@ -43,6 +75,16 @@ class ReadCtex(unittest.TestCase):
         for size in (0, 10, 51, 60, len(data) - 1):
             with self.subTest(size), self.assertRaises(BrokenAsset):
                 read_ctex(data[:size])
+
+
+    def test_vram_textures_must_be_complete(self):
+        info = read_ctex(support.vram_ctex())
+        self.assertEqual((info.pixel_format, info.lossy), ("ASTC_4x4", True))
+        for body in (b"", b"\0" * 100):
+            with self.assertRaises(BrokenAsset):
+                read_ctex(support.vram_ctex(body=body))
+        # 沒有收錄的格式無法核對長度，也不可讓盤點中斷。
+        self.assertIsNone(texture_bytes(64, 64, read_ctex(support.vram_ctex(pixel_format=33)).pixel_format, False))
 
 
 class TextureBytes(unittest.TestCase):

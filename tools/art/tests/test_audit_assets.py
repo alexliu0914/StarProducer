@@ -30,6 +30,20 @@ class Audit(support.FolderCase):
         self.assertEqual((asset["kind"], asset["width"], asset["height"], asset["alpha"]), ("background", 1672, 941, False))
         self.assertEqual((asset["imported_bytes"], asset["import_lossy"], asset["decoded_bytes"]), (len(texture), True, 6290916))
 
+    def test_memory_follows_the_imported_size(self):
+        name = "assets/art/portraits/mu.webp"
+        self.write(name, support.webp(1024, 1024))
+        self.add_import(name, support.ctex(512, 512, mipmaps=9))
+        asset = self.run_audit()[1][name]
+        self.assertEqual((asset["width"], asset["imported_size"], asset["decoded_bytes"]), (1024, [512, 512], 1048575))
+
+    def test_android_textures_are_preferred(self):
+        self.write(OFFICE, support.webp(64, 64))
+        self.write(".godot/imported/a.astc.ctex", support.vram_ctex())
+        self.write(".godot/imported/a.s3tc.ctex", b"desktop")
+        self.write(OFFICE + ".import", 'path.s3tc="res://.godot/imported/a.s3tc.ctex"\npath.astc="res://.godot/imported/a.astc.ctex"\n')
+        self.assertEqual(self.run_audit()[1][OFFICE]["pixel_format"], "ASTC_4x4")
+
     def test_images_that_were_never_imported_are_still_estimated(self):
         self.write(OFFICE, support.webp(1672, 941))
         asset = self.run_audit()[1][OFFICE]
@@ -66,7 +80,7 @@ class Audit(support.FolderCase):
         self.write("assets/fonts/a.otf", b"font")
         self.write("assets/by_uid.webp", support.webp(5, 5))
         self.write("assets/by_uid.webp.import", 'uid="uid://used"\n')
-        self.write("assets/placeholder/icons/old.svg", '<svg width="96" height="96">')
+        self.write("assets/placeholder/icons/old.svg", '<svg width="96" height="96"/>')
         usage = {path: asset["usage"] for path, asset in self.run_audit()[1].items()}
         self.assertEqual(usage, {
             OFFICE: "manifest", "assets/art/backgrounds/office.png": "manifest", "assets/art/characters/mu/default/body.webp": "dynamic",

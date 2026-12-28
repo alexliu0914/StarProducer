@@ -35,6 +35,8 @@ class Compare(unittest.TestCase):
             result = generate_art_report.compare(build(**options), build())
             self.assertEqual((result["status"], result["delta"], result["files"]), ("NOT COMPARABLE", None, []))
             self.assertEqual(len(result["reasons"]), 1)
+        newer = build() | {"engine": "4.8.0"}
+        self.assertEqual(generate_art_report.compare(newer, build())["status"], "NOT COMPARABLE")
         pack = summarize(read_package(support.pck({"data/a.json": b"{}"})), "")
         self.assertEqual(generate_art_report.compare(pack, build())["status"], "NOT COMPARABLE")
 
@@ -57,7 +59,7 @@ class CommandLine(support.FolderCase):
         self.assertIn("-2.86 MiB", self.report(build(), build(3_000_000))[2])
 
     def test_missing_or_damaged_baselines_are_labelled(self):
-        for text in (None, "{", "[]", '{"report": "audit", "schema": 1}', '{"report": "package", "schema": 99}'):
+        for text in (None, "{", "[]", '{"report": "audit", "schema": 1}', '{"report": "package", "schema": 99}', '{"report": "package", "schema": 1}'):
             status, data, markdown = self.report(build(), base_text=text)
             self.assertEqual((status, data["status"], data["delta"]), (0, "BASELINE UNAVAILABLE", None))
             self.assertIn("BASELINE UNAVAILABLE", markdown)

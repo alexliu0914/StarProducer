@@ -1,5 +1,6 @@
 extends SceneTree
-## 把匯入後的貼圖還原成 PNG，也就是引擎實際交給顯示卡的像素。只供壓縮實驗使用。
+## 把匯入後的貼圖還原成 PNG。只供壓縮實驗使用。
+## Basis Universal 由執行環境決定解成哪種格式，桌面為 BC7，手機會是 ASTC 或 ETC2，結果可能不同。
 ## 用法：godot --headless --path 實驗專案 --script dump_textures.gd -- 清單.json
 ## 清單為 {"輸入 ctex": "輸出 png"}。
 

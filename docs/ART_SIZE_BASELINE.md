@@ -21,7 +21,7 @@
 |Godot 匯入後，全部資源|22.6 MiB|MEASURED|`.godot/imported/` 的 ctex 與 fontdata，含測試樣本|
 |Godot 匯入後，七張美術|5.6 MiB|MEASURED|背景 3.88、人物 1.75|
 |APK|52.90 MiB|MEASURED|55,468,948 位元組|
-|解碼後的貼圖，七張全部載入|49.7 MiB|MEASURED|Godot 的 `Image.get_data_size()`。遊戲同時最多載入 3 張|
+|解碼後的貼圖，七張全部載入|49.7 MiB|MEASURED|Godot 的 `Image.get_data_size()`。遊戲在畫面穩定時最多載入 3 張，換場途中 4 張|
 |手機的 RAM 與 VRAM|—|NOT VERIFIED|PENDING DEVICE VALIDATION|
 
 工作目錄與 APK 的大小可用 `tools/art/size_report.sh` 重現。
@@ -78,7 +78,7 @@ MEASURED，在本機以 `tools/build_android.sh` 建置，逐檔拆解。每個�
 ## 底稿是否進入 APK
 MEASURED，結果為沒有。APK 內的圖片已改名為雜湊檔名，只看檔名不能判斷，因此逐項核對：
 1. 每個檔案的 SHA-256 與 61 張底稿的校驗碼比對，清單在 `tools/art/source_archive.sha256`。
-2. 每張貼圖由套件內的 `.import` 對應表追溯到原始路徑，必須位於 `assets/`，且不可與草稿同名。
+2. 每張匯入的圖片由套件內的 `.import` 對應表追溯到原始路徑，必須位於 `assets/`、匯入成貼圖，且不可與草稿同名。Godot 的 Image 匯入器會保留整張原圖，因此列為錯誤。
 3. `assets.sparsepck` 的檔案目錄與 ZIP 內容雙向核對路徑、大小與 MD5。
 4. 巢狀的 PCK 或 ZIP 會展開檢查。加密或無法讀取的套件一律視為錯誤。
 

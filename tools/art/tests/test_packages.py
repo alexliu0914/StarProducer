@@ -21,6 +21,12 @@ class ReadApk(unittest.TestCase):
         self.assertEqual((package.kind, package.architectures, package.build_mode, package.engine, package.problems),
                          ("apk", ("arm64-v8a",), "debug", "4.7.2", ()))
 
+    def test_traces_platform_specific_textures(self):
+        for key in ("path.astc", "path.etc2"):
+            files = support.import_pair("assets/art/backgrounds/office.webp", support.vram_ctex(), key=key)
+            entries = by_path(read_package(support.apk(files)))
+            self.assertEqual(entries[next(iter(files))].source, "assets/art/backgrounds/office.webp")
+
     def test_measures_stored_and_unpacked_size_for_every_method(self):
         text = b"0123456789" * 500
         files = {"data/a.json": text, "data/b.json": text, "data/c.json": text, "data/d.json": text}
@@ -50,6 +56,13 @@ class ReadApk(unittest.TestCase):
         self.assertIn("內容不同", read_package(_replace(original, "assets/data/a.json", b"BBBBBBBB")).problems[0])
         self.assertIn("但 APK 裡沒有", read_package(_replace(original, "assets/data/a.json", None)).problems[0])
 
+    def test_duplicate_entries_are_reported(self):
+        import warnings
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            data = support.apk({"data/a.json": b"{}"}, extra={"assets/data/a.json": b"{}"})
+        self.assertIn("重複", read_package(data).problems[0])
+
     def test_rejects_damaged_files(self):
         good = support.apk(BACKGROUND | {"data/a.json": b"a" * 5000}, {"data/a.json": zipfile.ZIP_DEFLATED})
         position = good.index(b"assets/data/a.json") + 25
@@ -75,8 +88,15 @@ class ReadPck(unittest.TestCase):
         with self.assertRaisesRegex(BrokenPackage, "加密"):
             read_package(support.pck(BACKGROUND, file_flags=1))
 
+    def test_changed_contents_do_not_match_the_directory(self):
+        data = support.pck({"data/a.json": b"AAAAAAAA"}).replace(b"AAAAAAAA", b"BBBBBBBB")
+        self.assertIn("MD5", read_package(data).problems[0])
+
     def test_rejects_damaged_packs(self):
         good = support.pck(BACKGROUND, version=2, flags=0)
+        far = support.pck(BACKGROUND)
+        with self.assertRaises(BrokenPackage):
+            read_package(far[:32] + b"\xff" * 8 + far[40:])
         for label, data in {"截斷": good[:-10], "目錄截斷": good[:120], "未知版本": good[:4] + b"\x09" + good[5:]}.items():
             with self.subTest(label), self.assertRaises(BrokenPackage):
                 read_package(data)
@@ -87,6 +107,8 @@ class ReadPck(unittest.TestCase):
         nested = [entry for entry in package.entries if entry.path.startswith("extra.pck/") and entry.texture]
         self.assertEqual([entry.source for entry in nested], ["extra.pck/art/source/草稿.png"])
         self.assertEqual(sum(entry.stored for entry in package.entries if entry.path.startswith("extra.pck")), len(inner))
+        zipped = read_package(support.apk({"extra.zip": _replace(support.apk({}), "AndroidManifest.xml", None)}))
+        self.assertIn("extra.zip/lib/arm64-v8a/libgodot_android.so", by_path(zipped))
         broken = read_package(support.apk({"extra.pck": b"GDPC broken"}))
         self.assertIn("無法檢查", broken.problems[0])
 

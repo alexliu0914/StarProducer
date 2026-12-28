@@ -73,12 +73,14 @@ def _describe(root: pathlib.Path, path: pathlib.Path, budget: dict, references: 
         texture = read_ctex(imported.read_bytes()) if imported else None
     except BrokenAsset as error:
         return asset | {"error": str(error)}
-    # 匯入檔記錄了引擎實際使用的格式。沒有匯入檔時，以有無透明推算。
+    # 匯入檔記錄了引擎實際使用的尺寸與格式。匯入設定可以縮小圖片，因此不可用原始檔的尺寸計算。
+    # 沒有匯入檔時，以原始尺寸與有無透明推算。
+    width, height = (texture.width, texture.height) if texture else (asset["width"], asset["height"])
     pixel_format = texture.pixel_format if texture else "RGBA8" if asset["alpha"] else "RGB8"
     mipmaps = texture.mipmaps > 0 if texture else settings.get("mipmaps/generate", "true") == "true"
     return asset | {
-        "pixel_format": pixel_format, "mipmaps": mipmaps, "import_lossy": texture.lossy if texture else None,
-        "decoded_bytes": texture_bytes(asset["width"], asset["height"], pixel_format, mipmaps),
+        "imported_size": [texture.width, texture.height] if texture else None, "pixel_format": pixel_format, "mipmaps": mipmaps, "import_lossy": texture.lossy if texture else None,
+        "decoded_bytes": texture_bytes(width, height, pixel_format, mipmaps),
     }
 
 

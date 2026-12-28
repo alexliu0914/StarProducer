@@ -70,10 +70,17 @@ def manifest(debug: bool | None = True) -> bytes:
     return struct.pack("<HHI", 3, 8, 8 + len(body)) + body
 
 
-def import_pair(source: str, texture: bytes) -> dict[str, bytes]:
-    """匯入後的貼圖與對應表，如同 Godot 匯出的樣子。"""
-    target = f".godot/imported/{source.rsplit('/', 1)[-1]}-{hashlib.md5(source.encode()).hexdigest()}.ctex"
-    return {target: texture, source + ".import": f'[remap]\n\nimporter="texture"\npath="res://{target}"\n'.encode()}
+def vram_ctex(width=64, height=64, pixel_format=35, body=None) -> bytes:
+    """VRAM 壓縮的 ctex，預設為 ASTC 4×4，不含 mipmap。"""
+    header = b"GST2" + struct.pack("<IIIIiIII", 1, width, height, 0, -1, 0, 0, 0)
+    size = (width // 4) * (height // 4) * 16
+    return header + struct.pack("<IHHII", 0, width, height, 0, pixel_format) + (bytes(size) if body is None else body)
+
+
+def import_pair(source: str, texture: bytes, extension="ctex", key="path") -> dict[str, bytes]:
+    """匯入後的檔案與對應表，如同 Godot 匯出的樣子。"""
+    target = f".godot/imported/{source.rsplit('/', 1)[-1]}-{hashlib.md5(source.encode()).hexdigest()}.{extension}"
+    return {target: texture, source + ".import": f'[remap]\n\nimporter="texture"\n{key}="res://{target}"\n'.encode()}
 
 
 def apk(files: dict[str, bytes], methods: dict[str, int] | None = None, debug: bool | None = True, abi="arm64-v8a", listing=True, extra=None) -> bytes:

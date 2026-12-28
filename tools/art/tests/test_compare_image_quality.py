@@ -68,10 +68,25 @@ class Metrics(unittest.TestCase):
         self.assertTrue(scores[0]["ssim"] > scores[1]["ssim"] > scores[2]["ssim"])
 
 
+    def test_local_damage_shows_up_in_the_detailed_scores(self):
+        dark = np.asarray(scene(size=(120, 120))).copy()
+        dark[:60] = dark[:60] // 8
+        damaged = dark.copy()
+        damaged[20:32, 20:32] += 12
+        result = quality.compare(Image.fromarray(dark), Image.fromarray(damaged))["surfaces"]["opaque"]
+        self.assertLess(result["dark_psnr"], result["psnr"])
+        self.assertLess(result["ssim_worst_1pct"], result["ssim"] - 0.02)
+
+
 class Transparency(unittest.TestCase):
     def test_compares_on_every_backdrop(self):
         result = quality.compare(scene("RGBA"), scene("RGBA"), {"theatre": Image.new("RGB", (10, 10), "red")})
         self.assertEqual(set(result["surfaces"]), {"white", "black", "theatre"})
+        # 半透明像素變亮時，在黑底上最明顯。
+        brighter = np.asarray(scene("RGBA")).copy()
+        brighter[13, 14:50, 3] = 200
+        worst = quality.compare(scene("RGBA"), Image.fromarray(brighter))
+        self.assertEqual(worst["surfaces"][worst["worst"]]["psnr"], min(item["psnr"] for item in worst["surfaces"].values()))
         self.assertEqual(result["alpha"], {"max_difference": 0, "changed_pixels": 0, "edge_pixels": 36})
 
     def test_alpha_changes_are_counted(self):

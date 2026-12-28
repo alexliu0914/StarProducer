@@ -166,7 +166,7 @@ def _read_directory(data: bytes) -> tuple[str, list[tuple[str, int, int, bytes]]
                 raise BrokenPackage(f"{path} 已加密，無法檢查內容")
             if not file_flags & FILE_REMOVED:
                 listing.append((path, base + offset, size, digest))
-    except (struct.error, UnicodeDecodeError) as error:
+    except (struct.error, UnicodeDecodeError, OverflowError) as error:
         raise BrokenPackage("PCK 目錄損壞") from error
     return f"{major}.{minor}.{patch}", listing
 

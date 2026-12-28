@@ -24,7 +24,7 @@ LABELS = {
     "data": "遊戲資料", "metadata": "匯入對應表", "others": "其他", "packaging": "檔頭、對齊與簽章",
 }
 CONDITIONS = {"kind": "套件種類", "build_mode": "建置模式", "architectures": "CPU 架構", "engine": "Godot 版本"}
-KINDS = {"apk": "Android APK", "pck": "遊戲內容包 PCK（不含引擎，不是 APK 大小）", "zip": "ZIP"}
+KINDS = {"apk": "Android APK", "pck": "遊戲內容包 PCK（含 ICU 資料，不含引擎執行檔，不是 APK 大小）", "zip": "ZIP"}
 LISTED = 20
 
 

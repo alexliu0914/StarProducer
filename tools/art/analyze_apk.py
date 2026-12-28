@@ -42,7 +42,7 @@ def main(arguments: list[str] | None = None) -> int:
         return 2
     options.json.parent.mkdir(parents=True, exist_ok=True)
     options.json.write_text(json.dumps(report, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    print(f"{report['kind']} {report['size'] / 1048576:.2f} MiB，{len(report['entries'])} 個檔案，{'、'.join(report['architectures']) or '無原生函式庫'}，{report['build_mode']}")
+    print(f"{report['kind']} {report['size'] / 1048576:.2f} MiB（{report['size']:,} 位元組），{len(report['entries'])} 個檔案，{'、'.join(report['architectures']) or '無原生函式庫'}，{report['build_mode']}")
     for problem in report["problems"]:
         print(f"問題 {problem}")
     return 0

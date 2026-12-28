@@ -12,7 +12,7 @@ BASE="${2:-}"
 TOOLS="$ROOT/tools/art"
 OUT="$ROOT/build/art/report"
 APK=build/android/StarProducer-debug.apk
-# 基準也必須使用同一份 Godot 與測試金鑰。
+# 共用工具目錄與測試金鑰。pck 模式兩邊都用目前的 Godot。apk 模式依各自的 versions.env，升級引擎時會標示 NOT COMPARABLE。
 export STARPRODUCER_TOOLCHAIN="$TOOLCHAIN"
 rm -rf "$OUT"
 mkdir -p "$OUT"

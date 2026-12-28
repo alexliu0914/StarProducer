@@ -63,6 +63,7 @@ jobs:
           path: .toolchain/godot-*
           key: godot-editor-${{ hashFiles('tools/versions.env', 'tools/common.sh', 'tools/install_godot.sh') }}
       - name: 安裝固定版本的 Godot
+        id: godot
         if: steps.scope.outputs.linux == 'true'
         run: tools/install_godot.sh
       - name: 啟動、資料與測試驗證
@@ -80,7 +81,8 @@ jobs:
       # 以同一份 Godot 匯出基準與目前的遊戲內容。不需要 Android SDK 與金鑰。完整的 APK 比較在 build-android.yml。
       - name: 美術容量報告
         id: size
-        if: steps.scope.outputs.linux == 'true'
+        # 前面的檢查失敗時更需要報告，因此只要 Godot 裝好就執行。
+        if: ${{ !cancelled() && steps.scope.outputs.linux == 'true' && steps.godot.outcome == 'success' }}
         env:
           BASE_SHA: ${{ steps.scope.outputs.base }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}

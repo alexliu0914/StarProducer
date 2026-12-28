@@ -4,8 +4,10 @@
 """
 from __future__ import annotations
 
+import functools
 import re
 import struct
+import xml.etree.ElementTree
 import zlib
 from dataclasses import dataclass, field
 
@@ -23,6 +25,19 @@ CTEX_DATA = {0: "image", 1: "png", 2: "webp", 3: "basis_universal"}
 
 class BrokenAsset(ValueError):
     """檔案不完整或不是宣稱的格式。"""
+
+
+def _broken_when_malformed(read):
+    """欄位長度或數值不合理時，一律回報為損壞的素材。"""
+    @functools.wraps(read)
+    def wrapper(*arguments):
+        try:
+            return read(*arguments)
+        except BrokenAsset:
+            raise
+        except (struct.error, ValueError, IndexError, OverflowError) as error:
+            raise BrokenAsset(f"內容不合理：{error}") from error
+    return wrapper
 
 
 @dataclass(frozen=True)
@@ -46,6 +61,7 @@ class CtexInfo:
     mipmaps: int = 0
 
 
+@_broken_when_malformed
 def read_image(data: bytes) -> ImageInfo:
     if data[:8] == b"\x89PNG\r\n\x1a\n":
         return _read_png(data)
@@ -132,19 +148,22 @@ def _read_jpeg(data: bytes) -> ImageInfo:
     raise BrokenAsset("JPEG 沒有尺寸資訊")
 
 
+@_broken_when_malformed
 def read_svg_size(text: str) -> tuple[int, int]:
-    """以 width 與 height 屬性為準，沒有時用 viewBox。"""
-    tag = re.search(r"<svg\b[^>]*>", text)
-    if not tag:
+    """以 width 與 height 屬性為準。沒有或使用百分比時用 viewBox。"""
+    try:
+        root = xml.etree.ElementTree.fromstring(text)
+    except xml.etree.ElementTree.ParseError as error:
+        raise BrokenAsset(f"SVG 無法解析：{error}") from error
+    if root.tag.rsplit("}", 1)[-1] != "svg":
         raise BrokenAsset("不是 SVG")
-    size = [re.search(rf'\s{name}="([\d.]+)', tag[0]) for name in ("width", "height")]
+    size = [re.fullmatch(r"\s*(\d+(?:\.\d+)?)(?:px)?\s*", root.get(name, "")) for name in ("width", "height")]
     if all(size):
         return tuple(round(float(match[1])) for match in size)
-    box = re.search(r'viewBox="([\d.\s,-]+)"', tag[0])
-    if not box:
+    box = re.split(r"[\s,]+", root.get("viewBox", "").strip())
+    if len(box) != 4:
         raise BrokenAsset("SVG 沒有尺寸")
-    parts = re.split(r"[\s,]+", box[1].strip())
-    return round(float(parts[2])), round(float(parts[3]))
+    return round(float(box[2])), round(float(box[3]))
 
 
 def read_ctex(data: bytes) -> CtexInfo:
@@ -159,6 +178,7 @@ def ctex_payloads(data: bytes) -> list[bytes]:
     return payloads
 
 
+@_broken_when_malformed
 def _walk_ctex(data: bytes) -> tuple[CtexInfo, list[bytes]]:
     """CompressedTexture2D 的檔案格式，見 Godot 的 resource_importer_texture.cpp。"""
     if data[:4] != b"GST2" or len(data) < 52:
@@ -169,8 +189,12 @@ def _walk_ctex(data: bytes) -> tuple[CtexInfo, list[bytes]]:
     if name is None:
         raise BrokenAsset(f"ctex 的資料格式 {kind} 未知")
     position, payloads = 52, []
+    format_name = FORMAT_NAMES.get(pixel_format, f"format_{pixel_format}")
     if name == "image":
         payloads.append(data[position:])
+        expected = texture_bytes(width, height, format_name, mipmaps > 0)
+        if expected is not None and len(payloads[0]) != expected:
+            raise BrokenAsset("ctex 的像素資料長度不符")
     else:
         for _ in range(1 if name == "basis_universal" else mipmaps + 1):
             if position + 4 > len(data):
@@ -182,7 +206,6 @@ def _walk_ctex(data: bytes) -> tuple[CtexInfo, list[bytes]]:
             payloads.append(payload)
             position += 4 + size
     lossy = read_image(payloads[0]).lossy if name in ("png", "webp") else True
-    format_name = FORMAT_NAMES.get(pixel_format, f"format_{pixel_format}")
     if name == "image" and format_name in PIXEL_BYTES:
         lossy = False
     info = CtexInfo(width, height, format_name, name, lossy,
@@ -190,8 +213,10 @@ def _walk_ctex(data: bytes) -> tuple[CtexInfo, list[bytes]]:
     return info, payloads
 
 
-def texture_bytes(width: int, height: int, pixel_format: str, mipmaps: bool) -> int:
-    """解碼後的大小，mipmap 一直算到 1×1，與 Godot 的 Image::get_image_data_size 相同。"""
+def texture_bytes(width: int, height: int, pixel_format: str, mipmaps: bool) -> int | None:
+    """解碼後的大小，mipmap 一直算到 1×1，與 Godot 的 Image::get_image_data_size 相同。沒有收錄的格式回傳 None。"""
+    if pixel_format not in BLOCKS and pixel_format not in PIXEL_BYTES:
+        return None
     total = 0
     while True:
         if pixel_format in BLOCKS:

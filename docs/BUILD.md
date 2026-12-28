@@ -16,14 +16,14 @@
 
 權限僅 `contents: read`。Actions 以 commit SHA 固定，工具版本見 `tools/versions.env`。快取只包含 `.toolchain/godot-*`。
 ### 容量報告
-每次執行都會在 Job Summary 顯示與基準的差異，JSON 與 Markdown 保存為 Artifact。
+在 Job Summary 顯示與基準的差異，JSON 與 Markdown 保存為 Artifact。只改說明文件的 PR 不執行。
 
 |流程|量測對象|基準|
 |---|---|---|
-|`ci.yml`|遊戲內容包 PCK，不含引擎。**不是 APK 的大小**|PR 的目標分支，或 main 的前一個版本|
+|`ci.yml`|遊戲內容包 PCK，含 ICU 資料，不含引擎執行檔。**不是 APK 的大小**|PR 的目標分支，或 main 的前一個版本|
 |`build-android.yml`|實際的 Debug APK|`base` 欄位。留空時為 main，在 main 上則為前一個 commit|
 
-兩者都用同一份 Godot 匯出基準與目前的版本。圖片與字型在 APK 內不再壓縮，因此 PCK 報告的差異與 APK 相同，程式與資料則會比 APK 大。
+`ci.yml` 的兩邊都用目前版本的 Godot。`build-android.yml` 依各自的 `tools/versions.env`，因此升級引擎時會標示 `NOT COMPARABLE`。圖片與字型在 APK 內不再壓縮，因此 PCK 報告的差異與 APK 相同，程式與資料則會比 APK 大。
 
 * 基準無法取得或建置時標示 `BASELINE UNAVAILABLE`。
 * Debug 與 Release、CPU 架構或 Godot 版本不同時標示 `NOT COMPARABLE`，不計算差異。

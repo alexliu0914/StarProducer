@@ -16,7 +16,8 @@ tools/build_android.sh && python3 tools/art/analyze_apk.py build/android/StarPro
 |項目|狀態|證據|
 |---|---|---|
 |遊戲原有測試 532 項、金鑰測試 18 項|PASS|本機 `tools/verify.sh`|
-|美術容量工具測試 64 項|PASS|本機，含畫質與圖層|
+|美術容量工具測試 75 項|PASS|本機，含畫質與圖層。另以 18 種故意改壞的版本確認抓得到|
+|獨立審查|已修正|四位審查者共 21 項，經第二位審查者重現後全部成立並修正|
 |底稿沒有進入 APK|PASS|本機實際 APK 逐檔核對|
 |反覆開啟 85 個畫面五輪，記憶體不成長|PASS（桌面）|`tools/art/measure_memory.gd`|
 |手機畫面、記憶體與載入時間|PENDING DEVICE VALIDATION|未執行|
@@ -31,7 +32,7 @@ tools/build_android.sh && python3 tools/art/analyze_apk.py build/android/StarPro
 2. 表情改用局部覆蓋圖（方案 B），以及六種表情與劇本現有五種的對應。
 3. 背景的單檔目標由 500 KiB 改為 900 KiB。
 4. 字型是否只保留常用字，可省 11.4 MiB。
-5. 頭像匯入尺寸由 1024 改為 256。
+5. 頭像匯入尺寸由 1024 改為 512。
 ## P1.3F-4 修訂 2：每週堂數與已知天賦的隔離，2026-12-28，待最終複審
 依專案擁有者 2026-12-28 的決策修正，仍在 PR #17，由審查基準 `ae707b8` 接續。
 ### 決策
