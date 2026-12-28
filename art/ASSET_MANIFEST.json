@@ -793,6 +793,32 @@
       "sha": "983f91e35313b0c421aad22e77cfd443e4a6cbcd",
       "status": "DRAFT",
       "path": "art/source/courses/黃昏列車旁的空舞蹈室.png"
+    },
+    {
+      "name": "mu-v3.png",
+      "path": "art/source/expressions/mu-v3.png",
+      "size": 2614658,
+      "sha256": "ea4c5426bffec7c89d29906aa85762242e93c9b27730a3c25042f1aa6e401be9",
+      "sha": "29b7e7712ff9ac2e4f7f22cf0f196baaf93194de",
+      "mode": "RGBA",
+      "dimensions": [
+        1536,
+        1024
+      ],
+      "status": "APPROVED"
+    },
+    {
+      "name": "yuan-v1.png",
+      "path": "art/source/expressions/yuan-v1.png",
+      "size": 2727956,
+      "sha256": "ecd6ae589ebbc8499d0d7f7530210d3a119cbb6a0a74549dea43780793eee379",
+      "sha": "dd850ae3d88dd5bb72f6e77c381ed16524103b66",
+      "mode": "RGBA",
+      "dimensions": [
+        1536,
+        1024
+      ],
+      "status": "REVIEW"
     }
   ]
 }
