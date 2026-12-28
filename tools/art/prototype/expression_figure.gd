@@ -7,12 +7,18 @@ const SHADER: String = """
 shader_type canvas_item;
 uniform sampler2D patch : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec4 area;
+// 變暗、上色與淡化的倍率。片段階段的 COLOR 已經乘過立繪，因此先在這裡取出，才能一起套用到臉。
+varying vec4 tint;
+void vertex() {
+	tint = COLOR;
+}
 void fragment() {
 	vec2 at = (UV - area.xy) / area.zw;
 	float inside = step(0.0, at.x) * step(at.x, 1.0) * step(0.0, at.y) * step(at.y, 1.0);
 	// 在 if 之外取樣，mipmap 的層級才正確。
 	vec4 top = texture(patch, at);
-	COLOR.rgb = mix(COLOR.rgb, top.rgb, top.a * inside);
+	vec4 below = texture(TEXTURE, UV);
+	COLOR = vec4(mix(below.rgb, top.rgb, top.a * inside), below.a) * tint;
 }
 """
 

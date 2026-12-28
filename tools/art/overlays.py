@@ -10,7 +10,7 @@ import pathlib
 from dataclasses import dataclass, field
 
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 
 from build_official_art import CANVAS, FOOT, clean_alpha
 
@@ -29,8 +29,11 @@ LIMITS = {
     "alpha": 2,  # 輪廓：任何像素的 Alpha 最多差幾階
     "ring_mean": 1.8,  # 羽化帶：與立繪的平均差。膚色整體差 2 階就會超過
     "ring_p99": 8.0,  # 羽化帶：99% 的像素不超過
-    "outside_pixels": 0,  # 覆蓋圖以外改變的像素數
+    "outside_pixels": 0,  # 臉部輪廓以外改變的像素數，包含覆蓋範圍內的頭髮、耳環與領口
+    "outside_mean": 1.8,  # 臉部輪廓以外的平均差，擋下低於 CHANGED 但遍布整張的色差
     "uncovered_pixels": 0,  # 改變了卻沒有完全蓋住的像素數，大於 0 就會看到原本的五官
+    "shared_pixels": 0,  # 共用的服裝之間，作用範圍內不同的像素數。耳環只有約 200 像素，平均值看不出來
+    "neutral": 2,  # 交付的普通表情與核准立繪的最大差
 }
 
 
@@ -69,8 +72,9 @@ def load_sets(path: pathlib.Path = SETS, manifest: pathlib.Path = MANIFEST) -> d
     owners: dict[str, str] = {}
     for record in data["sets"]:
         name = record.get("id")
-        _require(set(record) == {"id", "patch", "patches", "full", "bodies"}, f"{name} 的欄位不符")
+        _require(set(record) == {"id", "patch", "face", "patches", "full", "bodies"}, f"{name} 的欄位不符")
         _check_area(record["patch"], name)
+        _check_face(record["face"], record["patch"], name)
         _require(bool(record["bodies"]), f"{name} 沒有任何服裝")
         for body, source in record["bodies"].items():
             _require(body in bodies, f"{name} 的 {body} 不在美術清單")
@@ -80,6 +84,7 @@ def load_sets(path: pathlib.Path = SETS, manifest: pathlib.Path = MANIFEST) -> d
             _require(covers_face(record["patch"], bodies[body]), f"{name} 的覆蓋範圍沒有包含 {body} 的臉部與羽化")
         for expression in record["patches"]:
             _require(expression in EXPRESSIONS, f"{name} 的表情 {expression} 未定義")
+        _require(not record["patches"] or NEUTRAL in record["patches"], f"{name} 有覆蓋圖時必須包含 neutral，否則切換表情時皮膚會閃動")
         for body, expressions in record["full"].items():
             _require(body in record["bodies"], f"{name} 的 full 列出了不屬於這組的 {body}")
             _require(set(expressions) <= set(EXPRESSIONS) - {NEUTRAL}, f"{name} 的 full 含有未定義的表情或 neutral")
@@ -93,17 +98,21 @@ def _check_expressions(records: list[dict]) -> None:
     fallbacks = {record["id"]: record.get("fallback") for record in records}
     _require(fallbacks[NEUTRAL] is None, "neutral 沒有回退對象")
     for name in EXPRESSIONS[1:]:
-        seen, current = {name}, fallbacks[name]
-        while current != NEUTRAL:
-            _require(current in fallbacks and current not in seen, f"{name} 的回退沒有到達 neutral")
-            seen.add(current)
-            current = fallbacks[current]
+        _require(fallbacks[name] == NEUTRAL, f"{name} 只能直接回到 neutral，各表情不可互相替代")
 
 
 def _check_area(area: list, name: str) -> None:
     _require(isinstance(area, list) and len(area) == 4 and all(type(value) is int and value % GRID == 0 for value in area), f"{name} 的 patch 必須是四個 {GRID} 的倍數")
     left, top, width, height = area
     _require(left >= 0 and top >= 0 and width > 2 * FEATHER and height > 2 * FEATHER and left + width <= CANVAS[0] and top + height <= CANVAS[1], f"{name} 的 patch 超出畫布")
+
+
+def _check_face(points: list, area: list[int], name: str) -> None:
+    """臉部輪廓的每一點都要在羽化帶以內，五官才會完全蓋住。"""
+    _require(isinstance(points, list) and len(points) >= 3 and all(isinstance(point, list) and len(point) == 2 and all(type(value) is int for value in point) for point in points),
+             f"{name} 的 face 必須是三個以上的整數座標")
+    left, top, width, height = area
+    _require(all(left + FEATHER <= x < left + width - FEATHER and top + FEATHER <= y < top + height - FEATHER for x, y in points), f"{name} 的 face 超出 patch 扣除羽化後的範圍")
 
 
 def _require(condition: bool, message: str) -> None:
@@ -128,6 +137,13 @@ def to_canvas(source: Image.Image, foot: list[int]) -> np.ndarray:
 def region(area: list[int]) -> tuple[slice, slice]:
     left, top, width, height = area
     return np.s_[top:top + height, left:left + width]
+
+
+def face_mask(points: list[list[int]], shape: tuple[int, int]) -> np.ndarray:
+    """臉部輪廓內側。只有這裡的像素可以隨表情改變。shape 為高與寬。"""
+    mask = Image.new("1", (shape[1], shape[0]))
+    ImageDraw.Draw(mask).polygon([tuple(point) for point in points], fill=1, outline=1)
+    return np.asarray(mask)
 
 
 def difference(first: np.ndarray, second: np.ndarray) -> np.ndarray:
@@ -206,8 +222,10 @@ def compose(base: np.ndarray, patch: np.ndarray, area: list[int]) -> np.ndarray:
     return result
 
 
-def check_expression(base: np.ndarray, full: np.ndarray, area: list[int]) -> Check:
-    """完整表情圖能不能安全地做成覆蓋圖。每一項都量測並回報，不因為前面失敗就跳過後面。"""
+def check_expression(base: np.ndarray, full: np.ndarray, area: list[int], face: np.ndarray) -> Check:
+    """face 是 face_mask 的結果，輪廓以外的改變一律不允許，即使在覆蓋範圍內。
+
+    完整表情圖能不能安全地做成覆蓋圖。每一項都量測並回報，不因為前面失敗就跳過後面。"""
     check = Check()
     if base.shape != full.shape:
         check.problems.append(Problem("size", f"尺寸不同：{base.shape[1]}×{base.shape[0]} 與 {full.shape[1]}×{full.shape[0]}"))
@@ -218,19 +236,18 @@ def check_expression(base: np.ndarray, full: np.ndarray, area: list[int]) -> Che
     changed = changed_pixels(base, full)
     weight = np.zeros(changed.shape, np.uint8)
     weight[region(area)] = patch_masks(base[region(area)][..., 3])[1]
-    inside = np.zeros(changed.shape, bool)
-    inside[region(area)] = True
-    suggested = suggest_area(changed & inside)
-    check.values["changed_area"] = suggested
+    check.values["changed_area"] = suggest_area(changed & face)
     check.values["changed_pixels"] = int(changed.sum())
-    outside = changed & ~inside
+    outside = changed & ~face
     check.values["outside_area"] = suggest_area(outside)
     # 低於 CHANGED 的差異不算改變，但仍要列出，不可默默忽略。
-    faint = difference(base, full)[~inside]
-    check.values["outside_mean"], check.values["outside_max"] = round(float(faint.mean()), 4), round(float(faint.max()), 1)
+    shown = difference(base, full)
+    body = shown[~face & (base[..., 3] > 0)]
+    check.values["outside_max"], check.values["face_mean"] = round(float(shown[~face].max(initial=0)), 1), round(float(shown[face].mean()), 2)
     check.limit("outside_pixels", int(outside.sum()), "outside-change", "臉部以外有改變的像素")
-    check.limit("uncovered_pixels", int((changed & inside & (weight < 255)).sum()), "show-through", "有改變但沒有完全蓋住的像素，原本的五官會透出來")
-    check.values["clearance"] = clearance((changed & inside)[region(area)], weight[region(area)])
+    check.limit("outside_mean", body.mean() if body.size else 0, "outside-change", "臉部以外的平均色差")
+    check.limit("uncovered_pixels", int((changed & face & (weight < 255)).sum()), "show-through", "有改變但沒有完全蓋住的像素，原本的五官會透出來")
+    check.values["clearance"] = clearance((changed & face)[region(area)], weight[region(area)])
     ring = (weight > 0) & (weight < 255)
     drift = np.abs(full[ring][:, :3].astype(int) - base[ring][:, :3].astype(int)).max(axis=1) if ring.any() else np.zeros(1)
     check.limit("ring_mean", drift.mean(), "ring-colour", "羽化帶與立繪的平均色差")
@@ -244,6 +261,7 @@ def check_sharing(owner: np.ndarray, other: np.ndarray, area: list[int]) -> Chec
     first, second = owner[region(area)], other[region(area)]
     check.limit("alpha", np.abs(first[..., 3].astype(int) - second[..., 3].astype(int)).max(), "silhouette", "作用範圍內的輪廓不同")
     used = patch_masks(first[..., 3])[1] > 0
+    check.limit("shared_pixels", int((changed_pixels(first, second) & used).sum()), "face-differs", "作用範圍內不同的像素，例如耳環或耳麥")
     drift = np.abs(first[used][:, :3].astype(int) - second[used][:, :3].astype(int)).max(axis=1) if used.any() else np.zeros(1)
     check.limit("ring_mean", drift.mean(), "face-differs", "作用範圍內的平均色差")
     check.limit("ring_p99", np.percentile(drift, 99), "face-differs", "作用範圍內 99% 像素的色差")

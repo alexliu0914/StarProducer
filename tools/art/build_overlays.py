@@ -49,11 +49,12 @@ def outcome(check: Check) -> str:
 def build(record: dict, owner: str, source: pathlib.Path, output: pathlib.Path) -> dict:
     """owner 是這批表情圖所依據的服裝。同組的其他服裝也要逐一檢查能不能共用。"""
     output = safe_output(output, source)
-    figures = {}
+    figures, sizes = {}, {}
     for body, entry in record["bodies"].items():
         with Image.open(ROOT / entry["reference"]) as image:
-            figures[body], size = overlays.to_canvas(image, entry["foot"]), image.size
+            figures[body], sizes[body] = overlays.to_canvas(image, entry["foot"]), image.size
     base, area = figures[owner], record["patch"]
+    face = overlays.face_mask(record["face"], base.shape[:2])
     report = {"set": record["id"], "owner": owner, "patch": area, "limits": overlays.LIMITS, "sharing": {}, "expressions": {}}
     for body, other in figures.items():
         if body != owner:
@@ -66,15 +67,18 @@ def build(record: dict, owner: str, source: pathlib.Path, output: pathlib.Path) 
     report["unknown_files"] = sorted(path.name for path in source.glob("*.png") if path not in known and path.stem != "reference")
     for name in EXPRESSIONS:
         path = source / f"{name}.png"
-        if name == NEUTRAL:
-            # 普通表情就是核准的立繪。另外裁一張無損的臉，切換表情時沒有改變的皮膚才不會閃動。
+        if path.is_file():
+            full, problem = read_source(path, record["bodies"][owner]["foot"], sizes[owner])
+        elif name == NEUTRAL:
             full, problem = base, None
-        elif path.is_file():
-            full, problem = read_source(path, record["bodies"][owner]["foot"], size)
         else:
             report["expressions"][name] = {"outcome": "missing", "values": {}, "problems": []}
             continue
-        check = Check(problems=[problem]) if problem else overlays.check_expression(base, full, area)
+        check = Check(problems=[problem]) if problem else overlays.check_expression(base, full, area, face)
+        if name == NEUTRAL and not problem:
+            # 普通表情就是核准的立繪。交付了不同的版本，代表其他表情依據的底圖可能也不對。
+            check.limit("neutral", overlays.difference(base, full).max(), "neutral-differs", "普通表情與核准的立繪不同")
+            full = base
         result = outcome(check)
         report["expressions"][name] = {"outcome": result, "values": check.values, "problems": [vars(item) for item in check.problems]}
         if result == "patch":
@@ -86,10 +90,11 @@ def build(record: dict, owner: str, source: pathlib.Path, output: pathlib.Path) 
 
 def render(report: dict) -> str:
     lines = [f"# {report['set']} 的表情覆蓋圖", "", f"依據 `{report['owner']}`，範圍 {report['patch']}。", "",
-             "|表情|結果|輪廓最大差|羽化帶平均／99%|臉部以外改變的像素|沒有蓋住的像素|間距|", "|---|---|---:|---:|---:|---:|---:|"]
+             "|表情|結果|輪廓最大差|羽化帶平均／99%|臉部以外改變的像素|臉部以外平均／最大差|臉部平均差|沒有蓋住的像素|間距|", "|---|---|---:|---:|---:|---:|---:|---:|---:|"]
     for name, item in report["expressions"].items():
         value = item["values"].get
         lines.append(f"|{name}|{item['outcome']}|{value('alpha', '—')}|{value('ring_mean', '—')}／{value('ring_p99', '—')}|{value('outside_pixels', '—')}|"
+                     f"{value('outside_mean', '—')}／{value('outside_max', '—')}|{value('face_mean', '—')}|"
                      f"{value('uncovered_pixels', '—')}|{value('clearance', '—')}|")
     problems = [f"* {name}：{problem['message']}" for name, item in report["expressions"].items() for problem in item["problems"]]
     problems += [f"* 不可與 {body} 共用：{problem['message']}" for body, item in report["sharing"].items() for problem in item["problems"]]

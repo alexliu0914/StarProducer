@@ -79,7 +79,7 @@ func _prepare(job: Dictionary, layout: Dictionary) -> SubViewport:
 		node = ExpressionFigure.new()
 		node.show_look(load(job["figure"]), patch, area)
 		node.figure_rect = rect
-	node.modulate.a = job["opacity"]
+	node.modulate = Color(job["tint"][0], job["tint"][1], job["tint"][2], job["opacity"])
 	viewport.add_child(node)
 	root.add_child(viewport)
 	layout[job["view"]] = [figure.position.x - window.position.x, figure.position.y - window.position.y, ratio]

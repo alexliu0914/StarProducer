@@ -40,11 +40,15 @@ FACES = {"smile": (0.5, 0.95, 2, 1), "happy": (1.5, 0.8, 3, 1.25), "confident": 
 VIEWS = ("full720", "bust720", "bust1440")
 BACKGROUNDS = ("white", "black", "riverside", "theatre")
 MARGIN = 16
+# 場景變暗時的色調。只混合臉而沒有套用色調，臉會比身體亮。
+DIM = [0.55, 0.6, 0.8]
 STARTED = time.monotonic()
 # 實驗貼圖只取頭部附近。位置與大小都是 128 的倍數，因此前七層 mipmap 與整張立繪完全相同，匯入卻快很多。
 REGION = [384, 0, 512, 512]
 # 顯示結果的門檻，單位為色階。括號內是合格組合的最大值，以及最接近的反例。
 DISPLAY_LIMITS = {
+    # A。臉部附近的 PSNR 下限與透明度差的上限，與 ART-OPT-002 的測試相同。反例是品質 0.90。
+    "face_psnr": 40.0, "alpha": 0,
     # B。無損立繪（2，反例 12）與品質 95 的立繪（3，反例 12）。後者多出的 1 階來自無損的臉與有損的立繪在羽化帶混合。
     "recomposition_lossless": 2, "recomposition_q95": 4,
     # C 的邊界跳動（1.5，硬邊反例 6.7）與整體偏移（1.1，膚色差 3 階的反例 3.0）。
@@ -54,6 +58,11 @@ DISPLAY_LIMITS = {
 }
 # 反例與應該抓到它的項目。只要有一種畫面超過門檻就算抓到，因為正式條件是每一種畫面都要通過。
 CAUGHT_BY = {"shifted-1px": "B", "off-grid": "B", "alpha-border": "B", "ghost": "B", "hard-drift-6": "jump", "feather-drift-6": "offset", "feather-drift-3": "offset"}
+
+
+def expression_of(body: np.ndarray, character: str, name: str, face: np.ndarray) -> np.ndarray:
+    """模擬的完整表情圖。交付規格只允許臉部輪廓以內改變，位移若帶到旁邊的髮絲就還原。"""
+    return np.where(face[..., None], warp(body, CHARACTERS[character], FACES[name]), body)
 
 
 def drifted(full: np.ndarray, levels: int) -> np.ndarray:
@@ -93,10 +102,10 @@ class Project:
     def encoder(self, method: int, factor: float) -> None:
         (self.folder / "project.godot").write_text(PROJECT.format(name="overlay", method=method, factor=factor), encoding="utf-8")
 
-    def save(self, name: str, pixels: np.ndarray, mode: int, fix_border: bool = True) -> str:
+    def save(self, name: str, pixels: np.ndarray, mode: int, fix_border: bool = True, quality: float = 0.95) -> str:
         path = self.folder / f"{name}.webp"
         Image.fromarray(pixels).save(path, "WEBP", lossless=True, quality=40, method=1, exact=True)
-        parameters = {**current_parameters("mu"), "compress/mode": mode, "compress/lossy_quality": 0.95, "process/fix_alpha_border": str(fix_border).lower()}
+        parameters = {**current_parameters("mu"), "compress/mode": mode, "compress/lossy_quality": quality, "process/fix_alpha_border": str(fix_border).lower()}
         path.with_name(path.name + ".import").write_text(
             '[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n[params]\n\n' + "".join(f"{key}={value}\n" for key, value in parameters.items()), encoding="utf-8")
         return f"res://{name}.webp"
@@ -117,12 +126,14 @@ def build() -> tuple[Project, list[dict], dict]:
     for character in CHARACTERS:
         body = np.asarray(Image.open(ROOT / f"assets/art/characters/{character}/default/body.webp").convert("RGBA"))
         project.save(f"{character}_q95", body, LOSSY)
+        project.save(f"{character}_q90", body, LOSSY, quality=0.90)
         area = records[character]["patch"]
-        full = {name: warp(body, CHARACTERS[character], settings) for name, settings in FACES.items()} | {"neutral": body}
+        face = overlays.face_mask(records[character]["face"], body.shape[:2])
+        full = {name: expression_of(body, character, name, face) for name in FACES} | {"neutral": body}
         patches = {name: overlays.build_patch(body, image, area) for name, image in full.items()}
         for name, patch in patches.items():
             project.save(f"{character}_patch_{name}", patch, LOSSLESS, fix_border=False)
-        people[character] = {"base": body, "area": area, "full": full, "patches": patches}
+        people[character] = {"base": body, "area": area, "face": face, "full": full, "patches": patches}
     log("產生立繪與覆蓋圖")
     # 立繪與覆蓋圖使用正式的編碼設定。之後的對照圖都是無損，強度不影響像素，改用最快的設定。
     # Godot 不會因為這項設定改變而重新匯入，因此前面的結果會保留。
@@ -133,7 +144,7 @@ def build() -> tuple[Project, list[dict], dict]:
         project.save(scene, np.asarray(Image.open(ROOT / f"assets/art/backgrounds/{scene}.webp").convert("RGB")), LOSSLESS)
     for character, person in people.items():
         base, area, head = person["base"], person["area"], overlays.region(REGION)
-        person["q95"] = project.imported(f"{character}_q95")
+        person["q95"], person["q90"] = (project.imported(f"{character}_{quality}") for quality in ("q95", "q90"))
         shown = {"lossless": base, "q95": person["q95"]}
         project.save(f"{character}_lossless", base, LOSSLESS)
         for name, patch in person["patches"].items():
@@ -157,10 +168,10 @@ def build() -> tuple[Project, list[dict], dict]:
         for name, (patch, _, border) in person["broken"].items():
             project.save(f"{character}_broken_{name}", patch, LOSSLESS, fix_border=border)
 
-        def job(kind: str, quality: str, view: str, background: str, figure: str, patch: str = "", where=area, opacity: float = 1.0, draw: str = "once",
+        def job(kind: str, quality: str, view: str, background: str, figure: str, patch: str = "", where=area, opacity: float = 1.0, draw: str = "once", tint=(1, 1, 1),
                 region=tuple(REGION)) -> None:
             jobs.append({"name": f"{character}-{quality}-{view}-{background}-{kind}", "figure": f"res://{character}_{figure}.webp",
-                         "patch": f"res://{character}_{patch}.webp" if patch else "", "area": where, "window": area, "region": region, "view": view, "background": background, "opacity": opacity, "draw": draw})
+                         "patch": f"res://{character}_{patch}.webp" if patch else "", "area": where, "window": area, "region": region, "view": view, "background": background, "opacity": opacity, "draw": draw, "tint": tint})
 
         for quality in shown:
             for view in VIEWS:
@@ -182,6 +193,8 @@ def build() -> tuple[Project, list[dict], dict]:
                 job(f"overlay_fade{percent}", "q95", view, "riverside", "q95_head", "patch_surprised", **faded)
                 job(f"twice_fade{percent}", "q95", view, "riverside", "q95_head", "patch_surprised", draw="twice", **faded)
                 job(f"baked_fade{percent}", "q95", view, "riverside", "q95_baked_surprised", **faded)
+            job("overlay_dim", "q95", view, "riverside", "q95_head", "patch_surprised", tint=DIM)
+            job("baked_dim", "q95", view, "riverside", "q95_baked_surprised", tint=DIM)
     (project.folder / "jobs.json").write_text(json.dumps(jobs), encoding="utf-8")
     log("產生對照圖")
     godot(project.folder, "--import")
@@ -264,6 +277,7 @@ def score(task: tuple) -> dict:
         for percent in (25, 50, 75):
             baked_fade = shot(f"{prefix}-riverside-baked_fade{percent}")
             result["fade"][percent] = {kind: int(np.abs(shot(f"{prefix}-riverside-{kind}_fade{percent}") - baked_fade).max()) for kind in ("overlay", "twice")}
+        result["dim"] = int(np.abs(shot(f"{prefix}-riverside-overlay_dim") - shot(f"{prefix}-riverside-baked_dim")).max())
     # 切換表情時，沒有改變的皮膚閃動多少。普通表情直接用立繪，或也用一張無損的普通覆蓋圖。
     for name in names:
         if name != "neutral":
@@ -274,13 +288,18 @@ def score(task: tuple) -> dict:
     return result
 
 
-def compression_error(person: dict) -> dict:
+def compression_error(person: dict, imported: str = "q95") -> dict:
     """A：只比較立繪本身，不含任何覆蓋圖。"""
     crop = overlays.region(person["area"])
     backdrop = Image.new("RGB", overlays.CANVAS[:2], (128, 128, 128))
-    first, second = (over(Image.fromarray(person[name]), backdrop)[crop] for name in ("base", "q95"))
+    first, second = (over(Image.fromarray(person[name]), backdrop)[crop] for name in ("base", imported))
     values = compare_pixels(first, second)
-    return {key: values[key] for key in ("psnr", "ssim", "max_difference")} | {"alpha": int(np.abs(person["base"][..., 3].astype(int) - person["q95"][..., 3].astype(int)).max())}
+    return {key: values[key] for key in ("psnr", "ssim", "max_difference")} | {"alpha": int(np.abs(person["base"][..., 3].astype(int) - person[imported][..., 3].astype(int)).max())}
+
+
+def checked(person: dict, name: str) -> dict:
+    check = overlays.check_expression(person["base"], person["full"][name], person["area"], person["face"])
+    return check.values | {"problems": [problem.code for problem in check.problems]}
 
 
 def render() -> None:
@@ -311,11 +330,10 @@ def main() -> None:
     with concurrent.futures.ProcessPoolExecutor(4) as pool:
         scores = {"-".join(task[:3]): result for task, result in zip(tasks, pool.map(score, tasks))}
     report = {
-        "renders": count, "A": {character: compression_error(person) for character, person in people.items()}, "display": scores,
+        "renders": count, "A": {character: compression_error(person) for character, person in people.items()},
+        "A_broken": {character: compression_error(person, "q90") for character, person in people.items()}, "display": scores,
         "patch_bytes": sizes,
-        "checks": {f"{character}-{name}": overlays.check_expression(person["base"], person["full"][name], person["area"]).values | {
-            "problems": [problem.code for problem in overlays.check_expression(person["base"], person["full"][name], person["area"]).problems]}
-            for character, person in people.items() for name in person["patches"]}}
+        "checks": {f"{character}-{name}": checked(person, name) for character, person in people.items() for name in person["patches"]}}
     log("計分")
     (WORK / "results.json").write_text(json.dumps(finite(report), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     summarize(finite(report))
@@ -324,19 +342,29 @@ def main() -> None:
         raise SystemExit(1)
 
 
+def compression_passes(value: dict) -> bool:
+    return float(value["psnr"]) >= DISPLAY_LIMITS["face_psnr"] and value["alpha"] <= DISPLAY_LIMITS["alpha"]
+
+
 def verdict(report: dict) -> list[str]:
     """合格的組合必須全部符合，反例必須被指定的項目抓到。"""
     failures, caught = [], {name: 0.0 for name in CAUGHT_BY}
     limits = {"B": DISPLAY_LIMITS["recomposition_q95"], "jump": DISPLAY_LIMITS["edge_jump"], "offset": DISPLAY_LIMITS["edge_offset"]}
     for key, value in report["display"].items():
         quality = key.split("-")[1]
-        rows = {f"recomposition_{quality}": [item[0] for item in value["B"].values()] + [item["overlay"] for item in value["fade"].values()],
+        rows = {f"recomposition_{quality}": [item[0] for item in value["B"].values()] + [item["overlay"] for item in value["fade"].values()] + [value.get("dim", 0)],
                 "edge_jump": [item[0] for item in [*value["C"].values(), *value["real"].values()]], "edge_offset": [item[1] for item in [*value["C"].values(), *value["real"].values()]],
                 "switch": [item[2] for name, item in value["switch"].items() if name.endswith("-patch")]}
         failures += [f"{key} {name} {max(items)} 超過 {DISPLAY_LIMITS[name]}" for name, items in rows.items() if max(items) > DISPLAY_LIMITS[name]]
         for name, measure in CAUGHT_BY.items():
             caught[name] = max(caught[name], value["broken"][name][measure] / limits[measure])
         failures += [f"{key} 分兩次繪製沒有被抓到" for item in value["fade"].values() if item["twice"] <= DISPLAY_LIMITS["recomposition_q95"]]
+        # 普通表情沒有覆蓋圖時，每一種畫面都應該看得出閃動。無損立繪沒有壓縮誤差，因此不適用。
+        flicker = max(item[2] for name, item in value["switch"].items() if name.endswith("-body"))
+        failures += [f"{key} 普通表情沒有覆蓋圖時沒有被抓到"] if quality == "q95" and flicker <= DISPLAY_LIMITS["switch"] else []
+    failures += [f"{character} 的立繪壓縮超過門檻" for character, value in report["A"].items() if not compression_passes(value)]
+    failures += [] if any(not compression_passes(value) for value in report["A_broken"].values()) else ["反例 品質 0.90 沒有被抓到"]
+    failures += [f"{key} 的檢查 {value['problems']}" for key, value in report["checks"].items() if value["problems"]]
     return failures + [f"反例 {name} 沒有被抓到" for name, ratio in caught.items() if ratio <= 1]
 
 
@@ -368,7 +396,7 @@ def pictures() -> None:
 
 
 def summarize(report: dict) -> None:
-    print("繪製", report["renders"], "張。A 壓縮", report["A"])
+    print("繪製", report["renders"], "張。A 壓縮", report["A"], "反例", report["A_broken"], "變暗", {key: value["dim"] for key, value in report["display"].items() if "dim" in value})
     for quality in ("lossless", "q95"):
         parts = {key: value for key, value in report["display"].items() if f"-{quality}-" in key}
         for view in VIEWS:

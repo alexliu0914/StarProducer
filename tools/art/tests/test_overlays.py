@@ -27,6 +27,7 @@ except ImportError:
 SIZE = 224
 AREA = [48, 48, 128, 128]
 FACE = np.s_[90:130, 90:130]
+OUTLINE = [[84, 84], [136, 84], [136, 136], [84, 136]]
 
 
 def body() -> np.ndarray:
@@ -42,6 +43,10 @@ def expression(levels: int = 60) -> np.ndarray:
     image = body()
     image[FACE][..., :3] = image[FACE][..., :3] + levels
     return image
+
+
+def outline(points=OUTLINE):
+    return overlays.face_mask(points, (SIZE, SIZE))
 
 
 def codes(check) -> set[str]:
@@ -67,12 +72,14 @@ class Settings(support.FolderCase):
 
         cases = {
             "不是 JSON": "{", "少一種表情": broken(lambda d: d["expressions"].pop()), "順序不同": broken(lambda d: d["expressions"].reverse()),
-            "回退繞圈": broken(lambda d: (d["expressions"][1].update(fallback="happy"), d["expressions"][2].update(fallback="smile"))),
+            "微笑以開心代替": broken(lambda d: d["expressions"][1].update(fallback="happy")), "自信以堅定代替": broken(lambda d: d["expressions"][3].update(fallback="determined")),
+            "臉部輪廓超出羽化帶": broken(lambda d: d["sets"][0]["face"].append([530, 200])), "臉部輪廓不是座標": broken(lambda d: d["sets"][0].update(face=[[1, 2], [3]])),
+            "有覆蓋圖但沒有普通": broken(lambda d: d["sets"][0].update(patches=["smile"])),
             "回退到不存在的表情": broken(lambda d: d["expressions"][1].update(fallback="crying")), "普通也有回退": broken(lambda d: d["expressions"][0].update(fallback="smile")),
             "沒有對齊格線": broken(lambda d: d["sets"][0].update(patch=[529, 160, 192, 192])), "超出畫布": broken(lambda d: d["sets"][0].update(patch=[1040, 160, 192, 192])),
             "沒有包含臉部": broken(lambda d: d["sets"][0].update(patch=[528, 192, 192, 96])), "不在清單的服裝": broken(lambda d: d["sets"][0]["bodies"].update(nobody={"reference": "", "foot": [0, 0]})),
             "同一套服裝屬於兩組": broken(lambda d: d["sets"][1]["bodies"].update({mu: d["sets"][0]["bodies"][mu]})),
-            "未定義的覆蓋圖": broken(lambda d: d["sets"][0].update(patches=["crying"])), "同時是覆蓋圖與整張": broken(lambda d: d["sets"][0].update(patches=["tired"], full={mu: ["tired"]})),
+            "未定義的覆蓋圖": broken(lambda d: d["sets"][0].update(patches=["neutral", "crying"])), "同時是覆蓋圖與整張": broken(lambda d: d["sets"][0].update(patches=["neutral", "tired"], full={mu: ["tired"]})),
             "整張立繪給了別組的服裝": broken(lambda d: d["sets"][0].update(full={"char_yuan_default_body": ["tired"]})), "未知欄位": broken(lambda d: d["sets"][0].update(note="")),
             "組別重複": broken(lambda d: d["sets"][1].update(id="mu_default")), "沒有服裝": broken(lambda d: d["sets"][0].update(bodies={})),
         }
@@ -91,9 +98,39 @@ class Settings(support.FolderCase):
                 self.assertTrue((rebuilt[..., 3] == official[..., 3]).all() and (rebuilt[..., :3][official[..., 3] > 0] == official[..., :3][official[..., 3] > 0]).all(), name)
 
 
+class Mirror(unittest.TestCase):
+    """以水平翻轉製作朝左的立繪時，覆蓋圖與座標必須一起翻轉。"""
+
+    def test_flipping_everything_is_exact_and_flipping_half_is_not(self):
+        record = overlays.load_sets()["sets"][0]
+        source, area = next(iter(record["bodies"].values())), record["patch"]
+        width = overlays.CANVAS[0]
+        flipped_area = [width - area[0] - area[2], *area[1:]]
+        self.assertEqual([value % overlays.GRID for value in flipped_area], [0] * 4)
+        with Image.open(overlays.ROOT / source["reference"]) as image:
+            base = overlays.to_canvas(image, source["foot"])
+            flipped = overlays.to_canvas(image.transpose(Image.Transpose.FLIP_LEFT_RIGHT), [image.width - source["foot"][0], source["foot"][1]])
+        self.assertTrue((flipped == base[:, ::-1]).all())
+        face = overlays.face_mask(record["face"], base.shape[:2])
+        full = overlay_acceptance.expression_of(base, "mu", "surprised", face)
+        patch, mirrored = overlays.build_patch(base, full, area), overlays.build_patch(flipped, full[:, ::-1], flipped_area)
+        self.assertTrue((mirrored == patch[:, ::-1]).all())
+        self.assertTrue((overlays.compose(flipped, mirrored, flipped_area) == overlays.compose(base, patch, area)[:, ::-1]).all())
+        self.assertGreater(overlays.difference(overlays.compose(flipped, patch, area), full[:, ::-1]).max(), 100, "反例：只翻立繪")
+
+    def test_real_accessories_are_outside_the_face(self):
+        """以核准的江沐禾確認輪廓避開耳環，不只是合成圖。"""
+        record = overlays.load_sets()["sets"][0]
+        base = np.asarray(Image.open(overlays.ROOT / "assets/art/characters/mu/default/body.webp").convert("RGBA"))
+        full = base.copy()
+        full[260:280, 682:693, :3] = full[300:320, 682:693, :3]
+        check = overlays.check_expression(base, full, record["patch"], overlays.face_mask(record["face"], base.shape[:2]))
+        self.assertEqual(codes(check), {"outside-change"})
+
+
 class Checks(unittest.TestCase):
     def check(self, full):
-        return overlays.check_expression(body(), full, AREA)
+        return overlays.check_expression(body(), full, AREA, outline())
 
     def test_a_clean_expression_passes(self):
         check = self.check(expression())
@@ -106,7 +143,8 @@ class Checks(unittest.TestCase):
         self.assertEqual([value % 16 for value in (left, top, width, height)], [0] * 4)
         two = expression()
         two[70:74, 150:154, :3] += 60
-        self.assertGreater(self.check(two).values["changed_area"][2], width, "兩處改變取聯集")
+        everything = np.ones((SIZE, SIZE), bool)
+        self.assertGreater(overlays.check_expression(body(), two, AREA, everything).values["changed_area"][2], width, "兩處改變取聯集")
         self.assertIsNone(self.check(body()).values["changed_area"])
         faint = body()
         faint[FACE][..., :3] += 5
@@ -134,10 +172,27 @@ class Checks(unittest.TestCase):
         faint[186:200, 100:120, :3] += 5
         self.assertGreater(self.check(faint).values["outside_mean"], 0, "低於門檻的差異仍要列出")
 
+    def test_accessories_inside_the_patch_are_not_part_of_the_face(self):
+        """反例：耳環、瀏海與領口都在覆蓋範圍內，但不可以隨表情改變。"""
+        for label, spot in {"耳環": np.s_[120:126, 142:148], "瀏海": np.s_[72:76, 90:130], "領口": np.s_[150:156, 100:120]}.items():
+            full = expression()
+            full[spot][..., :3] = 20
+            with self.subTest(label):
+                self.assertEqual(codes(self.check(full)), {"outside-change"})
+                self.assertEqual(build_overlays.outcome(self.check(full)), "rejected")
+
+    def test_faint_drift_over_the_whole_figure_is_rejected(self):
+        for levels, allowed in ((1, True), (3, False), (11, False)):
+            full = expression()
+            rest = ~outline()
+            full[..., :3][rest] += levels
+            with self.subTest(levels):
+                self.assertEqual("outside-change" not in codes(self.check(full)), allowed)
+
     def test_features_must_be_fully_covered(self):
         near_edge = body()
         near_edge[100:120, 50:60, :3] += 60
-        self.assertIn("show-through", codes(self.check(near_edge)))
+        self.assertIn("show-through", codes(overlays.check_expression(body(), near_edge, AREA, outline([[49, 90], [130, 90], [130, 130], [49, 130]]))))
 
     def test_colour_drift_in_the_feather(self):
         for levels, allowed in ((1, True), (2, False), (4, False), (8, False)):
@@ -205,6 +260,34 @@ class Composition(unittest.TestCase):
         self.assertTrue(scores["noise"][0] < limits["edge_jump"] and scores["noise"][1] < limits["edge_offset"])
 
 
+class Verdict(unittest.TestCase):
+    """驗收的每一項都必須真的有作用。以記錄下來的結果逐項改壞。"""
+
+    def test_every_item_is_enforced(self):
+        report = json.loads((overlay_acceptance.OUT / "acceptance-results.json").read_text(encoding="utf-8"))
+        self.assertEqual(overlay_acceptance.verdict(report), [])
+        q95 = next(key for key in report["display"] if "-q95-" in key)
+
+        def broken(change):
+            data = copy.deepcopy(report)
+            change(data)
+            return data
+
+        def flicker(data):
+            data["display"][q95]["switch"] = {name: [0, 0, 0] for name in data["display"][q95]["switch"]}
+
+        cases = {
+            "A 畫質": lambda d: d["A"]["mu"].update(psnr=39.9), "A 透明度": lambda d: d["A"]["yuan"].update(alpha=1),
+            "A 反例失效": lambda d: d.update(A_broken=d["A"]), "檢查": lambda d: d["checks"]["mu-smile"].update(problems=["silhouette"]),
+            "B": lambda d: d["display"][q95]["B"].update({"smile-white": [5, 0]}), "變暗": lambda d: d["display"][q95].update(dim=9),
+            "跳動": lambda d: d["display"][q95]["C"].update({"smile-white": [2.1, 0]}), "偏移": lambda d: d["display"][q95]["C"].update({"smile-white": [0, 1.9]}),
+            "切換": lambda d: d["display"][q95]["switch"].update({"smile-patch": [0, 0, 3]}), "切換反例失效": flicker,
+        } | {f"反例 {name}": lambda d, name=name: [value["broken"].update({name: {"B": 0, "jump": 0, "offset": 0}}) for value in d["display"].values()] for name in overlay_acceptance.CAUGHT_BY}
+        for label, change in cases.items():
+            with self.subTest(label):
+                self.assertTrue(overlay_acceptance.verdict(broken(change)))
+
+
 class Sharing(unittest.TestCase):
     def test_only_outfits_with_the_same_head_may_share(self):
         other = body()
@@ -213,6 +296,11 @@ class Sharing(unittest.TestCase):
         headset = other.copy()
         headset[120:126, 60:110, :3] = 10
         self.assertEqual(codes(overlays.check_sharing(body(), headset, AREA)), {"face-differs"})
+        earring = other.copy()
+        earring[120:126, 142:148, :3] = 255
+        check = overlays.check_sharing(body(), earring, AREA)
+        self.assertEqual(codes(check), {"face-differs"}, "很小的配件")
+        self.assertLess(check.values["ring_mean"], overlays.LIMITS["ring_mean"], "平均值看不出來，因此要另外計數")
         updo = other.copy()
         updo[48:60, :, 3] = 0
         self.assertIn("silhouette", codes(overlays.check_sharing(body(), updo, AREA)))
@@ -227,7 +315,7 @@ class Tool(support.FolderCase):
         self.source.mkdir()
         for name, image in {"reference": body(), "other": self.clothes()}.items():
             Image.fromarray(image).save(self.folder / f"{name}.png")
-        self.record = {"id": "test", "patch": AREA, "patches": [], "full": {},
+        self.record = {"id": "test", "patch": AREA, "face": OUTLINE, "patches": [], "full": {},
                        "bodies": {"first": {"reference": str(self.folder / "reference.png"), "foot": [0, 0]}, "second": {"reference": str(self.folder / "other.png"), "foot": [0, 0]}}}
         patcher = mock.patch.object(overlays, "to_canvas", lambda image, foot: np.asarray(image))
         patcher.start()
@@ -258,6 +346,30 @@ class Tool(support.FolderCase):
         self.assertEqual(before, {path: hashlib.sha256(path.read_bytes()).digest() for path in self.source.iterdir()}, "原圖沒有改變")
         patch = np.asarray(Image.open(self.output / "patch_smile.webp"))
         self.assertLessEqual(overlays.difference(overlays.compose(body(), patch, AREA), expression()).max(), 1)
+
+    def test_a_delivered_neutral_must_be_the_approved_figure(self):
+        self.deliver(neutral=body(), smile=expression())
+        self.assertEqual(build_overlays.build(self.record, "first", self.source, self.output)["expressions"]["neutral"]["outcome"], "patch")
+        self.deliver(neutral=expression(5))
+        found = build_overlays.build(self.record, "first", self.source, self.output)["expressions"]["neutral"]
+        self.assertEqual((found["outcome"], [item["code"] for item in found["problems"]]), ("rejected", ["neutral-differs"]))
+        self.assertFalse((self.output / "patch_neutral.webp").exists())
+
+    def test_each_outfit_keeps_its_own_size(self):
+        wide = np.zeros((SIZE, SIZE + 20, 4), np.uint8)
+        wide[:, :SIZE] = self.clothes()
+        Image.fromarray(wide).save(self.folder / "other.png")
+        self.deliver(smile=expression())
+        with mock.patch.object(overlays, "to_canvas", lambda image, foot: np.asarray(image)[:, :SIZE]):
+            report = build_overlays.build(self.record, "first", self.source, self.output)
+        self.assertEqual((report["expressions"]["smile"]["outcome"], report["sharing"]["second"]["usable"]), ("patch", True))
+
+    def test_the_readable_report_lists_faint_changes(self):
+        full = expression()
+        full[186:200, 100:120, :3] += 5
+        self.deliver(smile=full)
+        row = next(line for line in build_overlays.render(build_overlays.build(self.record, "first", self.source, self.output)).splitlines() if line.startswith("|smile|"))
+        self.assertIn("／5.0|", row)
 
     def test_a_rejected_redelivery_removes_the_old_patch(self):
         self.deliver(smile=expression())
