@@ -18,6 +18,8 @@ tools/build_android.sh && python3 tools/art/analyze_apk.py build/android/StarPro
 |遊戲原有測試 532 項、金鑰測試 18 項|PASS|本機 `tools/verify.sh`|
 |美術容量工具測試 75 項|PASS|本機，含畫質與圖層。另以 18 種故意改壞的版本確認抓得到|
 |獨立審查|已修正|四位審查者共 21 項，經第二位審查者重現後全部成立並修正|
+|Linux 與 Windows CI|PASS|[Actions 52291086255](https://github.com/alexliu0914/StarProducer/actions/runs/52291086255)|
+|官方 APK 建置與容量比較|PASS|[Actions 52291075964](https://github.com/alexliu0914/StarProducer/actions/runs/52291075964)，與 main 相同，55,468,948 位元組|
 |底稿沒有進入 APK|PASS|本機實際 APK 逐檔核對|
 |反覆開啟 85 個畫面五輪，記憶體不成長|PASS（桌面）|`tools/art/measure_memory.gd`|
 |手機畫面、記憶體與載入時間|PENDING DEVICE VALIDATION|未執行|

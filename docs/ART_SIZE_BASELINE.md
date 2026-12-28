@@ -46,7 +46,7 @@ MEASURED，在本機以 `tools/build_android.sh` 建置，逐檔拆解。每個�
 
 `.ctex` 與 `.fontdata` 在 APK 內是「儲存」而不是「壓縮」。前者由 Godot 的副檔名清單決定，後者因為已是壓縮過的資源。因此**匯入後的大小就是 APK 的占用**，兩邊的位元組數相同。
 ### 與官方建置的對照
-[Actions 52283270075](https://github.com/alexliu0914/StarProducer/actions/runs/52283270075) 由同一個 commit 建置成功，APK 的 SHA-256 為 `34d05eac…1d6041`。成品含 APK 與校驗碼，壓縮後 55,156,497 位元組。這個開發環境連不到成品的下載主機，因此沒有逐檔比對。本機與 Actions 的簽章金鑰與簽章工具不同。日後的官方數字由 Build Android 流程自動產生報告。
+MEASURED。[Actions 52291075964](https://github.com/alexliu0914/StarProducer/actions/runs/52291075964) 以官方的 build-tools 與固定金鑰，在同一台主機建置 main `e5a391d` 與本分支的 APK。兩者都是 **55,468,948 位元組**、382 個檔案，與本機相同。因此本次改動沒有增加 APK 容量。逐檔報告在該次執行的 `apk-size-report` 成品。
 ## 占用最大的 20 個檔案
 |檔案|占用位元組|解壓後|儲存方式|
 |---|---:|---:|---|
