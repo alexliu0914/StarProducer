@@ -195,10 +195,15 @@ Godot 的 JSON 解析器把所有數字讀成浮點數，超過 9007199254740991
 1. 把 `SaveMigrations.CURRENT_SCHEMA` 加 1，並在 `SaveMigrations.released_steps()` 加入「前一版 → 新版」的步驟。
 2. 更新 `SaveCodec`、本文件，並新增該版的正式樣本。舊樣本永久保留在測試中。
 
+2026-12-28 核准、尚未實作的變更，見 [P1-DELIVERY-PLAN](P1-DELIVERY-PLAN.md) 的「存檔」：
+* 第 1 到 9 版退役，第 10 版為最低支援的版本。退役後上方「舊樣本永久保留在測試中」只適用於第 10 版以後。
+* 下一版評估寫入開局條件 `starting_cash`、`final_week`、`rent`，讓調整這些數值不影響舊存檔。
+* 維持 `schema` 與 `catalog` 兩個版本號，不新增規則版本。
+
 預定的擴充位置如下，目前都不寫入檔案：
 |系統|位置|
 |---|---|
-|多藝人|第 11 版以公司與人物名冊取代 `cash`、`debt_weeks`、`roster`、`rival_id` 與 `scouting`，已核准、未實作，見 [P1.3G-1-PLAN](P1.3G-1-PLAN.md)。帳本的 `artist_id` 在 P1.3G-2 加入|
+|人物名冊|所有人物的能力、零頭、疲勞與先天條件，未實作，見 [P1.3G-1-PLAN](P1.3G-1-PLAN.md) 的「縮減後的範圍」。版本號以實作時為準。公司、`company_id` 與帳本的 `artist_id` 在 P1.3G-2 以後加入|
 |徵選|帳本新增 `reason` 與來源 ID，現金推算方式不變|
 |待選事件|新增 `phase` 值 `choice` 與頂層 `pending_event`|
 |NPC 公司、設施|未來規劃。加入 `companies` 的公司，由當時的升級步驟建立，不以 0 或空值佔位|

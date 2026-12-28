@@ -17,29 +17,50 @@
      * ~~P1.3F-2 六邊形雷達圖與人物資料介面~~
      * ~~P1.3F-3 天賦、負面特質與揭露~~，規則見 [TRAIT_SYSTEM](docs/TRAIT_SYSTEM.md)
      * ~~P1.3F-4 六類課程、成長公式與平衡~~，規則見 [COURSE_SYSTEM](docs/COURSE_SYSTEM.md)。每週最多 3 堂已採用，方案 E 等 P1.5 之後再評估，見 [COURSE_BALANCE](docs/COURSE_BALANCE.md)
-   * P1.3G 多藝人與演藝圈基礎架構，排在 P1.3F-4 之後、P1.4 之前，計畫見 [P1.3G-PLAN](docs/P1.3G-PLAN.md)
-     * P1.3G-1 多藝人資料架構與存檔第 11 版，分三個 PR（G-1a、G-1b、G-1c），決策已核准、未實作，計畫待最終複審，見 [P1.3G-1-PLAN](docs/P1.3G-1-PLAN.md)
-     * P1.3G-2 同時簽下多位、個人行程、帳本的 `artist_id`、`joined_order`、公司帳本與帳本摘要
-     * P1.3G-3 NPC 公司的經營狀態與策略、產生的人物、分層模擬、世界事件
-     * P1.3G-4 效能與整合驗證，實機量測後決定人數上限
    * 十張表情與兩張頭像，由 ChatGPT 製作，規格見 [ART_DIRECTION](docs/ART_DIRECTION.md)。劇情已指定表情，放入圖片即生效。
    * 地圖的演唱會場館在 20:9 會被裁掉，該地點開放時處理。
-4. P1.4 每週行程介面、預覽與週報，正式規格見 [P1.4-PLAN](docs/P1.4-PLAN.md)。
-   * **開始前必須完成**：`terms_of()`、`decided_option()`、`StoryPlayer.options()`、`StoryPlayer.step` 與 `StoryPlayer.scene` 五條路徑全部隔離，`GameSession.choose()` 改為依 ID 查找正式選項並重新確認條件。已核准、未實作，另開 PR。範圍與測試見 [P1.4-PLAN](docs/P1.4-PLAN.md) 的「開始前必須完成」。
+
+以下為 2026-12-28 重新排定的順序，取代原本「P1.3G 排在 P1.4 之前」的安排。決策、PR 的切分與各項的驗證方式見 [P1-DELIVERY-PLAN](docs/P1-DELIVERY-PLAN.md)。**全部尚未開始。**
+
+4. 基礎缺陷修正。
+   * FIX-001 測試與 CI 的可信度：直接執行測試時中途出錯仍顯示通過、`ci.yml` 的文件篩選漏掉產生的文件、main 上被取消的執行、`verify.sh` 的反向檢查接受任何失敗、缺少簽章金鑰時沒有警告、變異清單沒有快速檢查。
+   * SAVE-001 存檔保護：校驗碼正確但不符合目前規則的存檔被判為損壞，下一次存檔會把它移走。
+   * SAVE-002 讀取另一局後會覆寫自動槽與備份，沒有警告。
+   * FIX-002 `low_processor_mode`。手機上的效果為 PENDING DEVICE VALIDATION。
+5. 存檔基準整理。
+   * SAVE-003 第 1 到 9 版退役，第 10 版為最低支援的版本。
+   * SAVE-004 由 `save_codec.gd` 拆出帳本稽核，純重構。
+   * SAVE-005 存檔第 11 版：開局條件寫入存檔，並處理不符合新規則的行程。
+6. P1.4-PRE 前置修正：`terms_of()`、`decided_option()`、`StoryPlayer.options()`、`StoryPlayer.step` 與 `StoryPlayer.scene` 五條路徑全部隔離，`GameSession.choose()` 改為依 ID 查找正式選項並重新確認條件，並加入主亂數不在初始狀態的存檔測試。已核准、未實作。範圍與測試見 [P1.4-PLAN](docs/P1.4-PLAN.md) 的「開始前必須完成」。可以與第 5 項同時進行。
+7. P1.4 每週行程介面、預覽與週報，正式規格見 [P1.4-PLAN](docs/P1.4-PLAN.md)。
+   * 畫面透過 `GameSession` 查詢目前操作的藝人，不在畫面中假設只有一位。
    * 完成後統一進行延後的 Android 與 Windows 實機驗收，清單見 [TESTING](docs/TESTING.md) 的「延後的實機驗收」。
-   * Android 進入背景時呼叫 `GameService.autosave()`，保存排程草稿。探索中會寫入探索槽，簽約後寫入自動槽。只在這一局有未保存的變動時呼叫，避免覆寫另一局。
+   * 進入背景與關閉時保存排程草稿與簽約後的劇情進度。探索中寫入探索槽，簽約後寫入自動槽。只在這一局有未保存的變動時呼叫，避免覆寫另一局。
    * 選課使用 `GameSession.courses_at`，見 [COURSE_SYSTEM](docs/COURSE_SYSTEM.md)。週報要分別說明疲勞、沒錢、門檻不足、沒有成長空間與每週上滿五種停課原因。不可直接顯示帳本的天賦倍率。
    * 工作室的「行程未開放」與提示文字改為正式入口。
-5. P1.5 小型動態演藝圈（3 間公司、12 位 NPC 藝人）、徵選與合演事件，補上 398 分、442 分、100000 元的樣例測試，以基準角色計算。
-   * 主能力改為每局 300 到 340。380 與 440 分只保留為驗算樣例，正式對手依自己的條件成長，目標勝率與限制見 [INDUSTRY_WORLD](docs/INDUSTRY_WORLD.md)。
+   * 設定與已讀紀錄改為先寫暫存檔再替換，寫入失敗時回報。標題畫面的版本文字不再寫死。
+8. P1.3G-1R 縮減版人物名冊：每個人物從開局就有自己的狀態，`potential` 與 `traits` 移到人物本身，存檔升一版，以四週經營對照驗證。範圍見 [P1.3G-1-PLAN](docs/P1.3G-1-PLAN.md) 的「縮減後的範圍」。
+9. P1.5 徵選、事件與一位會成長的對手，補上 398 分、442 分、100000 元的樣例測試，以基準角色計算。
+   * 對手是玩家沒有簽下的那一位，依自己的條件成長，不依玩家能力調整。3 間公司與 12 位 NPC 藝人移到 P1.3G-3。
+   * 主能力改為每局 300 到 340。380 與 440 分只保留為驗算樣例，目標勝率與限制見 [INDUSTRY_WORLD](docs/INDUSTRY_WORLD.md)。
    * 鎖定格需記在 `GameState`，並讓 `check_plan` 放行。目前排入 `joint` 一律回傳 `EVENT_ONLY`。
    * 驗證器補上事件間的關係：效果週次晚於觸發週、加分週有徵選、次數不超過鎖定格數、鎖定的動作為 `event_only`。
-6. P1.6 首月完整遊玩與 APK 驗收。
+   * `story.json` 在加入第一個每週事件之前拆檔，載入時合併後交給現有的驗證器。
+   * 重新評估首月的經濟數值，做法見 P1-DELIVERY-PLAN 的「數值平衡」。
+10. P1.6 首月完整遊玩與 APK 驗收，規模見 P1-DELIVERY-PLAN 的「首月規模」。
+11. P1.6 之後重新評估 P1.3G-2 到 G-4，計畫見 [P1.3G-PLAN](docs/P1.3G-PLAN.md)。
+    * P1.3G-2 同時簽下多位、個人行程、帳本的 `artist_id`、`joined_order`、公司帳本與帳本摘要
+    * P1.3G-3 `CompanyState`、`company_id`、NPC 公司的經營狀態與策略、產生的人物、分層模擬、世界事件
+    * P1.3G-4 效能與整合驗證，實機量測後決定人數上限
 ## 已知的設計限制
 * 善於模仿與完美主義以能力 400 為條件，剛好跨過 400 的那一堂會有最多 1.8 點的反轉。2026-12-28 決定暫時接受，新增類似的天賦或調整課程時重新評估。
 ## 已知的技術限制
+* 長期存檔：每次存檔都重新編碼並驗證整本帳本，整局的工作量隨週數的平方成長。首月 4 週不受影響，延長週數之前處理。
+* 切換畫面時在主執行緒同步解碼大圖，沒有快取。頭像目前載入全身立繪。手機上的影響為 PENDING DEVICE VALIDATION。
+* `world.json` 沒有驗證器，`src/services/world.gd` 依賴畫面層的 `UiTokens`。
 * `GameSession.terms_of`、`decided_option`、`StoryPlayer.options`、`step` 與 `scene` 仍然能取得正式資料，`GameSession.choose` 直接執行傳入選項的效果，列為 P1.4 開始前的必要處理事項。
 ## 待企劃確認
+* PR #22（P1.3G-1a 對照基準）如何處理，見 [P1-DELIVERY-PLAN](docs/P1-DELIVERY-PLAN.md) 的「待專案擁有者確認」。
 * 正式套件名稱。目前為 `com.starproducer.game`，上架後不能更改。
 ## 待專案擁有者操作
 * 已完成：GitHub Secret `ANDROID_DEBUG_KEYSTORE_BASE64`，P1.3A 的 Actions 建置已使用固定金鑰。
@@ -48,7 +69,7 @@
 * 工作收入隨能力及知名度提高。
 * 依藝人發展階段改變的合約制度、合約年限、續約、挖角、違約金與公司聲望，完整清單見 [CONTRACT_ROADMAP](docs/CONTRACT_ROADMAP.md)。
 * 忠誠度的實際效果。目前只在簽約時結算，並影響台詞與印象。
-* 首月經濟變得寬鬆的改善方案已決定不採用，經濟數值不變。未來由玩家主動投資的項目產生壓力，見 [CONTRACT_SYSTEM](docs/CONTRACT_SYSTEM.md) 的「經濟影響」。
+* 首月經濟變得寬鬆的改善方案先前決定不採用。2026-12-28 專案擁有者允許在 P1.5、P1.6 重新評估首月的經濟數值，調整前必須先有基準與模擬比較，見 [P1-DELIVERY-PLAN](docs/P1-DELIVERY-PLAN.md) 的「數值平衡」。目前數值沒有改變。
 * 未簽約的角色保留過往互動記憶，之後可以再次相遇、合作或挖角，見 [INDUSTRY_WORLD](docs/INDUSTRY_WORLD.md)。目前成為對手後，只有台詞會記得。
 * 與競爭對手再次相遇的特殊劇情。
 * 簽約後角色主動邀約。準備期內的邀約已在 P1.3E-2 完成。
