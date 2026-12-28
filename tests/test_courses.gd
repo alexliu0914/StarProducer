@@ -18,7 +18,7 @@ const POINT: int = 1000000
 ## 合計 180% 以上，因此固定為上限。
 const TOP: Array[String] = ["heavenly_voice", "absolute_pitch", "steady_pitch"]
 ## Linux 與 Windows 都必須得到的結果：隨機行程四週的全部帳本。
-const FINGERPRINT: String = "31f28d3fc06abd1086c92b55c4619e38c3ddc0896aea671b3e70315168d22c6b"
+const FINGERPRINT: String = "87810371e625c809aa85ce0d46898e29666afc9c92adf05fafe8524347781cf4"
 
 var _catalog: Catalog = ContentLoader.load_catalog().catalog
 
@@ -602,7 +602,7 @@ func test_offers_do_not_leak_hidden_information() -> void:
 		seen.append(session.courses_at(session.state.plan, 0).map(func(offer: CourseOffer) -> Array: return [offer.course.id, offer.reason, offer.value, offer.gain, offer.is_partial, offer.is_slowed, offer.is_tired, offer.explain()]))
 	check_eq(seen[0], seen[1], "上限 700 與 1000")
 	var fields: Array = CourseOffer.new().get_property_list().filter(func(field: Dictionary) -> bool: return field["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE).map(func(field: Dictionary) -> String: return field["name"])
-	check_eq(fields, ["course", "reason", "value", "gain", "is_partial", "is_slowed", "is_tired"], "新增欄位時必須確認不會洩漏天賦倍率或潛力上限")
+	check_eq(fields, ["course", "reason", "value", "gain", "is_partial", "is_slowed", "is_tired", "taken", "weekly_limit"], "新增欄位時必須確認不會洩漏天賦倍率或潛力上限")
 	var capped: GameSession = _session([], "sing", 707)
 	capped.state.candidates["mu"].potential.caps["sing"] = 707
 	check(not _offer(capped, "vocal").explain().contains("707"), "不寫出上限的數字")
@@ -678,13 +678,17 @@ func test_rejects_illegal_course_data() -> void:
 		["階段太多", func(d: Dictionary) -> void: d["stages"] = [{"from": 0.0, "percent": 100.0}] + range(301, 322).map(func(from: int) -> Dictionary: return {"from": float(from), "percent": 100.0}), "最多"],
 		["沒有階段", func(d: Dictionary) -> void: d["stages"] = [], "從 0 開始"],
 		["版本", func(d: Dictionary) -> void: d["version"] = 2.0, "version"],
+		["沒有每週上限", func(d: Dictionary) -> void: d.erase("weekly_limit"), "weekly_limit"],
+		["每週上限為 0", func(d: Dictionary) -> void: d["weekly_limit"] = 0.0, "weekly_limit"],
+		["每週上限不是整數", func(d: Dictionary) -> void: d["weekly_limit"] = 2.5, "weekly_limit"],
+		["每週上限超過一週的格數", func(d: Dictionary) -> void: d["weekly_limit"] = 22.0, "weekly_limit"],
 		["多餘的根欄位", func(d: Dictionary) -> void: d["note"] = "", "根節點"],
 	]:
 		var data: Dictionary = _data()
 		sample[1].call(data)
 		var errors: String = "；".join(CoursesValidator.validate(data, ["rest"]))
 		check(errors.contains(sample[2]), "%s：應提到「%s」，實際「%s」" % [sample[0], sample[2], errors.left(200)])
-	for wrong: Variant in [null, [], {}, {"version": 1.0, "stages": {}, "courses": []}, {"version": 1.0, "stages": [1.0], "courses": [1.0]}]:
+	for wrong: Variant in [null, [], {}, {"version": 1.0, "weekly_limit": 3.0, "stages": {}, "courses": []}, {"version": 1.0, "weekly_limit": 3.0, "stages": [1.0], "courses": [1.0]}]:
 		check(not CoursesValidator.validate(wrong, []).is_empty(), "錯誤的型別 %s" % [wrong])
 
 
@@ -745,3 +749,120 @@ func test_no_course_shares_a_name_with_a_trait() -> void:
 	for course: Courses.Course in _catalog.courses.all:
 		check(not course.name in names, "課程「%s」與天賦同名" % course.name)
 	check_eq(_catalog.actions["idea_sparks"].course.name, "靈感採集", "基礎創作課程")
+
+
+## 同一項能力每週最多成功上 3 堂。六項能力各自計算，不同等級共用。
+func test_only_three_lessons_of_one_ability_each_week() -> void:
+	for row: Array in COURSES:
+		for amount: int in [3, 4, 5, 6]:
+			var session: GameSession = _session([], row[0], 620)
+			var slots: Dictionary = {}
+			for order: int in amount:
+				# 每堂之後休息，並混合三種等級，換課程 ID 不能繞過限制。
+				slots[order * 3] = _course(row[0], order % 3)
+			var cash: int = session.state.cash
+			var entries: Array[LedgerEntry] = _settle(session, slots)
+			var fees: int = 0
+			for order: int in amount:
+				var entry: LedgerEntry = entries[order * 3]
+				if order < 3:
+					fees += LEVELS[order][2]
+					check_eq([entry.reason, entry.stat], [LedgerEntry.Reason.PLANNED, row[0]], "%s 第 %d 堂" % [row[0], order + 1])
+				else:
+					check_eq([entry.reason, entry.action_id, entry.planned_id, entry.stat, entry.expense, entry.ability_after, entry.rest, entry.fatigue_after], [LedgerEntry.Reason.WEEKLY_LIMIT, "rest", _course(row[0], order % 3), "", 0, 0, 0, maxi(entry.fatigue_before - 20, 0)], "%s 第 %d 堂改為免費休息" % [row[0], order + 1])
+			check_eq([session.state.cash, session.report(1).interrupted.size()], [cash - fees - 8000, amount - 3], "%s %d 堂的費用與週報" % [row[0], amount])
+
+
+## 六項能力各自計算，因此一週可以上滿六項。上限來自資料，不是寫死的數字。
+func test_abilities_count_separately_and_the_limit_is_data() -> void:
+	check_eq(_catalog.courses.weekly_limit, 3, "正式資料")
+	var session: GameSession = _session()
+	var slots: Dictionary = {}
+	for index: int in 12:
+		slots[index] = _course(Abilities.IDS[index % 6])
+	session.state.artist.fatigue = 0
+	_catalog.exhausted_fatigue = 100
+	var entries: Array[LedgerEntry] = _settle(session, slots)
+	check_eq(entries.filter(func(entry: LedgerEntry) -> bool: return entry.reason == LedgerEntry.Reason.WEEKLY_LIMIT).size(), 0, "每項兩堂，互不影響")
+	for limit: int in [1, 2, 5]:
+		_catalog.courses.weekly_limit = limit
+		var other: GameSession = _session()
+		entries = _settle(other, {0: "vocal", 3: "vocal", 6: "vocal", 9: "vocal", 12: "vocal", 15: "vocal"})
+		check_eq(entries.filter(func(entry: LedgerEntry) -> bool: return entry.stat == "sing").size(), limit, "資料改為 %d 堂" % limit)
+
+
+func test_the_weekly_count_starts_over_each_week() -> void:
+	var session: GameSession = _session([], "sing", 620)
+	for week: int in 3:
+		var entries: Array[LedgerEntry] = _settle(session, {0: "vocal", 3: "pop_singing", 6: "vocal_master", 9: "vocal"})
+		check_eq([0, 3, 6, 9].map(func(slot: int) -> LedgerEntry.Reason: return entries[slot].reason), [LedgerEntry.Reason.PLANNED, LedgerEntry.Reason.PLANNED, LedgerEntry.Reason.PLANNED, LedgerEntry.Reason.WEEKLY_LIMIT], "第 %d 週" % (week + 1))
+		session.close_report()
+
+
+## 不同藝人各自計算：兩局各上三堂，互不影響。次數由這週自己的紀錄推算，沒有另外保存在共用的地方。
+func test_artists_count_separately() -> void:
+	var first: GameSession = _session([], "sing", 320, "mu")
+	var second: GameSession = _session([], "sing", 320, "yuan")
+	for session: GameSession in [first, second]:
+		var entries: Array[LedgerEntry] = _settle(session, {0: "vocal", 3: "vocal", 6: "vocal"})
+		check_eq(entries.filter(func(entry: LedgerEntry) -> bool: return entry.stat == "sing").size(), 3, session.state.artist.id)
+
+
+## 沒有真的上課就不消耗次數：每種停課各一次之後，仍然可以上滿三堂。
+func test_failed_lessons_do_not_use_up_the_week() -> void:
+	for sample: Array in [
+		["門檻不足", 320, 0, 1000000, "vocal_master", LedgerEntry.Reason.LOCKED], ["疲勞過高", 320, 100, 1000000, "vocal", LedgerEntry.Reason.EXHAUSTED],
+	]:
+		var session: GameSession = _session([], "sing", sample[1])
+		session.state.artist.fatigue = sample[2]
+		session.state.cash = sample[3]
+		# 疲勞 100 時前兩格停課，之後休息到可以上課。
+		var entries: Array[LedgerEntry] = _settle(session, {0: sample[4], 1: sample[4], 6: "vocal", 9: "vocal", 12: "vocal", 15: "vocal"})
+		check_eq([entries[0].reason, entries[1].reason if sample[5] == LedgerEntry.Reason.LOCKED else sample[5]], [sample[5], sample[5]], sample[0])
+		check_eq(entries.filter(func(entry: LedgerEntry) -> bool: return entry.stat == "sing").size(), 3, "%s之後仍然上滿三堂" % sample[0])
+		check_eq(entries[15].reason, LedgerEntry.Reason.WEEKLY_LIMIT, "%s之後的第四堂才超額" % sample[0])
+	# 沒錢停課後，打工賺到錢再上滿三堂。
+	var poor: GameSession = _session([], "sing", 320)
+	poor.state.cash = 0
+	var entries: Array[LedgerEntry] = _settle(poor, {0: "vocal", 1: "shift", 2: "shift", 3: "vocal", 6: "vocal", 9: "shift", 10: "vocal"})
+	check_eq([entries[0].reason, entries[3].reason, entries[6].reason, entries[10].reason], [LedgerEntry.Reason.NO_CASH, LedgerEntry.Reason.PLANNED, LedgerEntry.Reason.PLANNED, LedgerEntry.Reason.PLANNED], "沒錢的那一堂不計算")
+	# 到達上限時，原因是沒有成長空間，不是超額。
+	var capped: GameSession = _session([], "sing", 320)
+	capped.state.candidates["mu"].potential.caps["sing"] = 340
+	entries = _settle(capped, {0: "vocal", 3: "vocal", 6: "vocal", 9: "vocal"})
+	check_eq([entries[6].reason, entries[9].reason], [LedgerEntry.Reason.CAPPED, LedgerEntry.Reason.CAPPED], "沒有成長空間優先說明")
+
+
+## 超額的課不觸發天賦、不影響下一堂課的順序判斷，也不留下零頭。
+func test_extra_lessons_reveal_nothing() -> void:
+	var session: GameSession = _session(["steady_pitch", "one_take"], "sing", 320)
+	var entries: Array[LedgerEntry] = _settle(session, {0: "vocal", 3: "vocal", 6: "vocal", 7: "vocal", 8: "vocal", 9: "drama"})
+	check_eq([entries[7].reason, entries[8].reason, entries[9].effect], [LedgerEntry.Reason.WEEKLY_LIMIT, LedgerEntry.Reason.WEEKLY_LIMIT, 100], "超額之後的演技課")
+	check(session.state.candidates["mu"].known_traits.has("steady_pitch"), "三堂真正的課揭露穩定音準")
+	check(not session.state.candidates["mu"].trait_progress.has("one_take") and not session.state.candidates["mu"].known_traits.has("one_take"), "超額的課不算連上")
+
+
+## 修改前面的行程後重新預覽：騰出名額時後面的課恢復上課，多排時後面的課變成超額，排好的內容不會被改動。
+func test_editing_the_plan_updates_later_lessons() -> void:
+	var session: GameSession = _session([], "sing", 320)
+	for slot: int in [0, 3, 6, 9]:
+		session.set_slot(slot, "vocal")
+	var reasons: Callable = func() -> Array: return [0, 3, 6, 9].map(func(slot: int) -> LedgerEntry.Reason: return session.preview(session.state.plan).entries[slot].reason)
+	var plans: Callable = func() -> Array: return [0, 3, 6, 9].map(session.state.plan.action_at)
+	const OK_REASON: LedgerEntry.Reason = LedgerEntry.Reason.PLANNED
+	const FULL: LedgerEntry.Reason = LedgerEntry.Reason.WEEKLY_LIMIT
+	check_eq([reasons.call(), session.weekly_lessons(session.state.plan)["sing"]], [[OK_REASON, OK_REASON, OK_REASON, FULL], Vector2i(4, 3)], "排了 4 堂，只能上 3 堂")
+	var full: CourseOffer = _offer(session, "vocal", 9)
+	check_eq([full.can_join(), full.taken, full.weekly_limit, full.explain()], [false, 3, 3, "歌藝這週已經上滿 3 堂"], "新增安排前就能知道超額")
+	check(_offer(session, "drama", 9).can_join(), "其他能力仍可安排")
+	session.set_slot(3, "rest")
+	check_eq([reasons.call(), plans.call(), session.weekly_lessons(session.state.plan)["sing"]], [[OK_REASON, OK_REASON, OK_REASON, OK_REASON], ["vocal", "rest", "vocal", "vocal"], Vector2i(3, 3)], "騰出名額後恢復")
+	session.set_slot(3, "pop_singing")
+	check_eq([reasons.call(), plans.call()], [[OK_REASON, LedgerEntry.Reason.LOCKED, OK_REASON, OK_REASON], ["vocal", "pop_singing", "vocal", "vocal"]], "改成還不能上的課，不佔名額")
+	session.set_slot(1, "vocal")
+	check_eq([reasons.call(), plans.call()], [[OK_REASON, LedgerEntry.Reason.LOCKED, OK_REASON, FULL], ["vocal", "pop_singing", "vocal", "vocal"]], "在前面插入一堂，最後一堂變成超額，安排仍然保留")
+	check_eq(session.weekly_lessons(session.state.plan)["act"], Vector2i.ZERO, "沒有安排的能力也會列出")
+	var before: Array = session.preview(session.state.plan).entries.map(_numbers)
+	session.commit_week(session.state.plan)
+	check_eq(session.report(1).entries.map(_numbers), before, "預覽等於結算")
+	check_eq(session.weekly_lessons(session.state.plan), {} as Dictionary[String, Vector2i], "不在排程階段時為空")

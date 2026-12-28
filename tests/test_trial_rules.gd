@@ -1,5 +1,5 @@
 extends TestCase
-## 平衡模擬使用的四種候選規則。正式遊戲不使用，這裡確認模擬本身可信。
+## 平衡模擬使用的候選規則。正式遊戲採用方案 B，這裡確認模擬本身可信，並且與正式結算一致。
 
 var _catalog: Catalog = ContentLoader.load_catalog().catalog
 
@@ -27,24 +27,37 @@ func test_percentages_match_the_proposal() -> void:
 		check_eq(range(1, 8).map(TrialRules.create(sample[0]).percent_of), sample[1], sample[0])
 
 
-## 不限制的方案與正式結算逐欄相同，因此模擬的對照組就是正式遊戲。
-func test_the_control_group_is_the_official_game() -> void:
-	var rng: SeededRng = SeededRng.new(5)
-	var ids: Array = _catalog.courses.all.map(func(course: Courses.Course) -> String: return course.id) + ["shift", "rest", "rest", "vocal", "vocal"]
-	for seed_value: int in range(1, 13):
-		var official: GameSession = GameSession.new_game(_catalog, seed_value)
-		Scout.sign(official, "mu" if seed_value % 2 else "yuan", 70)
-		var trial: GameSession = GameSession.new(_catalog, official.state.copy(), official.rng)
-		while official.state.phase != GameState.Phase.FINISHED:
-			for slot: int in WeekPlan.SLOT_COUNT:
-				var action: String = ids[rng.roll(0, ids.size() - 1)]
-				official.set_slot(slot, action)
-				trial.set_slot(slot, action)
-			official.commit_week(official.state.plan)
-			TrialRules.create("A").settle(_catalog, trial.state, trial.state.plan)
-			check_eq(SaveCodec.encode(trial, 0, ""), SaveCodec.encode(official, 0, ""), "種子 %d 第 %d 週" % [seed_value, official.state.week])
-			official.close_report()
-			trial.close_report()
+## 採用的方案 B 與正式結算逐週比較：當時的模擬和正式規則是兩份獨立的程式，除了停課的紀錄方式，每個數字都必須相同。
+## 不限制的方案則與解除每週上限的正式結算完全相同。
+func test_the_official_rules_match_the_adopted_option() -> void:
+	var stopped: int = 0
+	for rule_id: String in ["B", "A"]:
+		_catalog.courses.weekly_limit = 3 if rule_id == "B" else WeekPlan.SLOT_COUNT
+		var rng: SeededRng = SeededRng.new(5)
+		var ids: Array = _catalog.courses.all.map(func(course: Courses.Course) -> String: return course.id) + ["shift", "rest", "rest"] + ["vocal", "vocal", "vocal", "drama", "drama", "drama"]
+		for seed_value: int in range(1, 25):
+			var official: GameSession = GameSession.new_game(_catalog, seed_value)
+			Scout.sign(official, "mu" if seed_value % 2 else "yuan", 70)
+			var trial: GameSession = GameSession.new(_catalog, official.state.copy(), official.rng)
+			while official.state.phase != GameState.Phase.FINISHED:
+				for slot: int in WeekPlan.SLOT_COUNT:
+					var action: String = ids[rng.roll(0, ids.size() - 1)]
+					official.set_slot(slot, action)
+					trial.set_slot(slot, action)
+				official.commit_week(official.state.plan)
+				TrialRules.create(rule_id).settle(_catalog, trial.state, trial.state.plan)
+				stopped += official.report(official.state.week).interrupted.filter(func(entry: LedgerEntry) -> bool: return entry.reason == LedgerEntry.Reason.WEEKLY_LIMIT).size()
+				check_eq(_numbers(trial), _numbers(official), "%s 種子 %d 第 %d 週" % [rule_id, seed_value, official.state.week])
+				official.close_report()
+				trial.close_report()
+	check(stopped > 40, "樣本包含足夠的超額課程，實際 %d" % stopped)
+
+
+## 不含原因與排定的動作：當時的模擬把超額的課直接記成主動休息。
+func _numbers(session: GameSession) -> Array:
+	return [session.state.cash, session.state.debt_weeks, session.state.artist.abilities, session.state.artist.rests, session.state.artist.fatigue,
+		session.state.candidates[session.state.artist.id].known_traits.keys(), session.state.candidates[session.state.artist.id].trait_progress,
+		session.state.ledger[session.state.week].map(func(entry: LedgerEntry) -> Array: return [entry.action_id, entry.expense, entry.income, entry.cash_after, entry.stat, entry.ability_after, entry.rest, entry.effect, entry.fatigue_after])]
 
 
 ## 次數由不同等級共用，換課程 ID 不能繞過限制，不同能力互不影響。
@@ -109,6 +122,6 @@ func test_simulations_leave_the_catalog_untouched() -> void:
 	for rule_id: String in ["A", "B", "C", "D", "E", "A"]:
 		ends.append(lab.run(setup, TrialRules.create(rule_id)).values[0]["sing"])
 		check_eq(lab.catalog.courses.stages.map(func(stage: Courses.Stage) -> int: return stage.percent), before, "%s 之後的能力階段" % rule_id)
-		check_eq(lab.catalog.final_week, 4, "正式週數")
+		check_eq([lab.catalog.final_week, lab.catalog.courses.weekly_limit], [4, 3], "正式週數與每週上限")
 	check_eq(ends[5], ends[0], "再次執行對照組")
 	check(ends[0] > ends[2] and ends[2] > ends[3] and ends[3] > ends[1], "四週後：不限制、遞減、較強的遞減、每週 3 堂 %s" % [ends])

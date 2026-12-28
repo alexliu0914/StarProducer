@@ -1,5 +1,5 @@
 {
- "version":1,
+ "version":1,"weekly_limit":3,
  "stages":[
  {"from":0,"percent":120},
  {"from":200,"percent":110},

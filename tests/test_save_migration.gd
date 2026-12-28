@@ -31,7 +31,7 @@ const SCHEMA_7_SAMPLES: Array[String] = ["scouting", "talks", "planning_mu", "pl
 const SCHEMA_5_SAMPLES: Array[String] = ["scouting", "ready", "talks", "signed", "report", "planning", "finished"]
 
 
-## 重新寫出的內容，去掉第 9 版新增的欄位。
+## 重新寫出的內容，去掉第 9 版新增的欄位。第 10 版沒有新增欄位。
 func _without_crossed(result: LoadResult) -> Dictionary:
 	var written: Dictionary = JSON.parse_string(JSON.stringify(SaveCodec.encode(result.session, result.saved_at, result.game_version)))
 	for entry: Dictionary in written["ledger"]:
@@ -785,3 +785,64 @@ func test_every_legal_schema_7_rest_is_converted() -> void:
 ## 最後一堂歌藝課的紀錄。
 func _last_lesson(body: Dictionary) -> Dictionary:
 	return body["ledger"].filter(func(entry: Dictionary) -> bool: return entry["stat"] == "sing").back()
+
+
+## 第 9 版的正式樣本，由審查基準 ae707b8 寫出。當時沒有每週上限，因此有的週次同一項能力上了 9 堂。
+## 已經結算的紀錄完全不變，尚未執行的行程原樣保留，執行時才依新規則處理。
+func test_reads_the_recorded_schema_9_files() -> void:
+	var most: int = 0
+	for name: String in ["scouting", "talks", "overfull_mu", "overfull_yuan", "report", "mixed", "finished"]:
+		var original: Dictionary = SaveEnvelope.unpack(read_bytes("res://tests/fixtures/saves/schema_9_%s.json" % name), 9).body
+		var result: LoadResult = _load_sample("schema_9_%s" % name)
+		if result.session == null:
+			continue
+		check_eq(body_of_result(result), original, "%s：重新寫出的內容完全相同" % name)
+		check_eq(store.save(TWO, result.session).status, SaveResult.Status.SAVED, "%s 寫入" % name)
+		check_same(store.load_slot(TWO, catalog()).session, result.session, "%s 寫入後讀取" % name)
+		for page: Array in result.session.state.ledger.values():
+			for ability: String in Abilities.IDS:
+				most = maxi(most, page.filter(func(entry: LedgerEntry) -> bool: return entry.stat == ability).size())
+	check_eq(most, 9, "樣本包含每週超過 3 堂的歷史紀錄")
+
+
+func body_of_result(result: LoadResult) -> Dictionary:
+	return JSON.parse_string(JSON.stringify(SaveCodec.encode(result.session, result.saved_at, result.game_version)))
+
+
+func test_overfull_schema_9_plans_follow_the_new_rule_when_executed() -> void:
+	for sample: Array in [["overfull_mu", "sing", 9], ["overfull_yuan", "act", 6]]:
+		var session: GameSession = _load_sample("schema_9_%s" % sample[0]).session
+		var planned: Dictionary[int, String] = session.state.plan.slots.duplicate()
+		check_eq(session.weekly_lessons(session.state.plan)[sample[1]].x, sample[2], "%s 排定的堂數原樣保留" % sample[0])
+		var history: Array = [1, 2].map(func(week: int) -> Dictionary: return session.report(week).ability_gains)
+		var preview: WeekReport = session.preview(session.state.plan)
+		check_eq(session.commit_week(session.state.plan), GameSession.Outcome.OK, "%s 可以執行" % sample[0])
+		var report: WeekReport = session.report(3)
+		check_eq(report.entries.filter(func(entry: LedgerEntry) -> bool: return entry.stat == sample[1]).size(), 3, "%s 只上 3 堂" % sample[0])
+		var extra: Array = report.interrupted.filter(func(entry: LedgerEntry) -> bool: return entry.reason == LedgerEntry.Reason.WEEKLY_LIMIT)
+		check(not extra.is_empty() and extra.all(func(entry: LedgerEntry) -> bool: return entry.expense == 0 and entry.action_id == "rest"), "%s 超額的課免費休息並列在週報" % sample[0])
+		check_eq([report.cash_end, report.ability_gains], [preview.cash_end, preview.ability_gains], "%s 預覽等於結算" % sample[0])
+		check_eq(session.state.plan.slots, planned, "%s 執行後仍看得到原本的安排" % sample[0])
+		check_eq([1, 2].map(func(week: int) -> Dictionary: return session.report(week).ability_gains), history, "%s 過去的週報不變" % sample[0])
+		check_eq(store.save(TWO, session).status, SaveResult.Status.SAVED, "%s 新舊週次並存" % sample[0])
+		check_same(store.load_slot(TWO, catalog()).session, session, "%s 再次讀取" % sample[0])
+
+
+func test_damaged_schema_9_content_is_refused() -> void:
+	for break_it: Callable in [
+		func(body: Dictionary) -> void: body["ledger"] = {}, func(body: Dictionary) -> void: body["ledger"][0] = 1.0,
+		func(body: Dictionary) -> void: body["ledger"][-1]["reason"] = "weekly_limit", func(body: Dictionary) -> void: body["ledger"][0]["reason"] = 3.0,
+	]:
+		var body: Dictionary = SaveEnvelope.unpack(read_bytes("res://tests/fixtures/saves/schema_9_overfull_mu.json"), 9).body
+		break_it.call(body)
+		check_eq(SaveMigrations.new().upgrade(body.duplicate(true), 9), {}, "無法升級")
+		_check_refused(body, 9, "完整讀檔")
+	# 其他檢查都通過，只是第 9 版還沒有這種停課原因。
+	var full: Dictionary = SaveEnvelope.unpack(read_bytes("res://tests/fixtures/saves/schema_9_overfull_mu.json"), 9).body
+	var week: Array = full["ledger"].slice(0, 21)
+	var rests: Array = week.filter(func(entry: Dictionary) -> bool: return entry["action_id"] == "rest" and entry["planned_id"] == "rest")
+	var last: Dictionary = week.filter(func(entry: Dictionary) -> bool: return entry["stat"] == "sing").back()
+	var late: Array = rests.filter(func(entry: Dictionary) -> bool: return entry["slot"] > last["slot"])
+	check(not late.is_empty(), "樣本在最後一堂課之後有休息")
+	late[0].merge({"reason": "weekly_limit", "planned_id": "vocal"}, true)
+	_check_refused(full, 9, "第 9 版沒有每週堂數")

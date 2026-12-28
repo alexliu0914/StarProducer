@@ -2,6 +2,8 @@ class_name TrialRules
 extends RefCounted
 ## **只供平衡模擬，正式遊戲不使用，也不會匯出。** 同一位藝人在同一週重複上同一項能力的課時，四種候選規則的結算。
 ##
+## 2026-12-28 採用方案 B，已寫入正式規則。這裡保留當時獨立的寫法，用來和正式結算互相核對，因此執行時會暫時解除正式的每週上限。
+##
 ## 每一格都由正式的 WeekRules 執行，因此工作、資金、疲勞、門檻、上限與天賦完全相同，只在重複上課時另外處理。
 ## 次數依藝人、能力與週次獨立計算，不同等級共用，只計算真正執行的課程。改成休息的課不計算。
 
@@ -48,6 +50,8 @@ func percent_of(order: int) -> int:
 
 ## 結算一週，直接修改 state。state 必須在排程階段，plan 必須已通過檢查。
 func settle(catalog: Catalog, state: GameState, plan: WeekPlan) -> void:
+	var official: int = catalog.courses.weekly_limit
+	catalog.courses.weekly_limit = WeekPlan.SLOT_COUNT
 	state.plan = plan.copy()
 	var entries: Array[LedgerEntry] = []
 	var taken: Dictionary[String, int] = {}
@@ -67,6 +71,7 @@ func settle(catalog: Catalog, state: GameState, plan: WeekPlan) -> void:
 				_reduce(catalog, state, entry, rest, percent)
 		entries.append(entry)
 	WeekRules.finish_week(catalog, state, entries)
+	catalog.courses.weekly_limit = official
 
 
 ## 以減少後的訓練量重新計算這堂課。百分比直接乘進訓練量，並把訓練量的單位細分為百分之一，因此沒有捨去。

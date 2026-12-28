@@ -1,6 +1,6 @@
 class_name TrainingLab
 extends RefCounted
-## 只供平衡模擬：以固定的經營方式走完許多週，並記錄結果。每一週都由 TrialRules 以正式規則結算。
+## 只供平衡模擬：以固定的經營方式走完許多週，並記錄結果。沒有指定候選規則時，每一週都由 GameSession 正式結算。
 
 const CHECKPOINTS: Array[int] = [4, 12, 26, 52, 104, 156]
 const GOALS: Array[int] = [400, 550, 600, 700, 850, 900, 950]
@@ -91,10 +91,10 @@ func best(ability: String, value: int, pick: Pick, order: int, budget: int) -> C
 	return result
 
 
-func run(setup: Setup, rules: TrialRules = TrialRules.create("A")) -> Result:
+func run(setup: Setup, rules: TrialRules = null) -> Result:
 	catalog.final_week = setup.weeks
 	var official: Array = catalog.courses.stages.map(func(stage: Courses.Stage) -> int: return stage.percent)
-	for index: int in rules.stages.size():
+	for index: int in rules.stages.size() if rules else 0:
 		catalog.courses.stages[index].percent = rules.stages[index]
 	var session: GameSession = Baseline.new_game(catalog, 42)
 	session.state.candidates[setup.artist].potential = middle(setup.artist)
@@ -102,20 +102,24 @@ func run(setup: Setup, rules: TrialRules = TrialRules.create("A")) -> Result:
 	Scout.sign(session, setup.artist, setup.share)
 	if setup.cash:
 		session.state.cash = setup.cash
-	rules.stopped = 0
+	if rules:
+		rules.stopped = 0
 	var result: Result = Result.new()
 	while session.state.phase != GameState.Phase.FINISHED:
 		_plan(session, setup, rules, result.fees)
 		if session.check_plan(session.state.plan) != GameSession.Outcome.OK:
 			push_error("模擬排出不合法的行程")
 			break
-		rules.settle(catalog, session.state, session.state.plan)
+		if rules:
+			rules.settle(catalog, session.state, session.state.plan)
+		else:
+			session.commit_week(session.state.plan)
 		_record(result, session, setup)
 		# 只需要這一週的紀錄，清掉才不會越跑越慢。
 		var week: int = session.state.week
 		session.close_report()
 		session.state.ledger.erase(week)
-	result.limited = rules.stopped
+	result.limited = rules.stopped if rules else result.stops.get(LedgerEntry.Reason.WEEKLY_LIMIT, 0)
 	catalog.final_week = 4
 	for index: int in official.size():
 		catalog.courses.stages[index].percent = official[index]
@@ -169,7 +173,7 @@ func _plan(session: GameSession, setup: Setup, rules: TrialRules, spent: int) ->
 	for order: int in setup.lessons:
 		var target: String = setup.targets[(order + session.state.week) % setup.targets.size()]
 		counts[target] = counts.get(target, 0) + 1
-		charged.append(rules.percent_of(counts[target]) > 0)
+		charged.append(rules.percent_of(counts[target]) > 0 if rules else counts[target] <= catalog.courses.weekly_limit)
 	var order: int = 0
 	for slot: int in WeekPlan.SLOT_COUNT:
 		var action: String = Catalog.REST

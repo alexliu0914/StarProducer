@@ -97,12 +97,17 @@ func sample_sessions() -> Dictionary[String, GameSession]:
 	samples["被迫休息的週報"].commit_week(samples["被迫休息的週報"].state.plan)
 	samples["疲勞過高的週報"] = new_session()
 	for slot: int in WeekPlan.SLOT_COUNT:
-		samples["疲勞過高的週報"].set_slot(slot, "vocal")
+		# 六項能力輪流，才不會先用完每週堂數。
+		samples["疲勞過高的週報"].set_slot(slot, ["vocal", "drama", "rhythm_basics", "posture", "speech_basics", "idea_sparks"][slot % 6])
 	samples["疲勞過高的週報"].commit_week(samples["疲勞過高的週報"].state.plan)
 	samples["門檻不足與到達上限的週報"] = new_session()
 	samples["門檻不足與到達上限的週報"].state.candidates["mu"].potential.caps["act"] = 190
 	for slot: int in 3:
 		samples["門檻不足與到達上限的週報"].set_slot(slot, ["pop_singing", "drama", "drama"][slot])
+	samples["每週堂數用完的週報"] = new_session()
+	for slot: int in [0, 1, 3, 4, 6]:
+		samples["每週堂數用完的週報"].set_slot(slot, "vocal")
+	samples["每週堂數用完的週報"].commit_week(samples["每週堂數用完的週報"].state.plan)
 	samples["門檻不足與到達上限的週報"].commit_week(samples["門檻不足與到達上限的週報"].state.plan)
 	samples["正常結束"] = session_at(4)
 	finish(samples["正常結束"])

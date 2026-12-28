@@ -403,3 +403,52 @@ func _keep(data: Dictionary, wanted: Callable) -> void:
 	var ids: Array = data["traits"].map(func(item: Dictionary) -> String: return item["id"])
 	for item: Dictionary in data["traits"]:
 		item["conflicts"] = item["conflicts"].filter(func(id: String) -> bool: return id in ids)
+
+
+## 畫面取得的已知天賦只是副本。改動任何欄位，包含巢狀的效果與能力清單，都不影響正式資料、其他查詢、預覽與結算。
+func test_changing_a_known_trait_never_reaches_the_game() -> void:
+	var expected: Array = []
+	for change: int in 2:
+		var session: GameSession = _signed("mu", ["steady_pitch", "supple"], "nervous")
+		for id: String in ["steady_pitch", "supple", "nervous"]:
+			session.state.candidates["mu"].known_traits[id] = true
+		var official: Array = _rules.all.values().map(_describe_trait)
+		var other: Array[Traits.Trait] = session.known_traits("mu")
+		var before: Array = other.map(_describe_trait)
+		check_eq(before, other.map(func(item: Traits.Trait) -> Array: return _describe_trait(_rules.all[item.id])), "副本的每個欄位都和正式資料相同")
+		if change:
+			for item: Traits.Trait in session.known_traits("mu"):
+				_ruin(item)
+			check_eq(_rules.all.values().map(_describe_trait), official, "正式天賦資料")
+			check_eq(other.map(_describe_trait), before, "先前的查詢結果")
+			check_eq(session.known_traits("mu").map(_describe_trait), before, "重新查詢")
+		session.set_slot(0, "vocal")
+		session.set_slot(1, "drama")
+		var preview: Array = session.preview(session.state.plan).entries.map(_numbers)
+		session.commit_week(session.state.plan)
+		expected.append([preview, session.report(1).entries.map(_numbers), session.state.candidates["mu"].trait_progress])
+	check_eq(expected[1], expected[0], "預覽、結算與發現進度都不受影響")
+
+
+func _describe_trait(item: Traits.Trait) -> Array:
+	return [item.id, item.name, item.kind, item.rarity, item.category, item.icon, item.text, item.reveal, item.lessons, item.is_improvable,
+		item.effects.map(func(effect: Traits.Effect) -> Array: return [effect.abilities.duplicate(), effect.percent, effect.when, effect.amount])]
+
+
+## 改掉每一個欄位，新增欄位時也會自動涵蓋。
+func _ruin(item: Object) -> void:
+	for field: Dictionary in item.get_property_list():
+		if not field["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			continue
+		var value: Variant = item.get(field["name"])
+		if value is Array:
+			for each: Variant in value:
+				if each is Object:
+					_ruin(each)
+			(value as Array).clear()
+		elif value is String:
+			item.set(field["name"], "x")
+		elif value is bool:
+			item.set(field["name"], not value)
+		else:
+			item.set(field["name"], value + 1)

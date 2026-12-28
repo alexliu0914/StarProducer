@@ -2,7 +2,7 @@
 """由 docs/COURSE_BALANCE_DATA.csv 產生 docs/COURSE_BALANCE.md 的比較表。
 
 用法：build_balance_report.py [--check]
-分析與推薦寫在 docs/COURSE_SYSTEM.md。--check 只確認文件與資料一致。
+採用的理由寫在 docs/COURSE_SYSTEM.md。--check 只確認文件與資料一致。
 """
 import csv
 import sys
@@ -21,6 +21,8 @@ TEXTS = {"artist", "focus", "kit", "pick", "rule"}
 with (ROOT / "docs/COURSE_BALANCE_DATA.csv").open() as source:
     ROWS = [{key: value if key in TEXTS else (int(value) if value else None) for key, value in row.items()} for row in csv.DictReader(source)]
 INDEX = {tuple(row[key] for key in ("artist", "focus", "share", "kit", "lessons", "pick", "rule", "budget", "shifts", "careful")): row for row in ROWS}
+OFFICIAL = [row for row in ROWS if row["rule"] == "O"]
+ROWS = [row for row in ROWS if row["rule"] != "O"]
 BUSINESS = [row for row in ROWS if row["focus"] != "formula"]
 lines: list[str] = []
 
@@ -54,10 +56,11 @@ def lessons_name(count: int) -> str:
 
 
 lines += ["# 培訓平衡的候選方案比較", "",
-          "由 `tools/simulate_balance.sh` 產生，請重新執行工具而不是修改這份文件。全部數據見 [COURSE_BALANCE_DATA.csv](COURSE_BALANCE_DATA.csv)，分析與推薦見 [COURSE_SYSTEM](COURSE_SYSTEM.md) 的「候選方案的推薦」。", "",
-          "**正式遊戲沒有採用任何一個方案。** 候選規則只存在於測試支援程式，不會匯出。", "",
+          "由 `tools/simulate_balance.sh` 產生，請重新執行工具而不是修改這份文件。全部數據見 [COURSE_BALANCE_DATA.csv](COURSE_BALANCE_DATA.csv)，採用的理由見 [COURSE_SYSTEM](COURSE_SYSTEM.md) 的「採用方案 B 的理由」。", "",
+          "**2026-12-28 專案擁有者決定採用方案 B，並暫不採用 E。** 正式規則見 [COURSE_SYSTEM](COURSE_SYSTEM.md) 的「每週堂數」。其他方案只存在於測試支援程式，不會匯出。", "",
+          "@MATCH@", "",
           "|方案|內容|", "|---|---|",
-          "|A|不限制，也就是目前的正式規則|", "|B|同一項能力每週最多 3 堂，第 4 堂起改為免費休息|",
+          "|A|不限制，也就是採用 B 之前的規則|", "|**B，已採用**|同一項能力每週最多 3 堂，第 4 堂起改為免費休息|",
           "|C|第 1 到 3 堂 100%，第 4 堂 50%，第 5 堂 25%，第 6 堂起 10%|", "|D|第 1、2 堂 100%，第 3 堂 75%，第 4 堂 35%，第 5 堂 15%，第 6 堂起 5%|",
           "|E|**另外提出，不在原本的四個方案內。** 方案 B，加上能力 700 以上的效率由 25%、10%、5% 改為 15%、8%、4%|", "",
           "共同規則：次數依藝人、能力與週次獨立計算，不同等級共用，只計算真正執行的課程。C 與 D 的費用與疲勞不變。遞減百分比直接乘進訓練量，並把訓練量的單位細分為百分之一，因此沒有捨去。", "",
@@ -123,7 +126,14 @@ for rule in RULES:
     body.append([RULES[rule], len(good), "、".join(f"{name}（{key[0]} 週，{money(key[1])}）" for key, name in sorted(good.items())), f"{lessons_name(fastest['lessons'])}{PICKS[fastest['pick']]}", f"第 {six['w900']} 週，{money(six['fees900'])}"])
 table(["方案", "合理的選擇", "內容", "最快", "每週 6 堂最高等級"], body)
 
-text = "\n".join(lines).strip() + "\n"
+# 正式結算與方案 B 當時的模擬是兩份獨立的程式，逐欄比較全部組合。
+KEYS = ("artist", "focus", "share", "kit", "lessons", "pick", "rule", "budget", "shifts", "careful")
+pairs = [(row, INDEX[tuple({**row, "rule": "B"}[key] for key in KEYS)]) for row in OFFICIAL]
+different = [row for row, trial in pairs if any(row[key] != trial[key] for key in row if key not in ("rule", "stop_rule"))]
+relabelled = [row for row, trial in pairs if row["stop_rule"] != trial["stop_rule"]]
+match = (f"正式結算與方案 B 當時的模擬是兩份獨立的程式。以相同的 {len(OFFICIAL):,} 種正式經營組合比較，能力、到達週次、費用、現金與破產不同的有 {len(different)} 種。"
+         f"另有 {len(relabelled)} 種只有超額停課的次數不同：到達潛力上限的那一週，正式規則優先記為「沒有成長空間」，當時的模擬則一律算超額，兩者都是免費休息。")
+text = "\n".join(lines).strip().replace("@MATCH@", match) + "\n"
 target = ROOT / "docs/COURSE_BALANCE.md"
 if "--check" in sys.argv:
     if target.read_text() != text:

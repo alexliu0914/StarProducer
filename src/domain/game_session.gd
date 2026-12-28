@@ -278,11 +278,11 @@ func known_abilities(artist_id: String) -> Dictionary[String, int]:
 	return result
 
 
-## 玩家已經知道的天賦，依得知的先後。畫面只能由這裡取得，沒揭露的只知道還有幾項。
+## 玩家已經知道的天賦，依得知的先後。畫面只能由這裡取得，沒揭露的只知道還有幾項。內容是副本，修改它不影響正式天賦。
 func known_traits(artist_id: String) -> Array[Traits.Trait]:
 	var result: Array[Traits.Trait] = []
 	for id: String in state.candidates[artist_id].known_traits:
-		result.append(catalog.traits.all[id])
+		result.append(catalog.traits.all[id].copy())
 	return result
 
 
@@ -554,9 +554,27 @@ func courses_at(plan: WeekPlan, slot: int) -> Array[CourseOffer]:
 		offer.gain = entry.ability_after - entry.ability_before
 		offer.is_partial = offer.can_join() and offer.gain == 0
 		offer.is_slowed = catalog.courses.stage_percent(offer.value) < 100 or entry.crossed.any(func(stage: Vector2i) -> bool: return stage.y < 100)
+		offer.taken = WeekRules.lessons_taken(earlier, course.ability)
+		offer.weekly_limit = catalog.courses.weekly_limit
 		offer.is_tired = before.artist.fatigue >= catalog.tired_fatigue
 		offers.append(offer)
 	return offers
+
+
+## 照 plan 執行時，每項能力這週安排了幾堂（x）與實際會上幾堂（y），六項都會列出。每週上限見 Courses.weekly_limit。
+## 計畫不合法時為空。
+func weekly_lessons(plan: WeekPlan) -> Dictionary[String, Vector2i]:
+	var result: Dictionary[String, Vector2i] = {}
+	var expected: WeekReport = preview(plan)
+	if expected == null:
+		return result
+	for ability: String in Abilities.IDS:
+		result[ability] = Vector2i.ZERO
+	for entry: LedgerEntry in expected.entries:
+		var ability: String = catalog.ability_of(entry.planned_id) if entry.planned_id else ""
+		if ability:
+			result[ability] += Vector2i(1, int(entry.stat != ""))
+	return result
 
 
 func commit_week(plan: WeekPlan) -> Outcome:

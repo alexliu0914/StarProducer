@@ -21,6 +21,7 @@ const REASONS: Dictionary[LedgerEntry.Reason, String] = {
 	LedgerEntry.Reason.RENT: "rent",
 	LedgerEntry.Reason.LOCKED: "locked",
 	LedgerEntry.Reason.CAPPED: "capped",
+	LedgerEntry.Reason.WEEKLY_LIMIT: "weekly_limit",
 }
 const FORMULAS: Dictionary[LedgerEntry.Formula, String] = {
 	LedgerEntry.Formula.NONE: "",
@@ -510,6 +511,10 @@ func _read_ledger(value: Variant, state: GameState) -> void:
 			if _error:
 				return
 			page.append(entry)
+		_check_weekly_limit(page)
+		if _error:
+			_error = "帳本第 %d 週：%s" % [week, _error]
+			return
 		page.make_read_only()
 		state.ledger[week] = page
 		expected.debt_weeks = expected.debt_weeks + 1 if expected.cash < 0 else 0
@@ -581,14 +586,14 @@ func _check_entry(entry: LedgerEntry, expected: GameState) -> void:
 		match entry.reason:
 			LedgerEntry.Reason.PLANNED:
 				_check(entry.action_id == entry.planned_id, "執行的動作與排程不同")
-			LedgerEntry.Reason.EXHAUSTED, LedgerEntry.Reason.NO_CASH, LedgerEntry.Reason.LOCKED, LedgerEntry.Reason.CAPPED:
+			LedgerEntry.Reason.EXHAUSTED, LedgerEntry.Reason.NO_CASH, LedgerEntry.Reason.LOCKED, LedgerEntry.Reason.CAPPED, LedgerEntry.Reason.WEEKLY_LIMIT:
 				_check(entry.action_id == Catalog.REST and entry.planned_id != Catalog.REST, "被迫休息的動作不正確")
 			_:
 				_check(false, "reason 不適用於行程")
-		if entry.reason in [LedgerEntry.Reason.CAPPED, LedgerEntry.Reason.LOCKED] and _catalog.actions.has(entry.planned_id):
+		if entry.reason in [LedgerEntry.Reason.CAPPED, LedgerEntry.Reason.LOCKED, LedgerEntry.Reason.WEEKLY_LIMIT] and _catalog.actions.has(entry.planned_id):
 			var planned: String = _catalog.ability_of(entry.planned_id)
 			# 不與目前的門檻比較，因此日後調整門檻不影響既有的紀錄。
-			if _check(planned != "", "只有課程會因為門檻或上限改為休息"):
+			if _check(planned != "", "只有課程會因為門檻、上限或每週堂數改為休息"):
 				_check((artist.abilities[planned] == expected.candidates[artist.id].potential.caps[planned]) == (entry.reason == LedgerEntry.Reason.CAPPED), "停課的原因與能力上限不符")
 		_check(entry.fatigue_before == artist.fatigue, "疲勞與前一筆不連續")
 		artist.fatigue = entry.fatigue_after
@@ -603,6 +608,25 @@ func _check_entry(entry: LedgerEntry, expected: GameState) -> void:
 		_check_growth(entry, artist.rests[entry.stat], expected.candidates[artist.id].potential.caps[entry.stat])
 		artist.abilities[entry.stat] = entry.ability_after
 		artist.rests[entry.stat] = entry.rest
+
+
+## 每週堂數用完之後不可能再上同一項能力的課，而且同一週的六項能力使用相同的上限。
+## 只核對有這種停課的週次，也不與目前的上限比較，因此規則加入之前的紀錄與日後調整上限都不受影響。
+func _check_weekly_limit(page: Array[LedgerEntry]) -> void:
+	var taken: Dictionary[String, int] = {}
+	var stopped: Dictionary[String, int] = {}
+	for entry: LedgerEntry in page:
+		if entry.stat:
+			_check(not stopped.has(entry.stat), "每週堂數用完之後又上了課")
+			taken[entry.stat] = taken.get(entry.stat, 0) + 1
+		elif entry.reason == LedgerEntry.Reason.WEEKLY_LIMIT:
+			var ability: String = _catalog.ability_of(entry.planned_id)
+			stopped[ability] = taken.get(ability, 0)
+	if stopped.is_empty():
+		return
+	var limit: int = stopped.values()[0]
+	_check(limit > 0 and stopped.values().all(func(count: int) -> bool: return count == limit)
+		and taken.values().all(func(count: int) -> bool: return count <= limit), "每週堂數的上限不一致")
 
 
 ## 依當時的公式核對成長。第 7 版以前只記得結果，因此只檢查能不能銜接，不以新公式重算。

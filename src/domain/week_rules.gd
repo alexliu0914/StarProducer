@@ -32,7 +32,7 @@ static func run_slots(catalog: Catalog, state: GameState, count: int) -> Array[L
 static func run_slot(catalog: Catalog, state: GameState, slot: int, planned_id: String, earlier: Array[LedgerEntry]) -> LedgerEntry:
 	var artist: ArtistState = state.artist
 	var planned: Catalog.Action = catalog.actions[planned_id]
-	var reason: LedgerEntry.Reason = _check_slot(catalog, state, planned)
+	var reason: LedgerEntry.Reason = _check_slot(catalog, state, planned, earlier)
 	var action: Catalog.Action = planned
 	if reason != LedgerEntry.Reason.PLANNED:
 		action = catalog.actions[Catalog.REST]
@@ -77,7 +77,15 @@ static func run_slot(catalog: Catalog, state: GameState, slot: int, planned_id: 
 	return entry
 
 
-static func _check_slot(catalog: Catalog, state: GameState, planned: Catalog.Action) -> LedgerEntry.Reason:
+## 這週已經成功上了幾堂這項能力的課。改成休息的課不計算，不同等級一起計算。
+static func lessons_taken(earlier: Array[LedgerEntry], ability: String) -> int:
+	var count: int = 0
+	for entry: LedgerEntry in earlier:
+		count += int(entry.stat == ability)
+	return count
+
+
+static func _check_slot(catalog: Catalog, state: GameState, planned: Catalog.Action, earlier: Array[LedgerEntry]) -> LedgerEntry.Reason:
 	if planned.id == Catalog.REST:
 		return LedgerEntry.Reason.PLANNED
 	if state.artist.fatigue >= catalog.exhausted_fatigue:
@@ -87,6 +95,8 @@ static func _check_slot(catalog: Catalog, state: GameState, planned: Catalog.Act
 		# 沒有成長空間時，不必再告訴玩家一個永遠達不到的門檻。
 		if value >= state.candidates[state.artist.id].potential.caps[planned.course.ability]:
 			return LedgerEntry.Reason.CAPPED
+		if lessons_taken(earlier, planned.course.ability) >= catalog.courses.weekly_limit:
+			return LedgerEntry.Reason.WEEKLY_LIMIT
 		if value < planned.course.requires:
 			return LedgerEntry.Reason.LOCKED
 	# 免費動作在負債時仍可執行。

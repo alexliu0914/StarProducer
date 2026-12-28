@@ -9,6 +9,7 @@ enum Reason {
 	RENT,
 	LOCKED, ## 能力還沒達到課程門檻，改為休息
 	CAPPED, ## 能力已經沒有成長空間，改為休息
+	WEEKLY_LIMIT, ## 這項能力這週已經上滿，改為休息
 }
 ## 成長公式的版本。讀檔時依當時的版本核對，不以新公式重算舊紀錄。
 enum Formula {

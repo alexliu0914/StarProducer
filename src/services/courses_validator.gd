@@ -15,9 +15,10 @@ var _errors: PackedStringArray = []
 ## 回傳所有錯誤，空陣列代表通過。actions 為 opening.json 已經使用的動作 ID。
 static func validate(content: Variant, actions: Array) -> PackedStringArray:
 	var validator: CoursesValidator = CoursesValidator.new()
-	if validator._check(content is Dictionary and content.has_all(["version", "stages", "courses"]) and content.size() == 3, "courses：根節點必須只有 version、stages 與 courses") \
+	if validator._check(content is Dictionary and content.has_all(["version", "weekly_limit", "stages", "courses"]) and content.size() == 4, "courses：根節點必須只有 version、weekly_limit、stages 與 courses") \
 			and validator._check(content["stages"] is Array and content["courses"] is Array, "courses：stages 與 courses 必須是清單"):
 		validator._check_int(content["version"], VERSION, VERSION, "version")
+		validator._check_int(content["weekly_limit"], 1, WeekPlan.SLOT_COUNT, "weekly_limit")
 		validator._check_stages(content["stages"])
 		validator._check_courses(content["courses"], actions)
 	return validator._errors

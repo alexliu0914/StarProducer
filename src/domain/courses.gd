@@ -50,6 +50,8 @@ class Stage extends RefCounted:
 	var percent: int
 
 
+## 同一位藝人的同一項能力，每週最多成功上幾堂。不同等級共用。
+var weekly_limit: int
 ## 由低到高。
 var stages: Array[Stage] = []
 ## 依 order 排列。
@@ -58,6 +60,7 @@ var all: Array[Course] = []
 
 static func from_data(data: Dictionary) -> Courses:
 	var result: Courses = Courses.new()
+	result.weekly_limit = data["weekly_limit"]
 	for record: Dictionary in data["stages"]:
 		var stage: Stage = Stage.new()
 		stage.from = record["from"]

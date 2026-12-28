@@ -16,7 +16,7 @@
      * ~~P1.3F-1 資料模型、混合潛力、種子與存檔第 6 版~~，規則見 [ABILITY_SYSTEM](docs/ABILITY_SYSTEM.md)
      * ~~P1.3F-2 六邊形雷達圖與人物資料介面~~
      * ~~P1.3F-3 天賦、負面特質與揭露~~，規則見 [TRAIT_SYSTEM](docs/TRAIT_SYSTEM.md)
-     * P1.3F-4 六類課程、成長公式與平衡，完成，等待審查。規則見 [COURSE_SYSTEM](docs/COURSE_SYSTEM.md)。是否限制重複上課需要決定，比較見 [COURSE_BALANCE](docs/COURSE_BALANCE.md)
+     * P1.3F-4 六類課程、成長公式與平衡，完成，等待審查。規則見 [COURSE_SYSTEM](docs/COURSE_SYSTEM.md)。每週最多 3 堂已採用，方案 E 等 P1.5 之後再評估，見 [COURSE_BALANCE](docs/COURSE_BALANCE.md)
    * P1.3G 多藝人與演藝圈基礎架構，排在 P1.3F-4 之後、P1.4 之前，計畫見 [P1.3G-PLAN](docs/P1.3G-PLAN.md)
      * P1.3G-1 多藝人資料架構與存檔升級
      * P1.3G-2 多人行程、公司帳本與帳本摘要
@@ -24,15 +24,20 @@
      * P1.3G-4 效能與整合驗證，實機量測後決定人數上限
    * 十張表情與兩張頭像，由 ChatGPT 製作，規格見 [ART_DIRECTION](docs/ART_DIRECTION.md)。劇情已指定表情，放入圖片即生效。
    * 地圖的演唱會場館在 20:9 會被裁掉，該地點開放時處理。
-4. P1.4 每週行程介面、預覽與週報。
+4. P1.4 每週行程介面、預覽與週報，正式規格見 [P1.4-PLAN](docs/P1.4-PLAN.md)。
+   * 完成後統一進行延後的 Android 與 Windows 實機驗收，清單見 [TESTING](docs/TESTING.md) 的「延後的實機驗收」。
    * Android 進入背景時呼叫 `GameService.autosave()`，保存排程草稿。探索中會寫入探索槽，簽約後寫入自動槽。只在這一局有未保存的變動時呼叫，避免覆寫另一局。
-   * 選課使用 `GameSession.courses_at`，見 [COURSE_SYSTEM](docs/COURSE_SYSTEM.md)。週報要分別說明疲勞、沒錢、門檻不足與沒有成長空間四種停課原因。不可直接顯示帳本的天賦倍率。
+   * 選課使用 `GameSession.courses_at`，見 [COURSE_SYSTEM](docs/COURSE_SYSTEM.md)。週報要分別說明疲勞、沒錢、門檻不足、沒有成長空間與每週上滿五種停課原因。不可直接顯示帳本的天賦倍率。
    * 工作室的「行程未開放」與提示文字改為正式入口。
 5. P1.5 小型動態演藝圈（3 間公司、12 位 NPC 藝人）、徵選與合演事件，補上 398 分、442 分、100000 元的樣例測試，以基準角色計算。
    * 主能力改為每局 300 到 340。380 與 440 分只保留為驗算樣例，正式對手依自己的條件成長，目標勝率與限制見 [INDUSTRY_WORLD](docs/INDUSTRY_WORLD.md)。
    * 鎖定格需記在 `GameState`，並讓 `check_plan` 放行。目前排入 `joint` 一律回傳 `EVENT_ONLY`。
    * 驗證器補上事件間的關係：效果週次晚於觸發週、加分週有徵選、次數不超過鎖定格數、鎖定的動作為 `event_only`。
 6. P1.6 首月完整遊玩與 APK 驗收。
+## 已知的設計限制
+* 善於模仿與完美主義以能力 400 為條件，剛好跨過 400 的那一堂會有最多 1.8 點的反轉。2026-12-28 決定暫時接受，新增類似的天賦或調整課程時重新評估。
+## 已知的技術限制
+* `GameSession.terms_of` 與劇情的 `decided_option` 仍然直接回傳正式資料，見 [PROGRESS](PROGRESS.md) 的 P1.3F-4 修訂 2。
 ## 待企劃確認
 * 正式套件名稱。目前為 `com.starproducer.game`，上架後不能更改。
 ## 待專案擁有者操作

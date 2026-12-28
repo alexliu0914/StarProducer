@@ -17,6 +17,9 @@ var is_partial: bool
 var is_slowed: bool
 ## 上課前的疲勞已經讓成長減少。
 var is_tired: bool
+## 這項能力這週在這一格之前已經上了幾堂，以及每週最多幾堂。
+var taken: int
+var weekly_limit: int
 
 
 func can_join() -> bool:
@@ -35,6 +38,8 @@ func explain() -> String:
 			return "%s需要 %d，目前 %d" % [Abilities.NAMES[course.ability], course.requires, value]
 		LedgerEntry.Reason.CAPPED:
 			return "%s已經沒有成長空間" % Abilities.NAMES[course.ability]
+		LedgerEntry.Reason.WEEKLY_LIMIT:
+			return "%s這週已經上滿 %d 堂" % [Abilities.NAMES[course.ability], weekly_limit]
 		LedgerEntry.Reason.NO_CASH:
 			return "公司資金不足 %d 元" % course.cost
 		LedgerEntry.Reason.EXHAUSTED:

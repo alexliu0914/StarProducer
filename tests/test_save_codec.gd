@@ -309,6 +309,12 @@ func test_rejects_illegal_content() -> void:
 		["還能成長卻標示到達上限", func(b: Dictionary) -> void:
 			b["ledger"][2].merge({"reason": "capped", "planned_id": "vocal"}, true)
 			b["plan"] = {}, "停課的原因與能力上限不符"],
+		["沒上過課就用完每週堂數", func(b: Dictionary) -> void: b["ledger"][2].merge({"reason": "weekly_limit", "planned_id": "drama"}, true), "上限不一致"],
+		["每週堂數用完之後又上課", func(b: Dictionary) -> void: b["ledger"][2].merge({"reason": "weekly_limit", "planned_id": "vocal"}, true), "之後又上了課"],
+		["打工卻標示每週堂數用完", func(b: Dictionary) -> void: b["ledger"][2].merge({"reason": "weekly_limit", "planned_id": "shift"}, true), "只有課程會"],
+		["已經到達上限卻標示每週堂數用完", func(b: Dictionary) -> void:
+			b["scouting"]["mu"]["potential"]["caps"]["act"] = 180.0
+			b["ledger"][2].merge({"reason": "weekly_limit", "planned_id": "drama"}, true), "停課的原因與能力上限不符"],
 		["打工卻標示門檻不足", func(b: Dictionary) -> void: b["ledger"][2].merge({"reason": "locked", "planned_id": "shift"}, true), "只有課程會"],
 		["排練卻標示到達上限", func(b: Dictionary) -> void: b["ledger"][2].merge({"reason": "capped", "planned_id": "rehearse"}, true), "只有課程會"],
 		["已經到達上限卻標示門檻不足", func(b: Dictionary) -> void:
@@ -489,3 +495,50 @@ func test_crossed_stages_are_verified() -> void:
 		if action.course:
 			action.course.gain = 1
 	check_same(SaveCodec.decode(body, changed).session, session, "修改課程與能力階段後仍然讀得到")
+
+
+## 每週上限日後調整時，既有的紀錄仍然有效。同一週不同能力的上限必須一致。
+func test_weekly_limit_records_do_not_depend_on_current_data() -> void:
+	var session: GameSession = new_session()
+	for slot: int in 9:
+		session.set_slot(slot, ["vocal", "drama", "rest"][slot % 3])
+	session.set_slot(9, "vocal")
+	session.set_slot(12, "drama")
+	session.commit_week(session.state.plan)
+	var body: Dictionary = body_of(session)
+	check_eq([body["ledger"][9]["reason"], body["ledger"][12]["reason"]], ["weekly_limit", "weekly_limit"], "兩項能力都用完")
+	for limit: int in [1, 3, 21]:
+		var changed: Catalog = catalog()
+		changed.courses.weekly_limit = limit
+		check_same(SaveCodec.decode(body, changed).session, session, "上限改為 %d" % limit)
+	body["ledger"][7].merge({"reason": "weekly_limit", "action_id": "rest"}, true)
+	check(SaveCodec.decode(body, catalog()).session == null, "兩項能力的上限不同")
+	# 歌藝先在 3 堂停課，演技只上了 2 堂就停課。
+	var uneven: GameSession = new_session()
+	for slot: int in [0, 1, 3, 4, 6, 9]:
+		uneven.set_slot(slot, "vocal" if slot % 3 == 0 else "drama")
+	uneven.commit_week(uneven.state.plan)
+	var short: Dictionary = body_of(uneven)
+	check(SaveCodec.decode(short, catalog()).session != null, "修改前可以讀取")
+	short["ledger"][12].merge({"reason": "weekly_limit", "planned_id": "drama"}, true)
+	short["plan"]["12"] = "drama"
+	check(SaveCodec.decode(short, catalog()).session == null, "後停課的能力堂數較少")
+	var idle: GameSession = new_session()
+	idle.commit_week(idle.state.plan)
+	var empty: Dictionary = body_of(idle)
+	empty["ledger"][20].merge({"reason": "weekly_limit", "planned_id": "vocal"}, true)
+	empty["plan"]["20"] = "vocal"
+	check(SaveCodec.decode(empty, catalog()).session == null, "整週沒有上課，不可能用完堂數")
+	# 歌藝的紀錄說明這週上限是 3，演技就不可能上了 5 堂。
+	var loose: Catalog = catalog()
+	loose.courses.weekly_limit = 5
+	var over: GameSession = new_session(loose)
+	for slot: int in 8:
+		over.set_slot(slot * 2, ["vocal", "drama", "vocal", "drama", "vocal", "drama", "drama", "drama"][slot])
+	over.commit_week(over.state.plan)
+	body = body_of(over)
+	check_eq(body["ledger"].filter(func(entry: Dictionary) -> bool: return entry["stat"] == "act").size(), 5, "樣本的演技上了 5 堂")
+	check(SaveCodec.decode(body, catalog()).session != null, "沒有停課紀錄的週次不檢查堂數")
+	body["ledger"][20].merge({"reason": "weekly_limit", "planned_id": "vocal"}, true)
+	body["plan"]["20"] = "vocal"
+	check(SaveCodec.decode(body, catalog()).session == null, "沒有停課紀錄的能力也不可超過同一週的上限")

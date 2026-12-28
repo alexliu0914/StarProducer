@@ -1,9 +1,10 @@
 extends SceneTree
-## 開發用：以正式結算規則比較「同一項能力每週重複上課」的候選方案，輸出 CSV。正式遊戲不使用這些方案。
+## 開發用：以正式結算規則比較「同一項能力每週重複上課」的候選方案，輸出 CSV。正式遊戲採用其中的方案 B。
 ## 用法：godot --headless --script res://tools/simulate_balance.gd -- 輸出.csv 第幾份/總份數
 ## 完整流程見 tools/simulate_balance.sh，會平行執行並產生 docs/COURSE_BALANCE.md。
 
-const RULES: Array[String] = ["A", "B", "C", "D", "E"]
+## O 為正式結算，用來和方案 B 當時的模擬核對。
+const RULES: Array[String] = ["A", "B", "C", "D", "E", "O"]
 const PICKS: Dictionary[TrainingLab.Pick, String] = {TrainingLab.Pick.BASIC: "basic", TrainingLab.Pick.HIGHEST: "highest", TrainingLab.Pick.MIXED: "mixed"}
 ## 江沐禾與許知遠的兩項正面天賦與一項弱點。前兩種沒有任何影響主能力的隨機天賦。
 const KITS: Dictionary[String, Array] = {
@@ -59,7 +60,7 @@ func _matrix() -> Array[Array]:
 	for percent: String in ["100", "120", "180"]:
 		for lessons: int in [2, 3, 4, 6]:
 			for pick: TrainingLab.Pick in PICKS:
-				for rule: String in RULES:
+				for rule: String in RULES.filter(func(id: String) -> bool: return id != "O"):
 					rows.append(["mu", "formula", 0, percent, lessons, pick, rule])
 	return rows
 
@@ -103,7 +104,7 @@ func _simulate(artist: String, focus: String, share: int, kit: String, lessons: 
 	if budget:
 		setup.fee_limit = budget
 		setup.weeks = 52
-	var result: TrainingLab.Result = _lab.run(setup, TrialRules.create(rule))
+	var result: TrainingLab.Result = _lab.run(setup, TrialRules.create(rule) if rule != "O" else null)
 	var main: String = TrainingLab.MAIN[artist]
 	var cells: Array = [artist, focus, share, kit, lessons, PICKS[pick], rule, budget, shifts, int(is_careful)]
 	for index: int in TrainingLab.CHECKPOINTS.size():

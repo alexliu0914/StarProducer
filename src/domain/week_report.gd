@@ -35,7 +35,7 @@ func _add(entry: LedgerEntry) -> void:
 	match entry.reason:
 		LedgerEntry.Reason.RENT:
 			rent += entry.expense
-		LedgerEntry.Reason.EXHAUSTED, LedgerEntry.Reason.NO_CASH, LedgerEntry.Reason.LOCKED, LedgerEntry.Reason.CAPPED:
+		LedgerEntry.Reason.EXHAUSTED, LedgerEntry.Reason.NO_CASH, LedgerEntry.Reason.LOCKED, LedgerEntry.Reason.CAPPED, LedgerEntry.Reason.WEEKLY_LIMIT:
 			interrupted.append(entry)
 		LedgerEntry.Reason.PLANNED:
 			action_cost += entry.expense

@@ -7,7 +7,7 @@ extends RefCounted
 ##
 ## 步驟描述的是已發布的舊格式，寫成後不再修改，也不讀取目前的遊戲內容。
 
-const CURRENT_SCHEMA: int = 9
+const CURRENT_SCHEMA: int = 10
 ## 第 1 版只可能出現的兩位新人，以及各自試演會揭露的能力。
 const SCHEMA_1_ABILITIES: Dictionary[String, String] = {"mu": "sing", "yuan": "act"}
 ## 第 3 版發布時兩位新人認識玩家之前的關係數值。
@@ -56,6 +56,8 @@ const SCHEMA_5_ABILITIES: Dictionary = {
 }
 ## 第 8 版在帳本新增的欄位。
 const SCHEMA_8_FIELDS: Array[String] = ["formula", "gain", "stage", "condition"]
+## 第 9 版的結算原因。
+const SCHEMA_9_REASONS: Array[String] = ["planned", "exhausted", "no_cash", "rent", "locked", "capped"]
 ## 第 7 版只有這些行程與結算原因，租金的 action_id 為 rent、planned_id 為空字串。
 const SCHEMA_7_ACTIONS: Array[String] = ["rest", "shift", "vocal", "drama", "rehearse", "joint", "rent", ""]
 const SCHEMA_7_REASONS: Array[String] = ["planned", "exhausted", "no_cash", "rent"]
@@ -97,7 +99,7 @@ func _init(steps: Dictionary[int, Callable] = released_steps()) -> void:
 
 ## 正式發布過的格式所需的步驟。
 static func released_steps() -> Dictionary[int, Callable]:
-	return {1: _add_scouting, 2: _add_relationships, 3: _add_contracts, 4: _add_terms, 5: _add_potential, 6: _add_traits, 7: _add_courses, 8: _add_crossed_stages}
+	return {1: _add_scouting, 2: _add_relationships, 3: _add_contracts, 4: _add_terms, 5: _add_potential, 6: _add_traits, 7: _add_courses, 8: _add_crossed_stages, 9: _add_weekly_limit}
 
 
 ## 缺少步驟或任何一步失敗時回傳空字典。不修改傳入的內容。
@@ -331,6 +333,17 @@ static func _add_crossed_stages(body: Dictionary) -> Dictionary:
 		if not entry is Dictionary or entry.has("crossed") or not _is_one_of(entry.get("formula"), ["", "legacy", "staged"]):
 			return {}
 		entry["crossed"] = []
+	return body
+
+
+## 第 9 版沒有每週堂數的限制，也沒有這種停課原因。內容完全不變：已經結算的週次不重算，
+## 尚未執行的行程即使超過也保留，執行時才依新規則處理。
+static func _add_weekly_limit(body: Dictionary) -> Dictionary:
+	if not body.get("ledger") is Array:
+		return {}
+	for entry: Variant in body["ledger"]:
+		if not entry is Dictionary or not _is_one_of(entry.get("reason"), SCHEMA_9_REASONS):
+			return {}
 	return body
 
 
