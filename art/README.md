@@ -70,4 +70,4 @@ DRAFT 是尚未確認核准紀錄的草稿，送審改為 REVIEW，核准後改�
 - [頒獎禮上的金色歌后.png](../art/source/achievements/頒獎禮上的金色歌后.png) · DRAFT
 - [黃昏列車旁的空舞蹈室.png](../art/source/courses/黃昏列車旁的空舞蹈室.png) · DRAFT
 - [mu-v3](../art/source/expressions/mu-v3.png) · APPROVED
-- [yuan-v1](../art/source/expressions/yuan-v1.png) · REVIEW
+- [yuan-v1](../art/source/expressions/yuan-v1.png) · APPROVED
