@@ -45,6 +45,7 @@ tools/art/size_report.sh pck origin/main          # 與 main 比較遊戲內容�
 |`test_generate_art_report.py`|容量增減、基準不存在、建置條件不同、輸出一致、惡意檔名|
 |`test_compare_image_quality.py`|PSNR 與 SSIM 的定義、Alpha 差異、空白不影響分數|
 |`test_layering.py`、`test_memory_model.py`|表情圖層的重組、對齊、穿透與接縫，估算模型|
+|`test_align_expression.py`|對齊、色偏修正與局部合成，必須退件的反例，立繪與交付圖不被覆寫，結果可重現|
 ## 存檔的額外檢查
 ```bash
 tools/test_save_kill.sh                                         # 反覆強制終止存檔中的程序，僅 Linux
