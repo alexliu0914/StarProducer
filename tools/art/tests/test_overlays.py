@@ -317,6 +317,9 @@ class Sharing(unittest.TestCase):
         check = overlays.check_sharing(body(), earring, AREA)
         self.assertEqual(codes(check), {"face-differs"}, "很小的配件")
         self.assertLess(check.values["ring_mean"], overlays.LIMITS["ring_mean"], "平均值看不出來，因此要另外計數")
+        pale = other.copy()
+        pale[120:126, 142:148, :3] += 12
+        self.assertEqual(codes(overlays.check_sharing(body(), pale, AREA)), {"face-differs"}, "與膚色或髮色相近的配件")
         updo = other.copy()
         updo[48:60, :, 3] = 0
         self.assertIn("silhouette", codes(overlays.check_sharing(body(), updo, AREA)))

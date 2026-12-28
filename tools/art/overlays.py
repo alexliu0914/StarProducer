@@ -34,7 +34,7 @@ LIMITS = {
     "beside_mean": 1.8,  # 覆蓋圖會畫到的頭髮、耳朵與配件的平均差。人物很大，整張平均看不出這一小塊
     "beside_p99": 8.0,  # 同一範圍 99% 的像素不超過
     "uncovered_pixels": 0,  # 改變了卻沒有完全蓋住的像素數，大於 0 就會看到原本的五官
-    "shared_pixels": 0,  # 共用的服裝之間，作用範圍內不同的像素數。耳環只有約 200 像素，平均值看不出來
+    "shared_pixels": 0,  # 共用的服裝之間，作用範圍內不同的像素數，差 1 階也算。覆蓋圖會把臉旁的配件一起換成擁有者的版本
     "neutral": 2,  # 交付的普通表情與核准立繪的最大差
 }
 
@@ -268,7 +268,7 @@ def check_sharing(owner: np.ndarray, other: np.ndarray, area: list[int]) -> Chec
     first, second = owner[region(area)], other[region(area)]
     check.limit("alpha", np.abs(first[..., 3].astype(int) - second[..., 3].astype(int)).max(), "silhouette", "作用範圍內的輪廓不同")
     used = patch_masks(first[..., 3])[1] > 0
-    check.limit("shared_pixels", int((changed_pixels(first, second) & used).sum()), "face-differs", "作用範圍內不同的像素，例如耳環或耳麥")
+    check.limit("shared_pixels", int(((difference(first, second) > 0) & used).sum()), "face-differs", "作用範圍內不同的像素，例如耳環或耳麥")
     drift = np.abs(first[used][:, :3].astype(int) - second[used][:, :3].astype(int)).max(axis=1) if used.any() else np.zeros(1)
     check.limit("ring_mean", drift.mean(), "face-differs", "作用範圍內的平均色差")
     check.limit("ring_p99", np.percentile(drift, 99), "face-differs", "作用範圍內 99% 像素的色差")
