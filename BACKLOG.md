@@ -43,7 +43,7 @@
 ## 已知的技術限制
 * `GameSession.terms_of`、`decided_option`、`StoryPlayer.options`、`step` 與 `scene` 仍然能取得正式資料，`GameSession.choose` 直接執行傳入選項的效果，列為 P1.4 開始前的必要處理事項。
 * `Story.scene_for()` 與公開的 `Catalog`、`Story` 也是正式物件，在 P1.4 前置隔離修正時重新盤點。
-* 讀檔沒有核對帳本的 `artist_income`，也不會發現某一筆 `income` 與之後全部現金一起增加的竄改。對手沒有試演卻有揭露的能力、少了一筆劇情或天賦進度、關係事件的變化被改寫，同樣不會發現。這些是建立 [BASELINE](docs/BASELINE.md) 時確認的既有缺口，只影響手動竄改的存檔，沒有在 G-1a 修正。
+* 讀檔有一些檢查缺口，例如帳本的 `artist_income` 沒有核對，某一筆收支與之後全部的現金一起改變時不會發現。只影響手動竄改、而且仍然自洽的存檔，是建立對照基準時確認的既有缺口，沒有在 G-1a 修正。完整清單見 [BASELINE](docs/BASELINE.md) 的「判定的性質」。
 ## 待企劃確認
 * 正式套件名稱。目前為 `com.starproducer.game`，上架後不能更改。
 ## 待專案擁有者操作

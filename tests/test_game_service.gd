@@ -427,6 +427,30 @@ func test_only_an_included_exploration_counts_as_the_same_progress() -> void:
 	check(not service.would_replace_exploration(session_at(2)), "已簽約的進度不會寫入探索槽")
 
 
+## 每一位新人的拜訪、相處與談判都算進度。只看其中一位時，離開遊戲會遺失另一位的進度，或清除內容較多的探索。
+func test_progress_with_either_person_counts() -> void:
+	for id: String in ["mu", "yuan"]:
+		for change: Array in [
+			["拜訪", func(session: GameSession) -> void: session.visit(id)],
+			["相處", func(session: GameSession) -> void: RelationshipRules.act(session.catalog.people, id, StateAccess.relationship(session.state, id), "listen", "test")],
+			["談判", func(session: GameSession) -> void: StateAccess.talks(session.state, id).moves.append(ContractTalks.Move.new(1, ContractTalks.Kind.HEARD, 70))],
+		]:
+			var service: GameService = _service()
+			service.start_new_game(42)
+			var same: GameSession = GameSession.new_game(catalog(), 42)
+			for session: GameSession in [service.session, same]:
+				Scout.agree(session, "mu", 70)
+				Scout.agree(session, "yuan", 70)
+			check_eq(service.autosave().status, SaveResult.Status.SAVED, "%s 開始" % id)
+			check(not service.has_unsaved_exploration() and not service.would_replace_exploration(same), "%s 剛保存" % id)
+			change[1].call(service.session)
+			check(service.has_unsaved_exploration(), "%s 的%s還沒保存" % [id, change[0]])
+			service.flush_exploration()
+			check(not service.has_unsaved_exploration(), "%s 的%s已保存" % [id, change[0]])
+			check(service.would_replace_exploration(same), "探索槽多了 %s 的%s" % [id, change[0]])
+			service.delete_save(EXPLORE)
+
+
 ## 「重新來過」可以重複，同一天只多了一件相處的事，讀過的台詞與選擇都不變。
 func test_starting_over_counts_as_progress() -> void:
 	var service: GameService = _service()

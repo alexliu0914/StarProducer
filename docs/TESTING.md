@@ -29,6 +29,7 @@ $GODOT --headless --path . --script res://tests/run_tests.gd -- --files=test_sav
 ## 檢查測試是否有效
 ```bash
 tools/check_mutations.py
+tools/check_mutations.py --baseline   # 只用行為對照測試，檢查重構容易犯的錯
 ```
 在暫存副本逐項改壞規則、存檔與金鑰檢查，任何一項沒被測試抓到就回傳非零。需要 Python 3 與 JDK，約數分鐘，不在 CI 內。修改清單列出的程式時，要同步更新清單。
 ## 美術容量

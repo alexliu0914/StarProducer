@@ -1,8 +1,8 @@
 extends BaselineCase
 ## 正式經營、舊存檔接著玩、開新遊戲與亂數，都必須與重構前逐欄相同。
 
-const RUNS: int = 50
-const CONTINUATIONS: int = 138
+const RUNS: int = 54
+const CONTINUATIONS: int = 139
 
 var _base: GoldenBaseline = GoldenBaseline.new()
 
@@ -27,6 +27,16 @@ func test_every_deal_and_plan_gives_the_same_month() -> void:
 	var last: Array = steps_of({"edge": actual["yuan_70_edge"]}, "week")[3]["report"]["entries"]
 	check_eq([last[0].get_slice("|", 2), last[3].get_slice("|", 2)], ["PLANNED", "NO_CASH"], "剛好付得起的一堂，以及下一堂")
 	var ends: Array = steps_of(actual, "end").map(func(step: Dictionary) -> bool: return step["after"]["bankrupt"])
+	# 只上最貴的課時，第三週就破產並提早結束，也實際上了高階課程。
+	var lavish: Dictionary = {"mu": actual["mu_50_lavish"]}
+	var early: Dictionary = steps_of(lavish, "end")[0]["after"]
+	check_eq([early["phase"], early["week"], early["bankrupt"], steps_of(lavish, "week").size()], ["FINISHED", 3, true, 3], "提早破產")
+	check(steps_of(lavish, "week").any(func(step: Dictionary) -> bool: return step["report"]["entries"].any(func(row: String) -> bool: return row.get_slice("|", 4) == "songwriting")), "上過高階課程")
+	# 輪流拜訪時，兩位隔幾天沒去各自計算。
+	for id: String in GoldenBaseline.PEOPLE:
+		var days: Array = steps_of({id: actual["%s_alternate" % id]}, "day")
+		var other: String = "yuan" if id == "mu" else "mu"
+		check_eq([days.size(), days[5]["people"][id]["record"]["queries"]["days_since_visit"], days[5]["people"][other]["record"]["queries"]["days_since_visit"]], [7, 5, 1], "隔幾天沒去看 %s" % id)
 	var debts: Dictionary = {}
 	for key: String in actual:
 		var weeks: Array = steps_of({key: actual[key]}, "week").map(func(step: Dictionary) -> int: return step["after"]["debt_weeks"])
@@ -72,9 +82,16 @@ func _check_nothing_leaked(actual: Dictionary) -> void:
 			check(step["changed"].is_empty(), "%s 改變了 %s" % [kind, step["changed"]])
 	for step: Dictionary in steps_of(actual, "try_early") + steps_of(actual, "try_in_report"):
 		check(not JSON.stringify(step["outcomes"]).contains('"OK"'), "探索階段與看週報時不合法的指令 %s" % [step["outcomes"]])
-	# 自動存檔在發出訊號時進行，那時必須已經換好階段與歸屬。
-	for step: Dictionary in steps_of(actual, "signed"):
-		check(step["signals"].size() == 1 and (step["signals"][0] as String).begins_with("progressed PLANNING "), "簽約的訊號 %s" % [step["signals"]])
+	# 自動存檔在發出訊號時進行，那時必須已經換好階段、歸屬、週次與日期。被拒絕的指令不發出訊號。
+	for step: Dictionary in steps_of(actual, "sign"):
+		check(step["signals"].size() == 1 and (step["signals"][0] as String).begins_with("progressed PLANNING ") and not (step["signals"][0] as String).contains(" - "), "簽約的訊號 %s" % [step["signals"]])
+	for step: Dictionary in steps_of(actual, "week"):
+		check(step["signals"].size() == 1 and (step["signals"][0] as String).begins_with("progressed REPORT "), "結算的訊號 %s" % [step["signals"]])
+	for step: Dictionary in steps_of(actual, "close_report"):
+		check(step["signals"].size() == 1 and not (step["signals"][0] as String).contains("REPORT"), "看完週報的訊號 %s" % [step["signals"]])
+	for kind: String in ["try_everything", "try_invalid", "try_early", "try_in_report"]:
+		for step: Dictionary in steps_of(actual, kind):
+			check(step["signals"].is_empty(), "%s 發出了 %s" % [kind, step["signals"]])
 	# 不合法的指令一種也沒有成功。
 	for step: Dictionary in steps_of(actual, "try_invalid"):
 		check(not JSON.stringify(step["outcomes"]).contains('"OK"') and step["outcomes"].size() == 8, "不合法的指令 %s" % [step["outcomes"]])

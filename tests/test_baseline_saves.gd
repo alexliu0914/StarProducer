@@ -3,9 +3,9 @@ extends BaselineCase
 
 ## 第 1 到 9 版的樣本由當時發布的程式寫出，第 10 版由凍結基準寫出。
 const OLD_SAMPLES: int = 63
-const NEW_SAMPLES: int = 54
+const NEW_SAMPLES: int = 55
 ## 凍結之後不可改變。重新凍結必須刻意修改這裡，審查時才看得到。
-const MANIFEST_SHA256: String = "98ecd220ce0d6e8f68354c5836b7b09bd6593caefe680d675df011399467c82d"
+const MANIFEST_SHA256: String = "a98a3d99e1ef3c71eca07368291ca8c2fb5ae8a611ca527c58630f7a8ba68b97"
 ## 產生來源，見 tools/freeze_baseline.gd。
 const SOURCE: Dictionary = {
 	"formal_commit": "e5a391d10fcb05bb8c9b0c783ddaad1aacf72f50",
@@ -106,7 +106,7 @@ func test_unusual_and_illegal_content_gets_the_same_verdict() -> void:
 		kinds[actual[name]["kind"]].append(status == "LOADED")
 	# 性質由人判斷，與程式的判定互相核對。已知缺口目前都接受，日後要改變必須另外決定。
 	check_eq([kinds[GoldenCases.RARE].count(false), kinds[GoldenCases.ILLEGAL].count(true), kinds[GoldenCases.TOLERATED].count(false), kinds[GoldenCases.GAP].count(false)], [0, 0, 0, 0], "只有不合法的內容被拒絕")
-	check_eq(kinds.values().map(func(list: Array) -> int: return list.size()), [30, 91, 4, 3], "每一種性質的案例數量")
+	check_eq(kinds.values().map(func(list: Array) -> int: return list.size()), [30, 91, 4, 12], "每一種性質的案例數量")
 	# 拒絕的方式決定玩家的原檔會不會被保護，因此分別記錄。
 	check(statuses.has_all(["LOADED", "DAMAGED", "MIGRATION_FAILED", "INCOMPATIBLE_CATALOG"]) and statuses.size() == 4, "涵蓋的結果 %s" % [statuses.keys()])
 
