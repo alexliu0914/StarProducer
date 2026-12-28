@@ -193,7 +193,7 @@ func test_three_levels_of_closeness_sound_different() -> void:
 			var session: GameSession = GameSession.new_game(_content.catalog, 1)
 			Scout.qualify(session, id)
 			for axis: String in People.AXES:
-				session.state.candidates[id].relationship.start[axis] = 100 - level if axis == People.WARINESS else level
+				StateAccess.relationship(session.state, id).start[axis] = 100 - level if axis == People.WARINESS else level
 			var journey: Playthrough = Playthrough.new(_content.story, session, id, func(_player: Playthrough, options: Array[Story.Option]) -> Story.Option: return options[0])
 			journey.sit_down()
 			journey.play(Story.CONCERN)
@@ -212,7 +212,7 @@ func test_first_replies_do_not_mention_earlier_ones() -> void:
 				var session: GameSession = GameSession.new_game(_content.catalog, 1)
 				Scout.qualify(session, id)
 				for axis: String in People.AXES:
-					session.state.candidates[id].relationship.start[axis] = 100 - level if axis == People.WARINESS else level
+					StateAccess.relationship(session.state, id).start[axis] = 100 - level if axis == People.WARINESS else level
 				var journey: Playthrough = Playthrough.new(_content.story, session, id, Playthrough.by_score(1))
 				journey.sit_down()
 				if journey.propose(asked) != GameSession.Outcome.OK:
@@ -289,13 +289,13 @@ func test_every_share_ceiling_is_reachable() -> void:
 func test_waiting_and_repeating_gains_nothing() -> void:
 	for id: String in IDS:
 		var journey: Playthrough = _play(id, Playthrough.by_score(1))
-		var before: Array = [journey.score(), journey.relationship().events.size(), journey.session.state.candidates[id].facts.keys()]
+		var before: Array = [journey.score(), journey.relationship().events.size(), StateAccess.knowledge(journey.session.state, id).facts.keys()]
 		for day: int in 20:
 			journey.session.end_day()
 			journey.session.visit(id)
 			for action: String in [Story.TALK, Story.OBSERVE, Story.AUDITION, Story.INVITE]:
 				journey.play(action)
-		check_eq([journey.score(), journey.relationship().events.size(), journey.session.state.candidates[id].facts.keys()], before, "%s 不會改變" % id)
+		check_eq([journey.score(), journey.relationship().events.size(), StateAccess.knowledge(journey.session.state, id).facts.keys()], before, "%s 不會改變" % id)
 
 
 ## 成為對手後，不會忘記曾經為玩家好好唱過或演過。
@@ -305,7 +305,7 @@ func test_rivals_remember_having_performed_for_you() -> void:
 		var other: String = "yuan" if id == "mu" else "mu"
 		for performed: bool in [false, true]:
 			var session: GameSession = GameSession.new_game(_content.catalog, 1)
-			session.state.candidates[id].add(CandidateState.Mark.MET)
+			StateAccess.knowledge(session.state, id).add(StateAccess.MET)
 			if performed:
 				session.state.story.read[sample[1]] = 1
 			Scout.sign(session, other)
@@ -322,7 +322,7 @@ func test_notes_only_contain_what_was_learned() -> void:
 		check(_content.story.impression_of(journey.session, id).is_empty(), "%s 還沒見面沒有印象" % id)
 		journey.play(Story.MEET)
 		check(not _content.story.impression_of(journey.session, id).is_empty(), "%s 見面後有印象" % id)
-		check(journey.session.state.candidates[id].facts.size() < person.facts.size(), "%s 一開始只知道一部分" % id)
+		check(StateAccess.knowledge(journey.session.state, id).facts.size() < person.facts.size(), "%s 一開始只知道一部分" % id)
 		var impressions: Dictionary[String, bool] = {}
 		for policy: Callable in [Playthrough.by_score(1), Playthrough.by_score(-1)]:
 			impressions[_content.story.impression_of(_play(id, policy).session, id)] = true
@@ -429,7 +429,7 @@ func test_secrets_are_revealed_late() -> void:
 		journey.play(Story.MEET)
 		while _content.story.scene_for(journey.session, sample[0], Story.TALK).id != sample[2] and journey.session.state.prep_day < 30:
 			for fact: String in sample[1]:
-				check(not fact in journey.session.state.candidates[sample[0]].facts, "%s 太早知道 %s" % [sample[0], fact])
+				check(not fact in StateAccess.knowledge(journey.session.state, sample[0]).facts, "%s 太早知道 %s" % [sample[0], fact])
 			journey.session.end_day()
 			if _content.story.scene_for(journey.session, sample[0], Story.TALK).id in ["mu_company", sample[2]]:
 				break

@@ -22,7 +22,7 @@ func _session(ceiling: int, id: String = "mu") -> GameSession:
 
 ## 六項數值都設成門檻的分數，因此評價就是那個分數。
 func _set_ceiling(session: GameSession, id: String, ceiling: int) -> void:
-	var state: RelationshipState = session.state.candidates[id].relationship
+	var state: RelationshipState = StateAccess.relationship(session.state, id)
 	for band: People.Band in _people.current().bands:
 		if band.company_share == ceiling:
 			state.events.clear()
@@ -32,7 +32,7 @@ func _set_ceiling(session: GameSession, id: String, ceiling: int) -> void:
 
 
 func _talks(session: GameSession, id: String = "mu") -> ContractTalks:
-	return session.state.candidates[id].talks
+	return StateAccess.talks(session.state, id)
 
 
 func _propose(session: GameSession, share: int, id: String = "mu") -> GameSession.Outcome:
@@ -44,7 +44,7 @@ func _explain(session: GameSession, id: String = "mu") -> void:
 	var event: RelationshipState.Event = RelationshipState.Event.new()
 	event.source = "plan"
 	event.approach = "clear_plan"
-	session.state.candidates[id].relationship.events.append(event)
+	StateAccess.relationship(session.state, id).events.append(event)
 
 
 func _last(session: GameSession, id: String = "mu") -> ContractTalks.Kind:
@@ -187,10 +187,10 @@ func test_the_ceiling_is_always_within_three_counters() -> void:
 			for is_cautious: bool in [false, true]:
 				var session: GameSession = GameSession.new_game(_content.catalog, 42)
 				Scout.qualify(session, id)
-				session.state.candidates[id].relationship.start = _relationship_at(score).start
+				StateAccess.relationship(session.state, id).start = _relationship_at(score).start
 				if is_cautious:
 					# 信任或尊重不足時開價最保守，距離上限最遠。
-					session.state.candidates[id].relationship.start[_style(id).open_axis] = 39
+					StateAccess.relationship(session.state, id).start[_style(id).open_axis] = 39
 				var ceiling: int = session.share_ceiling(id)
 				if ceiling == People.REFUSED:
 					continue
@@ -223,7 +223,7 @@ func test_a_demand_within_the_ceiling_never_breaks_the_talks() -> void:
 			for has_plan: bool in [false, true]:
 				var session: GameSession = GameSession.new_game(_content.catalog, 42)
 				Scout.qualify(session, id)
-				session.state.candidates[id].relationship.start = _relationship_at(score).start
+				StateAccess.relationship(session.state, id).start = _relationship_at(score).start
 				session.open_talks(id)
 				if has_plan:
 					_explain(session, id)
@@ -381,7 +381,7 @@ func test_breaking_talks_costs_trust_and_gives_one_chance() -> void:
 func test_a_copied_state_keeps_its_own_talks() -> void:
 	var session: GameSession = _session(70)
 	session.open_talks("mu")
-	var copy: ContractTalks = session.state.copy().candidates["mu"].talks
+	var copy: ContractTalks = StateAccess.talks(session.state.copy(), "mu")
 	check_eq([copy.offer(), copy.basis, copy.moves.size()], [_talks(session).offer(), _talks(session).basis, 1], "內容相同")
 	session.hear_terms("mu")
 	check_eq([copy.moves.size(), _talks(session).moves.size()], [1, 2], "原本的繼續談，複本不變")
@@ -424,7 +424,7 @@ func test_reopening_keeps_the_better_agreed_offer() -> void:
 		_propose(session, 70, id)
 		check_eq(_talks(session, id).offer(), 70, "談到上限")
 		_set_ceiling(session, id, 75)
-		check(ContractRules.opening(_people, _people.current(), id, session.state.candidates[id].relationship) < 70, "%s 的新開價本來比較低" % id)
+		check(ContractRules.opening(_people, _people.current(), id, StateAccess.relationship(session.state, id)) < 70, "%s 的新開價本來比較低" % id)
 		check_eq([session.open_talks(id), _last(session, id), _talks(session, id).offer(), session.counters_left(id)], [OK, ContractTalks.Kind.OPENED, 70, 3], "保留談到的條件")
 
 
@@ -439,7 +439,7 @@ func test_good_answers_at_the_table_do_not_reset_the_talks() -> void:
 		step.is_at_table = is_at_table
 		step.effects.append(_act("listen"))
 		for axis: String in People.AXES:
-			session.state.candidates["mu"].relationship.start[axis] += -8 if axis == People.WARINESS else 8
+			StateAccess.relationship(session.state, "mu").start[axis] += -8 if axis == People.WARINESS else 8
 		session.read_step(step)
 		check_eq(session.share_ceiling("mu"), 75, "上限提高")
 		session.open_talks("mu")
@@ -451,7 +451,7 @@ func test_real_talk_at_the_table_does_not_reset_the_talks() -> void:
 	for id: String in IDS:
 		var session: GameSession = GameSession.new_game(_content.catalog, 42)
 		Scout.qualify(session, id)
-		session.state.candidates[id].relationship.start = _relationship_at(74).start
+		StateAccess.relationship(session.state, id).start = _relationship_at(74).start
 		var journey: Playthrough = Playthrough.new(_content.story, session, id, Playthrough.by_score(1))
 		journey.sit_down()
 		journey.propose(journey.talks().offer() + 5)
@@ -499,7 +499,7 @@ func test_recovering_does_not_restore_the_old_offer() -> void:
 	_propose(session, 60)
 	_set_ceiling(session, "mu", 0)
 	for axis: String in People.AXES:
-		session.state.candidates["mu"].relationship.start[axis] = 85 if axis == People.WARINESS else 15
+		StateAccess.relationship(session.state, "mu").start[axis] = 85 if axis == People.WARINESS else 15
 	var effect: Story.Effect = Story.Effect.new()
 	effect.type = Story.EffectType.START_OVER
 	effect.artist = "mu"
@@ -596,7 +596,7 @@ func test_talks_need_an_audition() -> void:
 func test_the_contract_records_what_was_agreed() -> void:
 	var session: GameSession = _session(75, "yuan")
 	for approach: String in ["fair_chance", "listen", "offer_credit", "fair_chance"]:
-		RelationshipRules.act(_people, "yuan", session.state.candidates["yuan"].relationship, approach, "node_%d" % session.state.candidates["yuan"].relationship.events.size())
+		RelationshipRules.act(_people, "yuan", StateAccess.relationship(session.state, "yuan"), approach, "node_%d" % StateAccess.relationship(session.state, "yuan").events.size())
 	session.end_day()
 	check_eq(Scout.deal(session, "yuan"), OK, "簽約")
 	var contract: Contract = StateAccess.artist(session.state).contract

@@ -181,7 +181,7 @@ func _talk_lines(session: GameSession, id: String) -> Array[String]:
 	for action: String in [Story.TERMS, Story.CONCERN, Story.DIRECTION, Story.PAUSE, Story.END_TALKS]:
 		log += Scout.play(_story, talking, id, action)
 	for kind: ContractTalks.Kind in ContractTalks.REPLIES:
-		talking.state.candidates[id].talks.moves.append(ContractTalks.Move.new(1, kind, 40, 45))
+		StateAccess.talks(talking.state, id).moves.append(ContractTalks.Move.new(1, kind, 40, 45))
 		log += Scout.play(_story, talking, id, Story.REPLY)
 	return log
 
@@ -230,8 +230,8 @@ func test_skipping_records_the_same_progress_as_reading() -> void:
 				player.choose(player.step.options[0].id)
 	check_eq(skipped.state.story.read, read.state.story.read, "已讀節點")
 	check_eq(skipped.state.story.choices, read.state.story.choices, "選擇")
-	check_eq(skipped.state.candidates["yuan"].marks, read.state.candidates["yuan"].marks, "標記")
-	check_eq(skipped.state.candidates["yuan"].revealed, read.state.candidates["yuan"].revealed, "揭露的能力")
+	check_eq(StateAccess.knowledge(skipped.state, "yuan").marks, StateAccess.knowledge(read.state, "yuan").marks, "標記")
+	check_eq(StateAccess.knowledge(skipped.state, "yuan").revealed, StateAccess.knowledge(read.state, "yuan").revealed, "揭露的能力")
 
 
 func test_skipping_never_answers_for_the_player() -> void:
@@ -256,10 +256,10 @@ func test_leaving_midway_can_be_resumed() -> void:
 	player.choose("crowd")
 	player.skip()
 	check_eq(player.step.id, "mu_dream_ask", "接續到夢想")
-	check(not session.knows("mu", CandidateState.Mark.TALKED), "還沒聊完")
+	check(not session.knows("mu", StateAccess.TALKED), "還沒聊完")
 	check_eq(_story.scene_for(session, "mu", Story.TALK).id, "mu_dream", "下次從夢想繼續，不必重聽開頭")
 	Scout.play(_story, session, "mu", Story.TALK)
-	check(session.knows("mu", CandidateState.Mark.TALKED), "聊完")
+	check(session.knows("mu", StateAccess.TALKED), "聊完")
 	check_eq(_story.scene_for(session, "mu", Story.TALK).id, "mu_revisit", "之後為再次拜訪")
 
 
@@ -308,8 +308,8 @@ func test_a_second_invitation_is_not_a_surprise() -> void:
 func test_texts_never_leak_numbers_or_caps() -> void:
 	var texts: String = FileAccess.get_file_as_string(ContentLoader.STORY_PATH) + FileAccess.get_file_as_string(World.PATH)
 	for session: GameSession in [GameSession.new_game(_content.catalog, 42), Baseline.new_game(_content.catalog)]:
-		for candidate: CandidateState in session.state.candidates.values():
-			for value: int in candidate.potential.start.values() + candidate.potential.caps.values():
+		for id: String in StateAccess.people(session.state):
+			for value: int in StateAccess.potential(session.state, id).start.values() + StateAccess.potential(session.state, id).caps.values():
 				check(RegEx.create_from_string("(?<!\\d)%d(?!\\d)" % value).search(texts) == null, "文字寫死了 %d" % value)
 
 
@@ -357,4 +357,4 @@ func test_a_remembered_pitch_can_lead_into_a_contract_question() -> void:
 	player.skip()
 	player.choose("contract")
 	check_eq(player.exit, "contract", "考慮過後仍可簽約")
-	check_eq(session.state.candidates["mu"].relationship.events.size(), 1, "提案只算一次")
+	check_eq(StateAccess.relationship(session.state, "mu").events.size(), 1, "提案只算一次")

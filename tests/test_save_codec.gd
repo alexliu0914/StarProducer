@@ -34,7 +34,7 @@ func test_samples_cover_every_phase_and_reason() -> void:
 
 func test_saved_layout_uses_stable_text_ids() -> void:
 	var session: GameSession = new_session()
-	var yuan: CandidateState = session.state.candidates["yuan"]
+	var yuan: CandidateState = StateAccess.knowledge(session.state, "yuan")
 	session.state.prep_day = 4
 	yuan.visits = [1, 3]
 	yuan.facts["saved_show"] = true
@@ -385,7 +385,7 @@ func test_other_catalog_version_is_incompatible_not_damaged() -> void:
 func test_talks_are_restored_at_every_step() -> void:
 	var session: GameSession = Baseline.new_game(catalog(), 42)
 	Scout.agree(session, "mu", 40)
-	var talks: ContractTalks = session.state.candidates["mu"].talks
+	var talks: ContractTalks = StateAccess.talks(session.state, "mu")
 	var steps: Array[Callable] = [
 		func() -> void: session.hear_terms("mu"), func() -> void: session.propose("mu", 45, talks.moves.size()),
 		func() -> void: session.propose("mu", 35, talks.moves.size()), func() -> void: session.end_talks("mu"),
@@ -394,7 +394,7 @@ func test_talks_are_restored_at_every_step() -> void:
 	for step: Callable in steps:
 		step.call()
 		var restored: GameSession = _decode(body_of(session)).session
-		var copy: ContractTalks = restored.state.candidates["mu"].talks
+		var copy: ContractTalks = StateAccess.talks(restored.state, "mu")
 		check(copy.continues(talks) and talks.continues(copy), "每一步都相同")
 		check_eq([copy.offer(), copy.opening(), copy.basis, copy.is_open(), restored.counters_left("mu")], [talks.offer(), talks.opening(), talks.basis, talks.is_open(), session.counters_left("mu")], "目前的條件與次數")
 	for kind: ContractTalks.Kind in ContractTalks.Kind.values():

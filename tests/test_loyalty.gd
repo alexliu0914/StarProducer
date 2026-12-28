@@ -13,7 +13,7 @@ func _ready_to_sign(share: int, id: String = "mu") -> GameSession:
 	var session: GameSession = GameSession.new_game(_content.catalog, 42)
 	Scout.agree(session, id, 85)
 	if share < 85:
-		check_eq(session.propose(id, share, session.state.candidates[id].talks.moves.size()), OK, "讓利")
+		check_eq(session.propose(id, share, StateAccess.talks(session.state, id).moves.size()), OK, "讓利")
 	return session
 
 
@@ -41,7 +41,7 @@ func test_accepting_the_opening_counts() -> void:
 		var session: GameSession = GameSession.new_game(_content.catalog, 42)
 		Scout.qualify(session, id)
 		for axis: String in People.AXES:
-			session.state.candidates[id].relationship.start[axis] = 5 if axis == People.WARINESS else 95
+			StateAccess.relationship(session.state, id).start[axis] = 5 if axis == People.WARINESS else 95
 		check_eq(Scout.deal(session, id), OK, "接受開價")
 		check_eq(StateAccess.artist(session.state).loyalty, 50 + {"mu": 20, "yuan": 15}[id], "%s 開價低於上限 %d" % [id, 85 - StateAccess.artist(session.state).contract.company_share])
 
@@ -50,7 +50,7 @@ func test_accepting_the_opening_counts() -> void:
 func test_it_is_settled_exactly_once() -> void:
 	var session: GameSession = _ready_to_sign(80)
 	for share: int in [75, 70]:
-		session.propose("mu", share, session.state.candidates["mu"].talks.moves.size())
+		session.propose("mu", share, StateAccess.talks(session.state, "mu").moves.size())
 	for attempt: int in 3:
 		check_eq(session.sign_artist("mu", 85), GameSession.Outcome.INVALID_SHARE, "過期的分成不會簽約")
 		session = _reload(session)
@@ -77,7 +77,7 @@ func test_it_never_feeds_back_into_the_score() -> void:
 	StateAccess.artist(session.state).loyalty = 0
 	check_eq([session.contract_score("mu"), session.share_ceiling("mu")], before, "忠誠度再低也一樣")
 	for axis: String in People.AXES:
-		session.state.candidates["mu"].relationship.start[axis] = 50
+		StateAccess.relationship(session.state, "mu").start[axis] = 50
 	StateAccess.artist(session.state).loyalty = 70
 	check_eq(StateAccess.artist(_reload(session).state).loyalty, 70, "關係改變不會重新結算")
 

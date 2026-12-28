@@ -56,7 +56,7 @@ func test_the_official_rules_match_the_adopted_option() -> void:
 ## 不含原因與排定的動作：當時的模擬把超額的課直接記成主動休息。
 func _numbers(session: GameSession) -> Array:
 	return [StateAccess.cash(session.state), StateAccess.debt_weeks(session.state), StateAccess.artist(session.state).abilities, StateAccess.artist(session.state).rests, StateAccess.artist(session.state).fatigue,
-		session.state.candidates[StateAccess.artist(session.state).id].known_traits.keys(), session.state.candidates[StateAccess.artist(session.state).id].trait_progress,
+		StateAccess.knowledge(session.state, StateAccess.artist(session.state).id).known_traits.keys(), StateAccess.knowledge(session.state, StateAccess.artist(session.state).id).trait_progress,
 		session.state.ledger[session.state.week].map(func(entry: LedgerEntry) -> Array: return [entry.action_id, entry.expense, entry.income, entry.cash_after, entry.stat, entry.ability_after, entry.rest, entry.effect, entry.fatigue_after])]
 
 

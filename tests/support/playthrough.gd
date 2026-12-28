@@ -36,7 +36,7 @@ func _init(play_story: Story, play_session: GameSession, id: String, choose: Cal
 func run(watch: bool = true, gap: int = 1) -> Playthrough:
 	for turn: int in MAX_DAYS:
 		session.visit(artist_id)
-		if not session.knows(artist_id, CandidateState.Mark.MET):
+		if not session.knows(artist_id, StateAccess.MET):
 			play(Story.MEET)
 		elif story.has_news(session, artist_id) and story.scene_for(session, artist_id, Story.TALK).is_remembered:
 			play(Story.TALK)
@@ -44,7 +44,7 @@ func run(watch: bool = true, gap: int = 1) -> Playthrough:
 			break
 		if watch:
 			play(Story.OBSERVE)
-		if session.knows(artist_id, CandidateState.Mark.TALKED) and not session.can_sign(artist_id):
+		if session.knows(artist_id, StateAccess.TALKED) and not session.can_sign(artist_id):
 			play(Story.AUDITION)
 		for day: int in gap:
 			session.end_day()
@@ -130,7 +130,7 @@ static func deals(play_story: Story, catalog: Catalog, id: String, routes: int =
 
 
 func talks() -> ContractTalks:
-	return session.state.candidates[artist_id].talks
+	return StateAccess.talks(session.state, artist_id)
 
 
 ## 每天重新拿出誠意，直到對方願意談。回傳花了幾天，走不到時為 -1。
@@ -146,7 +146,7 @@ func start_over(limit: int = 10) -> int:
 
 
 func relationship() -> RelationshipState:
-	return session.state.candidates[artist_id].relationship
+	return StateAccess.relationship(session.state, artist_id)
 
 
 func score() -> int:
@@ -203,7 +203,7 @@ static func by_score(sign_value: int) -> Callable:
 			trial._apply(option.effects, "trial")
 			var value: float = 0.0
 			for axis: String in People.AXES:
-				var amount: int = trial.state.candidates[play_through.artist_id].relationship.value(axis)
+				var amount: int = StateAccess.relationship(trial.state, play_through.artist_id).value(axis)
 				value += trial.catalog.people.weights[axis] * (100 - amount if axis == People.WARINESS else amount)
 			if value * sign_value > best_value:
 				best_value = value * sign_value

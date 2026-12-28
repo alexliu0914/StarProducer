@@ -33,7 +33,7 @@ func _session(traits: Array[String] = [], ability: String = "sing", value: int =
 	owned.positives = traits
 	StateAccess.set_traits(session.state, id, owned)
 	Scout.sign(session, id)
-	session.state.candidates[id].known_traits.clear()
+	StateAccess.knowledge(session.state, id).known_traits.clear()
 	StateAccess.artist(session.state).abilities[ability] = value
 	StateAccess.set_cash(session.state, 10000000)
 	return session
@@ -424,12 +424,12 @@ func test_every_trait_really_changes_a_course() -> void:
 						traits.assign(owned)
 						var session: GameSession = _session(traits, ability, scene["value"])
 						StateAccess.artist(session.state).fatigue = scene["fatigue"]
-						var before: int = session.state.candidates["mu"].trait_progress.get(item.id, 0)
+						var before: int = StateAccess.knowledge(session.state, "mu").trait_progress.get(item.id, 0)
 						results.append(_settle(session, scene["slots"])[scene["slot"]])
 						if owned and is_met and item.reveal == Traits.Reveal.LESSONS:
-							check(before == 0 and (session.state.candidates["mu"].trait_progress.get(item.id, 0) > 0 or session.state.candidates["mu"].known_traits.has(item.id)), label + "：累積發現進度")
+							check(before == 0 and (StateAccess.knowledge(session.state, "mu").trait_progress.get(item.id, 0) > 0 or StateAccess.knowledge(session.state, "mu").known_traits.has(item.id)), label + "：累積發現進度")
 						if owned and not is_met and scene["slots"].size() == 1:
-							check(session.state.candidates["mu"].trait_progress.is_empty(), label + "：不累積進度")
+							check(StateAccess.knowledge(session.state, "mu").trait_progress.is_empty(), label + "：不累積進度")
 					check_eq([results[0].effect, results[1].effect], [100 + effect.percent if is_met else 100, 100], label + "：倍率")
 					var gains: Array = results.map(func(entry: LedgerEntry) -> int: return entry.gain * entry.stage * entry.effect * entry.condition)
 					check(signi(gains[0] - gains[1]) == (signi(effect.percent) if is_met else 0), label + "：成長 %s" % [gains])
@@ -488,7 +488,7 @@ func test_cancelling_traits_both_count() -> void:
 	_catalog.traits.all["shaky_pitch"].effects[0].percent = -10
 	var session: GameSession = _session(["steady_pitch", "shaky_pitch"])
 	var entry: LedgerEntry = _settle(session, {0: "vocal"})[0]
-	check_eq([entry.effect, session.state.candidates["mu"].trait_progress], [100, {"steady_pitch": 1, "shaky_pitch": 1} as Dictionary[String, int]], "+10% 與 -10%")
+	check_eq([entry.effect, StateAccess.knowledge(session.state, "mu").trait_progress], [100, {"steady_pitch": 1, "shaky_pitch": 1} as Dictionary[String, int]], "+10% 與 -10%")
 
 
 ## 已經超過倍率上限、少了它也不會改變成長的天賦，不累積進度。
@@ -496,7 +496,7 @@ func test_a_trait_hidden_by_the_limit_does_not_count() -> void:
 	_catalog.traits.highest_percent = 140
 	var session: GameSession = _session(["heavenly_voice", "sensitive"])
 	var entry: LedgerEntry = _settle(session, {0: "vocal"})[0]
-	check_eq([entry.effect, session.state.candidates["mu"].trait_progress], [140, {"heavenly_voice": 1} as Dictionary[String, int]], "+40% 已經達到上限，+5% 沒有作用")
+	check_eq([entry.effect, StateAccess.knowledge(session.state, "mu").trait_progress], [140, {"heavenly_voice": 1} as Dictionary[String, int]], "+40% 已經達到上限，+5% 沒有作用")
 
 
 ## 沒有真的上課就不累積發現進度，也不改變能力與零頭。
@@ -511,20 +511,20 @@ func test_only_real_lessons_reveal_traits() -> void:
 		var session: GameSession = _session(["steady_pitch"])
 		sample[2].call(session)
 		_settle(session, {0: sample[1]})
-		check(session.state.candidates["mu"].trait_progress.is_empty(), sample[0])
+		check(StateAccess.knowledge(session.state, "mu").trait_progress.is_empty(), sample[0])
 		check_eq([StateAccess.artist(session.state).abilities["sing"], StateAccess.artist(session.state).rests["sing"]], [320, 0], "%s：歌藝不變" % sample[0])
 	var again: GameSession = _session(["steady_pitch"])
 	again.set_slot(0, "vocal")
 	for repeat: int in 5:
 		again.preview(again.state.plan)
 		again.courses_at(again.state.plan, 1)
-	check(again.state.candidates["mu"].trait_progress.is_empty(), "預覽")
+	check(StateAccess.knowledge(again.state, "mu").trait_progress.is_empty(), "預覽")
 	again.commit_week(again.state.plan)
 	var settled: int = _exact(again.report(1).entries[0])
 	for repeat: int in 5:
 		again.report(1)
 		check_eq(again.commit_week(again.state.plan), GameSession.Outcome.WRONG_PHASE, "重複提交同一週")
-	check_eq([again.state.candidates["mu"].trait_progress, StateAccess.artist(again.state).abilities["sing"] * POINT + StateAccess.artist(again.state).rests["sing"]], [{"steady_pitch": 1} as Dictionary[String, int], settled], "重讀週報與重複提交都不累積")
+	check_eq([StateAccess.knowledge(again.state, "mu").trait_progress, StateAccess.artist(again.state).abilities["sing"] * POINT + StateAccess.artist(again.state).rests["sing"]], [{"steady_pitch": 1} as Dictionary[String, int], settled], "重讀週報與重複提交都不累積")
 
 
 ## 成長不到 1 點，但得到零頭，仍然是有效的訓練。
@@ -533,7 +533,7 @@ func test_a_partial_point_still_counts() -> void:
 	var offer: CourseOffer = _offer(session, "vocal")
 	check_eq([offer.can_join(), offer.gain, offer.is_partial, offer.is_slowed], [true, 0, true, true], "行程查詢說明會累積")
 	var entry: LedgerEntry = _settle(session, {0: "vocal"})[0]
-	check_eq([entry.ability_after, entry.rest, session.state.candidates["mu"].trait_progress.get("steady_pitch", 0)], [960, 660000, 1], "12 × 5% × 110% = 0.66")
+	check_eq([entry.ability_after, entry.rest, StateAccess.knowledge(session.state, "mu").trait_progress.get("steady_pitch", 0)], [960, 660000, 1], "12 × 5% × 110% = 0.66")
 
 
 func _offer(session: GameSession, course: String, slot: int = 0) -> CourseOffer:
@@ -644,7 +644,7 @@ func test_results_are_identical_on_every_platform() -> void:
 			for entry: LedgerEntry in session.state.ledger[session.state.week]:
 				lines.append(str(_numbers(entry)))
 			session.close_report()
-		lines.append(str(session.state.candidates[StateAccess.artist(session.state).id].known_traits.keys()))
+		lines.append(str(StateAccess.knowledge(session.state, StateAccess.artist(session.state).id).known_traits.keys()))
 	check_eq("\n".join(lines).sha256_text(), FINGERPRINT, "%d 筆紀錄" % lines.size())
 
 
@@ -838,8 +838,8 @@ func test_extra_lessons_reveal_nothing() -> void:
 	var session: GameSession = _session(["steady_pitch", "one_take"], "sing", 320)
 	var entries: Array[LedgerEntry] = _settle(session, {0: "vocal", 3: "vocal", 6: "vocal", 7: "vocal", 8: "vocal", 9: "drama"})
 	check_eq([entries[7].reason, entries[8].reason, entries[9].effect], [LedgerEntry.Reason.WEEKLY_LIMIT, LedgerEntry.Reason.WEEKLY_LIMIT, 100], "超額之後的演技課")
-	check(session.state.candidates["mu"].known_traits.has("steady_pitch"), "三堂真正的課揭露穩定音準")
-	check(not session.state.candidates["mu"].trait_progress.has("one_take") and not session.state.candidates["mu"].known_traits.has("one_take"), "超額的課不算連上")
+	check(StateAccess.knowledge(session.state, "mu").known_traits.has("steady_pitch"), "三堂真正的課揭露穩定音準")
+	check(not StateAccess.knowledge(session.state, "mu").trait_progress.has("one_take") and not StateAccess.knowledge(session.state, "mu").known_traits.has("one_take"), "超額的課不算連上")
 
 
 ## 修改前面的行程後重新預覽：騰出名額時後面的課恢復上課，多排時後面的課變成超額，排好的內容不會被改動。

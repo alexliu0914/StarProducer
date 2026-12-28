@@ -299,14 +299,14 @@ func test_traits_are_revealed_step_by_step() -> void:
 func test_training_reveals_a_trait_after_it_has_worked_enough() -> void:
 	var session: GameSession = _signed("mu", ["steady_pitch", "supple"], "nervous")
 	_train(session, {0: "vocal", 3: "vocal"})
-	var candidate: CandidateState = session.state.candidates["mu"]
+	var candidate: CandidateState = StateAccess.knowledge(session.state, "mu")
 	check_eq([candidate.trait_progress, session.known_traits("mu").size()], [{"steady_pitch": 2, "nervous": 1} as Dictionary[String, int], 2], "穩定音準兩次，緊張只在第一堂")
 	session.close_report()
 	session.set_slot(0, "vocal")
 	session.preview(session.state.plan)
-	check_eq(session.state.candidates["mu"].trait_progress["steady_pitch"], 2, "預覽不推進揭露")
+	check_eq(StateAccess.knowledge(session.state, "mu").trait_progress["steady_pitch"], 2, "預覽不推進揭露")
 	session.commit_week(session.state.plan)
-	candidate = session.state.candidates["mu"]
+	candidate = StateAccess.knowledge(session.state, "mu")
 	check(candidate.known_traits.has("steady_pitch") and not candidate.trait_progress.has("steady_pitch"), "第三次發揮作用後揭露")
 	check_eq(candidate.trait_progress, {"nervous": 2} as Dictionary[String, int], "其他天賦各自計算")
 	check(not candidate.known_traits.has("supple"), "沒有舞蹈課就不會發現肢體柔軟")
@@ -320,7 +320,7 @@ func test_a_capped_ability_teaches_nothing() -> void:
 	var session: GameSession = _signed("mu", ["steady_pitch", "supple"], "stiff")
 	StateAccess.artist(session.state).abilities["sing"] = 900
 	_train(session, {0: "vocal", 1: "vocal", 3: "vocal", 4: "vocal"})
-	check(session.state.candidates["mu"].trait_progress.is_empty(), "沒有進度")
+	check(StateAccess.knowledge(session.state, "mu").trait_progress.is_empty(), "沒有進度")
 
 
 ## 天賦還沒揭露時照常生效。
@@ -411,7 +411,7 @@ func test_changing_a_known_trait_never_reaches_the_game() -> void:
 	for change: int in 2:
 		var session: GameSession = _signed("mu", ["steady_pitch", "supple"], "nervous")
 		for id: String in ["steady_pitch", "supple", "nervous"]:
-			session.state.candidates["mu"].known_traits[id] = true
+			StateAccess.knowledge(session.state, "mu").known_traits[id] = true
 		var official: Array = _rules.all.values().map(_describe_trait)
 		var other: Array[Traits.Trait] = session.known_traits("mu")
 		var before: Array = other.map(_describe_trait)
@@ -426,7 +426,7 @@ func test_changing_a_known_trait_never_reaches_the_game() -> void:
 		session.set_slot(1, "drama")
 		var preview: Array = session.preview(session.state.plan).entries.map(_numbers)
 		session.commit_week(session.state.plan)
-		expected.append([preview, session.report(1).entries.map(_numbers), session.state.candidates["mu"].trait_progress])
+		expected.append([preview, session.report(1).entries.map(_numbers), StateAccess.knowledge(session.state, "mu").trait_progress])
 	check_eq(expected[1], expected[0], "預覽、結算與發現進度都不受影響")
 
 

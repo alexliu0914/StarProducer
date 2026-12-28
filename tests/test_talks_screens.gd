@@ -46,7 +46,7 @@ func _text(shell: AppShell, label: String) -> String:
 
 
 func _talks(shell: AppShell, id: String) -> ContractTalks:
-	return shell.context.service.session.state.candidates[id].talks
+	return StateAccess.talks(shell.context.service.session.state, id)
 
 
 func _back(shell: AppShell) -> void:
@@ -309,7 +309,7 @@ func test_breaking_talks_and_coming_back() -> void:
 		talks.moves.append(ContractTalks.Move.new(talks.moves[-1].day, ContractTalks.Kind.STRAINED, talks.offer(), 85))
 		# 上限定在目前的條件，再要求 85% 就會破裂。
 		for axis: String in People.AXES:
-			shell.context.service.session.state.candidates[id].relationship.start[axis] -= -30 if axis == People.WARINESS else 30
+			StateAccess.relationship(shell.context.service.session.state, id).start[axis] -= -30 if axis == People.WARINESS else 30
 		shell.open(Routes.LOCATION, {"location": PLACES[id]}, true)
 		shell.open(Routes.TALKS, {"artist": id})
 		for step: int in 12:
@@ -338,7 +338,7 @@ func test_a_refusal_after_breaking_talks_promises_nothing() -> void:
 	var session: GameSession = shell.context.service.session
 	session.end_talks("mu")
 	for axis: String in People.AXES:
-		session.state.candidates["mu"].relationship.start[axis] = -100 if axis != People.WARINESS else 300
+		StateAccess.relationship(session.state, "mu").start[axis] = -100 if axis != People.WARINESS else 300
 	check(session.is_refused("mu"), "暫時不願意簽約")
 	shell.open(Routes.LOCATION, {"location": PLACES["mu"]}, true)
 	check(_text(shell, "NarrationLabel").contains("改天再來"), "說明今天談不下去")
@@ -350,7 +350,7 @@ func test_signing_after_a_change_of_heart_explains_the_refusal() -> void:
 	var shell: AppShell = await _open("11-contract-mu")
 	var session: GameSession = shell.context.service.session
 	for axis: String in People.AXES:
-		session.state.candidates["mu"].relationship.start[axis] = -100 if axis != People.WARINESS else 300
+		StateAccess.relationship(session.state, "mu").start[axis] = -100 if axis != People.WARINESS else 300
 	_press(shell, "SignButton")
 	_press(shell, "NoticeConfirmButton")
 	check_eq([shell.current_route(), session.is_signed("mu")], [Routes.DIALOGUE, false], "播放拒絕的劇情")
@@ -421,7 +421,7 @@ func test_the_ceiling_never_reaches_the_screen() -> void:
 	var seen: Dictionary[int, String] = {}
 	for score: int in [70, 80, 90]:
 		var shell: AppShell = await _open("10d-talks-mu")
-		var state: RelationshipState = shell.context.service.session.state.candidates["mu"].relationship
+		var state: RelationshipState = StateAccess.relationship(shell.context.service.session.state, "mu")
 		state.events.clear()
 		for axis: String in People.AXES:
 			state.start[axis] = 100 - score if axis == People.WARINESS else score
@@ -512,7 +512,7 @@ func test_status_texts_follow_the_talks() -> void:
 	check_eq(CandidatesScreen.stage_text(session, "mu"), "合約沒有談成，可以重新談", "隔天")
 	session.open_talks("mu")
 	for axis: String in People.AXES:
-		session.state.candidates["mu"].relationship.start[axis] = -100 if axis != People.WARINESS else 300
+		StateAccess.relationship(session.state, "mu").start[axis] = -100 if axis != People.WARINESS else 300
 	check(session.is_refused("mu"), "暫時不願意簽約")
 	check_eq(CandidatesScreen.stage_text(session, "mu"), "試演完成，可以談簽約", "不顯示已經不算數的分成")
 	_gallery.show("13c-profile-signed")

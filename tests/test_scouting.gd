@@ -1,10 +1,10 @@
 extends TestCase
 ## 探索、揭露、試演與簽約的規則。不經畫面。
 
-const MET: CandidateState.Mark = CandidateState.Mark.MET
-const OBSERVED: CandidateState.Mark = CandidateState.Mark.OBSERVED
-const TALKED: CandidateState.Mark = CandidateState.Mark.TALKED
-const AUDITIONED: CandidateState.Mark = CandidateState.Mark.AUDITIONED
+const MET: CandidateState.Mark = StateAccess.MET
+const OBSERVED: CandidateState.Mark = StateAccess.OBSERVED
+const TALKED: CandidateState.Mark = StateAccess.TALKED
+const AUDITIONED: CandidateState.Mark = StateAccess.AUDITIONED
 ## 新人與他試演的能力。
 const MAIN: Dictionary[String, String] = {"mu": "sing", "yuan": "act"}
 
@@ -21,7 +21,7 @@ func _play(session: GameSession, artist_id: String, action: String, picks: Array
 
 
 func _marks(session: GameSession, artist_id: String) -> Array:
-	var marks: Array = session.state.candidates[artist_id].marks.keys()
+	var marks: Array = StateAccess.knowledge(session.state, artist_id).marks.keys()
 	marks.sort()
 	return marks
 
@@ -150,7 +150,7 @@ func test_repeating_everything_changes_nothing() -> void:
 		for action: String in [Story.OBSERVE, Story.TALK, Story.AUDITION, Story.INVITE]:
 			_play(session, "mu", action, ["later"] if action == Story.INVITE else [])
 	check_eq(_marks(session, "mu"), marks, "標記相同")
-	check_eq(session.state.candidates["mu"].revealed, {"sing": true} as Dictionary[String, bool], "揭露的能力相同")
+	check_eq(StateAccess.knowledge(session.state, "mu").revealed, {"sing": true} as Dictionary[String, bool], "揭露的能力相同")
 	check_eq(_money_and_time(session), before, "沒有得到金錢或時間")
 	Scout.deal(session, "mu")
 	check_eq(StateAccess.artist(session.state).abilities, StateAccess.potential(session.state, "mu").start, "能力沒有增加")
@@ -160,9 +160,9 @@ func test_repeating_everything_changes_nothing() -> void:
 func test_effects_run_only_on_the_first_reading() -> void:
 	var session: GameSession = _new_session()
 	Scout.audition(_story, session, "mu")
-	session.state.candidates["mu"].revealed.clear()
+	StateAccess.knowledge(session.state, "mu").revealed.clear()
 	_play(session, "mu", Story.AUDITION)
-	check(session.state.candidates["mu"].revealed.is_empty(), "重看試演不再執行效果")
+	check(StateAccess.knowledge(session.state, "mu").revealed.is_empty(), "重看試演不再執行效果")
 
 
 func test_preview_and_settlement_keep_scouting_progress() -> void:
@@ -171,7 +171,7 @@ func test_preview_and_settlement_keep_scouting_progress() -> void:
 	Scout.deal(session, "yuan")
 	var read: int = session.state.story.read.size()
 	var copy: GameState = session.state.copy()
-	copy.candidates["mu"].add(AUDITIONED)
+	StateAccess.knowledge(copy, "mu").add(AUDITIONED)
 	copy.story.read["x"] = true
 	copy.story.choices["x"] = "y"
 	check_eq(_marks(session, "mu"), [], "副本不影響原本的探索紀錄")

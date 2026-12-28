@@ -35,8 +35,8 @@ func test_six_abilities_in_the_radar_order() -> void:
 	check_eq(Abilities.IDS, ["sing", "act", "dance", "charm", "speech", "create"] as Array[String], "順序與代號")
 	check_eq(Abilities.IDS.map(func(id: String) -> String: return Abilities.NAMES[id]), ["歌藝", "演技", "舞藝", "魅力", "口才", "創作"], "名稱")
 	for id: String in RANGES:
-		var candidate: CandidateState = GameSession.new_game(_content.catalog, 7).state.candidates[id]
-		check_eq([candidate.potential.start.keys(), candidate.potential.caps.keys()], [Abilities.IDS, Abilities.IDS], "%s 六項齊全" % id)
+		var potential: Potential = StateAccess.potential(GameSession.new_game(_content.catalog, 7).state, id)
+		check_eq([potential.start.keys(), potential.caps.keys()], [Abilities.IDS, Abilities.IDS], "%s 六項齊全" % id)
 
 
 func test_every_grade_boundary() -> void:

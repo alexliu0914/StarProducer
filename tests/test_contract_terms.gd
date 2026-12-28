@@ -17,7 +17,7 @@ func _reload(session: GameSession) -> GameSession:
 
 
 func _talks(session: GameSession, id: String) -> ContractTalks:
-	return session.state.candidates[id].talks
+	return StateAccess.talks(session.state, id)
 
 
 func _propose(session: GameSession, id: String, share: int) -> GameSession.Outcome:
@@ -73,7 +73,7 @@ func test_a_new_round_uses_the_new_terms_only_once() -> void:
 		var plan: RelationshipState.Event = RelationshipState.Event.new()
 		plan.source = "plan"
 		plan.approach = "clear_plan"
-		session.state.candidates[id].relationship.events.append(plan)
+		StateAccess.relationship(session.state, id).events.append(plan)
 		var rounds: int = _talks(session, id).rounds()
 		for attempt: int in 3:
 			_propose(session, id, _talks(session, id).offer() + 5)
@@ -91,7 +91,7 @@ func test_a_new_round_uses_the_new_terms_only_once() -> void:
 func test_the_old_high_point_carries_over() -> void:
 	var session: GameSession = _load("schema_4_ended")
 	check_eq(_talks(session, "mu").basis, 45, "舊條款談過的最高點，相當於新條款的 70%")
-	var start: Dictionary[String, int] = session.state.candidates["mu"].relationship.start
+	var start: Dictionary[String, int] = StateAccess.relationship(session.state, "mu").start
 	var original: Dictionary[String, int] = start.duplicate()
 	for axis: String in People.AXES:
 		start[axis] += 12 if axis == People.WARINESS else -12

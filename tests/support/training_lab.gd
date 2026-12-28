@@ -137,8 +137,7 @@ func _record(result: Result, session: GameSession, setup: Setup) -> void:
 			result.points += entry.ability_after - entry.ability_before
 		if not entry.reason in [LedgerEntry.Reason.PLANNED, LedgerEntry.Reason.RENT]:
 			result.stops[entry.reason] = result.stops.get(entry.reason, 0) + 1
-	var candidate: CandidateState = session.state.candidates[setup.artist]
-	for trait_id: String in candidate.known_traits:
+	for trait_id: String in StateAccess.knowledge(session.state, setup.artist).known_traits:
 		var item: Traits.Trait = catalog.traits.all[trait_id]
 		if item.kind != Traits.Kind.CORE and not result.found.any(func(text: String) -> bool: return text.begins_with(item.name)):
 			result.found.append("%s第 %d 週" % [item.name, week])
@@ -148,7 +147,7 @@ func _record(result: Result, session: GameSession, setup: Setup) -> void:
 			result.reached[goal] = week
 			if goal == 900:
 				result.goal_fees = result.fees
-	if result.capped == 0 and value == candidate.potential.caps[MAIN[setup.artist]]:
+	if result.capped == 0 and value == StateAccess.potential(session.state, setup.artist).caps[MAIN[setup.artist]]:
 		result.capped = week
 	if session.is_bankrupt():
 		result.bankrupt = week
