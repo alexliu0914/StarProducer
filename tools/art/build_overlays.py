@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""由完整對齊的表情圖產生局部覆蓋圖，並檢查能不能安全使用。需要 Pillow 與 numpy。
+
+來源目錄放 <表情 ID>.png，尺寸與格式和基礎立繪的原圖相同。只讀取原圖，結果一律寫到另外的目錄。
+每張圖的結果是 patch（可用）、full-figure（輪廓改變，只能用整張立繪）或 rejected（退件）。有任何一張不可用就回傳 1。
+用法：python3 tools/art/build_overlays.py mu_default --source 交付目錄 --output build/art/overlays/mu_default
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import pathlib
+import sys
+
+import numpy as np
+from PIL import Image, UnidentifiedImageError
+
+import overlays
+from overlays import EXPRESSIONS, NEUTRAL, ROOT, Check, InvalidSets, Problem
+
+PROTECTED = ("art_sources", "assets")
+
+
+def safe_output(output: pathlib.Path, source: pathlib.Path) -> pathlib.Path:
+    """原圖與正式素材不可被覆寫，包含經由符號連結的路徑。"""
+    output, source = output.resolve(), source.resolve()
+    if any(part.lower() in PROTECTED for part in output.parts) or output == source or source in output.parents or output in source.parents:
+        raise InvalidSets(f"不可輸出到 {output}，請指定原圖與正式素材以外的目錄")
+    return output
+
+
+def read_source(path: pathlib.Path, foot: list[int], size: tuple[int, int]) -> tuple[np.ndarray | None, Problem | None]:
+    try:
+        with Image.open(path) as image:
+            image.load()
+            if image.mode != "RGBA" or image.size != size:
+                return None, Problem("format", f"必須是 {size[0]}×{size[1]} 的 RGBA，實際為 {image.width}×{image.height} 的 {image.mode}")
+            return overlays.to_canvas(image, foot), None
+    except (UnidentifiedImageError, OSError, SyntaxError, ValueError) as error:
+        return None, Problem("unreadable", f"無法解碼：{error}")
+
+
+def outcome(check: Check) -> str:
+    if not check.problems:
+        return "patch"
+    return "full-figure" if any(problem.code == "silhouette" for problem in check.problems) else "rejected"
+
+
+def build(record: dict, owner: str, source: pathlib.Path, output: pathlib.Path) -> dict:
+    """owner 是這批表情圖所依據的服裝。同組的其他服裝也要逐一檢查能不能共用。"""
+    output = safe_output(output, source)
+    figures = {}
+    for body, entry in record["bodies"].items():
+        with Image.open(ROOT / entry["reference"]) as image:
+            figures[body], size = overlays.to_canvas(image, entry["foot"]), image.size
+    base, area = figures[owner], record["patch"]
+    report = {"set": record["id"], "owner": owner, "patch": area, "limits": overlays.LIMITS, "sharing": {}, "expressions": {}}
+    for body, other in figures.items():
+        if body != owner:
+            check = overlays.check_sharing(base, other, area)
+            report["sharing"][body] = {"usable": not check.problems, "values": check.values, "problems": [vars(problem) for problem in check.problems]}
+    output.mkdir(parents=True, exist_ok=True)
+    for stale in output.glob("patch_*.webp"):
+        stale.unlink()
+    known = {source / f"{name}.png" for name in EXPRESSIONS}
+    report["unknown_files"] = sorted(path.name for path in source.glob("*.png") if path not in known and path.stem != "reference")
+    for name in EXPRESSIONS:
+        path = source / f"{name}.png"
+        if name == NEUTRAL:
+            # 普通表情就是核准的立繪。另外裁一張無損的臉，切換表情時沒有改變的皮膚才不會閃動。
+            full, problem = base, None
+        elif path.is_file():
+            full, problem = read_source(path, record["bodies"][owner]["foot"], size)
+        else:
+            report["expressions"][name] = {"outcome": "missing", "values": {}, "problems": []}
+            continue
+        check = Check(problems=[problem]) if problem else overlays.check_expression(base, full, area)
+        result = outcome(check)
+        report["expressions"][name] = {"outcome": result, "values": check.values, "problems": [vars(item) for item in check.problems]}
+        if result == "patch":
+            Image.fromarray(overlays.build_patch(base, full, area)).save(output / f"patch_{name}.webp", "WEBP", lossless=True, quality=80, method=6, exact=True)
+    (output / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    (output / "report.md").write_text(render(report), encoding="utf-8")
+    return report
+
+
+def render(report: dict) -> str:
+    lines = [f"# {report['set']} 的表情覆蓋圖", "", f"依據 `{report['owner']}`，範圍 {report['patch']}。", "",
+             "|表情|結果|輪廓最大差|羽化帶平均／99%|臉部以外改變的像素|沒有蓋住的像素|間距|", "|---|---|---:|---:|---:|---:|---:|"]
+    for name, item in report["expressions"].items():
+        value = item["values"].get
+        lines.append(f"|{name}|{item['outcome']}|{value('alpha', '—')}|{value('ring_mean', '—')}／{value('ring_p99', '—')}|{value('outside_pixels', '—')}|"
+                     f"{value('uncovered_pixels', '—')}|{value('clearance', '—')}|")
+    problems = [f"* {name}：{problem['message']}" for name, item in report["expressions"].items() for problem in item["problems"]]
+    problems += [f"* 不可與 {body} 共用：{problem['message']}" for body, item in report["sharing"].items() for problem in item["problems"]]
+    problems += [f"* 不認識的檔案 {name}" for name in report["unknown_files"]]
+    return "\n".join(lines + ["", "## 問題", ""] + (problems or ["沒有。"])) + "\n"
+
+
+def main(arguments: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="產生表情覆蓋圖")
+    parser.add_argument("set")
+    parser.add_argument("--source", type=pathlib.Path, required=True)
+    parser.add_argument("--output", type=pathlib.Path, required=True)
+    parser.add_argument("--body", help="表情圖依據的服裝，預設為這一組的第一套")
+    options = parser.parse_args(arguments)
+    try:
+        record = next((item for item in overlays.load_sets()["sets"] if item["id"] == options.set), None)
+        if record is None or not options.source.is_dir() or options.body and options.body not in record["bodies"]:
+            raise InvalidSets(f"沒有 {options.set} 這一組、{options.body or '預設'} 這套服裝，或來源目錄不存在")
+        report = build(record, options.body or next(iter(record["bodies"])), options.source, options.output)
+    except InvalidSets as error:
+        print(f"無法產生：{error}", file=sys.stderr)
+        return 2
+    print(render(report))
+    delivered = [item["outcome"] for item in report["expressions"].values() if item["outcome"] != "missing"]
+    usable = all(result == "patch" for result in delivered) and all(item["usable"] for item in report["sharing"].values()) and not report["unknown_files"]
+    return 0 if usable else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -56,6 +56,29 @@ tools/build_android.sh && python3 tools/art/analyze_apk.py build/android/StarPro
 |表情|方案 B，基礎立繪加局部臉部覆蓋圖，優先無損|
 
 以上由 ART-OPT-002 到 004 實作，**這個 PR 沒有套用**。背景的單檔目標與頭像的匯入尺寸尚未決定。
+## ART-OPT-003：表情覆蓋工具與顯示原型，2026-12-28，待審查
+分支 `claude/art-opt-003`，由 main `7328784` 建立。只新增工具、原型與文件，**沒有修改正式的 `CharacterView`、劇本、存檔與素材**。
+### 完成範圍
+* 九種表情的定義與回退，每套服裝獨立座標，相容的服裝才共用。
+* 由完整表情圖自動計算差異範圍並產生覆蓋圖，檢查輪廓、羽化帶色差、臉部以外的改變與五官穿透。
+* Godot 顯示原型，以及把壓縮、重組與邊界分開的驗收方式，見 [EXPRESSION_OVERLAY](docs/EXPRESSION_OVERLAY.md)。
+### 重現指令
+```bash
+python3 -m unittest discover -s tools/art/tests
+python3 tools/art/experiments/overlay_acceptance.py
+```
+### 測試結果
+|項目|狀態|證據|
+|---|---|---|
+|遊戲測試 532 項、工具測試 99 項、金鑰測試 18 項|PASS|本機 `tools/verify.sh`|
+|三種縮放、四種背景、九種表情|PASS（模擬圖，桌面）|1,182 張畫面，八種反例全部抓到|
+|Linux 與 Windows CI|以 PR 的檢查為準||
+|真正的表情圖|未驗證|尚未交付|
+|手機實機|PENDING DEVICE VALIDATION|未執行|
+### 畫面位置
+`docs/images/art-opt-003/`，都是模擬圖，不是正式美術。
+### 下一步
+等待審查。接進遊戲需要另外核准，屆時要一併修改 `CharacterView.looks_like()`。無損圖片的編碼強度建議改為 99，待決定。
 ## P1.3F-4 修訂 2：每週堂數與已知天賦的隔離，2026-12-28，ChatGPT 有條件通過，已合併
 依專案擁有者 2026-12-28 的決策修正，由審查基準 `ae707b8` 接續。PR #17 的 `21c55ea` 於 2026-12-28 以 Merge Commit `e5a391d` 合併，內容與核准的版本完全相同。
 ### 決策

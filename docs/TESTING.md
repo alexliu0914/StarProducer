@@ -44,6 +44,8 @@ tools/art/size_report.sh pck origin/main          # 與 main 比較遊戲內容�
 |`test_audit_assets.py`|空目錄、中文與空白路徑、重複、損壞、引用判斷、不修改專案|
 |`test_generate_art_report.py`|容量增減、基準不存在、建置條件不同、輸出一致、惡意檔名|
 |`test_compare_image_quality.py`|PSNR 與 SSIM 的定義、Alpha 差異、空白不影響分數|
+|`test_overlays.py`|九種表情的設定、差異範圍、輪廓、臉部以外的改變、羽化帶色差、五官穿透、服裝共用、產生工具不覆寫原圖|
+|`test_expression_prototype.py`|在獨立的 Godot 專案執行回退與服裝規則。沒有 Godot 時略過，Linux CI 不允許略過|
 |`test_layering.py`、`test_memory_model.py`|表情圖層的重組、對齊、穿透與接縫，估算模型|
 ## 存檔的額外檢查
 ```bash
