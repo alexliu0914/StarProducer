@@ -8,13 +8,28 @@
 ## GitHub Actions
 |流程|觸發|內容|
 |---|---|---|
-|`ci.yml`|PR 與 main 更新|`tools/verify.sh`|
-|`build-android.yml`|手動|驗證後建置 APK，檢查簽章與權限|
+|`ci.yml`|PR 與 main 更新|`tools/verify.sh`，再產生遊戲內容的容量報告|
+|`build-android.yml`|手動|驗證後建置 APK，檢查簽章與權限，再產生 APK 容量報告|
 |`build-windows.yml`|手動|驗證後建置，再於 Windows 主機啟動一次|
 
 到 Actions 頁面選擇流程後按 Run workflow，完成後從該次執行的 Artifacts 下載，保留 14 天。GitHub 只有在流程檔進入 main 後才顯示手動按鈕。
 
 權限僅 `contents: read`。Actions 以 commit SHA 固定，工具版本見 `tools/versions.env`。快取只包含 `.toolchain/godot-*`。
+### 容量報告
+每次執行都會在 Job Summary 顯示與基準的差異，JSON 與 Markdown 保存為 Artifact。
+
+|流程|量測對象|基準|
+|---|---|---|
+|`ci.yml`|遊戲內容包 PCK，不含引擎。**不是 APK 的大小**|PR 的目標分支，或 main 的前一個版本|
+|`build-android.yml`|實際的 Debug APK|`base` 欄位。留空時為 main，在 main 上則為前一個 commit|
+
+兩者都用同一份 Godot 匯出基準與目前的版本。圖片與字型在 APK 內不再壓縮，因此 PCK 報告的差異與 APK 相同，程式與資料則會比 APK 大。
+
+* 基準無法取得或建置時標示 `BASELINE UNAVAILABLE`。
+* Debug 與 Release、CPU 架構或 Godot 版本不同時標示 `NOT COMPARABLE`，不計算差異。
+* 容量超標是 WARNING。原始底稿混入、圖片來源不明或套件無法檢查是 ERROR，流程會失敗。
+
+目標記在 `tools/art/art_budget.json`，背景見 [ART_SIZE_BASELINE](ART_SIZE_BASELINE.md)。
 ## Android 需求
 設定 `JAVA_HOME`（JDK 17 以上）與 `ANDROID_HOME`，並安裝：
 ```bash

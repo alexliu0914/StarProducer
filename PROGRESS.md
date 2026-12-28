@@ -1,4 +1,37 @@
 # 進度
+## ART-OPT-001：美術容量管理，2026-12-28，待審查
+分支 `claude/art-opt-001`，由 main `e5a391d` 建立。只新增工具、流程與文件，**沒有修改遊戲程式、數值、存檔、正式素材與匯入設定**。
+### 完成範圍
+* 容量基準：APK 52.90 MiB，引擎 51.8%、字型 32.1%、美術 10.7%。底稿沒有進入 APK。見 [ART_SIZE_BASELINE](docs/ART_SIZE_BASELINE.md)。
+* `tools/art/`：盤點素材、拆解 APK 與 PCK、檢查容量與底稿隔離、比較版本、量測畫質。
+* CI 每次產生容量報告。Build Android 另外比較實際的 APK。
+* 壓縮實驗、表情分層原型與記憶體策略，見 [ART_COMPRESSION_REPORT](docs/ART_COMPRESSION_REPORT.md)、[CHARACTER_LAYERING_POC](docs/CHARACTER_LAYERING_POC.md)、[ART_MEMORY_STRATEGY](docs/ART_MEMORY_STRATEGY.md)。
+### 重現指令
+```bash
+tools/verify.sh
+tools/art/size_report.sh pck origin/main
+tools/build_android.sh && python3 tools/art/analyze_apk.py build/android/StarProducer-debug.apk --json build/art/package.json
+```
+### 測試結果
+|項目|狀態|證據|
+|---|---|---|
+|遊戲原有測試 532 項、金鑰測試 18 項|PASS|本機 `tools/verify.sh`|
+|美術容量工具測試 64 項|PASS|本機，含畫質與圖層|
+|底稿沒有進入 APK|PASS|本機實際 APK 逐檔核對|
+|反覆開啟 85 個畫面五輪，記憶體不成長|PASS（桌面）|`tools/art/measure_memory.gd`|
+|手機畫面、記憶體與載入時間|PENDING DEVICE VALIDATION|未執行|
+### 畫面位置
+`docs/images/art-opt/`。`layering-simulated.jpg` 是模擬圖，不是正式美術。
+### 限制
+* 手機的畫面、記憶體與載入時間沒有量測：PENDING DEVICE VALIDATION。
+* 真正的表情圖尚未交付，分層只以模擬圖驗證。
+* 七張正式美術目前都超過初始的單檔目標，列為 WARNING。
+### 需要決定
+1. 人物立繪改用 Lossy 0.95。
+2. 表情改用局部覆蓋圖（方案 B），以及六種表情與劇本現有五種的對應。
+3. 背景的單檔目標由 500 KiB 改為 900 KiB。
+4. 字型是否只保留常用字，可省 11.4 MiB。
+5. 頭像匯入尺寸由 1024 改為 256。
 ## P1.3F-4 修訂 2：每週堂數與已知天賦的隔離，2026-12-28，待最終複審
 依專案擁有者 2026-12-28 的決策修正，仍在 PR #17，由審查基準 `ae707b8` 接續。
 ### 決策

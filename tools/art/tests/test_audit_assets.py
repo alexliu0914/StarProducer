@@ -1,0 +1,84 @@
+import json
+import unittest
+
+import support
+from audit_assets import audit
+from check_art_budget import load_budget
+
+OFFICE = "assets/art/backgrounds/office.webp"
+
+
+class Audit(support.FolderCase):
+    def run_audit(self):
+        report = audit(self.folder, load_budget())
+        return report, {asset["path"]: asset for asset in report["assets"]}
+
+    def add_import(self, name, texture):
+        target = f".godot/imported/{name.rsplit('/', 1)[-1]}-1.ctex"
+        self.write(target, texture)
+        self.write(name + ".import", f'uid="uid://abc123"\npath="res://{target}"\nmipmaps/generate=true\n')
+
+    def test_empty_projects_are_fine(self):
+        report, _ = self.run_audit()
+        self.assertEqual((report["assets"], report["duplicates"], report["totals"]), ([], [], {}))
+
+    def test_describes_an_imported_image(self):
+        self.write(OFFICE, support.webp(1672, 941))
+        texture = support.ctex(1672, 941, lossy=True, mipmaps=10)
+        self.add_import(OFFICE, texture)
+        asset = self.run_audit()[1][OFFICE]
+        self.assertEqual((asset["kind"], asset["width"], asset["height"], asset["alpha"]), ("background", 1672, 941, False))
+        self.assertEqual((asset["imported_bytes"], asset["import_lossy"], asset["decoded_bytes"]), (len(texture), True, 6290916))
+
+    def test_images_that_were_never_imported_are_still_estimated(self):
+        self.write(OFFICE, support.webp(1672, 941))
+        asset = self.run_audit()[1][OFFICE]
+        self.assertEqual((asset["imported_bytes"], asset["decoded_bytes"]), (None, 6290916))
+
+    def test_chinese_names_and_spaces(self):
+        name = "assets/art/backgrounds/夜 景.png"
+        self.write(name, support.png())
+        self.assertEqual(self.run_audit()[1][name]["kind"], "background")
+
+    def test_finds_exact_duplicates_only(self):
+        for name in ("a.png", "b/a 複本.png"):
+            self.write("assets/art/backgrounds/" + name, support.png(4, 4))
+        self.write("assets/art/backgrounds/c.png", support.png(4, 4, fill=b"\0\0\0\0"))
+        self.assertEqual(self.run_audit()[0]["duplicates"], [["assets/art/backgrounds/a.png", "assets/art/backgrounds/b/a 複本.png"]])
+
+    def test_damaged_images_are_reported_without_stopping(self):
+        self.write("assets/art/backgrounds/bad.png", support.png()[:-15])
+        self.write(OFFICE, support.webp(10, 10))
+        _, assets = self.run_audit()
+        self.assertIn("截斷", assets["assets/art/backgrounds/bad.png"]["error"])
+        self.assertNotIn("error", assets[OFFICE])
+
+    def test_references_include_paths_ids_and_format_strings(self):
+        records = [{"id": "bg_office", "file": "backgrounds/office.webp"}, {"id": "char_mu_default_body", "file": "characters/mu/default/body.webp"},
+                   {"id": "icon_old", "file": "icons/old.svg", "placeholder": "icons/old.svg"}]
+        self.write("data/art_manifest.json", json.dumps({"assets": records}))
+        self.write("scenes/office.tscn", 'asset_id = "bg_office"\ntexture = "uid://used"')
+        self.write("src/library.gd", 'load("res://assets/fonts/a.otf")\nreturn "char_%s_%s_body" % [who, outfit]')
+        for name in (OFFICE, "assets/art/characters/mu/default/body.webp", "assets/art/extra.webp"):
+            self.write(name, support.webp(4, 4))
+        # 清單寫 webp，實際交付同名的 png 也算使用中。
+        self.write("assets/art/backgrounds/office.png", support.png())
+        self.write("assets/fonts/a.otf", b"font")
+        self.write("assets/by_uid.webp", support.webp(5, 5))
+        self.write("assets/by_uid.webp.import", 'uid="uid://used"\n')
+        self.write("assets/placeholder/icons/old.svg", '<svg width="96" height="96">')
+        usage = {path: asset["usage"] for path, asset in self.run_audit()[1].items()}
+        self.assertEqual(usage, {
+            OFFICE: "manifest", "assets/art/backgrounds/office.png": "manifest", "assets/art/characters/mu/default/body.webp": "dynamic",
+            "assets/art/extra.webp": "unreferenced", "assets/fonts/a.otf": "direct", "assets/by_uid.webp": "direct",
+            "assets/placeholder/icons/old.svg": "unreferenced"})
+
+    def test_never_changes_the_project(self):
+        self.write(OFFICE, support.webp(4, 4))
+        before = {path: path.stat().st_mtime_ns for path in self.folder.rglob("*")}
+        self.run_audit()
+        self.assertEqual(before, {path: path.stat().st_mtime_ns for path in self.folder.rglob("*")})
+
+
+if __name__ == "__main__":
+    unittest.main()
