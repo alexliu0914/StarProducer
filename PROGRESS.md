@@ -1,6 +1,22 @@
 # 進度
+## 目前狀態，2026-12-28
+|項目|狀態|
+|---|---|
+|main|`e5a391d10fcb05bb8c9b0c783ddaad1aacf72f50`，P1.3F-4 已合併，存檔第 10 版|
+|main 的 CI|Linux 與 Windows 都通過（run 52260227721）|
+|P1.3G-1|**只有規劃，沒有實作。** 六項決策與三個 PR 的切分已核准，補強後的計畫等待最終複審，見 [P1.3G-1-PLAN](docs/P1.3G-1-PLAN.md)。通過前不開始 G-1a|
+|P1.4|尚未開始。開始前必須先隔離五條會取得正式物件的路徑，已核准、未實作，見 [P1.4-PLAN](docs/P1.4-PLAN.md) 的「開始前必須完成」|
+|Android 與 Windows 實機|15 項維持 **DEFERRED**，見 [TESTING](docs/TESTING.md) 的「延後的實機驗收」|
+
+### 規劃文件的補強
+依 ChatGPT 對規劃文件的複審補強，只更新文件，沒有修改程式、資料、測試、存檔格式、CI 設定或美術素材，也沒有建置 APK。
+1. **公司 ID 與經營狀態**：合法 ID、有經營狀態的公司與人物歸屬分成三個概念，岸線娛樂沒有 `CompanyState` 也能正常運作的測試規劃。
+2. **人物欄位的合法值**：未簽約、玩家旗下與競爭公司旗下三種狀態，逐欄列出初始值、合法範圍與依據。
+3. **舊存檔的比較基準**：預期結果只由重構前的正式程式凍結，不讓重構後的程式同時產生預期值與實際值。
+4. **P1.4 前置條件**：五條路徑全部隔離，`step` 與 `scene` 不再列為可能的例外。
+5. **亂數一致性**：盤點後確認目前沒有任何正式規則抽取主亂數，隨機內容都在開局由獨立來源決定。
 ## ART-OPT-001：美術容量管理，2026-12-28，待審查
-分支 `claude/art-opt-001`，由 main `e5a391d` 建立。只新增工具、流程與文件，**沒有修改遊戲程式、數值、存檔、正式素材與匯入設定**。
+分支 `claude/art-opt-001`，PR #18，由 main `e5a391d` 建立，已合入 main `d7c6542`。只新增工具、流程與文件，**沒有修改遊戲程式、數值、存檔、正式素材與匯入設定**。
 ### 完成範圍
 * 容量基準：APK 52.90 MiB，引擎 51.8%、字型 32.1%、美術 10.7%。底稿沒有進入 APK。見 [ART_SIZE_BASELINE](docs/ART_SIZE_BASELINE.md)。
 * `tools/art/`：盤點素材、拆解 APK 與 PCK、檢查容量與底稿隔離、比較版本、量測畫質。
@@ -16,7 +32,7 @@ tools/build_android.sh && python3 tools/art/analyze_apk.py build/android/StarPro
 |項目|狀態|證據|
 |---|---|---|
 |遊戲原有測試 532 項、金鑰測試 18 項|PASS|本機 `tools/verify.sh`|
-|美術容量工具測試 75 項|PASS|本機，含畫質與圖層。另以 18 種故意改壞的版本確認抓得到|
+|美術容量工具測試 76 項|PASS|本機，含畫質與圖層。另以 18 種故意改壞的版本確認抓得到|
 |獨立審查|已修正|四位審查者共 21 項，經第二位審查者重現後全部成立並修正|
 |Linux 與 Windows CI|PASS|[Actions 52291086255](https://github.com/alexliu0914/StarProducer/actions/runs/52291086255)|
 |官方 APK 建置與容量比較|PASS|[Actions 52291075964](https://github.com/alexliu0914/StarProducer/actions/runs/52291075964)，與 main 相同，55,468,948 位元組|
@@ -29,14 +45,19 @@ tools/build_android.sh && python3 tools/art/analyze_apk.py build/android/StarPro
 * 手機的畫面、記憶體與載入時間沒有量測：PENDING DEVICE VALIDATION。
 * 真正的表情圖尚未交付，分層只以模擬圖驗證。
 * 七張正式美術目前都超過初始的單檔目標，列為 WARNING。
-### 需要決定
-1. 人物立繪改用 Lossy 0.95。
-2. 表情改用局部覆蓋圖（方案 B），以及六種表情與劇本現有五種的對應。
-3. 背景的單檔目標由 500 KiB 改為 900 KiB。
-4. 字型是否只保留常用字，可省 11.4 MiB。
-5. 頭像匯入尺寸由 1024 改為 512。
-## P1.3F-4 修訂 2：每週堂數與已知天賦的隔離，2026-12-28，待最終複審
-依專案擁有者 2026-12-28 的決策修正，仍在 PR #17，由審查基準 `ae707b8` 接續。
+### 決定（2026-12-28，專案擁有者）
+|項目|決定|
+|---|---|
+|人物立繪|Lossy 0.95|
+|背景|維持 Lossy 0.95|
+|WebP 編碼器|最高強度（實驗方案 G1）|
+|原始檔|WebP 維持無損，PNG 永久保留，禁止二次有損|
+|字型精簡|暫緩，避免缺字|
+|表情|方案 B，基礎立繪加局部臉部覆蓋圖，優先無損|
+
+以上由 ART-OPT-002 到 004 實作，**這個 PR 沒有套用**。背景的單檔目標與頭像的匯入尺寸尚未決定。
+## P1.3F-4 修訂 2：每週堂數與已知天賦的隔離，2026-12-28，ChatGPT 有條件通過，已合併
+依專案擁有者 2026-12-28 的決策修正，由審查基準 `ae707b8` 接續。PR #17 的 `21c55ea` 於 2026-12-28 以 Merge Commit `e5a391d` 合併，內容與核准的版本完全相同。
 ### 決策
 |項目|決定|
 |---|---|
@@ -68,7 +89,7 @@ tools/build_android.sh && python3 tools/art/analyze_apk.py build/android/StarPro
 |正式結算與方案 B 的模擬相同|PASS|`test_trial_rules.gd`、[COURSE_BALANCE](docs/COURSE_BALANCE.md)|
 |測試有效性|PASS|`tools/check_mutations.py`，本次新增與受影響的 95 項全部抓到，過程中補強 4 處測試|
 |開發端內部審查|PASS|兩份獨立審查，5 項意見都查證成立並已修正，不取代 ChatGPT 的複審|
-|Windows 的相同結果|待確認|以 PR 的 CI 為準|
+|Windows 的相同結果|PASS|`21c55ea` 的 CI run 52247377432，Linux 與 Windows 都通過|
 |Android 與 Windows 實機|DEFERRED|15 項清單見 [TESTING](docs/TESTING.md) 的「延後的實機驗收」|
 ### 測試
 原有 520 項保留 519 項。`test_the_control_group_is_the_official_game` 原本確認「不限制的模擬等於正式遊戲」，正式規則改變後擴充為 `test_the_official_rules_match_the_adopted_option`，同時核對方案 B 與不限制兩種情況。另外新增 12 項，共 532 項。
@@ -78,18 +99,15 @@ tools/build_android.sh && python3 tools/art/analyze_apk.py build/android/StarPro
 |`known_abilities`、`latest_gains`、`promises_to`、`weekly_lessons`|安全|每次建立新的清單|
 |`preview`、`report`、`courses_at`、`known_traits`|安全|回傳副本|
 |`terms_of`|直接回傳正式的合約條款|談判畫面只讀取最低分成與級距。被改動時會影響開價、提案與簽約。目前沒有呼叫者修改它|
-|`decided_option`、`StoryPlayer.options`|直接回傳正式劇情的選項|選項要原樣傳回 `choose` 比對，因此需要改變介面才能隔離。目前沒有呼叫者修改它|
+|`decided_option`、`StoryPlayer.options`|直接回傳正式劇情的選項|目前沒有呼叫者修改它。選項以 ID 比對，因此回傳副本不需要改變 `StoryPlayer` 的介面（合併後重新查證，更正原本的說明）|
 
-後兩項不在這次的範圍，只回報，建議在 P1.4 開始前決定。
+後兩項不在這次的範圍，只回報，2026-12-28 決定連同 `StoryPlayer.step` 與 `scene` 列為 P1.4 開始前的必要處理事項，見 [P1.4-PLAN](docs/P1.4-PLAN.md) 的「開始前必須完成」。
 ### 剩餘風險
 1. 每週 3 堂最高等級在 26 週到 940，仍比目標的 700～800 快，原因是高階課程的成長量。方案 E 等 P1.5 之後再評估。
 2. 主能力到達上限後仍然沒有花錢的地方，要等作品與徵選。
 3. 固定對手 440 分的驗算勝率為 54%（不計算天賦），留給 P1.5。
 4. 存檔沒有停課紀錄的週次不檢查堂數，因為舊存檔可以合法超過 3 堂。手動竄改成每週 5 堂而數字自洽的紀錄因此無法分辨。
 5. 沒有實機結果，Android 的觸控、存讀檔與效能風險延後到 P1.4 才會知道。
-### 下一步
-等待 ChatGPT 最終複審。PR #17 尚未合併，P1.3G 與 P1.4 都尚未開始。
-
 ## P1.3F-4 修訂 1：跨階段分段成長、資料隔離與平衡方案，2026-12-27，ChatGPT 已複審，接續修訂 2
 依 ChatGPT 對 PR #17（`9b9219c`）的第一輪審查與專案擁有者的決策修正，仍在原 PR。
 ### 審查問題與結果
@@ -347,7 +365,7 @@ tools/capture_all.sh
 ### 下一步
 等待 ChatGPT 審查與玩家試玩。P1.3F-2 與 P1.4 尚未開始。
 
-## P1.3E-4 整合與平衡，2026-12-27，待審查
+## P1.3E-4 整合與平衡，2026-12-27，已合併（PR #12）
 由已合併的 main（`02da1ed`）建立分支 `claude/p1-3e-4-integration`。只加入整合驗收與經濟比較，**沒有修改任何遊戲規則、數值、畫面或存檔格式**。
 |項目|狀態|證據|
 |---|---|---|

@@ -205,7 +205,14 @@ def _walk_ctex(data: bytes) -> tuple[CtexInfo, list[bytes]]:
                 raise BrokenAsset("ctex 被截斷")
             payloads.append(payload)
             position += 4 + size
-    lossy = read_image(payloads[0]).lossy if name in ("png", "webp") else True
+    lossy = True
+    if name in ("png", "webp"):
+        # 每一層都是獨立的圖片。只看第一層會漏掉損壞的 mipmap，縮小顯示時才出現。
+        images = [read_image(payload) for payload in payloads]
+        for level, image in enumerate(images):
+            if (image.width, image.height) != (max(1, width >> level), max(1, height >> level)):
+                raise BrokenAsset(f"ctex 第 {level} 層的尺寸不符")
+        lossy = images[0].lossy
     if name == "image" and format_name in PIXEL_BYTES:
         lossy = False
     info = CtexInfo(width, height, format_name, name, lossy,

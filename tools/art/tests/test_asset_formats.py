@@ -77,6 +77,15 @@ class ReadCtex(unittest.TestCase):
                 read_ctex(data[:size])
 
 
+    def test_every_mipmap_is_checked(self):
+        good = support.ctex(64, 64, mipmaps=2)
+        for level in (1, 2):
+            image = support.webp(64 >> level, 64 >> level)
+            position = good.index(image)
+            for label, damaged in {"內容損壞": image[:12] + b"XXXX" + image[16:], "尺寸不符": support.webp(63 >> level, 64 >> level)}.items():
+                with self.subTest(level=level, label=label), self.assertRaises(BrokenAsset):
+                    read_ctex(good[:position] + damaged + good[position + len(image):])
+
     def test_vram_textures_must_be_complete(self):
         info = read_ctex(support.vram_ctex())
         self.assertEqual((info.pixel_format, info.lossy), ("ASTC_4x4", True))

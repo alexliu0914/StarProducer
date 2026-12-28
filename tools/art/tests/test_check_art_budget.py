@@ -25,7 +25,7 @@ def codes(findings, level="ERROR"):
 class Budget(support.FolderCase):
     def test_the_project_budget_is_valid(self):
         budget = load_budget()
-        self.assertEqual(len(source_checksums(budget)), 61)
+        self.assertEqual(len(source_checksums(budget)), 70)
 
     def test_rejects_invalid_settings(self):
         good = json.loads(BUDGET.read_text(encoding="utf-8"))
