@@ -936,6 +936,19 @@
       "name": "dialogue-four-v3.png",
       "path": "art/source/expressions/dialogue-four-v3.png",
       "status": "APPROVED"
+    },
+    {
+      "name": "tang-neutral-v2.png",
+      "path": "art/source/characters/tang-neutral-v2.png",
+      "size": 1684182,
+      "sha256": "4d1585c7d90a35a695c29021f193b9b9760f86095622a956202a138b02a0dd98",
+      "sha": "797bccaa1fde9af15c31a5de19318a8ce0994119",
+      "mode": "RGBA",
+      "dimensions": [
+        1024,
+        1536
+      ],
+      "status": "REVIEW"
     }
   ]
 }

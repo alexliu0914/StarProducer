@@ -1,6 +1,6 @@
 # 星途製作人｜美術底稿備份
 
-2026-12-28 共 72 張 PNG。7 張已核准原圖沿用 [P1.3B](../art_sources/p13b/)，54 張草稿依用途收在 [source](source/)。這個分支只供備份與美術比對，請勿合併至遊戲分支。
+2026-12-29 共 73 張 PNG。7 張已核准原圖沿用 [P1.3B](../art_sources/p13b/)，54 張草稿依用途收在 [source](source/)。這個分支只供備份與美術比對，請勿合併至遊戲分支。
 
 [素材清單](ASSET_MANIFEST.json) 記錄原名、路徑、尺寸、色彩模式、位元組數、SHA-256、Git blob SHA 與審核狀態。從儲存庫根目錄執行 `sha256sum -c art/SHA256SUMS` 核對全部圖片。
 
@@ -80,3 +80,4 @@ DRAFT 是尚未確認核准紀錄的草稿，送審改為 REVIEW，核准後改�
 - [周以辰五階段造型 V1](../art/source/outfits/zhou-v1.png) · APPROVED
 - [江沐禾、許知遠、唐心妍、周以辰｜微笑、為難、堅定 V2](../art/source/expressions/dialogue-four-v2.png) · SUPERSEDED
 - [四人微笑、為難、堅定 V3](../art/source/expressions/dialogue-four-v3.png) · APPROVED
+- [唐心妍普通表情單人基礎立繪 V2](../art/source/characters/tang-neutral-v2.png) · REVIEW
