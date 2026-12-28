@@ -73,4 +73,4 @@ DRAFT 是尚未確認核准紀錄的草稿，送審改為 REVIEW，核准後改�
 - [yuan-v1](../art/source/expressions/yuan-v1.png) · APPROVED
 - [江沐禾五階段造型 V1](../art/source/outfits/mu-v1.png) · APPROVED
 - [許知遠五階段造型 V1](../art/source/outfits/yuan-v1.png) · APPROVED
-- [唐心妍與周以辰全身造型 V1](../art/source/characters/dancer-host-v1.png) · REVIEW
+- [唐心妍與周以辰全身造型 V1](../art/source/characters/dancer-host-v1.png) · APPROVED
