@@ -115,6 +115,7 @@ class AuditRules(unittest.TestCase):
         duplicated = check_audit({"assets": [], "duplicates": [["assets/a.png", "assets/b.png"]], "project_mismatches": ["x"]}, load_budget(), SOURCES)
         self.assertEqual((codes(duplicated, "WARNING"), codes(duplicated)), (["duplicate"], ["project-settings"]))
         self.assertEqual(codes(self.check(lossy_source=True)), ["lossy-source"])
+        self.assertEqual(codes(self.check(path="assets/other/x.webp", lossy_source=True)), ["lossy-source"], "沒有登記的種類也不可二次有損")
         self.assertEqual(codes(self.check(import_mismatches=["compress/mode 應為 1，目前為 0"])), ["import-settings"])
         self.assertEqual(codes(self.check(path="assets/other/x.webp"), "WARNING"), ["unknown-kind"])
         self.assertEqual(codes(self.check(usage="unreferenced"), "INFO"), ["maybe-unused"])

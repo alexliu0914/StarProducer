@@ -103,6 +103,8 @@ def mismatches(expected: dict, actual: dict[str, str]) -> list[str]:
         same = text == str(wanted).lower() if isinstance(wanted, bool) else _number(text) == wanted
         if not same:
             found.append(f"{name} 應為 {str(wanted).lower()}，目前為 {'未設定' if text is None else text}")
+        # Godot 允許以「名稱.平台」覆寫專案設定，基本值看起來正確也可能沒有作用。
+        found += [f"{other} 覆寫了 {name}" for other in actual if other.startswith(f"{name}.")]
     return found
 
 
@@ -150,6 +152,9 @@ def check_audit(audit: dict, budget: dict, sources: dict[str, str]) -> list[Find
             continue
         if asset["type"] != "image":
             continue
+        # 二次有損與種類無關，放在任何位置都不行。
+        if asset["lossy_source"]:
+            findings.append(Finding("ERROR", "lossy-source", path, "原始檔已是有損壓縮，匯入時會再壓縮一次。請改用無損檔"))
         kind = kind_of(path, budget)
         if kind is None:
             findings.append(Finding("WARNING", "unknown-kind", path, "容量設定沒有這類圖片"))
@@ -164,8 +169,6 @@ def check_audit(audit: dict, budget: dict, sources: dict[str, str]) -> list[Find
         if width > kind["max_size"][0] or height > kind["max_size"][1]:
             findings.append(Finding("WARNING", "over-resolution", path,
                                     f"{width}×{height} 超過 {kind['max_size'][0]}×{kind['max_size'][1]}"))
-        if asset["lossy_source"]:
-            findings.append(Finding("ERROR", "lossy-source", path, "原始檔已是有損壓縮，匯入時會再壓縮一次。請改用無損檔"))
         findings += [Finding("ERROR", "import-settings", path, text) for text in asset["import_mismatches"]]
     for group in audit["duplicates"]:
         findings.append(Finding("WARNING", "duplicate", group[0], "內容完全相同：" + "、".join(group[1:])))

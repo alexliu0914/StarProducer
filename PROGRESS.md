@@ -31,7 +31,7 @@ python3 tools/art/experiments/release_compare.py 基準專案目錄 . build/art/
 ### 測試結果
 |項目|狀態|證據|
 |---|---|---|
-|遊戲測試 533 項（新增 1 項）、工具測試 79 項、金鑰測試 18 項|PASS|本機 `tools/verify.sh`|
+|遊戲測試 533 項（新增 1 項）、工具測試 81 項、金鑰測試 18 項|PASS|本機 `tools/verify.sh`|
 |品質 0.90 會被測試擋下|PASS|暫時改設定後確認|
 |Linux、Windows、Android|以 PR 的檢查為準||
 |手機實機|PENDING DEVICE VALIDATION|未執行|

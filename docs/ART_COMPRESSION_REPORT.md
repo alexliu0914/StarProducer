@@ -1,7 +1,7 @@
 # 圖片壓縮實驗
 2026-12-28，Godot 4.7.2。專案擁有者於 2026-12-28 核准人物 Lossy 0.95、背景維持 0.95 與方案 G1，已由 ART-OPT-002 套用，結果見下一節。字型精簡暫緩。
 
-其餘各節是套用前的實驗，「現行設定」指當時的設定。重跑 `compression.py` 時，方案 A 會使用新的設定。
+其餘各節是套用前的實驗，「現行設定」指當時的設定。`compression.py` 與 `apk_candidates.py` 都以目前的專案為基準，因此要重現下列實驗表格時，請在 main `7328784` 執行。套用後的比較請用 `release_compare.py`。
 
 **標示**：MEASURED 為實際量得，ESTIMATED 為模型估算，SIMULATED 為模擬測試，NOT VERIFIED 為尚未驗證。本頁的容量與畫質數字都是 MEASURED。
 ## 正式套用
@@ -28,7 +28,7 @@ MEASURED。由 main `7328784` 與套用後的版本，以相同的工具在本�
 比較圖：[江沐禾](images/art-opt-002/release-mu.jpg)、[許知遠](images/art-opt-002/release-yuan.jpg)、[S23 Ultra 解析度的遊戲畫面](images/art-opt-002/release-game.jpg)。實機 PENDING DEVICE VALIDATION。
 ### 防止設定走樣
 `tools/verify.sh` 與 CI 會擋下以下情況：
-* `.import` 或 `project.godot` 的壓縮設定與 `tools/art/art_budget.json` 不同。
+* 背景、立繪、覆蓋圖與頭像的 `.import`，或 `project.godot` 的編碼器設定，與 `tools/art/art_budget.json` 不同。包含會改變畫面的預乘透明度、色版對調與縮小，以及針對個別平台的覆寫。
 * `assets/` 的圖片本身已是有損壓縮，匯入時會壓縮第二次。先有損、再另存成無損的圖無法由檔案判斷，現有七張另由「與核准原圖逐像素相同」的測試把關。
 * 匯入後的透明度與原始檔不同，或臉部低於 40 dB。改用品質 0.90 時，這項測試會失敗。
 
