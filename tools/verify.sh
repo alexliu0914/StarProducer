@@ -49,6 +49,13 @@ step "規則與介面測試"
 run_all_tests
 must_fail "刻意失敗的測試" run_godot --headless --script res://tests/run_tests.gd -- --suite-dir=res://tests/fixtures/failing_suite
 
+step "美術容量工具"
+python3 -m unittest discover -s "$ROOT/tools/art/tests"
+audit="$(mktemp)"
+python3 "$ROOT/tools/art/audit_assets.py" --json "$audit"
+python3 "$ROOT/tools/art/check_art_budget.py" --audit "$audit"
+rm -f "$audit"
+
 step "Android 測試金鑰檢查"
 if command -v "${JAVA_HOME:+$JAVA_HOME/bin/}keytool" >/dev/null; then
 	"$ROOT/tools/test_debug_keystore.sh"
