@@ -910,6 +910,19 @@
       "name": "zhou-v1.png",
       "path": "art/source/outfits/zhou-v1.png",
       "status": "APPROVED"
+    },
+    {
+      "size": 2509463,
+      "sha256": "c839bca57ac121406d314c64d2b21eff575800bba3ce7110986a6938b55323ea",
+      "sha": "a0ba800fafbf1750a9f3d305d19f5334f2e2591c",
+      "dimensions": [
+        1086,
+        1448
+      ],
+      "mode": "RGB",
+      "name": "dialogue-four-v2.png",
+      "path": "art/source/expressions/dialogue-four-v2.png",
+      "status": "REVIEW"
     }
   ]
 }
