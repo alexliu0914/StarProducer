@@ -845,6 +845,19 @@
       "name": "yuan-v1.png",
       "path": "art/source/outfits/yuan-v1.png",
       "status": "APPROVED"
+    },
+    {
+      "size": 1487391,
+      "sha256": "e5b5dd5ac701a7e282782ca29908e9a8c9c2e0bbf83cb3689b407f29f086d7a3",
+      "sha": "5b46f66fe83e7c849a437ae7ed357da4fe40a363",
+      "dimensions": [
+        1254,
+        1254
+      ],
+      "mode": "RGBA",
+      "name": "dancer-host-v1.png",
+      "path": "art/source/characters/dancer-host-v1.png",
+      "status": "REVIEW"
     }
   ]
 }
