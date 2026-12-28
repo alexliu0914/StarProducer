@@ -54,6 +54,7 @@ jobs:
             done < "$RUNNER_TEMP/changes"
           fi
           echo "linux=$linux" >> "$GITHUB_OUTPUT"
+          echo "base=$(git rev-parse --verify --quiet "$base^{commit}" || true)" >> "$GITHUB_OUTPUT"
           echo "windows=$windows" >> "$GITHUB_OUTPUT"
           echo "Linux=$linux Windows=$windows" >> "$GITHUB_STEP_SUMMARY"
       - if: steps.scope.outputs.linux == 'true'
@@ -62,11 +63,37 @@ jobs:
           path: .toolchain/godot-*
           key: godot-editor-${{ hashFiles('tools/versions.env', 'tools/common.sh', 'tools/install_godot.sh') }}
       - name: 安裝固定版本的 Godot
+        id: godot
         if: steps.scope.outputs.linux == 'true'
         run: tools/install_godot.sh
       - name: 啟動、資料與測試驗證
         if: steps.scope.outputs.linux == 'true'
         run: tools/verify.sh
+      # 畫質工具需要 Pillow。雜湊固定，裝在暫存目錄，不影響系統的 Python。
+      - name: 畫質與圖層工具的測試
+        if: steps.scope.outputs.linux == 'true'
+        env:
+          ART_REQUIRE_PILLOW: "1"
+        run: |
+          python3 -m venv "$RUNNER_TEMP/art"
+          "$RUNNER_TEMP/art/bin/pip" install --quiet --require-hashes --only-binary :all: -r tools/art/requirements.txt
+          "$RUNNER_TEMP/art/bin/python" -m unittest discover -s tools/art/tests
+      # 以同一份 Godot 匯出基準與目前的遊戲內容。不需要 Android SDK 與金鑰。完整的 APK 比較在 build-android.yml。
+      - name: 美術容量報告
+        id: size
+        # 前面的檢查失敗時更需要報告，因此只要 Godot 裝好就執行。
+        if: ${{ !cancelled() && steps.scope.outputs.linux == 'true' && steps.godot.outcome == 'success' }}
+        env:
+          BASE_SHA: ${{ steps.scope.outputs.base }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: tools/art/size_report.sh pck "$BASE_SHA"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.size.outcome != 'skipped'
+        with:
+          name: art-size-report-${{ github.sha }}
+          path: build/art/report/
+          if-no-files-found: warn
+          retention-days: 14
 
   # 檔案替換與鎖定的行為和 Linux 不同，因此在真正的 Windows 上執行同一組測試。
   windows:
@@ -81,3 +108,8 @@ jobs:
       - name: 規則、存檔與介面測試
         shell: bash
         run: tools/test_windows.sh
+      - name: 美術容量工具測試
+        shell: bash
+        env:
+          PYTHONUTF8: "1"
+        run: python -m unittest discover -s tools/art/tests

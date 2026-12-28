@@ -11,6 +11,7 @@ tools/verify.sh
 |資料驗證|`data/opening.json`、`data/abilities.json`、`data/courses.json`、`data/people.json`、`data/traits.json` 與 `data/story.json` 通過，重複 ID 的樣本必須被拒|
 |美術需求文件|`docs/ASSET_MANIFEST.md` 與 `data/art_manifest.json` 一致|
 |測試|`tests/test_*.gd` 全數通過，刻意失敗的樣本必須回傳非零|
+|美術容量工具|`tools/art/tests/` 的工具測試，並檢查遊戲素材的容量與底稿隔離。容量超標只警告，底稿混入或圖片損壞才算失敗|
 |測試金鑰|`tools/test_debug_keystore.sh`，18 種情境。需要 JDK，CI 缺少時視為失敗，本機缺少時標示未驗證|
 
 每個測試檔案各自一個程序，使用獨立的 `user://`，同時執行的數量不超過處理器核心數。每個檔案的上限是 300 秒，超過就算失敗並列出名稱。超過 2 秒的測試會標出時間。
@@ -30,6 +31,20 @@ $GODOT --headless --path . --script res://tests/run_tests.gd -- --files=test_sav
 tools/check_mutations.py
 ```
 在暫存副本逐項改壞規則、存檔與金鑰檢查，任何一項沒被測試抓到就回傳非零。需要 Python 3 與 JDK，約數分鐘，不在 CI 內。修改清單列出的程式時，要同步更新清單。
+## 美術容量
+```bash
+python3 -m unittest discover -s tools/art/tests   # 沒有 Pillow 時略過畫質與圖層的測試。Linux CI 不允許略過，Windows CI 會略過
+tools/art/size_report.sh pck origin/main          # 與 main 比較遊戲內容的大小，不需要 Android SDK
+```
+|檔案|確認內容|
+|---|---|
+|`test_asset_formats.py`|PNG、WebP、SVG 與 ctex 的規格，截斷與損壞，貼圖大小與 Godot 相同|
+|`test_packages.py`|APK 與 PCK 的拆解、四種 ZIP 壓縮方式、來源追溯、目錄交叉核對、巢狀與加密的套件|
+|`test_check_art_budget.py`|不合法的設定、底稿混入的各種藏法、容量只警告、結束碼|
+|`test_audit_assets.py`|空目錄、中文與空白路徑、重複、損壞、引用判斷、不修改專案|
+|`test_generate_art_report.py`|容量增減、基準不存在、建置條件不同、輸出一致、惡意檔名|
+|`test_compare_image_quality.py`|PSNR 與 SSIM 的定義、Alpha 差異、空白不影響分數|
+|`test_layering.py`、`test_memory_model.py`|表情圖層的重組、對齊、穿透與接縫，估算模型|
 ## 存檔的額外檢查
 ```bash
 tools/test_save_kill.sh                                         # 反覆強制終止存檔中的程序，僅 Linux

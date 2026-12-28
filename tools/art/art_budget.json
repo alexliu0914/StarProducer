@@ -1,0 +1,25 @@
+{
+ "schema": 1,
+ "kinds": [
+  {"id": "background", "label": "一般場景背景", "paths": ["assets/art/backgrounds/*"], "max_kib": 500, "max_size": [1672, 941]},
+  {"id": "character_expression_patch", "label": "表情局部差分", "paths": ["assets/art/characters/*/patch_*"], "max_kib": 80, "max_size": [512, 512]},
+  {"id": "character_body", "label": "角色立繪", "paths": ["assets/art/characters/*"], "max_kib": 600, "max_size": [1136, 1704]},
+  {"id": "portrait", "label": "角色頭像", "paths": ["assets/art/portraits/*"], "max_kib": 50, "max_size": [1024, 1024]},
+  {"id": "story_cg", "label": "劇情 CG", "paths": ["assets/art/cg/*"], "max_kib": 800, "max_size": [1672, 941]},
+  {"id": "ui_icon", "label": "UI 圖示", "paths": ["assets/art/icons/*", "assets/placeholder/icons/*", "assets/icon.svg"], "max_kib": 20, "max_size": [256, 256]}
+ ],
+ "package": {
+  "stage": "early",
+  "stages": [
+   {"id": "early", "label": "初期測試版本", "max_mib": 100},
+   {"id": "core", "label": "核心玩法完成", "max_mib": 200},
+   {"id": "full", "label": "完整遊戲", "max_mib": 350}
+  ],
+  "warning_mib": 400,
+  "reassess_mib": 500
+ },
+ "isolation": {
+  "game_roots": ["assets/", "data/", "scenes/", "src/"],
+  "source_checksums": ["art_sources/p13b/SHA256SUMS", "tools/art/source_archive.sha256"]
+ }
+}

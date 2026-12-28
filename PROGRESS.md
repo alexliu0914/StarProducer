@@ -15,6 +15,47 @@
 3. **舊存檔的比較基準**：預期結果只由重構前的正式程式凍結，不讓重構後的程式同時產生預期值與實際值。
 4. **P1.4 前置條件**：五條路徑全部隔離，`step` 與 `scene` 不再列為可能的例外。
 5. **亂數一致性**：盤點後確認目前沒有任何正式規則抽取主亂數，隨機內容都在開局由獨立來源決定。
+## ART-OPT-001：美術容量管理，2026-12-28，待審查
+分支 `claude/art-opt-001`，PR #18，由 main `e5a391d` 建立，已合入 main `d7c6542`。只新增工具、流程與文件，**沒有修改遊戲程式、數值、存檔、正式素材與匯入設定**。
+### 完成範圍
+* 容量基準：APK 52.90 MiB，引擎 51.8%、字型 32.1%、美術 10.7%。底稿沒有進入 APK。見 [ART_SIZE_BASELINE](docs/ART_SIZE_BASELINE.md)。
+* `tools/art/`：盤點素材、拆解 APK 與 PCK、檢查容量與底稿隔離、比較版本、量測畫質。
+* CI 每次產生容量報告。Build Android 另外比較實際的 APK。
+* 壓縮實驗、表情分層原型與記憶體策略，見 [ART_COMPRESSION_REPORT](docs/ART_COMPRESSION_REPORT.md)、[CHARACTER_LAYERING_POC](docs/CHARACTER_LAYERING_POC.md)、[ART_MEMORY_STRATEGY](docs/ART_MEMORY_STRATEGY.md)。
+### 重現指令
+```bash
+tools/verify.sh
+tools/art/size_report.sh pck origin/main
+tools/build_android.sh && python3 tools/art/analyze_apk.py build/android/StarProducer-debug.apk --json build/art/package.json
+```
+### 測試結果
+|項目|狀態|證據|
+|---|---|---|
+|遊戲原有測試 532 項、金鑰測試 18 項|PASS|本機 `tools/verify.sh`|
+|美術容量工具測試 77 項|PASS|本機，含畫質與圖層。另以 18 種故意改壞的版本確認抓得到|
+|獨立審查|已修正|四位審查者共 21 項，經第二位審查者重現後全部成立並修正。Codex 的 3 項與合併後複查的 3 項也已處理|
+|Linux 與 Windows CI|以 PR 的檢查為準|合入 main 之前的 `5ac037e` 為 PASS，[Actions 52291086255](https://github.com/alexliu0914/StarProducer/actions/runs/52291086255)|
+|官方 APK 建置與容量比較|PASS|合入 main `d7c6542` 後的 `050ed98`，[Actions 52298552053](https://github.com/alexliu0914/StarProducer/actions/runs/52298552053)。與 main 相同，55,468,948 位元組|
+|底稿沒有進入 APK|PASS|本機實際 APK 逐檔核對|
+|反覆開啟 85 個畫面五輪，記憶體不成長|PASS（桌面）|`tools/art/measure_memory.gd`|
+|手機畫面、記憶體與載入時間|PENDING DEVICE VALIDATION|未執行|
+### 畫面位置
+`docs/images/art-opt/`。`layering-simulated.jpg` 是模擬圖，不是正式美術。
+### 限制
+* 手機的畫面、記憶體與載入時間沒有量測：PENDING DEVICE VALIDATION。
+* 真正的表情圖尚未交付，分層只以模擬圖驗證。
+* 七張正式美術目前都超過初始的單檔目標，列為 WARNING。
+### 決定（2026-12-28，專案擁有者）
+|項目|決定|
+|---|---|
+|人物立繪|Lossy 0.95|
+|背景|維持 Lossy 0.95|
+|WebP 編碼器|最高強度（實驗方案 G1）|
+|原始檔|WebP 維持無損，PNG 永久保留，禁止二次有損|
+|字型精簡|暫緩，避免缺字|
+|表情|方案 B，基礎立繪加局部臉部覆蓋圖，優先無損|
+
+以上由 ART-OPT-002 到 004 實作，**這個 PR 沒有套用**。背景的單檔目標與頭像的匯入尺寸尚未決定。
 ## P1.3F-4 修訂 2：每週堂數與已知天賦的隔離，2026-12-28，ChatGPT 有條件通過，已合併
 依專案擁有者 2026-12-28 的決策修正，由審查基準 `ae707b8` 接續。PR #17 的 `21c55ea` 於 2026-12-28 以 Merge Commit `e5a391d` 合併，內容與核准的版本完全相同。
 ### 決策
