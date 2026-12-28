@@ -858,6 +858,58 @@
       "name": "dancer-host-v1.png",
       "path": "art/source/characters/dancer-host-v1.png",
       "status": "APPROVED"
+    },
+    {
+      "size": 2999622,
+      "sha256": "b9f97efda0c64b3fd4f6ac76c8fd7a358355b8758152af40e772a0c755c4bba6",
+      "sha": "554ebee1a7051a34bda54776090862e480771ffa",
+      "dimensions": [
+        1536,
+        1024
+      ],
+      "mode": "RGB",
+      "name": "tang-v1.png",
+      "path": "art/source/expressions/tang-v1.png",
+      "status": "REVIEW"
+    },
+    {
+      "size": 2767626,
+      "sha256": "9d1311ae5860c7b1678592cdafd5120d0bea23391fd5ef5d7091ddfd782902f9",
+      "sha": "9e8ea8a423de6f5e756fca6c8ed0652bbbc94e13",
+      "dimensions": [
+        1536,
+        1024
+      ],
+      "mode": "RGB",
+      "name": "zhou-v1.png",
+      "path": "art/source/expressions/zhou-v1.png",
+      "status": "REVIEW"
+    },
+    {
+      "size": 2432275,
+      "sha256": "2d157d1a9da92401d9c0c4ddf6255582d27633a5ca5f4d19787c52e588fc60ae",
+      "sha": "16cd090f47d56d5a99cc38f491360040a7244db2",
+      "dimensions": [
+        1774,
+        887
+      ],
+      "mode": "RGB",
+      "name": "tang-v1.png",
+      "path": "art/source/outfits/tang-v1.png",
+      "status": "REVIEW"
+    },
+    {
+      "size": 2095894,
+      "sha256": "e202389ac8625e64f4db697011a38e4e3beaed1782c1e37a0a8c1b53648f66c3",
+      "sha": "94c2c4163f43447bbf43ec5c9226061d7ba20d8a",
+      "dimensions": [
+        1774,
+        887
+      ],
+      "mode": "RGB",
+      "name": "zhou-v1.png",
+      "path": "art/source/outfits/zhou-v1.png",
+      "status": "REVIEW"
     }
   ]
 }

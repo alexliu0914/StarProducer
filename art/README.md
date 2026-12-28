@@ -1,6 +1,6 @@
 # 星途製作人｜美術底稿備份
 
-2026-12-28 共 66 張 PNG（含兩張表情與兩張造型參考稿）。7 張已核准原圖沿用 [P1.3B](../art_sources/p13b/)，54 張草稿依用途收在 [source](source/)。這個分支只供備份與美術比對，請勿合併至遊戲分支。
+2026-12-28 共 70 張 PNG。7 張已核准原圖沿用 [P1.3B](../art_sources/p13b/)，54 張草稿依用途收在 [source](source/)。這個分支只供備份與美術比對，請勿合併至遊戲分支。
 
 [素材清單](ASSET_MANIFEST.json) 記錄原名、路徑、尺寸、色彩模式、位元組數、SHA-256、Git blob SHA 與審核狀態。從儲存庫根目錄執行 `sha256sum -c art/SHA256SUMS` 核對全部圖片。
 
@@ -74,3 +74,7 @@ DRAFT 是尚未確認核准紀錄的草稿，送審改為 REVIEW，核准後改�
 - [江沐禾五階段造型 V1](../art/source/outfits/mu-v1.png) · APPROVED
 - [許知遠五階段造型 V1](../art/source/outfits/yuan-v1.png) · APPROVED
 - [唐心妍與周以辰全身造型 V1](../art/source/characters/dancer-host-v1.png) · APPROVED
+- [唐心妍六格表情 V1](../art/source/expressions/tang-v1.png) · REVIEW
+- [周以辰六格表情 V1](../art/source/expressions/zhou-v1.png) · REVIEW
+- [唐心妍五階段造型 V1](../art/source/outfits/tang-v1.png) · REVIEW
+- [周以辰五階段造型 V1](../art/source/outfits/zhou-v1.png) · REVIEW
