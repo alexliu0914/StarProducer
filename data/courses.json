@@ -1,0 +1,31 @@
+{
+ "version":1,"weekly_limit":3,
+ "stages":[
+ {"from":0,"percent":120},
+ {"from":200,"percent":110},
+ {"from":300,"percent":100},
+ {"from":400,"percent":75},
+ {"from":550,"percent":50},
+ {"from":700,"percent":25},
+ {"from":850,"percent":10},
+ {"from":950,"percent":5}],
+ "courses":[
+ {"id":"vocal","name":"基礎發聲","ability":"sing","level":"basic","text":"從呼吸和站姿開始，把每一個音唱穩。","requires":0,"cost":1500,"gain":12,"fatigue":15,"tired_percent":50,"icon":"wave","order":1,"open":true},
+ {"id":"pop_singing","name":"流行演唱","ability":"sing","level":"advanced","text":"學著把一首歌唱成自己的樣子。","requires":400,"cost":3000,"gain":18,"fatigue":20,"tired_percent":50,"icon":"mic","order":2,"open":true},
+ {"id":"vocal_master","name":"專業聲樂指導","ability":"sing","level":"professional","text":"一對一修正，連換氣的位置都要討論。","requires":600,"cost":6000,"gain":26,"fatigue":25,"tired_percent":50,"icon":"note","order":3,"open":true},
+ {"id":"drama","name":"表情訓練","ability":"act","level":"basic","text":"對著鏡子，讓每一個表情都有理由。","requires":0,"cost":1500,"gain":12,"fatigue":15,"tired_percent":50,"icon":"mask","order":4,"open":true},
+ {"id":"scene_acting","name":"情境表演","ability":"act","level":"advanced","text":"抽一張紙條，走進那個人的一天。","requires":400,"cost":3000,"gain":18,"fatigue":20,"tired_percent":50,"icon":"book","order":5,"open":true},
+ {"id":"drama_master","name":"戲劇大師班","ability":"act","level":"professional","text":"和資深演員對戲，一場戲磨上整個下午。","requires":600,"cost":6000,"gain":26,"fatigue":25,"tired_percent":50,"icon":"star","order":6,"open":true},
+ {"id":"rhythm_basics","name":"基礎律動","ability":"dance","level":"basic","text":"先聽懂拍子，再讓身體跟上。","requires":0,"cost":1500,"gain":12,"fatigue":15,"tired_percent":50,"icon":"steps","order":7,"open":true},
+ {"id":"pop_dance","name":"流行舞蹈","ability":"dance","level":"advanced","text":"把一整首歌的動作連在一起。","requires":400,"cost":3000,"gain":18,"fatigue":20,"tired_percent":50,"icon":"arrows","order":8,"open":true},
+ {"id":"choreography","name":"專業編舞","ability":"dance","level":"professional","text":"為自己的歌編一段只屬於自己的舞。","requires":600,"cost":6000,"gain":26,"fatigue":25,"tired_percent":50,"icon":"ribbon","order":9,"open":true},
+ {"id":"posture","name":"儀態訓練","ability":"charm","level":"basic","text":"走路、坐下、看人，都從頭學一遍。","requires":0,"cost":1500,"gain":12,"fatigue":15,"tired_percent":50,"icon":"heart","order":10,"open":true},
+ {"id":"camera_styling","name":"鏡頭造型","ability":"charm","level":"advanced","text":"試過每一種光和角度，找出最像自己的那一個。","requires":400,"cost":3000,"gain":18,"fatigue":20,"tired_percent":50,"icon":"camera","order":11,"open":true},
+ {"id":"star_image","name":"明星形象塑造","ability":"charm","level":"professional","text":"決定別人想起你的時候，會想起什麼。","requires":600,"cost":6000,"gain":26,"fatigue":25,"tired_percent":50,"icon":"crown","order":12,"open":true},
+ {"id":"speech_basics","name":"基礎表達","ability":"speech","level":"basic","text":"把心裡的話，說成別人聽得懂的句子。","requires":0,"cost":1500,"gain":12,"fatigue":15,"tired_percent":50,"icon":"bubble","order":13,"open":true},
+ {"id":"hosting","name":"主持訓練","ability":"speech","level":"advanced","text":"在倒數的秒數裡，把場子接好。","requires":400,"cost":3000,"gain":18,"fatigue":20,"tired_percent":50,"icon":"clock","order":14,"open":true},
+ {"id":"improv_show","name":"即興綜藝實戰","ability":"speech","level":"professional","text":"沒有腳本，只有觀眾和下一句話。","requires":600,"cost":6000,"gain":26,"fatigue":25,"tired_percent":50,"icon":"flame","order":15,"open":true},
+ {"id":"idea_sparks","name":"靈感採集","ability":"create","level":"basic","text":"每天寫十個點子，留下一個。","requires":0,"cost":1500,"gain":12,"fatigue":15,"tired_percent":50,"icon":"bulb","order":16,"open":true},
+ {"id":"songwriting","name":"詞曲創作","ability":"create","level":"advanced","text":"從一句歌詞開始，寫完一整首歌。","requires":400,"cost":3000,"gain":18,"fatigue":20,"tired_percent":50,"icon":"pen","order":17,"open":true},
+ {"id":"production","name":"專業作品製作","ability":"create","level":"professional","text":"從編曲到混音，陪一首作品走到最後。","requires":600,"cost":6000,"gain":26,"fatigue":25,"tired_percent":50,"icon":"beat","order":18,"open":true}]
+}

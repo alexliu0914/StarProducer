@@ -7,7 +7,7 @@ extends RefCounted
 ##
 ## 步驟描述的是已發布的舊格式，寫成後不再修改，也不讀取目前的遊戲內容。
 
-const CURRENT_SCHEMA: int = 7
+const CURRENT_SCHEMA: int = 10
 ## 第 1 版只可能出現的兩位新人，以及各自試演會揭露的能力。
 const SCHEMA_1_ABILITIES: Dictionary[String, String] = {"mu": "sing", "yuan": "act"}
 ## 第 3 版發布時兩位新人認識玩家之前的關係數值。
@@ -54,6 +54,13 @@ const SCHEMA_5_ABILITIES: Dictionary = {
 		}},
 	],
 }
+## 第 8 版在帳本新增的欄位。
+const SCHEMA_8_FIELDS: Array[String] = ["formula", "gain", "stage", "condition"]
+## 第 9 版的結算原因。
+const SCHEMA_9_REASONS: Array[String] = ["planned", "exhausted", "no_cash", "rent", "locked", "capped"]
+## 第 7 版只有這些行程與結算原因，租金的 action_id 為 rent、planned_id 為空字串。
+const SCHEMA_7_ACTIONS: Array[String] = ["rest", "shift", "vocal", "drama", "rehearse", "joint", "rent", ""]
+const SCHEMA_7_REASONS: Array[String] = ["planned", "exhausted", "no_cash", "rent"]
 const SCHEMA_6_ABILITIES: Array[String] = ["sing", "act", "dance", "charm", "speech", "create"]
 ## 第 7 版發布時可抽取的天賦、互斥與每位人物的核心天賦，用來替舊存檔補上天賦。之後調整 traits.json 時，這裡不變。
 const SCHEMA_6_CORES: Dictionary[String, Array] = {"mu": ["born_voice", "writing_spark"], "yuan": ["immersion", "quick_wit"]}
@@ -92,7 +99,7 @@ func _init(steps: Dictionary[int, Callable] = released_steps()) -> void:
 
 ## 正式發布過的格式所需的步驟。
 static func released_steps() -> Dictionary[int, Callable]:
-	return {1: _add_scouting, 2: _add_relationships, 3: _add_contracts, 4: _add_terms, 5: _add_potential, 6: _add_traits}
+	return {1: _add_scouting, 2: _add_relationships, 3: _add_contracts, 4: _add_terms, 5: _add_potential, 6: _add_traits, 7: _add_courses, 8: _add_crossed_stages, 9: _add_weekly_limit}
 
 
 ## 缺少步驟或任何一步失敗時回傳空字典。不修改傳入的內容。
@@ -291,3 +298,59 @@ static func _add_schema_6_trait(rules: Traits, id: String, kind: Traits.Kind, ra
 	rules.all[id].id = id
 	rules.all[id].kind = kind
 	rules.all[id].rarity = rarity
+
+
+## 第 7 版的零頭只到百分之一點，換算成百萬分之一點，數值完全相同。過去的課程標示為舊公式，結果原封不動。
+## 課程 ID 沒有改變，因此行程不必轉換。
+static func _add_courses(body: Dictionary) -> Dictionary:
+	if not body.get("roster") is Array or not body.get("ledger") is Array or not body.get("plan") is Dictionary \
+			or not (body["plan"] as Dictionary).values().all(func(action: Variant) -> bool: return _is_one_of(action, SCHEMA_7_ACTIONS)):
+		return {}
+	for artist: Variant in body["roster"]:
+		if not artist is Dictionary or not artist.get("rests") is Dictionary:
+			return {}
+		for ability: Variant in artist["rests"]:
+			if not _is_number(artist["rests"][ability]):
+				return {}
+			artist["rests"][ability] *= 10000
+	for entry: Variant in body["ledger"]:
+		# 這些欄位第 8 版才出現。即使是 0 也不屬於第 7 版，因此拒絕，不當作沒看到。
+		if not entry is Dictionary or SCHEMA_8_FIELDS.any(func(field: String) -> bool: return entry.has(field)) \
+				or not _is_one_of(entry.get("reason"), SCHEMA_7_REASONS) or not _is_one_of(entry.get("planned_id"), SCHEMA_7_ACTIONS) or not _is_one_of(entry.get("action_id"), SCHEMA_7_ACTIONS) \
+				or not _is_number(entry.get("rest")) or not entry.get("stat") is String:
+			return {}
+		entry["rest"] *= 10000
+		entry["formula"] = "legacy" if entry["stat"] else ""
+		entry.merge({"gain": 0, "stage": 0, "condition": 0})
+	return body
+
+
+## 第 8 版的課程整堂只使用一個能力階段，因此沒有跨過任何階段。公式名稱與結果原封不動。
+static func _add_crossed_stages(body: Dictionary) -> Dictionary:
+	if not body.get("ledger") is Array:
+		return {}
+	for entry: Variant in body["ledger"]:
+		if not entry is Dictionary or entry.has("crossed") or not _is_one_of(entry.get("formula"), ["", "legacy", "staged"]):
+			return {}
+		entry["crossed"] = []
+	return body
+
+
+## 第 9 版沒有每週堂數的限制，也沒有這種停課原因。內容完全不變：已經結算的週次不重算，
+## 尚未執行的行程即使超過也保留，執行時才依新規則處理。
+static func _add_weekly_limit(body: Dictionary) -> Dictionary:
+	if not body.get("ledger") is Array:
+		return {}
+	for entry: Variant in body["ledger"]:
+		if not entry is Dictionary or not _is_one_of(entry.get("reason"), SCHEMA_9_REASONS):
+			return {}
+	return body
+
+
+static func _is_number(value: Variant) -> bool:
+	return value is int or value is float
+
+
+## 型別化清單拿非文字比對會讓引擎報錯，因此先確認型別。
+static func _is_one_of(value: Variant, allowed: Array[String]) -> bool:
+	return value is String and value in allowed

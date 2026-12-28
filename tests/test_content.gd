@@ -57,12 +57,13 @@ func test_rejects_minor_artist() -> void:
 	_check_rejected(content, "age 必須介於 18")
 
 
-func test_rejects_unknown_stat_and_partial_training() -> void:
+## 訓練內容只能寫在課程資料，見 test_courses.gd。
+func test_rejects_training_outside_the_course_data() -> void:
 	var content: Dictionary = _opening()
-	content["actions"][2]["stat"] = "luck"
-	content["actions"][3].erase("gain")
-	_check_rejected(content, "不存在的能力 luck")
-	_check_rejected(content, "stat、gain、gain_tired 必須同時存在")
+	content["actions"][2]["stat"] = "sing"
+	content["actions"][2]["gain"] = 12
+	_check_rejected(content, "未知欄位 stat")
+	_check_rejected(content, "未知欄位 gain")
 
 
 func test_rejects_missing_or_paid_rest() -> void:
@@ -96,12 +97,6 @@ func test_rejects_missing_or_invalid_rules() -> void:
 	_check_rejected(content, "rules：必須是物件")
 
 
-func test_rejects_tired_training_above_normal() -> void:
-	var content: Dictionary = _opening()
-	content["actions"][2]["gain_tired"] = 13
-	_check_rejected(content, "gain_tired 不可高於 gain")
-
-
 func test_rejects_unsafe_events() -> void:
 	var content: Dictionary = _opening()
 	var event: Dictionary = content["events"][0]
@@ -122,11 +117,11 @@ func test_reports_wrong_types_without_crashing() -> void:
 		var content: Dictionary = _opening()
 		content["actions"][0]["cost"] = wrong
 		content["actions"][0]["fatigue"] = 5
-		content["actions"][2]["stat"] = wrong
+		content["actions"][1]["weekly_limit"] = wrong if not wrong is int else 0
 		content["events"][0]["trigger"] = wrong
 		content["events"][0]["choices"][0]["effects"][0]["type"] = wrong
 		_check_rejected(content, "actions[rest]：fatigue 必須小於 0")
-		_check_rejected(content, "stat 指向不存在的能力")
+		_check_rejected(content, "actions[shift]：weekly_limit 必須")
 		_check_rejected(content, "不支援的 trigger")
 		_check_rejected(content, "不支援的效果")
 

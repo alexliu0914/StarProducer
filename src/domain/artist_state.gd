@@ -4,7 +4,7 @@ extends RefCounted
 
 var id: String
 var abilities: Dictionary[String, int] = {}
-## 每項能力還不足 1 點的成長，以百分之一點為單位。不可顯示給玩家。
+## 每項能力還不足 1 點的成長，以百萬分之一點為單位。不可顯示給玩家。
 var rests: Dictionary[String, int] = {}
 var fatigue: int = 0
 var contract: Contract

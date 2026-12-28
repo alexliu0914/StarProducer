@@ -36,11 +36,8 @@ const ACTION_INTS: Dictionary[String, Array] = {
 }
 const ACTION_OPTIONAL_INTS: Dictionary[String, Array] = {
 	"gross": [0, MONEY_MAX],
-	"gain": [1, Abilities.MAXIMUM],
-	"gain_tired": [0, Abilities.MAXIMUM],
 	"weekly_limit": [1, WeekPlan.SLOT_COUNT],
 }
-const TRAINING_FIELDS: Array[String] = ["stat", "gain", "gain_tired"]
 const AUDITION_INTS: Dictionary[String, Array] = {
 	"week": [1, LAST_WEEK],
 	"rival": [0, MONEY_MAX],
@@ -115,7 +112,7 @@ func _check_artist(artist: Dictionary) -> void:
 
 func _check_action(action: Dictionary) -> void:
 	var label: String = _label("actions", action)
-	var known: Array = ["id", "stat", "event_only"] + ACTION_INTS.keys() + ACTION_OPTIONAL_INTS.keys()
+	var known: Array = ["id", "event_only"] + ACTION_INTS.keys() + ACTION_OPTIONAL_INTS.keys()
 	_check_unknown_fields(action, known, label)
 	_check_ints(action, ACTION_INTS, label)
 	for field: String in ACTION_OPTIONAL_INTS:
@@ -123,17 +120,9 @@ func _check_action(action: Dictionary) -> void:
 			_check_ints(action, {field: ACTION_OPTIONAL_INTS[field]}, label)
 	if action.has("event_only") and not action["event_only"] is bool:
 		_errors.append("%s：event_only 必須是布林值" % label)
-	if not action.has_all(TRAINING_FIELDS):
-		if TRAINING_FIELDS.any(func(field: String) -> bool: return action.has(field)):
-			_errors.append("%s：stat、gain、gain_tired 必須同時存在" % label)
-		return
-	if not _is_one_of(action["stat"], Abilities.IDS):
-		_errors.append("%s：stat 指向不存在的能力 %s" % [label, action["stat"]])
-	if _is_integer(action["gain"]) and _is_integer(action["gain_tired"]) and action["gain_tired"] > action["gain"]:
-		_errors.append("%s：gain_tired 不可高於 gain" % label)
 
 
-## 休息是疲勞過高與錢不足時的退路，必須免費、不受限制並能恢復疲勞，否則會永遠卡在強制休息。
+## 休息是不能照排程執行時的退路，必須免費、不受限制並能恢復疲勞，否則會永遠卡在強制休息。
 func _check_rest_action(actions: Array[Dictionary]) -> void:
 	var rest: Dictionary = _find(actions, Catalog.REST)
 	if rest.is_empty():
@@ -144,7 +133,7 @@ func _check_rest_action(actions: Array[Dictionary]) -> void:
 		_errors.append("%s：cost 必須為 0" % label)
 	if _is_integer(rest.get("fatigue")) and rest["fatigue"] >= 0:
 		_errors.append("%s：fatigue 必須小於 0" % label)
-	for field: String in ["gross", "weekly_limit", "event_only"] + TRAINING_FIELDS:
+	for field: String in ["gross", "weekly_limit", "event_only"]:
 		if rest.has(field):
 			_errors.append("%s：不可設定 %s" % [label, field])
 

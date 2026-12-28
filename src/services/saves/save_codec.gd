@@ -19,7 +19,22 @@ const REASONS: Dictionary[LedgerEntry.Reason, String] = {
 	LedgerEntry.Reason.EXHAUSTED: "exhausted",
 	LedgerEntry.Reason.NO_CASH: "no_cash",
 	LedgerEntry.Reason.RENT: "rent",
+	LedgerEntry.Reason.LOCKED: "locked",
+	LedgerEntry.Reason.CAPPED: "capped",
+	LedgerEntry.Reason.WEEKLY_LIMIT: "weekly_limit",
 }
+const FORMULAS: Dictionary[LedgerEntry.Formula, String] = {
+	LedgerEntry.Formula.NONE: "",
+	LedgerEntry.Formula.LEGACY: "legacy",
+	LedgerEntry.Formula.STAGED: "staged",
+	LedgerEntry.Formula.SEGMENTED: "segmented",
+}
+## 舊公式的零頭只到百分之一點。
+const LEGACY_REST: int = 10000
+## 倍率的合理範圍，避免損壞的數字相乘後溢位。
+const MAX_PERCENT: int = 1000
+## 一堂課最多跨過幾個階段。
+const MAX_CROSSED: int = 20
 const BODY_FIELDS: Array[String] = [
 	"catalog", "game_version", "saved_at", "seed", "rng_state",
 	"week", "phase", "cash", "debt_weeks", "roster", "plan", "ledger",
@@ -27,7 +42,7 @@ const BODY_FIELDS: Array[String] = [
 ]
 const ENTRY_FIELDS: Array[String] = [
 	"week", "slot", "reason", "planned_id", "action_id", "income", "artist_income", "expense",
-	"cash_after", "stat", "ability_before", "ability_after", "effect", "rest", "fatigue_before", "fatigue_after",
+	"cash_after", "stat", "ability_before", "ability_after", "formula", "gain", "stage", "effect", "condition", "crossed", "rest", "fatigue_before", "fatigue_after",
 ]
 
 ## 這些步驟之後，對方同意的條件不變。
@@ -38,6 +53,8 @@ const KEEPS_OFFER: Array[ContractTalks.Kind] = [
 var _catalog: Catalog
 ## 第一個錯誤。之後的檢查結果不可靠，因此只回報一個。
 var _error: String
+## 目前讀到最新的公式。之後的紀錄不可能使用更舊的公式。
+var _latest_formula: LedgerEntry.Formula = LedgerEntry.Formula.NONE
 
 
 static func encode(session: GameSession, saved_at: int, game_version: String) -> Dictionary:
@@ -143,7 +160,12 @@ static func _encode_entry(entry: LedgerEntry) -> Dictionary:
 		"stat": entry.stat,
 		"ability_before": entry.ability_before,
 		"ability_after": entry.ability_after,
+		"formula": FORMULAS[entry.formula],
+		"gain": entry.gain,
+		"stage": entry.stage,
 		"effect": entry.effect,
+		"condition": entry.condition,
+		"crossed": entry.crossed.map(func(stage: Vector2i) -> Array: return [stage.x, stage.y]),
 		"rest": entry.rest,
 		"fatigue_before": entry.fatigue_before,
 		"fatigue_after": entry.fatigue_after,
@@ -205,7 +227,7 @@ func _read_roster(value: Variant, state: GameState) -> void:
 	if _check(record.get("rests") is Dictionary, "rests 必須是物件"):
 		_check_fields(record["rests"], Abilities.IDS, "rests ")
 		for ability: String in Abilities.IDS:
-			artist.rests[ability] = _int(record["rests"], ability, 0, AbilityRules.FULL_EFFECT - 1)
+			artist.rests[ability] = _int(record["rests"], ability, 0, AbilityRules.POINT - 1)
 	artist.loyalty = _int(record, "loyalty", 0, LoyaltyRules.MAXIMUM)
 	artist.contract = _read_contract(record.get("contract"), state)
 	state.artist = artist
@@ -478,6 +500,8 @@ func _read_ledger(value: Variant, state: GameState) -> void:
 
 	var expected: GameState = GameState.new()
 	expected.cash = _catalog.starting_cash
+	# 只讀取潛力上限，不會修改。
+	expected.candidates = state.candidates
 	expected.artist = ArtistState.begin(state.artist.id, state.candidates[state.artist.id].potential, state.artist.contract, state.artist.loyalty)
 	for week: int in range(1, settled + 1):
 		var page: Array[LedgerEntry] = []
@@ -487,6 +511,10 @@ func _read_ledger(value: Variant, state: GameState) -> void:
 			if _error:
 				return
 			page.append(entry)
+		_check_weekly_limit(page)
+		if _error:
+			_error = "帳本第 %d 週：%s" % [week, _error]
+			return
 		page.make_read_only()
 		state.ledger[week] = page
 		expected.debt_weeks = expected.debt_weeks + 1 if expected.cash < 0 else 0
@@ -532,8 +560,13 @@ func _fill_entry(entry: LedgerEntry, record: Dictionary, week: int, slot: int) -
 	entry.cash_after = _int(record, "cash_after", -MAX_INT, MAX_INT)
 	entry.ability_before = _int(record, "ability_before", 0, MAX_INT)
 	entry.ability_after = _int(record, "ability_after", 0, MAX_INT)
-	entry.effect = _int(record, "effect", 0, MAX_INT)
-	entry.rest = _int(record, "rest", 0, AbilityRules.FULL_EFFECT - 1)
+	entry.formula = _id(record, "formula", FORMULAS)
+	entry.gain = _int(record, "gain", 0, Abilities.MAXIMUM)
+	entry.stage = _int(record, "stage", 0, MAX_PERCENT)
+	entry.effect = _int(record, "effect", 0, MAX_PERCENT)
+	entry.condition = _int(record, "condition", 0, MAX_PERCENT)
+	entry.crossed = _read_crossed(record["crossed"], entry.ability_before)
+	entry.rest = _int(record, "rest", 0, AbilityRules.POINT - 1)
 	entry.fatigue_before = _int(record, "fatigue_before", 0, 100)
 	entry.fatigue_after = _int(record, "fatigue_after", 0, 100)
 
@@ -553,22 +586,83 @@ func _check_entry(entry: LedgerEntry, expected: GameState) -> void:
 		match entry.reason:
 			LedgerEntry.Reason.PLANNED:
 				_check(entry.action_id == entry.planned_id, "執行的動作與排程不同")
-			LedgerEntry.Reason.EXHAUSTED, LedgerEntry.Reason.NO_CASH:
+			LedgerEntry.Reason.EXHAUSTED, LedgerEntry.Reason.NO_CASH, LedgerEntry.Reason.LOCKED, LedgerEntry.Reason.CAPPED, LedgerEntry.Reason.WEEKLY_LIMIT:
 				_check(entry.action_id == Catalog.REST and entry.planned_id != Catalog.REST, "被迫休息的動作不正確")
 			_:
 				_check(false, "reason 不適用於行程")
+		if entry.reason in [LedgerEntry.Reason.CAPPED, LedgerEntry.Reason.LOCKED, LedgerEntry.Reason.WEEKLY_LIMIT] and _catalog.actions.has(entry.planned_id):
+			var planned: String = _catalog.ability_of(entry.planned_id)
+			# 不與目前的門檻比較，因此日後調整門檻不影響既有的紀錄。
+			if _check(planned != "", "只有課程會因為門檻、上限或每週堂數改為休息"):
+				_check((artist.abilities[planned] == expected.candidates[artist.id].potential.caps[planned]) == (entry.reason == LedgerEntry.Reason.CAPPED), "停課的原因與能力上限不符")
 		_check(entry.fatigue_before == artist.fatigue, "疲勞與前一筆不連續")
 		artist.fatigue = entry.fatigue_after
 		if _catalog.actions.has(entry.action_id):
-			_check(entry.stat == _catalog.actions[entry.action_id].stat, "訓練的能力與動作不同")
+			_check(entry.stat == _catalog.ability_of(entry.action_id), "訓練的能力與動作不同")
 	if not entry.stat:
-		_check(entry.ability_before == 0 and entry.ability_after == 0 and entry.effect == 0 and entry.rest == 0, "沒有訓練卻有能力變化")
+		_check(entry.ability_before == 0 and entry.ability_after == 0 and entry.formula == LedgerEntry.Formula.NONE and entry.gain == 0
+			and entry.stage == 0 and entry.effect == 0 and entry.condition == 0 and entry.crossed.is_empty() and entry.rest == 0, "沒有訓練卻有能力變化")
 	elif _check(artist.abilities.has(entry.stat), "未知能力"):
 		_check(entry.ability_before == artist.abilities[entry.stat], "能力與前一筆不連續")
 		_check(entry.ability_after >= entry.ability_before, "訓練後能力下降")
-		_check(entry.effect > 0, "訓練沒有成長倍率")
+		_check_growth(entry, artist.rests[entry.stat], expected.candidates[artist.id].potential.caps[entry.stat])
 		artist.abilities[entry.stat] = entry.ability_after
 		artist.rests[entry.stat] = entry.rest
+
+
+## 每週堂數用完之後不可能再上同一項能力的課，而且同一週的六項能力使用相同的上限。
+## 只核對有這種停課的週次，也不與目前的上限比較，因此規則加入之前的紀錄與日後調整上限都不受影響。
+func _check_weekly_limit(page: Array[LedgerEntry]) -> void:
+	var taken: Dictionary[String, int] = {}
+	var stopped: Dictionary[String, int] = {}
+	for entry: LedgerEntry in page:
+		if entry.stat:
+			_check(not stopped.has(entry.stat), "每週堂數用完之後又上了課")
+			taken[entry.stat] = taken.get(entry.stat, 0) + 1
+		elif entry.reason == LedgerEntry.Reason.WEEKLY_LIMIT:
+			var ability: String = _catalog.ability_of(entry.planned_id)
+			stopped[ability] = taken.get(ability, 0)
+	if stopped.is_empty():
+		return
+	var limit: int = stopped.values()[0]
+	_check(limit > 0 and stopped.values().all(func(count: int) -> bool: return count == limit)
+		and taken.values().all(func(count: int) -> bool: return count <= limit), "每週堂數的上限不一致")
+
+
+## 依當時的公式核對成長。第 7 版以前只記得結果，因此只檢查能不能銜接，不以新公式重算。
+## 其餘的公式以紀錄自己的數字重算，不讀取現在的課程資料，因此日後調整平衡不影響既有的紀錄。
+func _check_growth(entry: LedgerEntry, rest: int, cap: int) -> void:
+	_check(entry.formula != LedgerEntry.Formula.NONE, "訓練沒有公式版本")
+	_check(entry.formula >= _latest_formula, "較舊公式的紀錄出現在新公式之後")
+	_latest_formula = entry.formula
+	match entry.formula:
+		LedgerEntry.Formula.LEGACY:
+			_check(entry.effect > 0 and entry.gain == 0 and entry.stage == 0 and entry.condition == 0 and entry.crossed.is_empty() and entry.rest % LEGACY_REST == 0, "舊公式的紀錄不正確")
+		LedgerEntry.Formula.STAGED, LedgerEntry.Formula.SEGMENTED:
+			if not _check(entry.gain > 0 and entry.stage > 0 and entry.effect > 0 and entry.condition > 0, "訓練沒有成長倍率"):
+				return
+			# 第 8 版整堂課只使用上課前的階段，等於只有一個階段的分段計算。
+			var stages: Array[Vector2i] = [Vector2i(0, entry.stage)]
+			if entry.formula == LedgerEntry.Formula.SEGMENTED:
+				stages.append_array(entry.crossed)
+			if not _check(AbilityRules.common_multiple(stages) > 0, "能力階段的效率不合理"):
+				return
+			var growth: AbilityRules.Growth = AbilityRules.train(entry.ability_before, rest, entry.gain * entry.effect * entry.condition, stages, cap)
+			_check(entry.ability_before < cap and entry.ability_after == growth.value and entry.rest == growth.rest and entry.crossed == growth.crossed, "成長與紀錄的倍率不符")
+
+
+## 途中跨進的階段。起點必須高於上課前的能力，而且由低到高。
+func _read_crossed(value: Variant, before: int) -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	if not _check(value is Array and (value as Array).size() <= MAX_CROSSED, "crossed 必須是清單"):
+		return result
+	var previous: int = before
+	for stage: Variant in value:
+		if not _check(stage is Array and stage.size() == 2 and _is_int(stage[0], previous + 1, Abilities.MAXIMUM) and _is_int(stage[1], 1, MAX_PERCENT), "crossed 的階段不正確"):
+			return result
+		previous = int(stage[0])
+		result.append(Vector2i(previous, int(stage[1])))
+	return result
 
 
 func _check_phase(state: GameState) -> void:

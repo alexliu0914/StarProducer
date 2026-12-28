@@ -10,8 +10,6 @@
  "actions":[
  {"id":"rest","cost":0,"fatigue":-20},
  {"id":"shift","cost":0,"gross":5000,"fatigue":12,"weekly_limit":6},
- {"id":"vocal","cost":1500,"stat":"sing","gain":12,"gain_tired":6,"fatigue":15},
- {"id":"drama","cost":1500,"stat":"act","gain":12,"gain_tired":6,"fatigue":15},
  {"id":"rehearse","cost":0,"fatigue":10},
  {"id":"joint","cost":0,"fatigue":10,"event_only":true}],
  "auditions":[

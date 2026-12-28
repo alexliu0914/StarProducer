@@ -47,6 +47,15 @@ class Effect extends RefCounted:
 	var amount: int
 
 
+	func copy() -> Effect:
+		var other: Effect = Effect.new()
+		other.abilities = abilities.duplicate()
+		other.percent = percent
+		other.when = when
+		other.amount = amount
+		return other
+
+
 class Trait extends RefCounted:
 	var id: String
 	var name: String
@@ -62,6 +71,24 @@ class Trait extends RefCounted:
 	var lessons: int
 	## 之後的階段可以改善或克服。目前沒有取得方式，因此畫面不顯示。
 	var is_improvable: bool
+
+
+	## 連同每一項效果一起複製，修改副本不影響正式資料。
+	func copy() -> Trait:
+		var other: Trait = Trait.new()
+		other.id = id
+		other.name = name
+		other.kind = kind
+		other.rarity = rarity
+		other.category = category
+		other.icon = icon
+		other.text = text
+		for effect: Effect in effects:
+			other.effects.append(effect.copy())
+		other.reveal = reveal
+		other.lessons = lessons
+		other.is_improvable = is_improvable
+		return other
 
 
 ## 產生規則的版本。新增、移除或改變可抽取的天賦時提高，已產生的人物不受影響。

@@ -142,8 +142,9 @@ func test_editing_a_report_never_reaches_the_ledger_or_other_reports() -> void:
 
 func test_report_copies_every_field_of_the_ledger() -> void:
 	var session: GameSession = _session()
-	# 歌藝成長 120%，12 點會變成 14.4 點，因此有零頭。
+	# 歌藝成長 120%，由 395 跨過 400，因此有零頭與跨過的階段。
 	session.state.candidates["mu"].traits.cores = ["born_voice", "writing_spark"]
+	session.state.artist.abilities["sing"] = 395
 	session.set_slot(1, "shift")
 	session.set_slot(2, "vocal")
 	session.commit_week(session.state.plan)
@@ -158,6 +159,10 @@ func test_report_copies_every_field_of_the_ledger() -> void:
 			if original != blank.get(field):
 				untested.erase(field)
 	check_eq(untested, [] as Array[String], "每個欄位都有非預設值的樣本")
+	var crossed: Array[Vector2i] = session.state.ledger[1][2].crossed.duplicate()
+	for entry: LedgerEntry in session.report(1).entries:
+		_scramble(entry)
+	check_eq([session.state.ledger[1][2].crossed, session.report(1).entries[2].crossed], [crossed, crossed], "修改週報不影響帳本中跨過的階段")
 
 
 func test_editing_a_preview_never_reaches_later_results() -> void:
@@ -178,7 +183,11 @@ func test_editing_a_preview_never_reaches_later_results() -> void:
 ## 改掉紀錄的每一個欄位，新增欄位時也會自動涵蓋。
 func _scramble(entry: LedgerEntry) -> void:
 	for field: String in _entry_fields():
-		entry.set(field, "x" if entry.get(field) is String else -999)
+		if entry.get(field) is Array:
+			# 直接改內容，才能發現和帳本共用同一個清單。
+			(entry.get(field) as Array).append(Vector2i(1, 1))
+		else:
+			entry.set(field, "x" if entry.get(field) is String else -999)
 
 
 func _entry_fields() -> Array[String]:

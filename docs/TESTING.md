@@ -8,7 +8,7 @@ tools/verify.sh
 |---|---|
 |匯入|全新 checkout 可匯入資源，腳本無編譯錯誤|
 |啟動|headless 開啟標題畫面 30 影格並印出「啟動完成」|
-|資料驗證|`data/opening.json`、`data/abilities.json`、`data/people.json`、`data/traits.json` 與 `data/story.json` 通過，重複 ID 的樣本必須被拒|
+|資料驗證|`data/opening.json`、`data/abilities.json`、`data/courses.json`、`data/people.json`、`data/traits.json` 與 `data/story.json` 通過，重複 ID 的樣本必須被拒|
 |美術需求文件|`docs/ASSET_MANIFEST.md` 與 `data/art_manifest.json` 一致|
 |測試|`tests/test_*.gd` 全數通過，刻意失敗的樣本必須回傳非零|
 |測試金鑰|`tools/test_debug_keystore.sh`，18 種情境。需要 JDK，CI 缺少時視為失敗，本機缺少時標示未驗證|
@@ -37,11 +37,13 @@ $GODOT --headless --path . --script res://tools/bench_saves.gd  # 4、52、520�
 ```
 `tests/support/faulty_files.gd` 可在指定的檔案操作注入錯誤。修改存檔流程時，`test_save_store.gd` 會讓每一步各失敗一次。
 
-`tests/fixtures/saves/schema_1*.json` 與 `schema_2.json` 由當時發布的程式寫出，是正式格式的樣本，不可重新產生來讓測試通過。`schema_3*.json` 由合併到 main 的第 3 版程式寫出，適用同一條規則。`schema_4_*.json` 由交付試玩的第 4 版程式寫出，涵蓋八種已簽約的分成與談判的每個階段，適用同一條規則。`schema_5_*.json` 在第 5 版交付後也適用。`schema_0_test_only.json` 只用來測試升級流程，從未發布。
+`tests/fixtures/saves/schema_1*.json` 與 `schema_2.json` 由當時發布的程式寫出，是正式格式的樣本，不可重新產生來讓測試通過。`schema_3*.json` 由合併到 main 的第 3 版程式寫出，適用同一條規則。`schema_4_*.json` 由交付試玩的第 4 版程式寫出，涵蓋八種已簽約的分成與談判的每個階段，適用同一條規則。`schema_5_*.json`、`schema_6_*.json` 、`schema_7_*.json` 、`schema_8_*.json` 與 `schema_9_*.json` 在各版交付後也適用。`schema_0_test_only.json` 只用來測試升級流程，從未發布。
 ## 探索與劇情
 |檔案|確認內容|
 |---|---|
 |`test_abilities.gd`|六項能力與等級邊界、每人 10,000 次的範圍與資質比例、相同種子、不受順序與新增人物影響、整局不重新抽取、跨平台固定指紋、錯誤資料|
+|`test_courses.gd`|18 門課程、門檻、八個能力階段、跨階段分段成長與順序、公式與精度、整數範圍、途中解鎖、每週堂數、修改行程後重新判斷、查詢結果與正式資料隔離、五種停課原因、58 種天賦的實際效果、只有真的上課才發現天賦、行程查詢與不洩漏、跨平台固定指紋|
+|`test_trial_rules.gd`|平衡模擬的候選規則：採用的方案 B 與正式結算逐週相同、次數的計算方式、遞減的精度、模擬後正式資料還原|
 |`test_traits.gd`|天賦資料、核心天賦、抽取與稀有度、互斥、重現性、生效條件、倍率上下限、零頭、預覽等於結算、逐步揭露、效果文字與不合法的資料|
 |`test_trait_screens.gd`|天賦頁籤的五張卡片、說明、未揭露的內容不洩漏、連點與長文字|
 |`test_radar_chart.gd`|雷達圖的方向、兩種刻度、共用刻度、未知能力、名稱不重疊，人物頁面的刻度切換、頁籤、成長來源與不洩漏|
@@ -57,10 +59,30 @@ $GODOT --headless --path . --script res://tools/bench_saves.gd  # 4、52、520�
 |`test_full_story.gd`|正式劇本：份量、高中低路線、隱藏故事、衝突與修復、每天一段、等待與重複沒有好處、相隔天數不同說法就不同、中途離開一定能接著看完、道歉說得出原因、筆記不提前揭露、評價太低不能簽約、任何低點都回得來、八種分成都走得到|
 |`test_story_coverage.gd`|正式劇本的每一句台詞都走得到|
 |`test_month_journey.gd`|整合驗收：兩人八種分成由真實劇情談成，再經營完首月，每一步存讀檔，預覽等於週報，金額與手算相同|
-|`test_save_migration.gd`|第 1 到 6 版的正式樣本升級後，現金、能力、行程、帳本與已簽約的分成完全保留。補上的潛力與天賦每次相同，升級前的原檔永久保留|
+|`test_save_migration.gd`|第 1 到 9 版的正式樣本升級後，現金、能力、行程、帳本與已簽約的分成完全保留。補上的潛力與天賦每次相同，升級前的原檔永久保留|
 |`test_scouting_flow.gd`|以按鈕操作走完兩條路線、比較、婉拒、返回、重複簽約、自動存檔失敗與重試、各階段存讀檔|
 
 `tests/support/baseline.gd` 是固定能力的基準角色，供手算樣例使用，正式新遊戲不使用。`tests/support/scout.gd` 以正式劇情推進探索，供其他測試準備局面。
+## 延後的實機驗收
+2026-12-28 專案擁有者決定：P1.3F-4 的 Android 與 Windows 實機驗收延後到 P1.4 行程畫面完成後統一進行，不阻擋開發與合併。**狀態一律為 DEFERRED，不是 PASS。** 每一項在實際執行之後才可更新。
+
+|編號|平台|項目|來源|狀態|
+|---|---|---|---|---|
+|D-01|Android|覆蓋安裝後，先前版本的存檔可以讀取，能力、天賦、合約、現金與週次不變|P1.3F-4|DEFERRED|
+|D-02|Android|天賦頁籤不再出現「課程還沒有開放」，效果說明正確|P1.3F-4|DEFERRED|
+|D-03|Android|探索、試演、談判與簽約維持原樣|P1.3F-4|DEFERRED|
+|D-04|Android|18 種課程的名稱、門檻、費用與疲勞正確，門檻不足時說明還差多少|P1.4|DEFERRED|
+|D-05|Android|同一週途中解鎖高階課程，預覽與執行結果相同|P1.4|DEFERRED|
+|D-06|Android|第 4 堂被阻擋並說明，換成別的等級也不能繞過，其他能力仍可安排|P1.4|DEFERRED|
+|D-07|Android|修改前面的行程後，後面的課正確變成超額或恢復，安排沒有消失|P1.4|DEFERRED|
+|D-08|Android|含有超額行程的舊存檔原樣顯示，執行後週報說明原因|P1.4|DEFERRED|
+|D-09|Android|五種停課原因在預覽與週報都能分辨|P1.4|DEFERRED|
+|D-10|Android|練習中發現天賦，未發現的不洩漏，預覽不顯示倍率與上限|P1.3F-3、P1.4|DEFERRED|
+|D-11|Android|週報、存檔、強制關閉後讀檔，結果一致|P1.4|DEFERRED|
+|D-12|Android|觸控、返回鍵、大字、瀏海、柔和與關閉轉場|P1.4|DEFERRED|
+|D-13|Android|自動存檔的停頓、記憶體與長時間執行|P1.4|DEFERRED|
+|D-14|Windows|視窗、全螢幕、字體、滑鼠、鍵盤與手把|P1.3F-3、P1.4|DEFERRED|
+|D-15|Windows|D-01 到 D-11 的相同流程|P1.4|DEFERRED|
 ## 新增測試
 在 `tests/` 建立 `test_名稱.gd`，繼承 `TestCase`，方法以 `test_` 開頭，可使用 `await`。需要清理檔案時覆寫 `tear_down`，存檔測試改繼承 `SaveTestCase`。沒有執行任何斷言的測試視為失敗。
 ## 固定種子

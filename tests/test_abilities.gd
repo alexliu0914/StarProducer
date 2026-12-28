@@ -60,7 +60,7 @@ func test_meter_cells_are_drawable_at_any_width() -> void:
 func test_training_never_passes_either_limit() -> void:
 	for sample: Array in [[320, 12, 900, 100, 332], [895, 12, 900, 100, 900], [900, 12, 900, 100, 900], [995, 12, 1200, 100, 1000],
 			[320, 12, 900, 150, 338], [320, 13, 900, 50, 326], [320, 12, 900, 0, 320]]:
-		check_eq(AbilityRules.train(sample[0], 0, sample[1], sample[2], sample[3]).value, sample[4], "%d 加 %d，上限 %d，倍率 %d%%" % sample.slice(0, 4))
+		check_eq(AbilityRules.train(sample[0], 0, sample[1] * sample[3] * 100, [Vector2i(0, 100)] as Array[Vector2i], sample[2]).value, sample[4], "%d 加 %d，上限 %d，倍率 %d%%" % sample.slice(0, 4))
 
 
 ## 每一項都在規格範圍內，而且兩端都抽得到，沒有無法產生的區間。同時檢查資質比例與各資質的平均潛力。
@@ -201,10 +201,12 @@ func test_growth_stops_at_this_persons_cap() -> void:
 	var session: GameSession = GameSession.new_game(_content.catalog, 42)
 	Scout.sign(session, "mu")
 	var cap: int = session.state.candidates["mu"].potential.caps["sing"]
-	session.state.artist.abilities["sing"] = cap - 5
-	session.set_slot(0, "vocal")
+	session.state.artist.abilities["sing"] = cap - 1
+	for slot: int in [0, 1, 3]:
+		session.set_slot(slot, "vocal")
 	session.commit_week(session.state.plan)
-	check_eq(session.state.artist.abilities["sing"], cap, "停在這一局的上限")
+	check_eq([session.state.artist.abilities["sing"], session.state.artist.rests["sing"]], [cap, 0], "停在這一局的上限")
+	check_eq(session.state.ledger[1][3].reason, LedgerEntry.Reason.CAPPED, "之後的課改為免費休息")
 
 
 ## 固定的結果，用來發現引擎、平台或演算法造成的改變。刻意改變規則時必須提高 generation。

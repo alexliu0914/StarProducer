@@ -15,6 +15,8 @@ enum Outcome {
 	UNKNOWN_ACTION,
 	SLOT_OUT_OF_RANGE,
 	EVENT_ONLY,
+	## 課程還沒有開放。
+	NOT_OPEN,
 	WEEKLY_LIMIT,
 	NOT_AUDITIONED,
 	## 對方暫時不願意簽約。
@@ -276,11 +278,11 @@ func known_abilities(artist_id: String) -> Dictionary[String, int]:
 	return result
 
 
-## 玩家已經知道的天賦，依得知的先後。畫面只能由這裡取得，沒揭露的只知道還有幾項。
+## 玩家已經知道的天賦，依得知的先後。畫面只能由這裡取得，沒揭露的只知道還有幾項。內容是副本，修改它不影響正式天賦。
 func known_traits(artist_id: String) -> Array[Traits.Trait]:
 	var result: Array[Traits.Trait] = []
 	for id: String in state.candidates[artist_id].known_traits:
-		result.append(catalog.traits.all[id])
+		result.append(catalog.traits.all[id].copy())
 	return result
 
 
@@ -517,6 +519,8 @@ func check_plan(plan: WeekPlan) -> Outcome:
 			return Outcome.UNKNOWN_ACTION
 		if action.event_only:
 			return Outcome.EVENT_ONLY
+		if action.course and not action.course.is_open:
+			return Outcome.NOT_OPEN
 		counts[action.id] = counts.get(action.id, 0) + 1
 		if action.weekly_limit > 0 and counts[action.id] > action.weekly_limit:
 			return Outcome.WEEKLY_LIMIT
@@ -528,6 +532,49 @@ func preview(plan: WeekPlan) -> WeekReport:
 	if check_plan(plan) != Outcome.OK:
 		return null
 	return WeekReport.from_ledger(WeekRules.settle(catalog, state, plan).ledger, plan.week)
+
+
+## 照 plan 執行到 slot 之前，這一格可以選哪些課程，以及各自的結果。同一週較早的課程讓能力達到門檻時，也會反映在這裡。
+## 不改變正式狀態。計畫不合法或沒有這一格時為空。
+func courses_at(plan: WeekPlan, slot: int) -> Array[CourseOffer]:
+	var offers: Array[CourseOffer] = []
+	if check_plan(plan) != Outcome.OK or not WeekPlan.has_slot(slot):
+		return offers
+	var before: GameState = state.copy()
+	before.plan = plan.copy()
+	var earlier: Array[LedgerEntry] = WeekRules.run_slots(catalog, before, slot)
+	for course: Courses.Course in catalog.courses.all:
+		if not course.is_open:
+			continue
+		var entry: LedgerEntry = WeekRules.run_slot(catalog, before.copy(), slot, course.id, earlier)
+		var offer: CourseOffer = CourseOffer.new()
+		offer.course = course.copy()
+		offer.reason = entry.reason
+		offer.value = before.artist.abilities[course.ability]
+		offer.gain = entry.ability_after - entry.ability_before
+		offer.is_partial = offer.can_join() and offer.gain == 0
+		offer.is_slowed = catalog.courses.stage_percent(offer.value) < 100 or entry.crossed.any(func(stage: Vector2i) -> bool: return stage.y < 100)
+		offer.taken = WeekRules.lessons_taken(earlier, course.ability)
+		offer.weekly_limit = catalog.courses.weekly_limit
+		offer.is_tired = before.artist.fatigue >= catalog.tired_fatigue
+		offers.append(offer)
+	return offers
+
+
+## 照 plan 執行時，每項能力這週安排了幾堂（x）與實際會上幾堂（y），六項都會列出。每週上限見 Courses.weekly_limit。
+## 計畫不合法時為空。
+func weekly_lessons(plan: WeekPlan) -> Dictionary[String, Vector2i]:
+	var result: Dictionary[String, Vector2i] = {}
+	var expected: WeekReport = preview(plan)
+	if expected == null:
+		return result
+	for ability: String in Abilities.IDS:
+		result[ability] = Vector2i.ZERO
+	for entry: LedgerEntry in expected.entries:
+		var ability: String = catalog.ability_of(entry.planned_id) if entry.planned_id else ""
+		if ability:
+			result[ability] += Vector2i(1, int(entry.stat != ""))
+	return result
 
 
 func commit_week(plan: WeekPlan) -> Outcome:

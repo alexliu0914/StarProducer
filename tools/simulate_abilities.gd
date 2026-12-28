@@ -75,6 +75,15 @@ func _initialize() -> void:
 	quit()
 
 
+## 標準攻略上完 lessons 堂基礎課程後的徵選分數：主能力 + 45 排練加分 - 15 疲勞。不計算天賦。
+func _standard_score(potential: Potential, ability: String, lessons: int) -> int:
+	var growth: AbilityRules.Growth = AbilityRules.Growth.new()
+	growth.value = potential.start[ability]
+	for lesson: int in lessons:
+		growth = AbilityRules.train(growth.value, growth.rest, 12 * 100 * 100, _catalog.courses.stages_from(growth.value), potential.caps[ability])
+	return growth.value + 30
+
+
 func _report(id: String) -> PackedStringArray:
 	var template: Abilities.Template = _catalog.abilities.templates[_catalog.artists[id].template]
 	var groups: Dictionary[String, Tally] = {}
@@ -109,8 +118,8 @@ func _report(id: String) -> PackedStringArray:
 		for index: int in 3:
 			top[potential.aptitude][index] += int(sss >= [1, 2, 3][index])
 		surpassed += int(Abilities.IDS.any(func(ability: String) -> bool: return not ability in template.signature and potential.start[ability] > potential.start[main]))
-		ready[0] += int(potential.start[main] + 78 > 380)
-		ready[1] += int(potential.start[main] + 126 > 440)
+		ready[0] += int(_standard_score(potential, main, 4) > 380)
+		ready[1] += int(_standard_score(potential, main, 8) > 440)
 	var total: Tally = Tally.new()
 	for group: Tally in groups.values():
 		total.merge(group)

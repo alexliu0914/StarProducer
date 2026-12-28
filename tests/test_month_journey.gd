@@ -35,14 +35,22 @@ func _play_every_deal(id: String) -> void:
 			session = _reload(session, "%s 第 %d 週週報" % [label, week])
 			# 六份打工共 30,000 元，兩堂課 3,000 元，租金 8,000 元。
 			check_eq(session.state.cash, 60000 + week * (300 * share - 11000), "%s 第 %d 週現金" % [label, week])
-			# 每堂課 12 點，乘上帳本記錄的倍率後加總，最後才捨去零頭。
-			var hundredths: int = 0
+			# 每堂課 12 點，乘上能力階段與天賦的倍率後加總，最後才捨去零頭。不到 400 時效率 100%，跨過之後的部分 75%。
+			var position: int = ability * 1000000
 			for page: Array in session.state.ledger.values():
 				for entry: LedgerEntry in page:
-					hundredths += 12 * entry.effect
+					if entry.stat:
+						var growth: int = 12 * entry.effect * 10000
+						if position < 400000000:
+							var room: int = 400000000 - position
+							@warning_ignore("integer_division")
+							position += growth if growth <= room else room + (growth - room) * 75 / 100
+						else:
+							@warning_ignore("integer_division")
+							position += growth * 75 / 100
+						check(entry.effect > 100, "%s 的核心天賦讓主能力成長更快" % label)
 			@warning_ignore("integer_division")
-			check_eq(session.state.artist.abilities[MAIN_ABILITY[id]], ability + hundredths / 100, "%s 第 %d 週主能力" % [label, week])
-			check(hundredths > 2400 * week, "%s 的核心天賦讓主能力成長更快" % label)
+			check_eq(session.state.artist.abilities[MAIN_ABILITY[id]], position / 1000000, "%s 第 %d 週主能力" % [label, week])
 			session.close_report()
 		session = _reload(session, label + " 月底")
 		check_eq([session.state.phase, session.is_bankrupt()], [GameState.Phase.FINISHED, false], "%s 正常走完首月" % label)

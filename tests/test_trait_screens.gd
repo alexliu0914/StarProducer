@@ -132,7 +132,8 @@ func test_long_names_and_texts_still_fit() -> void:
 	SafeFrame.simulated_insets = Vector4(56, 0, 56, 0)
 	var screen: ProfileScreen = await _open("13p-traits-legendary")
 	_viewport.size = Vector2i(1113, 626)
-	for item: Traits.Trait in _session().known_traits("yuan"):
+	for id: String in _session().state.candidates["yuan"].known_traits:
+		var item: Traits.Trait = _session().catalog.traits.all[id]
 		item.name = "非常非常長的天賦名稱"
 		item.text = "很長的說明文字會自動換行。".repeat(12)
 	_gallery.shell.open(Routes.PROFILE, {"artist": "yuan"})

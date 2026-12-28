@@ -224,7 +224,7 @@ func test_reads_the_recorded_schema_1_file() -> void:
 	write_bytes(store.path(ONE), read_bytes("res://tests/fixtures/saves/schema_1.json"))
 	var result: LoadResult = store.load_slot(ONE, catalog())
 	check_eq(result.errors, PackedStringArray(), "讀取")
-	var expected: GameSession = session_at(2)
+	var expected: GameSession = as_legacy(session_at(2))
 	expected.set_slot(20, "vocal")
 	expected.state.candidates["mu"].add(CandidateState.Mark.OBSERVED)
 	expected.state.candidates["mu"].revealed["sing"] = true
@@ -288,15 +288,16 @@ func test_unreadable_file_is_never_replaced_by_an_older_one() -> void:
 
 
 func test_corrupt_schema_number_is_damage_not_a_newer_save() -> void:
-	for digit: String in ["0", "1", "2", "3", "4", "5", "9"]:
-		if digit == str(SaveMigrations.CURRENT_SCHEMA):
-			continue
-		var bytes: PackedByteArray = _bytes_at(3)
-		bytes[10] = digit.unicode_at(0)
-		_arrange({"": bytes, SaveStore.BACKUP: _bytes_at(2)})
-		var result: LoadResult = store.load_slot(ONE, _content)
-		check_eq(result.status, RECOVERED, "版本號被改成 %s" % digit)
-		check_eq(result.source, LoadResult.Source.BACKUP, "版本號被改成 %s" % digit)
+	var schema: String = str(SaveMigrations.CURRENT_SCHEMA)
+	for index: int in schema.length():
+		for digit: String in "0123456789".split(""):
+			if digit == schema[index]:
+				continue
+			var bytes: PackedByteArray = _bytes_at(3)
+			bytes[10 + index] = digit.unicode_at(0)
+			_arrange({"": bytes, SaveStore.BACKUP: _bytes_at(2)})
+			var result: LoadResult = store.load_slot(ONE, _content)
+			check_eq([result.status, result.source], [RECOVERED, LoadResult.Source.BACKUP], "版本號第 %d 位被改成 %s" % [index + 1, digit])
 
 
 ## 在每一種檔案配置下，讓每一次檔案操作各失敗一次。

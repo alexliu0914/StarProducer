@@ -70,7 +70,7 @@ func test_saved_layout_uses_stable_text_ids() -> void:
 	check_eq(body["ledger"][0], {
 		"week": 1, "slot": 0, "reason": "planned", "planned_id": "shift", "action_id": "shift",
 		"income": 2000, "artist_income": 3000, "expense": 0, "cash_after": 62000, "stat": "",
-		"ability_before": 0, "ability_after": 0, "effect": 0, "rest": 0, "fatigue_before": 0, "fatigue_after": 12,
+		"ability_before": 0, "ability_after": 0, "formula": "", "gain": 0, "stage": 0, "effect": 0, "condition": 0, "crossed": [], "rest": 0, "fatigue_before": 0, "fatigue_after": 12,
 	}, "帳本欄位")
 	check_eq([body["ledger"][21]["reason"], body["ledger"][21]["slot"]], ["rent", -1], "租金紀錄")
 
@@ -264,12 +264,62 @@ func test_rejects_illegal_content() -> void:
 		["進度為零", func(b: Dictionary) -> void: b["scouting"]["mu"]["traits"]["progress"] = {"ideas": 0.0}, "ideas"],
 		["未來的天賦版本", func(b: Dictionary) -> void: b["scouting"]["yuan"]["traits"]["generation"] = 2.0, "generation"],
 		["缺少零頭", func(b: Dictionary) -> void: b["roster"][0].erase("rests"), "rests"],
-		["零頭超過 1 點", func(b: Dictionary) -> void: b["roster"][0]["rests"]["sing"] = 100.0, "sing"],
+		["零頭超過 1 點", func(b: Dictionary) -> void: b["roster"][0]["rests"]["sing"] = 1000000.0, "sing"],
 		["到達上限仍有零頭", func(b: Dictionary) -> void:
-			var lesson: Dictionary = b["ledger"].filter(func(entry: Dictionary) -> bool: return entry["stat"] == "sing").back()
-			b["scouting"]["mu"]["potential"]["caps"]["sing"] = lesson["ability_after"]
-			lesson["rest"] = 40.0
-			b["roster"][0]["rests"]["sing"] = 40.0, "上限"],
+			b["scouting"]["mu"]["potential"]["caps"]["sing"] = _lesson(b)["ability_after"]
+			_lesson(b)["rest"] = 40.0
+			b["roster"][0]["rests"]["sing"] = 40.0, "成長與紀錄的倍率不符"],
+		["到達上限後仍有舊零頭", func(b: Dictionary) -> void:
+			for entry: Dictionary in b["ledger"]:
+				if entry["stat"]:
+					entry.merge({"formula": "legacy", "gain": 0.0, "stage": 0.0, "condition": 0.0}, true)
+			b["scouting"]["mu"]["potential"]["caps"]["sing"] = _lesson(b)["ability_after"]
+			_lesson(b)["rest"] = 400000.0
+			b["roster"][0]["rests"]["sing"] = 400000.0, "到達上限後"],
+		["改大能力階段", func(b: Dictionary) -> void: _lesson(b)["stage"] = 200.0, "倍率不符"],
+		["改大基礎成長", func(b: Dictionary) -> void: _lesson(b)["gain"] = 26.0, "倍率不符"],
+		["改大天賦倍率", func(b: Dictionary) -> void: _lesson(b)["effect"] = 180.0, "倍率不符"],
+		["改小疲勞倍率", func(b: Dictionary) -> void: _lesson(b)["condition"] = 50.0, "倍率不符"],
+		["倍率為零", func(b: Dictionary) -> void:
+			_lesson(b).merge({"stage": 0.0, "ability_after": _lesson(b)["ability_before"]}, true)
+			b["roster"][0]["sing"] = _lesson(b)["ability_before"], "成長倍率"],
+		["倍率過大", func(b: Dictionary) -> void: _lesson(b)["effect"] = 1001.0, "effect"],
+		["未知公式", func(b: Dictionary) -> void: _lesson(b)["formula"] = "magic", "formula"],
+		["課程沒有公式", func(b: Dictionary) -> void: _lesson(b)["formula"] = "", "公式版本"],
+		["不是課程卻有公式", func(b: Dictionary) -> void: b["ledger"][0]["formula"] = "staged", "沒有訓練"],
+		["不是課程卻有跨過的階段", func(b: Dictionary) -> void: b["ledger"][0]["crossed"] = [[400.0, 75.0]], "沒有訓練"],
+		["缺少跨過的階段", func(b: Dictionary) -> void: _lesson(b).erase("crossed"), "crossed"],
+		["舊公式帶有跨過的階段", func(b: Dictionary) -> void: b["ledger"][1].merge({"formula": "legacy", "gain": 0.0, "stage": 0.0, "condition": 0.0, "crossed": [[400.0, 75.0]]}, true), "舊公式的紀錄不正確"],
+		["不是課程卻有階段", func(b: Dictionary) -> void: b["ledger"][0]["stage"] = 100.0, "沒有訓練"],
+		["舊公式帶有新欄位", func(b: Dictionary) -> void: b["ledger"][1]["formula"] = "legacy", "舊公式的紀錄不正確"],
+		["舊公式只多出基礎成長", func(b: Dictionary) -> void: b["ledger"][1].merge({"formula": "legacy", "gain": 12.0, "stage": 0.0, "condition": 0.0}, true), "舊公式的紀錄不正確"],
+		["舊公式只多出能力階段", func(b: Dictionary) -> void: b["ledger"][1].merge({"formula": "legacy", "gain": 0.0, "stage": 100.0, "condition": 0.0}, true), "舊公式的紀錄不正確"],
+		["舊公式只多出疲勞倍率", func(b: Dictionary) -> void: b["ledger"][1].merge({"formula": "legacy", "gain": 0.0, "stage": 0.0, "condition": 100.0}, true), "舊公式的紀錄不正確"],
+		["舊公式的零頭太細", func(b: Dictionary) -> void:
+			b["ledger"][1].merge({"formula": "legacy", "gain": 0.0, "stage": 0.0, "condition": 0.0, "rest": 1234.0}, true), "舊公式的紀錄不正確"],
+		["舊公式出現在新公式之後", func(b: Dictionary) -> void: _lesson(b).merge({"formula": "legacy", "gain": 0.0, "stage": 0.0, "condition": 0.0}, true), "較舊公式的紀錄出現在新公式之後"],
+		["能力憑空增加但數字自洽", func(b: Dictionary) -> void:
+			_lesson(b)["ability_before"] += 5.0
+			_lesson(b)["ability_after"] += 5.0
+			b["roster"][0]["sing"] += 5.0, "能力與前一筆不連續"],
+		["課程訓練了別的能力", func(b: Dictionary) -> void:
+			b["roster"][0]["sing"] = _lesson(b)["ability_before"]
+			b["roster"][0]["act"] = 192.0
+			_lesson(b).merge({"stat": "act", "ability_before": 180.0, "ability_after": 192.0}, true), "訓練的能力與動作不同"],
+		["還能成長卻標示到達上限", func(b: Dictionary) -> void:
+			b["ledger"][2].merge({"reason": "capped", "planned_id": "vocal"}, true)
+			b["plan"] = {}, "停課的原因與能力上限不符"],
+		["沒上過課就用完每週堂數", func(b: Dictionary) -> void: b["ledger"][2].merge({"reason": "weekly_limit", "planned_id": "drama"}, true), "上限不一致"],
+		["每週堂數用完之後又上課", func(b: Dictionary) -> void: b["ledger"][2].merge({"reason": "weekly_limit", "planned_id": "vocal"}, true), "之後又上了課"],
+		["打工卻標示每週堂數用完", func(b: Dictionary) -> void: b["ledger"][2].merge({"reason": "weekly_limit", "planned_id": "shift"}, true), "只有課程會"],
+		["已經到達上限卻標示每週堂數用完", func(b: Dictionary) -> void:
+			b["scouting"]["mu"]["potential"]["caps"]["act"] = 180.0
+			b["ledger"][2].merge({"reason": "weekly_limit", "planned_id": "drama"}, true), "停課的原因與能力上限不符"],
+		["打工卻標示門檻不足", func(b: Dictionary) -> void: b["ledger"][2].merge({"reason": "locked", "planned_id": "shift"}, true), "只有課程會"],
+		["排練卻標示到達上限", func(b: Dictionary) -> void: b["ledger"][2].merge({"reason": "capped", "planned_id": "rehearse"}, true), "只有課程會"],
+		["已經到達上限卻標示門檻不足", func(b: Dictionary) -> void:
+			b["scouting"]["mu"]["potential"]["caps"]["act"] = 180.0
+			b["ledger"][2].merge({"reason": "locked", "planned_id": "scene_acting"}, true), "停課的原因與能力上限不符"],
 		["零頭與帳本不同", func(b: Dictionary) -> void: b["roster"][0]["rests"]["sing"] = 40.0, "零頭"],
 		["劇情紀錄型別", func(b: Dictionary) -> void: b["story"] = [], "story"],
 		["已讀型別", func(b: Dictionary) -> void: b["story"]["read"] = [], "read"],
@@ -405,3 +455,90 @@ func test_illegal_talks_and_contracts_are_refused() -> void:
 func _agree(body: Dictionary, kind: String, asked: int, offer: int) -> void:
 	body["scouting"]["mu"]["talks"]["moves"].append({"day": 1, "kind": kind, "asked": asked, "offer": offer})
 	body["roster"][0]["contract"]["company_share"] = offer
+
+
+## 最後一堂歌藝課的紀錄。
+func _lesson(body: Dictionary) -> Dictionary:
+	return body["ledger"].filter(func(entry: Dictionary) -> bool: return entry["stat"] == "sing").back()
+
+
+## 跨過能力階段的紀錄：任何一段被改動都會發現，損壞的內容也只會被拒絕。
+func test_crossed_stages_are_verified() -> void:
+	var session: GameSession = new_session()
+	session.state.candidates["mu"].potential.start["sing"] = 395
+	session.state.artist.abilities["sing"] = 395
+	session.set_slot(0, "vocal")
+	session.commit_week(session.state.plan)
+	var body: Dictionary = body_of(session)
+	check_eq([body["ledger"][0]["crossed"], body["ledger"][0]["ability_after"], body["ledger"][0]["rest"]], [[[400.0, 75.0]], 405.0, 250000.0], "5 點之後的 7 點以 75% 計算")
+	check_same(SaveCodec.decode(body, catalog()).session, session, "讀回")
+	for sample: Array in [
+		["起點改早", [[399.0, 75.0]], "倍率不符"], ["效率改高", [[400.0, 100.0]], "倍率不符"], ["刪除階段", [], "倍率不符"], ["多出沒有到達的階段", [[400.0, 75.0], [550.0, 50.0]], "倍率不符"],
+		["起點不高於上課前", [[395.0, 75.0]], "crossed"], ["順序錯誤", [[402.0, 50.0], [400.0, 75.0]], "crossed"], ["起點重複", [[400.0, 75.0], [400.0, 75.0]], "crossed"],
+		["效率為零", [[400.0, 0.0]], "crossed"], ["效率為負", [[400.0, -75.0]], "crossed"], ["效率太大", [[400.0, 1001.0]], "crossed"], ["起點超過 1000", [[1001.0, 75.0]], "crossed"],
+		["不是整數", [[400.5, 75.0]], "crossed"], ["無限大", [[INF, 75.0]], "crossed"], ["不是清單", {}, "crossed"], ["階段不是清單", [400.0], "crossed"], ["階段少一個數字", [[400.0]], "crossed"], ["文字", [["400", "75"]], "crossed"],
+		["公倍數太大", [[396.0, 997.0], [397.0, 991.0], [398.0, 983.0], [399.0, 977.0]], "不合理"], ["階段太多", range(396, 420).map(func(from: int) -> Array: return [float(from), 100.0]), "crossed"],
+	]:
+		var broken: Dictionary = body.duplicate(true)
+		broken["ledger"][0]["crossed"] = sample[1]
+		var result: LoadResult = SaveCodec.decode(broken, catalog())
+		check(result.session == null and "；".join(result.errors).contains(sample[2]), "%s：應提到「%s」，實際「%s」" % [sample[0], sample[2], "；".join(result.errors)])
+	# 第 8 版的公式沒有跨階段，因此不可帶有跨過的階段。
+	var older: Dictionary = body.duplicate(true)
+	older["ledger"][0]["formula"] = "staged"
+	check(SaveCodec.decode(older, catalog()).session == null, "舊公式不可跨階段")
+	# 日後調整課程資料，不影響既有的紀錄。
+	var changed: Catalog = catalog()
+	for stage: Courses.Stage in changed.courses.stages:
+		stage.percent = 7
+	for action: Catalog.Action in changed.actions.values():
+		if action.course:
+			action.course.gain = 1
+	check_same(SaveCodec.decode(body, changed).session, session, "修改課程與能力階段後仍然讀得到")
+
+
+## 每週上限日後調整時，既有的紀錄仍然有效。同一週不同能力的上限必須一致。
+func test_weekly_limit_records_do_not_depend_on_current_data() -> void:
+	var session: GameSession = new_session()
+	for slot: int in 9:
+		session.set_slot(slot, ["vocal", "drama", "rest"][slot % 3])
+	session.set_slot(9, "vocal")
+	session.set_slot(12, "drama")
+	session.commit_week(session.state.plan)
+	var body: Dictionary = body_of(session)
+	check_eq([body["ledger"][9]["reason"], body["ledger"][12]["reason"]], ["weekly_limit", "weekly_limit"], "兩項能力都用完")
+	for limit: int in [1, 3, 21]:
+		var changed: Catalog = catalog()
+		changed.courses.weekly_limit = limit
+		check_same(SaveCodec.decode(body, changed).session, session, "上限改為 %d" % limit)
+	body["ledger"][7].merge({"reason": "weekly_limit", "action_id": "rest"}, true)
+	check(SaveCodec.decode(body, catalog()).session == null, "兩項能力的上限不同")
+	# 歌藝先在 3 堂停課，演技只上了 2 堂就停課。
+	var uneven: GameSession = new_session()
+	for slot: int in [0, 1, 3, 4, 6, 9]:
+		uneven.set_slot(slot, "vocal" if slot % 3 == 0 else "drama")
+	uneven.commit_week(uneven.state.plan)
+	var short: Dictionary = body_of(uneven)
+	check(SaveCodec.decode(short, catalog()).session != null, "修改前可以讀取")
+	short["ledger"][12].merge({"reason": "weekly_limit", "planned_id": "drama"}, true)
+	short["plan"]["12"] = "drama"
+	check(SaveCodec.decode(short, catalog()).session == null, "後停課的能力堂數較少")
+	var idle: GameSession = new_session()
+	idle.commit_week(idle.state.plan)
+	var empty: Dictionary = body_of(idle)
+	empty["ledger"][20].merge({"reason": "weekly_limit", "planned_id": "vocal"}, true)
+	empty["plan"]["20"] = "vocal"
+	check(SaveCodec.decode(empty, catalog()).session == null, "整週沒有上課，不可能用完堂數")
+	# 歌藝的紀錄說明這週上限是 3，演技就不可能上了 5 堂。
+	var loose: Catalog = catalog()
+	loose.courses.weekly_limit = 5
+	var over: GameSession = new_session(loose)
+	for slot: int in 8:
+		over.set_slot(slot * 2, ["vocal", "drama", "vocal", "drama", "vocal", "drama", "drama", "drama"][slot])
+	over.commit_week(over.state.plan)
+	body = body_of(over)
+	check_eq(body["ledger"].filter(func(entry: Dictionary) -> bool: return entry["stat"] == "act").size(), 5, "樣本的演技上了 5 堂")
+	check(SaveCodec.decode(body, catalog()).session != null, "沒有停課紀錄的週次不檢查堂數")
+	body["ledger"][20].merge({"reason": "weekly_limit", "planned_id": "vocal"}, true)
+	body["plan"]["20"] = "vocal"
+	check(SaveCodec.decode(body, catalog()).session == null, "沒有停課紀錄的能力也不可超過同一週的上限")
