@@ -161,7 +161,7 @@ func _report(id: String) -> PackedStringArray:
 		"* 以現有的標準攻略計算，%s的初始值足以在第 2 週勝過 380 分的比例為 %.1f%%，第 4 週勝過 440 分的比例為 %.1f%%。原本的固定 320 兩次都會勝，因此 P1.5 必須重新設計對手分數。" % [Abilities.NAMES[main], ready[0] * 100.0 / GENERATED, ready[1] * 100.0 / GENERATED], ""])
 	var different: int = 0
 	for seed_value: int in range(1, NEW_GAMES + 1):
-		var potential: Potential = GameSession.new_game(_catalog, seed_value).state.candidates[id].potential
+		var potential: Potential = StateAccess.potential(GameSession.new_game(_catalog, seed_value).state, id)
 		var expected: Potential = _generate(id, seed_value)
 		different += int(potential.aptitude != expected.aptitude or potential.start != expected.start or potential.caps != expected.caps)
 	lines.append_array(["完整新遊戲 %d 局中，與單獨產生結果不同的有 %d 局。" % [NEW_GAMES, different], ""])

@@ -105,7 +105,7 @@ func test_every_line_can_be_reached() -> void:
 				if _content.story.scene_for(worst.session, id, Story.TALK).id.ends_with("_start_over"):
 					worst.policy = Playthrough.at_random(rng)
 				worst.play(Story.TALK)
-				if worst.session.knows(id, CandidateState.Mark.TALKED) and not worst.session.can_sign(id):
+				if worst.session.knows(id, StateAccess.TALKED) and not worst.session.can_sign(id):
 					worst.play(Story.AUDITION)
 				if worst.session.can_sign(id) and worst.session.is_refused(id):
 					worst.play(Story.REFUSE)

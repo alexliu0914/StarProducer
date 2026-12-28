@@ -149,20 +149,20 @@ func test_full_game_from_title_to_signed_studio() -> void:
 		_press(shell, "NextButton")
 		_read(shell)
 		check_eq(shell.current_route(), Routes.PROFILE, "試演後看人物資料")
-		check(_texts(shell.screen).contains(str(session.state.candidates[id].potential.start[main])), "揭露主能力")
+		check(_texts(shell.screen).contains(str(StateAccess.potential(session.state, id).start[main])), "揭露主能力")
 		_press(shell, "SignButton")
 		_read(shell, ["plan", "contract"])
 		check_eq(shell.current_route(), Routes.TALKS, "聽完條件後坐上談判桌")
-		var share: int = session.state.candidates[id].talks.offer()
+		var share: int = StateAccess.talks(session.state, id).offer()
 		_press(shell, "AcceptButton")
 		check_eq(shell.current_route(), Routes.CONTRACT, "接受條件後看正式合約")
-		check(session.state.artist == null, "看合約還不算簽約")
+		check(StateAccess.artist(session.state) == null, "看合約還不算簽約")
 		_press(shell, "SignButton")
 		check(_texts(shell.screen.modal).contains(catalog.artists[other].name) and _texts(shell.screen.modal).contains(shell.context.world.rival), "說明另一位的去向")
 		_press(shell, "NoticeConfirmButton")
 
 		check(session.is_signed(id) and session.is_rival(other), "正式簽約")
-		check_eq(session.state.artist.contract.company_share, share, "分成就是談妥的條件")
+		check_eq(StateAccess.artist(session.state).contract.company_share, share, "分成就是談妥的條件")
 		check_eq(shell.current_route(), Routes.DIALOGUE, "簽約成功劇情")
 		check(_stored(AUTO) != null and _stored(AUTO).is_signed(id), "已自動存檔")
 		_read(shell)
@@ -171,10 +171,10 @@ func test_full_game_from_title_to_signed_studio() -> void:
 		for expected: String in [catalog.artists[id].name, "疲勞 0", "60,000 元", "第 1 週", shell.context.world.rival, catalog.artists[other].name, "還沒有開放"]:
 			check(office.contains(expected), "工作室應顯示「%s」" % expected)
 		for ability: String in Abilities.IDS:
-			check(office.contains("%s %d" % [Abilities.NAMES[ability], session.state.candidates[id].potential.start[ability]]), "工作室應顯示六項能力的 %s" % ability)
+			check(office.contains("%s %d" % [Abilities.NAMES[ability], StateAccess.potential(session.state, id).start[ability]]), "工作室應顯示六項能力的 %s" % ability)
 		check_eq(_potentials(session), drawn, "走過所有畫面後，兩人的先天條件都不變")
 		check(_button(shell, "ScheduleButton").disabled and _button(shell, "ScheduleButton").text.contains("未開放"), "行程標示未開放")
-		check_eq([session.state.week, session.state.cash], [1, catalog.starting_cash], "探索與簽約不花錢也不過週")
+		check_eq([session.state.week, StateAccess.cash(session.state)], [1, catalog.starting_cash], "探索與簽約不花錢也不過週")
 		tear_down()
 		await tree.process_frame
 
@@ -226,7 +226,7 @@ func test_visiting_both_people_before_deciding() -> void:
 	_press(shell, "SignButton")
 	_read(shell, ["plan", "later"])
 	check_eq(shell.current_route(), Routes.PROFILE, "婉拒後回到原處")
-	check(_session(shell).state.artist == null, "沒有簽約")
+	check(StateAccess.artist(_session(shell).state) == null, "沒有簽約")
 	check(_session(shell).can_sign("mu") and _session(shell).can_sign("yuan"), "仍可選任何一位")
 	check_eq(_session(shell).state.story.choices["yuan_invite_ask"], "later", "記得婉拒過")
 
@@ -249,8 +249,9 @@ func test_unknown_abilities_never_appear_on_screen() -> void:
 
 
 func _potentials(session: GameSession) -> Array:
-	return session.state.candidates.values().map(func(candidate: CandidateState) -> Array:
-		return [candidate.potential.generation, candidate.potential.aptitude, candidate.potential.start.duplicate(), candidate.potential.caps.duplicate()])
+	return StateAccess.people(session.state).map(func(id: String) -> Array:
+		var potential: Potential = StateAccess.potential(session.state, id)
+		return [potential.generation, potential.aptitude, potential.start.duplicate(), potential.caps.duplicate()])
 
 
 ## 新人筆記的文字區可以捲動，但左右方向鍵仍直接在兩位新人之間移動。
@@ -266,7 +267,7 @@ func test_arrow_keys_move_between_the_two_candidates() -> void:
 
 ## 畫面上不可有江沐禾未公開的能力、任何潛力上限或資質。known 為已經公開的能力。
 func _check_no_leak(shell: AppShell, screen_name: String, known: Array[String]) -> void:
-	var potential: Potential = _session(shell).state.candidates["mu"].potential
+	var potential: Potential = StateAccess.potential(_session(shell).state, "mu")
 	var text: String = _texts(shell.screen)
 	var shown: Array = known.map(func(ability: String) -> int: return potential.start[ability])
 	for ability: String in Abilities.IDS:
@@ -300,8 +301,8 @@ func test_only_lines_read_before_can_be_skipped() -> void:
 	_choose(shell, "breath")
 	check(not _button(shell, "SkipButton").visible, "上次沒走過的分支不能快轉")
 	_read(shell)
-	check(_session(shell).knows("yuan", CandidateState.Mark.MET), "快轉不會遺失進度")
-	check_eq(_session(shell).state.candidates["yuan"].relationship.events.size(), 2, "快轉不會重複或遺漏效果")
+	check(_session(shell).knows("yuan", StateAccess.MET), "快轉不會遺失進度")
+	check_eq(StateAccess.relationship(_session(shell).state, "yuan").events.size(), 2, "快轉不會重複或遺漏效果")
 
 
 func test_skipping_stops_at_the_first_new_line() -> void:
@@ -505,7 +506,7 @@ func test_only_the_player_ends_the_day() -> void:
 	_press(shell, "NoticeConfirmButton")
 	check_eq([shell.current_route(), _session(shell).state.prep_day], [Routes.OFFICE, 2], "進入第 2 天")
 	check(_texts(shell.screen).contains("準備期 第 2 天"), "顯示日期")
-	check_eq([_session(shell).state.cash, _session(shell).state.week], [60000, 1], "不花錢也不過週")
+	check_eq([StateAccess.cash(_session(shell).state), _session(shell).state.week], [60000, 1], "不花錢也不過週")
 	check_eq(_stored(EXPLORE).state.prep_day, 2, "換日後已保存")
 	_press(shell, "EndDayButton")
 	_press(shell, "NoticeConfirmButton")
@@ -530,7 +531,7 @@ func test_notes_do_not_reveal_unknown_facts() -> void:
 		for id: String in PLACES:
 			var texts: Dictionary[String, String] = _session(shell).catalog.people.persons[id].facts
 			for fact: String in texts:
-				if not _session(shell).state.candidates[id].facts.has(fact):
+				if not StateAccess.knowledge(_session(shell).state, id).facts.has(fact):
 					check(not shown.contains(texts[fact]), "%s 不應出現「%s」" % [screen_name, texts[fact]])
 
 
@@ -573,7 +574,7 @@ func test_leaving_a_dialogue_midway() -> void:
 	_travel(shell, "mu")
 	await _back(shell)
 	check_eq(shell.current_route(), Routes.CITY_MAP, "相遇途中返回地圖")
-	check(not _session(shell).knows("mu", CandidateState.Mark.MET), "還不算遇見")
+	check(not _session(shell).knows("mu", StateAccess.MET), "還不算遇見")
 	_travel(shell, "mu")
 	_read(shell)
 	await _next_day(shell, "mu")
@@ -598,7 +599,7 @@ func test_a_refusal_is_explained_and_can_be_overcome() -> void:
 		_press(shell, "SignButton")
 		_read(shell, ["contract"])
 		check("%s_refuse_read1" % id in session.state.story.read, "看完合約後，由對方說明")
-		check(session.state.artist == null and not session.state.candidates[id].talks.is_started(), "沒有開始談判")
+		check(StateAccess.artist(session.state) == null and not StateAccess.talks(session.state, id).is_started(), "沒有開始談判")
 		check_eq(shell.current_route(), Routes.PROFILE, "回到談簽約之前的地方")
 		check(not _texts(shell.screen).contains("評價"), "不顯示分數")
 		journey.start_over()
@@ -672,7 +673,7 @@ func test_replaying_the_audition_does_not_pile_up_screens() -> void:
 		_press(shell, "AgainButton")
 		_read(shell)
 		check_eq(shell.current_route(), Routes.PROFILE, "第 %d 次重看後回到資料" % (replay + 1))
-	check_eq(_session(shell).known_ability("mu", "sing"), _session(shell).state.candidates["mu"].potential.start["sing"], "能力沒有增加")
+	check_eq(_session(shell).known_ability("mu", "sing"), StateAccess.potential(_session(shell).state, "mu").start["sing"], "能力沒有增加")
 	await _back(shell)
 	check_eq(shell.current_route(), Routes.LOCATION, "返回一次就離開")
 
@@ -823,7 +824,7 @@ func test_exploration_survives_a_sudden_exit() -> void:
 	ticket.pressed.emit()
 	check_eq(shell.current_route(), Routes.OFFICE, "讀回探索")
 	check_eq(_session(shell).state.story.choices, expected.state.story.choices, "選擇還在")
-	check(_session(shell).knows("mu", CandidateState.Mark.MET), "相遇還在")
+	check(_session(shell).knows("mu", StateAccess.MET), "相遇還在")
 	check_eq(FileAccess.get_md5(_gallery.store.path(AUTO)), formal, "上一局的自動存檔不變")
 	_travel(shell, "mu")
 	check_eq(shell.current_route(), Routes.LOCATION, "不必重新相遇")
@@ -837,13 +838,13 @@ func test_visits_are_counted_by_day() -> void:
 	_read(shell)
 	await _back(shell)
 	_travel(shell, "mu")
-	var mu: CandidateState = _session(shell).state.candidates["mu"]
+	var mu: CandidateState = StateAccess.knowledge(_session(shell).state, "mu")
 	check_eq(mu.visits, [1] as Array[int], "同一天只算一次")
 	await _next_day(shell, "mu")
-	check_eq([mu.visits, _session(shell).state.candidates["yuan"].visits], [[1, 2] as Array[int], [] as Array[int]], "第二天")
+	check_eq([mu.visits, StateAccess.knowledge(_session(shell).state, "yuan").visits], [[1, 2] as Array[int], [] as Array[int]], "第二天")
 	check(not shell.context.service.is_exploration_saved(), "還沒寫入")
 	shell.propagate_notification(Node.NOTIFICATION_APPLICATION_PAUSED)
-	check_eq(_stored(EXPLORE).state.candidates["mu"].visits, [1, 2] as Array[int], "切到背景時補存")
+	check_eq(StateAccess.knowledge(_stored(EXPLORE).state, "mu").visits, [1, 2] as Array[int], "切到背景時補存")
 
 
 ## 切到背景或關閉視窗時，把沒有觸發存檔的閱讀進度也寫入。
@@ -903,7 +904,7 @@ func test_exploration_save_failure_is_reported_once() -> void:
 	files.broken = false
 	await _back(shell)
 	check(_texts(shell.screen.modal).contains("已自動保存"), "恢復後離開前會補存")
-	check(_stored(EXPLORE).knows("mu", CandidateState.Mark.TALKED), "進度已寫入")
+	check(_stored(EXPLORE).knows("mu", StateAccess.TALKED), "進度已寫入")
 
 
 ## 換了一局，或失敗原因改變時要再提醒。
@@ -1029,13 +1030,13 @@ func test_leaving_the_meeting_does_not_reopen_the_choice() -> void:
 	check_eq(shell.screen.get_node("%Choices").get_child_count(), 4, "第一次有四個選項")
 	_choose(shell, "song")
 	await _back(shell)
-	var events: int = _session(shell).state.candidates["mu"].relationship.events.size()
+	var events: int = StateAccess.relationship(_session(shell).state, "mu").events.size()
 	_travel(shell, "mu")
 	_advance_until(shell, func() -> bool: return (shell.screen as DialogueScreen)._player.step.id == "mu_first_ask")
 	check(not shell.screen.get_node("%Choices").visible and shell.screen.get_node("%SkipButton").visible, "不再顯示選項，可以略過")
 	_advance_until(shell, func() -> bool: return shell.screen.get_node("%Choices").visible)
 	check_eq((shell.screen as DialogueScreen)._player.step.id, "mu_first_song_ask", "沿著原本的路線，停在還沒回答的問題")
-	check_eq(_session(shell).state.candidates["mu"].relationship.events.size(), events, "沒有多拿效果")
+	check_eq(StateAccess.relationship(_session(shell).state, "mu").events.size(), events, "沒有多拿效果")
 
 
 ## 關係數值不可顯示。只改變數值、其他完全相同時，每個畫面的文字都必須一樣。
@@ -1063,7 +1064,7 @@ func test_relationship_values_never_reach_the_screen() -> void:
 	for id: String in PLACES:
 		_gallery.show("08%s-notes-%s-full" % ["g" if id == "mu" else "h", id])
 		var before: String = _texts(shell.screen)
-		var start: Dictionary[String, int] = _session(shell).state.candidates[id].relationship.start
+		var start: Dictionary[String, int] = StateAccess.relationship(_session(shell).state, id).start
 		for axis: String in start:
 			start[axis] = 5
 		shell.open(Routes.PROFILE, {"artist": id})
@@ -1077,7 +1078,7 @@ func test_starting_over_forgets_the_previous_exploration() -> void:
 	shell.open(Routes.TITLE, {}, true)
 	_new_game(shell)
 	for id: String in PLACES:
-		check(_session(shell).state.candidates[id].marks.is_empty(), "%s 尚未遇見" % id)
+		check(StateAccess.knowledge(_session(shell).state, id).marks.is_empty(), "%s 尚未遇見" % id)
 	check(_session(shell).state.story.read.is_empty(), "劇情從頭開始")
 
 

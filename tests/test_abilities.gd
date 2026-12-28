@@ -35,8 +35,8 @@ func test_six_abilities_in_the_radar_order() -> void:
 	check_eq(Abilities.IDS, ["sing", "act", "dance", "charm", "speech", "create"] as Array[String], "順序與代號")
 	check_eq(Abilities.IDS.map(func(id: String) -> String: return Abilities.NAMES[id]), ["歌藝", "演技", "舞藝", "魅力", "口才", "創作"], "名稱")
 	for id: String in RANGES:
-		var candidate: CandidateState = GameSession.new_game(_content.catalog, 7).state.candidates[id]
-		check_eq([candidate.potential.start.keys(), candidate.potential.caps.keys()], [Abilities.IDS, Abilities.IDS], "%s 六項齊全" % id)
+		var potential: Potential = StateAccess.potential(GameSession.new_game(_content.catalog, 7).state, id)
+		check_eq([potential.start.keys(), potential.caps.keys()], [Abilities.IDS, Abilities.IDS], "%s 六項齊全" % id)
 
 
 func test_every_grade_boundary() -> void:
@@ -113,7 +113,7 @@ func test_the_same_seed_always_gives_the_same_people() -> void:
 		var first: GameSession = GameSession.new_game(_content.catalog, seed_value)
 		var second: GameSession = GameSession.new_game(ContentLoader.load_catalog().catalog, seed_value)
 		for id: String in RANGES:
-			check_eq(_describe(first.state.candidates[id].potential), _describe(second.state.candidates[id].potential), "種子 %d 的 %s" % [seed_value, id])
+			check_eq(_describe(StateAccess.potential(first.state, id)), _describe(StateAccess.potential(second.state, id)), "種子 %d 的 %s" % [seed_value, id])
 
 
 func test_different_seeds_give_different_people() -> void:
@@ -138,8 +138,8 @@ func test_other_people_do_not_affect_the_result() -> void:
 	catalog.artists = {"newcomer": extra, "yuan": catalog.artists["yuan"], "mu": catalog.artists["mu"]} as Dictionary[String, Catalog.Artist]
 	var session: GameSession = GameSession.new_game(catalog, 42)
 	for id: String in RANGES:
-		check_eq(_describe(session.state.candidates[id].potential), _describe(expected.state.candidates[id].potential), id)
-	check(_describe(session.state.candidates["newcomer"].potential) != _describe(expected.state.candidates["yuan"].potential), "同一種模板的兩個人各自產生")
+		check_eq(_describe(StateAccess.potential(session.state, id)), _describe(StateAccess.potential(expected.state, id)), id)
+	check(_describe(StateAccess.potential(session.state, "newcomer")) != _describe(StateAccess.potential(expected.state, "yuan")), "同一種模板的兩個人各自產生")
 	check_eq(session.rng.to_save(), expected.rng.to_save(), "不動用一般事件的亂數")
 
 
@@ -167,13 +167,13 @@ func test_each_ability_is_drawn_on_its_own() -> void:
 func test_a_new_generation_only_affects_new_games() -> void:
 	var catalog: Catalog = ContentLoader.load_catalog().catalog
 	var session: GameSession = GameSession.new_game(catalog, 42)
-	var before: Array = _describe(session.state.candidates["mu"].potential)
+	var before: Array = _describe(StateAccess.potential(session.state, "mu"))
 	var text: String = JSON.stringify(SaveCodec.encode(session, 0, ""))
 	catalog.abilities.generation = 2
 	catalog.abilities.templates["songwriter"].spans["sing"].start_from = 1
-	check(_describe(GameSession.new_game(catalog, 42).state.candidates["mu"].potential) != before, "新遊戲使用新的規則")
-	check_eq(_describe(session.state.candidates["mu"].potential), before, "進行中的遊戲不變")
-	check_eq(_describe(SaveCodec.decode(JSON.parse_string(text), catalog).session.state.candidates["mu"].potential), before, "讀檔使用存檔的數值，不重新產生")
+	check(_describe(StateAccess.potential(GameSession.new_game(catalog, 42).state, "mu")) != before, "新遊戲使用新的規則")
+	check_eq(_describe(StateAccess.potential(session.state, "mu")), before, "進行中的遊戲不變")
+	check_eq(_describe(StateAccess.potential(SaveCodec.decode(JSON.parse_string(text), catalog).session.state, "mu")), before, "讀檔使用存檔的數值，不重新產生")
 
 
 ## 走完探索、試演、拜訪、換日、簽約與結算，先天條件都不變，也不修改共用的人物資料。
@@ -182,30 +182,30 @@ func test_nothing_in_the_game_draws_again() -> void:
 		var session: GameSession = GameSession.new_game(_content.catalog, 42)
 		var before: Dictionary = {}
 		for each: String in RANGES:
-			before[each] = _describe(session.state.candidates[each].potential).duplicate(true)
+			before[each] = _describe(StateAccess.potential(session.state, each)).duplicate(true)
 		var journey: Playthrough = Playthrough.new(_content.story, session, id, Playthrough.by_score(1)).run()
 		journey.sit_down()
 		check_eq(journey.sign(), GameSession.Outcome.OK, "簽約")
-		check_eq(session.state.artist.abilities, session.state.candidates[id].potential.start, "簽約後的六項能力等於初始值")
+		check_eq(StateAccess.artist(session.state).abilities, StateAccess.potential(session.state, id).start, "簽約後的六項能力等於初始值")
 		session.set_slot(0, "vocal")
 		session.set_slot(1, "drama")
 		var preview: WeekReport = session.preview(session.state.plan)
 		session.commit_week(session.state.plan)
 		check_eq([session.report(1).ability_gains, session.report(1).cash_end], [preview.ability_gains, preview.cash_end], "預覽等於結算")
 		for each: String in RANGES:
-			check_eq(_describe(session.state.candidates[each].potential), before[each], "%s 的先天條件" % each)
-			check_eq(_describe(GameSession.new_game(_content.catalog, 42).state.candidates[each].potential), before[each], "共用資料沒有被改動")
+			check_eq(_describe(StateAccess.potential(session.state, each)), before[each], "%s 的先天條件" % each)
+			check_eq(_describe(StateAccess.potential(GameSession.new_game(_content.catalog, 42).state, each)), before[each], "共用資料沒有被改動")
 
 
 func test_growth_stops_at_this_persons_cap() -> void:
 	var session: GameSession = GameSession.new_game(_content.catalog, 42)
 	Scout.sign(session, "mu")
-	var cap: int = session.state.candidates["mu"].potential.caps["sing"]
-	session.state.artist.abilities["sing"] = cap - 1
+	var cap: int = StateAccess.potential(session.state, "mu").caps["sing"]
+	StateAccess.artist(session.state).abilities["sing"] = cap - 1
 	for slot: int in [0, 1, 3]:
 		session.set_slot(slot, "vocal")
 	session.commit_week(session.state.plan)
-	check_eq([session.state.artist.abilities["sing"], session.state.artist.rests["sing"]], [cap, 0], "停在這一局的上限")
+	check_eq([StateAccess.artist(session.state).abilities["sing"], StateAccess.artist(session.state).rests["sing"]], [cap, 0], "停在這一局的上限")
 	check_eq(session.state.ledger[1][3].reason, LedgerEntry.Reason.CAPPED, "之後的課改為免費休息")
 
 

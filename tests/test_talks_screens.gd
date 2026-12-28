@@ -46,7 +46,7 @@ func _text(shell: AppShell, label: String) -> String:
 
 
 func _talks(shell: AppShell, id: String) -> ContractTalks:
-	return shell.context.service.session.state.candidates[id].talks
+	return StateAccess.talks(shell.context.service.session.state, id)
 
 
 func _back(shell: AppShell) -> void:
@@ -109,7 +109,7 @@ func test_every_share_reads_the_same_everywhere() -> void:
 			check(_text(shell, "NoticeBody").contains("公司 %d%%，藝人 %d%%" % [share, 100 - share]), "確認視窗")
 			check(not _text(shell, "NoticeBody").contains("付不出"), "新合約沒有租金警告")
 			_press(shell, "NoticeConfirmButton")
-			var contract: Contract = shell.context.service.session.state.artist.contract
+			var contract: Contract = StateAccess.artist(shell.context.service.session.state).contract
 			check_eq([contract.company_share, contract.artist_share()], [share, 100 - share], "寫入的合約")
 
 
@@ -157,7 +157,7 @@ func test_a_question_must_be_answered_first() -> void:
 			_press(shell, "LessButton")
 			_press(shell, button)
 			check_eq([shell.current_route(), (shell.screen as DialogueScreen)._player.scene.id], [Routes.DIALOGUE, "%s_yes_top" % id], "%s 先回到問題" % button)
-			check_eq([_talks(shell, id).moves.size(), session.state.artist], [moves, null], "沒有提案或簽約")
+			check_eq([_talks(shell, id).moves.size(), StateAccess.artist(session.state)], [moves, null], "沒有提案或簽約")
 			_read(shell)
 			check_eq([shell.current_route(), story.is_waiting_for_answer(session, id)], [Routes.TALKS, false], "回答之後回到談判桌")
 			_press(shell, "AcceptButton")
@@ -260,14 +260,14 @@ func test_accepting_shows_the_contract_and_can_be_cancelled() -> void:
 	check_eq(shell.current_route(), Routes.TALKS, "返回鍵回到談判桌")
 	_press(shell, "AcceptButton")
 	_press(shell, "ThinkButton")
-	check_eq([shell.current_route(), shell.context.service.session.state.artist], [Routes.TALKS, null], "再想一下，沒有簽約")
+	check_eq([shell.current_route(), StateAccess.artist(shell.context.service.session.state)], [Routes.TALKS, null], "再想一下，沒有簽約")
 	_press(shell, "AcceptButton")
 	_press(shell, "SignButton")
 	_press(shell, "NoticeCloseButton")
-	check(shell.context.service.session.state.artist == null, "取消確認，沒有簽約")
+	check(StateAccess.artist(shell.context.service.session.state) == null, "取消確認，沒有簽約")
 	_press(shell, "SignButton")
 	_press(shell, "NoticeConfirmButton")
-	check_eq(shell.context.service.session.state.artist.contract.company_share, 65, "以談妥的條件簽約")
+	check_eq(StateAccess.artist(shell.context.service.session.state).contract.company_share, 65, "以談妥的條件簽約")
 
 
 ## 暫緩與結束都回到原處。結束後當天只會婉拒，隔天可以重新提起。
@@ -309,7 +309,7 @@ func test_breaking_talks_and_coming_back() -> void:
 		talks.moves.append(ContractTalks.Move.new(talks.moves[-1].day, ContractTalks.Kind.STRAINED, talks.offer(), 85))
 		# 上限定在目前的條件，再要求 85% 就會破裂。
 		for axis: String in People.AXES:
-			shell.context.service.session.state.candidates[id].relationship.start[axis] -= -30 if axis == People.WARINESS else 30
+			StateAccess.relationship(shell.context.service.session.state, id).start[axis] -= -30 if axis == People.WARINESS else 30
 		shell.open(Routes.LOCATION, {"location": PLACES[id]}, true)
 		shell.open(Routes.TALKS, {"artist": id})
 		for step: int in 12:
@@ -338,7 +338,7 @@ func test_a_refusal_after_breaking_talks_promises_nothing() -> void:
 	var session: GameSession = shell.context.service.session
 	session.end_talks("mu")
 	for axis: String in People.AXES:
-		session.state.candidates["mu"].relationship.start[axis] = -100 if axis != People.WARINESS else 300
+		StateAccess.relationship(session.state, "mu").start[axis] = -100 if axis != People.WARINESS else 300
 	check(session.is_refused("mu"), "暫時不願意簽約")
 	shell.open(Routes.LOCATION, {"location": PLACES["mu"]}, true)
 	check(_text(shell, "NarrationLabel").contains("改天再來"), "說明今天談不下去")
@@ -350,7 +350,7 @@ func test_signing_after_a_change_of_heart_explains_the_refusal() -> void:
 	var shell: AppShell = await _open("11-contract-mu")
 	var session: GameSession = shell.context.service.session
 	for axis: String in People.AXES:
-		session.state.candidates["mu"].relationship.start[axis] = -100 if axis != People.WARINESS else 300
+		StateAccess.relationship(session.state, "mu").start[axis] = -100 if axis != People.WARINESS else 300
 	_press(shell, "SignButton")
 	_press(shell, "NoticeConfirmButton")
 	check_eq([shell.current_route(), session.is_signed("mu")], [Routes.DIALOGUE, false], "播放拒絕的劇情")
@@ -412,8 +412,8 @@ func test_a_failed_save_never_signs_twice() -> void:
 	files.broken = false
 	_press(shell, "NoticeConfirmButton")
 	var stored: GameSession = _gallery.store.load_slot(SaveStore.Slot.AUTO, shell.context.content.catalog).session
-	check(stored != null and stored.is_signed("yuan") and stored.state.artist.contract.company_share == 65, "重試後存好同一份合約")
-	check_eq(session.state.cash, 60000, "沒有扣款")
+	check(stored != null and stored.is_signed("yuan") and StateAccess.artist(stored.state).contract.company_share == 65, "重試後存好同一份合約")
+	check_eq(StateAccess.cash(session.state), 60000, "沒有扣款")
 
 
 ## 畫面不提示上限、評價，也不說明對方還能讓多少。上限不同而其他相同時，畫面完全一樣。
@@ -421,7 +421,7 @@ func test_the_ceiling_never_reaches_the_screen() -> void:
 	var seen: Dictionary[int, String] = {}
 	for score: int in [70, 80, 90]:
 		var shell: AppShell = await _open("10d-talks-mu")
-		var state: RelationshipState = shell.context.service.session.state.candidates["mu"].relationship
+		var state: RelationshipState = StateAccess.relationship(shell.context.service.session.state, "mu")
 		state.events.clear()
 		for axis: String in People.AXES:
 			state.start[axis] = 100 - score if axis == People.WARINESS else score
@@ -512,7 +512,7 @@ func test_status_texts_follow_the_talks() -> void:
 	check_eq(CandidatesScreen.stage_text(session, "mu"), "合約沒有談成，可以重新談", "隔天")
 	session.open_talks("mu")
 	for axis: String in People.AXES:
-		session.state.candidates["mu"].relationship.start[axis] = -100 if axis != People.WARINESS else 300
+		StateAccess.relationship(session.state, "mu").start[axis] = -100 if axis != People.WARINESS else 300
 	check(session.is_refused("mu"), "暫時不願意簽約")
 	check_eq(CandidatesScreen.stage_text(session, "mu"), "試演完成，可以談簽約", "不顯示已經不算數的分成")
 	_gallery.show("13c-profile-signed")

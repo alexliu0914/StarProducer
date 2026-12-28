@@ -84,7 +84,7 @@ func test_loading_never_settles_or_autosaves() -> void:
 		check_eq(dump_session(service.session), expected, "第 %d 次讀檔" % attempt)
 	check_eq(_autosaves.size(), count, "讀檔不觸發自動存檔")
 	check_eq(service.session.commit_week(service.session.state.plan), GameSession.Outcome.WRONG_PHASE, "讀檔後不可再次結算同一週")
-	check_eq(service.session.state.cash, 61000, "收入與租金只計一次")
+	check_eq(StateAccess.cash(service.session.state), 61000, "收入與租金只計一次")
 
 
 func test_replaced_game_no_longer_autosaves() -> void:
@@ -131,7 +131,7 @@ func test_four_weeks_with_restarts_match_an_unbroken_game() -> void:
 			service.session.close_report()
 			service = _restart(AUTO)
 			check_same(service.session, unbroken, "%s 第 %d 週" % [artist_id, unbroken.state.week])
-		check_eq(service.session.state.cash, 64000, "%s 最終現金" % artist_id)
+		check_eq(StateAccess.cash(service.session.state), 64000, "%s 最終現金" % artist_id)
 		check_eq(service.session.rng.roll(0, 1000000), unbroken.rng.roll(0, 1000000), "後續亂數")
 
 
@@ -174,7 +174,7 @@ func test_a_choice_is_saved_immediately() -> void:
 	player.choose("crowd")
 	var stored: GameSession = store.load_slot(EXPLORE, catalog()).session
 	check_eq(stored.state.story.choices.get("mu_talk_ask", ""), "crowd", "選擇已寫入")
-	check(stored.knows("mu", CandidateState.Mark.MET), "先前的進度也在")
+	check(stored.knows("mu", StateAccess.MET), "先前的進度也在")
 
 
 ## 自動存檔的當下就要包含整步的結果。程式在之後任何一刻被關閉，都不會只存到一半。
@@ -396,8 +396,8 @@ func test_signing_keeps_an_exploration_that_went_further() -> void:
 	_play(service, "yuan", Story.MEET)
 	service.load_game(ONE)
 	check(service.would_replace_exploration(service.session), "讀取較舊的進度需要提醒")
-	service.session.sign_artist("mu", service.session.state.candidates["mu"].talks.offer())
-	check(store.load_slot(EXPLORE, catalog()).session.knows("yuan", CandidateState.Mark.MET), "保留較新的探索")
+	service.session.sign_artist("mu", StateAccess.talks(service.session.state, "mu").offer())
+	check(store.load_slot(EXPLORE, catalog()).session.knows("yuan", StateAccess.MET), "保留較新的探索")
 
 
 ## 探索槽是否被目前這局包含，要同時看是不是同一局、讀過的內容與做過的選擇。
@@ -427,13 +427,37 @@ func test_only_an_included_exploration_counts_as_the_same_progress() -> void:
 	check(not service.would_replace_exploration(session_at(2)), "已簽約的進度不會寫入探索槽")
 
 
+## 每一位新人的拜訪、相處與談判都算進度。只看其中一位時，離開遊戲會遺失另一位的進度，或清除內容較多的探索。
+func test_progress_with_either_person_counts() -> void:
+	for id: String in ["mu", "yuan"]:
+		for change: Array in [
+			["拜訪", func(session: GameSession) -> void: session.visit(id)],
+			["相處", func(session: GameSession) -> void: RelationshipRules.act(session.catalog.people, id, StateAccess.relationship(session.state, id), "listen", "test")],
+			["談判", func(session: GameSession) -> void: StateAccess.talks(session.state, id).moves.append(ContractTalks.Move.new(1, ContractTalks.Kind.HEARD, 70))],
+		]:
+			var service: GameService = _service()
+			service.start_new_game(42)
+			var same: GameSession = GameSession.new_game(catalog(), 42)
+			for session: GameSession in [service.session, same]:
+				Scout.agree(session, "mu", 70)
+				Scout.agree(session, "yuan", 70)
+			check_eq(service.autosave().status, SaveResult.Status.SAVED, "%s 開始" % id)
+			check(not service.has_unsaved_exploration() and not service.would_replace_exploration(same), "%s 剛保存" % id)
+			change[1].call(service.session)
+			check(service.has_unsaved_exploration(), "%s 的%s還沒保存" % [id, change[0]])
+			service.flush_exploration()
+			check(not service.has_unsaved_exploration(), "%s 的%s已保存" % [id, change[0]])
+			check(service.would_replace_exploration(same), "探索槽多了 %s 的%s" % [id, change[0]])
+			service.delete_save(EXPLORE)
+
+
 ## 「重新來過」可以重複，同一天只多了一件相處的事，讀過的台詞與選擇都不變。
 func test_starting_over_counts_as_progress() -> void:
 	var service: GameService = _service()
 	service.start_new_game(42)
 	for id: String in ["mu", "yuan"]:
 		Scout.qualify(service.session, id)
-	var start: Dictionary[String, int] = service.session.state.candidates["mu"].relationship.start
+	var start: Dictionary[String, int] = StateAccess.relationship(service.session.state, "mu").start
 	for axis: String in start:
 		start[axis] = 100 if axis == People.WARINESS else 0
 	Scout.agree(service.session, "yuan")
@@ -458,15 +482,15 @@ func test_each_negotiation_step_is_saved_at_once() -> void:
 	Scout.agree(service.session, "mu", 40)
 	service.session.hear_terms("mu")
 	service.save_game(ONE)
-	var talks: ContractTalks = service.session.state.candidates["mu"].talks
+	var talks: ContractTalks = StateAccess.talks(service.session.state, "mu")
 	service.session.propose("mu", 45, talks.moves.size())
 	check(service.is_exploration_saved(), "提案後已自動存檔")
 	var stored: GameSession = store.load_slot(EXPLORE, catalog()).session
-	check_eq([stored.state.candidates["mu"].talks.offer(), stored.counters_left("mu")], [45, 2], "讀回來仍是用掉之後的次數")
+	check_eq([StateAccess.talks(stored.state, "mu").offer(), stored.counters_left("mu")], [45, 2], "讀回來仍是用掉之後的次數")
 	check(service.would_replace_exploration(store.load_slot(ONE, catalog()).session), "較早的手動存檔沒有這次提案，要先提醒")
 	check(not service.would_replace_exploration(service.session), "目前的進度不必提醒")
 	service.session.end_talks("mu")
-	check(not store.load_slot(EXPLORE, catalog()).session.state.candidates["mu"].talks.is_open(), "結束談判也已存檔")
+	check(not StateAccess.talks(store.load_slot(EXPLORE, catalog()).session.state, "mu").is_open(), "結束談判也已存檔")
 
 
 func test_a_failed_clean_up_is_retried_after_the_next_week() -> void:

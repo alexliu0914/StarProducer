@@ -74,7 +74,7 @@ func negotiate(artist_id: String, concede: bool) -> void:
 	await _read()
 	await tap("談培養方向", "DirectionButton")
 	await _read()
-	var talks: ContractTalks = service.session.state.candidates[artist_id].talks
+	var talks: ContractTalks = StateAccess.talks(service.session.state, artist_id)
 	while talks.offer() < service.session.share_ceiling(artist_id) and service.session.counters_left(artist_id) > 0:
 		await _offer(mini(10, service.session.share_ceiling(artist_id) - talks.offer()), "MoreButton")
 	if concede:

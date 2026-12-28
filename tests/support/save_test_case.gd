@@ -38,7 +38,7 @@ func new_session(content: Catalog = catalog(), artist_id: String = "mu") -> Game
 
 ## 排入一週固定行程：六份打工、兩堂主課、兩格排練。
 func fill_week(session: GameSession) -> void:
-	var lesson: String = "vocal" if session.state.artist.id == "mu" else "drama"
+	var lesson: String = "vocal" if StateAccess.artist(session.state).id == "mu" else "drama"
 	for slot: int in [0, 3, 6, 9, 12, 15]:
 		session.set_slot(slot, "shift")
 	for slot: int in [1, 4]:
@@ -101,7 +101,7 @@ func sample_sessions() -> Dictionary[String, GameSession]:
 		samples["疲勞過高的週報"].set_slot(slot, ["vocal", "drama", "rhythm_basics", "posture", "speech_basics", "idea_sparks"][slot % 6])
 	samples["疲勞過高的週報"].commit_week(samples["疲勞過高的週報"].state.plan)
 	samples["門檻不足與到達上限的週報"] = new_session()
-	samples["門檻不足與到達上限的週報"].state.candidates["mu"].potential.caps["act"] = 190
+	StateAccess.potential(samples["門檻不足與到達上限的週報"].state, "mu").caps["act"] = 190
 	for slot: int in 3:
 		samples["門檻不足與到達上限的週報"].set_slot(slot, ["pop_singing", "drama", "drama"][slot])
 	samples["每週堂數用完的週報"] = new_session()
@@ -131,8 +131,8 @@ func finish(session: GameSession) -> void:
 
 ## 換成第 7 版以前的公式會有的結果：每堂 12 點，疲勞達 50 時 6 點，沒有能力階段、天賦與零頭。用來核對舊存檔。
 func as_legacy(session: GameSession) -> GameSession:
-	var artist: ArtistState = session.state.artist
-	var potential: Potential = session.state.candidates[artist.id].potential
+	var artist: ArtistState = StateAccess.artist(session.state)
+	var potential: Potential = StateAccess.potential(session.state, artist.id)
 	artist.abilities = potential.start.duplicate()
 	for ability: String in artist.rests:
 		artist.rests[ability] = 0

@@ -43,7 +43,7 @@ func _summarise(lines: PackedStringArray, artist_id: String, journeys: Array[Pla
 	for index: int in ROUTES.size():
 		var journey: Playthrough = journeys[index]
 		lines.append("|%s|%d|%d|%d|%d|%s|%d|%s|" % [ROUTES[index], journey.session.state.prep_day, journey.effective_choices(), journey.characters(), journey.score(),
-			_share(journey.session.share_ceiling(artist_id)), journey.session.state.candidates[artist_id].facts.size(), _content.story.impression_of(journey.session, artist_id)])
+			_share(journey.session.share_ceiling(artist_id)), StateAccess.knowledge(journey.session.state, artist_id).facts.size(), _content.story.impression_of(journey.session, artist_id)])
 	var rng: SeededRng = SeededRng.new(1)
 	var shares: Dictionary[int, int] = {}
 	var scenes: Dictionary[String, int] = {}

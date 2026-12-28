@@ -74,13 +74,13 @@ func test_hidden_traits_never_reach_the_screen() -> void:
 		for change: int in 2:
 			var screen: ProfileScreen = await _open(sample[0])
 			if change:
-				var candidate: CandidateState = _session().state.candidates[sample[1]]
+				var candidate: CandidateState = StateAccess.knowledge(_session().state, sample[1])
 				var traits: TraitSet = TraitSet.new()
 				traits.generation = 1
-				traits.cores = candidate.traits.cores
+				traits.cores = StateAccess.traits(_session().state, sample[1]).cores
 				traits.positives = ["all_rounder", "heavenly_voice"]
 				traits.negative = "perfectionist"
-				candidate.traits = traits
+				StateAccess.set_traits(_session().state, sample[1], traits)
 				candidate.trait_progress = {"all_rounder": 2, "perfectionist": 3}
 			# 兩次都重新開啟，經過完全相同的版面流程。
 			_gallery.shell.open(Routes.PROFILE, {"artist": sample[1]})
@@ -109,9 +109,9 @@ func test_no_screen_names_a_hidden_trait() -> void:
 		if session == null:
 			continue
 		var text: String = "\n".join(_texts(_gallery.shell.screen))
-		for id: String in session.state.candidates:
-			for hidden: String in session.state.candidates[id].traits.ids():
-				if not session.state.candidates[id].known_traits.has(hidden):
+		for id: String in StateAccess.people(session.state):
+			for hidden: String in StateAccess.traits(session.state, id).ids():
+				if not StateAccess.knowledge(session.state, id).known_traits.has(hidden):
 					check(not text.contains(session.catalog.traits.all[hidden].name), "%s 出現了 %s 未揭露的 %s" % [screen_name, id, session.catalog.traits.all[hidden].name])
 
 
@@ -132,7 +132,7 @@ func test_long_names_and_texts_still_fit() -> void:
 	SafeFrame.simulated_insets = Vector4(56, 0, 56, 0)
 	var screen: ProfileScreen = await _open("13p-traits-legendary")
 	_viewport.size = Vector2i(1113, 626)
-	for id: String in _session().state.candidates["yuan"].known_traits:
+	for id: String in StateAccess.knowledge(_session().state, "yuan").known_traits:
 		var item: Traits.Trait = _session().catalog.traits.all[id]
 		item.name = "非常非常長的天賦名稱"
 		item.text = "很長的說明文字會自動換行。".repeat(12)
@@ -174,6 +174,6 @@ func test_scouting_never_names_a_hidden_trait() -> void:
 			for route: Array in [[Routes.PROFILE, {"artist": id}], [Routes.CANDIDATES, {}]]:
 				_gallery.shell.open(route[0], route[1])
 				var text: String = "\n".join(_texts(_gallery.shell.screen))
-				for hidden: String in _session().state.candidates[id].traits.ids():
-					if not _session().state.candidates[id].known_traits.has(hidden):
+				for hidden: String in StateAccess.traits(_session().state, id).ids():
+					if not StateAccess.knowledge(_session().state, id).known_traits.has(hidden):
 						check(not text.contains(_session().catalog.traits.all[hidden].name), "%s %s 之後出現 %s" % [id, action, _session().catalog.traits.all[hidden].name])

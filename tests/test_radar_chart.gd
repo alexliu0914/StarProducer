@@ -165,7 +165,7 @@ func test_hidden_values_never_change_the_picture() -> void:
 	var seen: Array[Array] = []
 	for change: int in 2:
 		var screen: ProfileScreen = await _open("08c-profile-mu-auditioned")
-		var potential: Potential = _gallery.shell.context.service.session.state.candidates["mu"].potential
+		var potential: Potential = StateAccess.potential(_gallery.shell.context.service.session.state, "mu")
 		if change:
 			for ability: String in Abilities.IDS:
 				potential.caps[ability] = 1000
@@ -205,7 +205,7 @@ func test_switching_the_scale_says_abilities_did_not_change() -> void:
 func test_growing_past_500_explains_the_new_scale() -> void:
 	var screen: ProfileScreen = await _open("13c-profile-signed")
 	_press(screen, "LowButton")
-	_gallery.shell.context.service.session.state.artist.abilities["sing"] = 501
+	StateAccess.artist(_gallery.shell.context.service.session.state).abilities["sing"] = 501
 	_gallery.shell.open(Routes.PROFILE, {"artist": "mu"})
 	await tree.process_frame
 	screen = _gallery.shell.screen
@@ -222,8 +222,8 @@ func test_growth_comes_from_the_real_ledger() -> void:
 	check(gains["sing"] > 36 and gains["act"] > 0, "天生好嗓讓歌藝超過原本的 36")
 	check_eq(session.latest_gains("yuan"), {} as Dictionary[String, int], "對手的成長看不到")
 	var chart: RadarChart = screen.get_node("%Radar")
-	var start: Dictionary[String, int] = session.state.candidates["mu"].potential.start
-	check_eq(chart.series[0].values, session.state.artist.abilities, "現在")
+	var start: Dictionary[String, int] = StateAccess.potential(session.state, "mu").start
+	check_eq(chart.series[0].values, StateAccess.artist(session.state).abilities, "現在")
 	check_eq(chart.series[1].values, start, "上週就是結算前的能力")
 	check(chart.series[1].is_dashed, "上週用虛線")
 	var texts: Array = screen.get_node("%Details").get_children().map(func(label: Label) -> String: return label.text)

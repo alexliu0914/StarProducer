@@ -28,13 +28,13 @@ func test_samples_cover_every_phase_and_reason() -> void:
 	check_eq(reasons.size(), LedgerEntry.Reason.size(), "涵蓋所有原因")
 	check(samples["破產"].is_bankrupt(), "破產樣本")
 	check(not samples["正常結束"].is_bankrupt(), "正常結束樣本")
-	check_eq(samples["負債救援期"].state.debt_weeks, 1, "救援期樣本")
+	check_eq(StateAccess.debt_weeks(samples["負債救援期"].state), 1, "救援期樣本")
 	check_eq(samples["負債救援期"].state.phase, GameState.Phase.PLANNING, "救援期仍可排程")
 
 
 func test_saved_layout_uses_stable_text_ids() -> void:
 	var session: GameSession = new_session()
-	var yuan: CandidateState = session.state.candidates["yuan"]
+	var yuan: CandidateState = StateAccess.knowledge(session.state, "yuan")
 	session.state.prep_day = 4
 	yuan.visits = [1, 3]
 	yuan.facts["saved_show"] = true
@@ -91,10 +91,10 @@ func test_restored_games_share_nothing() -> void:
 	var body: Dictionary = SaveCodec.encode(original, 0, "")
 	var first: GameSession = _decode(body).session
 	var second: GameSession = _decode(body).session
-	first.state.artist.abilities["sing"] = 1
-	first.state.artist.fatigue = 99
+	StateAccess.artist(first.state).abilities["sing"] = 1
+	StateAccess.artist(first.state).fatigue = 99
 	first.state.plan.slots[5] = "drama"
-	first.state.cash = 1
+	StateAccess.set_cash(first.state, 1)
 	(first.state.ledger[1][0] as LedgerEntry).income = 1
 	first.state.ledger.erase(2)
 	first.rng.roll(0, 9)
@@ -352,11 +352,11 @@ func test_rejects_a_game_that_continued_after_bankruptcy() -> void:
 	var session: GameSession = new_session(generous)
 	rest_one_week(session)
 	rest_one_week(session)
-	check_eq(session.state.debt_weeks, 2, "連續負債兩週")
+	check_eq(StateAccess.debt_weeks(session.state), 2, "連續負債兩週")
 	generous.actions["shift"].gross = 200000
 	session.set_slot(0, "shift")
 	session.commit_week(session.state.plan)
-	check_eq(session.state.debt_weeks, 0, "第 3 週已還清")
+	check_eq(StateAccess.debt_weeks(session.state), 0, "第 3 週已還清")
 	check_eq(_decode(body_of(session), generous).status, LOADED, "放寬救援期時合法")
 	var result: LoadResult = _decode(body_of(session), catalog(5000))
 	check_eq(result.status, LoadResult.Status.DAMAGED, "正式規則下第 2 週就已結束")
@@ -385,7 +385,7 @@ func test_other_catalog_version_is_incompatible_not_damaged() -> void:
 func test_talks_are_restored_at_every_step() -> void:
 	var session: GameSession = Baseline.new_game(catalog(), 42)
 	Scout.agree(session, "mu", 40)
-	var talks: ContractTalks = session.state.candidates["mu"].talks
+	var talks: ContractTalks = StateAccess.talks(session.state, "mu")
 	var steps: Array[Callable] = [
 		func() -> void: session.hear_terms("mu"), func() -> void: session.propose("mu", 45, talks.moves.size()),
 		func() -> void: session.propose("mu", 35, talks.moves.size()), func() -> void: session.end_talks("mu"),
@@ -394,7 +394,7 @@ func test_talks_are_restored_at_every_step() -> void:
 	for step: Callable in steps:
 		step.call()
 		var restored: GameSession = _decode(body_of(session)).session
-		var copy: ContractTalks = restored.state.candidates["mu"].talks
+		var copy: ContractTalks = StateAccess.talks(restored.state, "mu")
 		check(copy.continues(talks) and talks.continues(copy), "每一步都相同")
 		check_eq([copy.offer(), copy.opening(), copy.basis, copy.is_open(), restored.counters_left("mu")], [talks.offer(), talks.opening(), talks.basis, talks.is_open(), session.counters_left("mu")], "目前的條件與次數")
 	for kind: ContractTalks.Kind in ContractTalks.Kind.values():
@@ -465,8 +465,8 @@ func _lesson(body: Dictionary) -> Dictionary:
 ## 跨過能力階段的紀錄：任何一段被改動都會發現，損壞的內容也只會被拒絕。
 func test_crossed_stages_are_verified() -> void:
 	var session: GameSession = new_session()
-	session.state.candidates["mu"].potential.start["sing"] = 395
-	session.state.artist.abilities["sing"] = 395
+	StateAccess.potential(session.state, "mu").start["sing"] = 395
+	StateAccess.artist(session.state).abilities["sing"] = 395
 	session.set_slot(0, "vocal")
 	session.commit_week(session.state.plan)
 	var body: Dictionary = body_of(session)

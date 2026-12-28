@@ -3,6 +3,7 @@
 
 每個改動都在暫存副本執行，不碰工作目錄。任何改動沒被抓到就回傳非零。
 可加上路徑片段只檢查部分檔案，例如 tools/check_mutations.py services/saves
+加上 --baseline 時只檢查重構容易犯的錯，並且只執行對照測試。
 """
 import os
 import re
@@ -618,6 +619,7 @@ MUTATIONS = [
     (COURSES_DATA, "{\"from\":550,\"percent\":50}", "{\"from\":551,\"percent\":50}"),
     (COURSES_DATA, "{\"from\":950,\"percent\":5}", "{\"from\":950,\"percent\":6}"),
     (COURSES_DATA, "\"name\":\"專業編舞\",\"ability\":\"dance\",\"level\":\"professional\",\"text\":\"為自己的歌編一段只屬於自己的舞。\",\"requires\":600", "\"name\":\"專業編舞\",\"ability\":\"dance\",\"level\":\"professional\",\"text\":\"為自己的歌編一段只屬於自己的舞。\",\"requires\":601"),
+    (SERVICE, "game.state.candidates.values().map(", "game.state.candidates.values().slice(0, 1).map("),
     # 每週堂數、已知天賦的副本
     (RULES, ">= catalog.courses.weekly_limit:", "> catalog.courses.weekly_limit:"),
     (RULES, ">= catalog.courses.weekly_limit:", ">= 3:"),
@@ -866,6 +868,64 @@ def godot_binary() -> Path:
     return toolchain / f"godot-{versions['GODOT_VERSION']}-{versions['GODOT_STATUS']}" / "godot"
 
 
+# 重構單一藝人架構時容易犯的錯。以 --baseline 執行時只用對照測試判斷，確認行為對照基準自己就能發現，見 docs/BASELINE.md。
+BASELINE_MUTATIONS = [
+    (RNG, "\trng._generator.state = (saved[\"rng_state\"] as String).to_int()\n", ""),
+    (SESSION, "\t\tstate = WeekRules.settle(catalog, state, plan)\n", "\t\tstate = WeekRules.settle(catalog, state, plan)\n\t\trng.roll(1, 2)\n"),
+    (SESSION, "\tstate.rival_id = other_artist(artist_id)\n", "\tstate.rival_id = other_artist(artist_id)\n\trng.roll(1, 2)\n"),
+    (SESSION, "\tif check_plan(plan) != Outcome.OK:\n\t\treturn null\n", "\tif check_plan(plan) != Outcome.OK:\n\t\treturn null\n\tif rng:\n\t\trng.roll(1, 2)\n"),
+    (SESSION, "initial, SeededRng.new(seed_value))", "initial, SeededRng.new(seed_value + 1))"),
+    (SESSION, "\tstate.rival_id = other_artist(artist_id)\n", "\tstate.rival_id = other_artist(artist_id)\n\tstate.candidates[state.rival_id].facts.clear()\n"),
+    (SESSION, "\tstate.rival_id = other_artist(artist_id)\n", "\tstate.rival_id = other_artist(artist_id)\n\tstate.candidates[state.rival_id].talks = ContractTalks.new()\n"),
+    (SESSION, "\tstate.rival_id = other_artist(artist_id)\n", "\tstate.rival_id = other_artist(artist_id)\n\tstate.candidates[state.rival_id].relationship.events.clear()\n"),
+    (SESSION, "\tstate.rival_id = other_artist(artist_id)\n", "\tstate.rival_id = other_artist(artist_id)\n\tstate.candidates[state.rival_id].visits.clear()\n"),
+    (SESSION, "\tstate.rival_id = other_artist(artist_id)\n", ""),
+    (SESSION, "\t\treturn state.artist.abilities[ability]\n", "\t\treturn state.candidates[artist_id].potential.start[ability]\n"),
+    (SESSION, "\tif state.candidates.has(artist_id) and state.candidates[artist_id].revealed.has(ability):", "\tif state.candidates.has(artist_id):"),
+    (SESSION, "\treturn state.rival_id != \"\" and state.rival_id == artist_id", "\treturn false"),
+    (SESSION, "\treturn state.artist != null and state.artist.id == artist_id", "\treturn state.artist != null"),
+    (CANDIDATE, "\tother.facts = facts.duplicate()\n", ""),
+    (CANDIDATE, "\tother.talks = talks.copy()\n", ""),
+    (CANDIDATE, "\tother.relationship = relationship.copy()\n", "\tother.relationship = relationship\n"),
+    (CANDIDATE, "\tother.visits = visits.duplicate()\n", ""),
+    (CANDIDATE, "\tother.trait_progress = trait_progress.duplicate()\n", ""),
+    (STATE, "\tother.rival_id = rival_id\n", ""),
+    (STATE, "\tother.prep_day = prep_day\n", ""),
+    (STATE, "\tother.artist = artist.copy() if artist else null\n", "\tother.artist = artist\n"),
+    (ARTIST_STATE, "\tother.loyalty = loyalty\n", ""),
+    (ARTIST_STATE, "\tother.rests = rests.duplicate()\n", "\tother.rests = rests\n"),
+    (RULES, "state.candidates[state.artist.id].potential.caps", "state.candidates[state.artist.id].potential.start"),
+    (RULES, "\tentry.artist_income = RevenueShare.artist_part(action.gross, artist.contract.company_share)\n", ""),
+    (CODEC, "\t\tfor fact: String in _texts(record.get(\"facts\"), \"facts\"):\n\t\t\tcandidate.facts[fact] = true\n", "\t\t_texts(record.get(\"facts\"), \"facts\")\n"),
+    (CODEC, "\t\t\t\"visits\": state.candidates[id].visits.duplicate(),\n", "\t\t\t\"visits\": state.candidates[id].visits.duplicate() if state.rival_id != id else [],\n"),
+    (CODEC, "\t\t\"seed\": random[\"seed\"],\n\t\t\"rng_state\": random[\"rng_state\"],\n", "\t\t\"seed\": random[\"seed\"],\n\t\t\"rng_state\": SeededRng.new(random[\"seed\"].to_int()).to_save()[\"rng_state\"],\n"),
+    (CODEC, "\tartist.loyalty = _int(record, \"loyalty\", 0, LoyaltyRules.MAXIMUM)\n", "\tartist.loyalty = _int(record, \"loyalty\", 50, LoyaltyRules.MAXIMUM)\n"),
+    (CODEC, "\t_check(state.rival_id == expected,", "\t_check(true or state.rival_id == expected,"),
+    (MIGRATIONS, "const SCHEMA_4_LOYALTY: int = 50", "const SCHEMA_4_LOYALTY: int = 51"),
+    (OFFICE, "state.rival_id", "state.artist.id"),
+    (CODEC, "\t\tvar kind: ContractTalks.Kind = _id(record, \"kind\", ContractTalks.KIND_IDS)\n", "\t\tvar kind: ContractTalks.Kind = _id(record, \"kind\", ContractTalks.KIND_IDS)\n\t\t_check(not kind in [ContractTalks.Kind.ASKED_WHY], \"x\")\n"),
+    (CODEC, "\t\tvar kind: ContractTalks.Kind = _id(record, \"kind\", ContractTalks.KIND_IDS)\n", "\t\tvar kind: ContractTalks.Kind = _id(record, \"kind\", ContractTalks.KIND_IDS)\n\t\t_check(not kind in [ContractTalks.Kind.LOWERED], \"x\")\n"),
+    (SESSION, "\tfor effect: Story.Effect in effects:\n\t\tmatch effect.type:", "\tfor effect: Story.Effect in effects if state.phase == GameState.Phase.SCOUTING else [] as Array[Story.Effect]:\n\t\tmatch effect.type:"),
+    (RULES, "state.debt_weeks + 1 if state.cash < 0 else 0", "state.debt_weeks + 1 if state.cash < 0 else state.debt_weeks"),
+    (CODEC, "\t\tevent.is_setback = record[\"setback\"]\n", "\t\tevent.is_setback = record[\"setback\"] and event.source != \"zz_unknown\"\n"),
+    (CODEC, "LoadResult.Status.INCOMPATIBLE_CATALOG,", "LoadResult.Status.DAMAGED,"),
+    (STATE, "\tother.story = story.copy()\n", "\tother.story = story\n"),
+    (SESSION, "\tstate.artist = ArtistState.begin(", "\tstate.candidates[artist_id].revealed.clear()\n\tstate.artist = ArtistState.begin("),
+    (SESSION, "\t\treturn state.artist.abilities[ability]\n", "\t\treturn state.artist.abilities[ability] if state.phase == GameState.Phase.PLANNING else UNKNOWN\n"),
+    (TICKET, "state.cash", "state.debt_weeks"),
+    ("src/ui/components/top_bar.gd", "state.cash", "state.week"),
+    (SESSION, "func sign_artist(artist_id: String, share: int) -> Outcome:\n\tif state.phase != GameState.Phase.SCOUTING:", "func sign_artist(artist_id: String, share: int) -> Outcome:\n\tif state.phase in [GameState.Phase.REPORT, GameState.Phase.FINISHED] or is_signed(artist_id):"),
+    (SESSION, "func check_plan(plan: WeekPlan) -> Outcome:\n\tif state.phase != GameState.Phase.PLANNING:", "func check_plan(plan: WeekPlan) -> Outcome:\n\tif not state.phase in [GameState.Phase.PLANNING, GameState.Phase.REPORT]:"),
+    (SESSION, "\tif is_signed(artist_id) and not state.ledger.is_empty():", "\tif state.artist and not state.ledger.is_empty():"),
+    (SESSION, "\tif state.phase == GameState.Phase.SCOUTING and state.candidates.has(artist_id) and not state.prep_day in", "\tif state.candidates.has(artist_id) and not state.prep_day in"),
+    (SESSION, "\tstate.phase = GameState.Phase.PLANNING\n\tprogressed.emit()\n\treturn Outcome.OK\n\n\n## 玩家親口", "\tprogressed.emit()\n\tstate.phase = GameState.Phase.PLANNING\n\treturn Outcome.OK\n\n\n## 玩家親口"),
+    (CODEC, "\t_check(state.candidates[id].has(CandidateState.Mark.AUDITIONED), \"已簽約的藝人沒有完成試演\")\n", ""),
+    (SESSION, "\tvar earlier: Array = state.candidates[artist_id].visits.filter(", "\tvar earlier: Array = (state.candidates[\"mu\"].visits + state.candidates[\"yuan\"].visits).filter("),
+    (SESSION, "\tif is_bankrupt() or state.week >= catalog.final_week:", "\tif state.week >= catalog.final_week:"),
+    (SESSION, "func close_report() -> Outcome:\n\tif state.phase != GameState.Phase.REPORT:\n\t\treturn Outcome.WRONG_PHASE\n", "func close_report() -> Outcome:\n\tif state.phase != GameState.Phase.REPORT:\n\t\treturn Outcome.WRONG_PHASE\n\tprogressed.emit()\n"),
+]
+BASELINE_TESTS = "test_baseline_saves,test_baseline_play,test_baseline_damage,test_baseline_screens"
+
 SHARDS = 6
 LAYOUT_TESTS = "test_screen_layout,test_screen_layout_large,test_screen_layout_cutouts"
 # 先跑最相關的測試，沒抓到才跑全部，結論與每次跑全部相同。
@@ -875,10 +935,10 @@ FOCUSED = {
     RULES: "test_courses,test_traits,test_week_rules,test_abilities,test_game_session,test_negotiation",
     REPORT: "test_courses,test_week_rules,test_game_session",
     ENTRY: "test_courses,test_save_codec,test_week_rules,test_game_session",
-    SESSION: "test_courses,test_traits,test_abilities,test_radar_chart,test_negotiation,test_contract_terms,test_loyalty,test_talks_screens,test_week_rules,test_game_session,test_game_service,test_scouting,test_story,test_relationships,test_full_story",
-    **dict.fromkeys([STATE, CANDIDATE, STORY, PLAYER, STORY_VALIDATOR, DAY_WORDS], "test_abilities,test_scouting,test_story,test_relationships,test_full_story,test_scouting_flow"),
+    SESSION: "test_courses,test_traits,test_abilities,test_radar_chart,test_negotiation,test_contract_terms,test_loyalty,test_talks_screens,test_week_rules,test_game_session,test_game_service,test_scouting,test_story,test_relationships,test_full_story,test_baseline_play",
+    **dict.fromkeys([STATE, CANDIDATE, STORY, PLAYER, STORY_VALIDATOR, DAY_WORDS], "test_abilities,test_scouting,test_story,test_relationships,test_full_story,test_scouting_flow,test_baseline_play"),
     **dict.fromkeys([PEOPLE, RELATIONSHIP, RELATIONSHIP_RULES, PEOPLE_VALIDATOR, PEOPLE_DATA], "test_relationships,test_negotiation,test_contract_terms,test_loyalty,test_full_story"),
-    **dict.fromkeys([ABILITY_RULES, ABILITIES_VALIDATOR, ABILITIES_DATA, RNG], "test_courses,test_abilities,test_seeded_rng,test_week_rules"),
+    **dict.fromkeys([ABILITY_RULES, ABILITIES_VALIDATOR, ABILITIES_DATA, RNG], "test_courses,test_abilities,test_seeded_rng,test_week_rules,test_baseline_saves"),
     **dict.fromkeys([CANDIDATES, PROLOGUE, MAP, OFFICE], "test_scouting_flow"),
     **dict.fromkeys([CONTRACT_RULES, TALKS, REVENUE], "test_negotiation,test_contract_terms,test_save_codec,test_game_service"),
     **dict.fromkeys([LOYALTY, ARTIST_STATE], "test_loyalty,test_game_session,test_abilities"),
@@ -889,7 +949,7 @@ FOCUSED = {
     SPOKEN: "test_full_story,test_negotiation",
     TALKS_SCREEN: "test_talks_screens",
     CHARACTER_VIEW: "test_talks_screens",
-    CODEC: "test_save_codec,test_save_migration,test_contract_terms,test_loyalty",
+    CODEC: "test_save_codec,test_save_migration,test_contract_terms,test_loyalty,test_baseline_saves",
     STORE: "test_save_store,test_save_migration",
     ENVELOPE: "test_save_store",
     MIGRATIONS: "test_save_store,test_save_migration,test_contract_terms",
@@ -949,7 +1009,7 @@ def run_tests(project: Path, file: str, option: str = "") -> bool:
         process.wait()
 
 
-def check(mutation: tuple[str, str, str] | None, base: Path) -> str:
+def check(mutation: tuple[str, str, str] | None, base: Path, only_baseline: bool = False) -> str:
     with tempfile.TemporaryDirectory(dir=base) as directory:
         project = Path(directory) / "project"
         shutil.copytree(ROOT, project, ignore=shutil.ignore_patterns(".git", ".toolchain", "build"), symlinks=True)
@@ -962,6 +1022,9 @@ def check(mutation: tuple[str, str, str] | None, base: Path) -> str:
             return "原文必須剛好出現一次，請更新清單"
         (project / file).write_text(source.replace(original, broken))
         try:
+            if only_baseline:
+                caught = any(not run_tests(project, file, f"--files={name}") for name in BASELINE_TESTS.split(","))
+                return "" if caught else "沒有被對照測試抓到"
             if file in FOCUSED and not run_tests(project, file, f"--files={FOCUSED[file]}"):
                 return ""
             return "沒有被測試抓到" if run_all(project, file) else ""
@@ -970,8 +1033,11 @@ def check(mutation: tuple[str, str, str] | None, base: Path) -> str:
 
 
 def main() -> int:
-    wanted = sys.argv[1] if len(sys.argv) > 1 else ""
-    mutations = [mutation for mutation in MUTATIONS if wanted in mutation[0]]
+    arguments = sys.argv[1:]
+    only_baseline = "--baseline" in arguments
+    wanted = next((argument for argument in arguments if not argument.startswith("--")), "")
+    listed = BASELINE_MUTATIONS if only_baseline else MUTATIONS + BASELINE_MUTATIONS
+    mutations = [mutation for mutation in listed if wanted in mutation[0]]
     if not mutations:
         print(f"沒有符合 {wanted} 的項目")
         return 1
@@ -982,7 +1048,7 @@ def main() -> int:
             print(problem)
             return 1
         with ThreadPoolExecutor(max_workers=os.cpu_count()) as pool:
-            results = list(pool.map(lambda mutation: check(mutation, base), mutations))
+            results = list(pool.map(lambda mutation: check(mutation, base, only_baseline), mutations))
     for (file, original, broken), problem in zip(mutations, results):
         print(f"{'FAIL' if problem else 'PASS'} {file}: {original.strip()!r} -> {broken.strip()!r} {problem}")
     missed = sum(map(bool, results))

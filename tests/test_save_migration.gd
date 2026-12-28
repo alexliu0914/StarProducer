@@ -86,7 +86,7 @@ func _written(result: LoadResult) -> Dictionary:
 		written["scouting"][id].erase("potential")
 	for artist: Dictionary in written["roster"]:
 		for ability: String in NEW_ABILITIES:
-			check_eq(artist[ability], float(result.session.state.candidates[artist["id"]].potential.start[ability]), "新的能力從初始值開始")
+			check_eq(artist[ability], float(StateAccess.potential(result.session.state, artist["id"]).start[ability]), "新的能力從初始值開始")
 			artist.erase(ability)
 	return written
 
@@ -117,7 +117,7 @@ func _without_scouting(session: GameSession) -> Dictionary:
 	var result: Dictionary = dump_session(session)
 	for field: String in ["candidates", "story", "rival_id"]:
 		result["state"].erase(field)
-	if session.state.artist:
+	if StateAccess.artist(session.state):
 		for ability: String in NEW_ABILITIES:
 			result["state"]["artist"]["abilities"].erase(ability)
 	return result
@@ -135,7 +135,7 @@ func test_every_phase_of_schema_1_can_be_read() -> void:
 			continue
 		var state: GameState = result.session.state
 		var expected: Array = EXPECTED[sample]
-		check_eq([state.week, state.cash, state.phase, state.artist.id if state.artist else "", state.rival_id], expected, sample)
+		check_eq([state.week, StateAccess.cash(state), state.phase, StateAccess.artist(state).id if StateAccess.artist(state) else "", StateAccess.rival_id(state)], expected, sample)
 		check_eq(_without_scouting(result.session), _without_scouting(_rebuild(sample)), "%s：現金、能力、行程與歷史帳本完全保留" % sample)
 		check_eq(read_bytes(store.path(ONE)), original, "%s：讀檔不改動舊檔" % sample)
 
@@ -147,9 +147,9 @@ func test_signed_players_do_not_have_to_sign_again() -> void:
 		var signed: String = EXPECTED[sample][3]
 		var rival: String = EXPECTED[sample][4]
 		check(session.is_signed(signed) and session.is_rival(rival), "%s：兩人的歸屬" % sample)
-		check(session.knows(signed, CandidateState.Mark.AUDITIONED), "%s：視為看過試演" % sample)
-		check_eq(session.state.candidates[signed].revealed.keys(), [MAIN[signed]], "%s：主能力" % sample)
-		check(session.knows(rival, CandidateState.Mark.MET), "%s：見過另一位" % sample)
+		check(session.knows(signed, StateAccess.AUDITIONED), "%s：視為看過試演" % sample)
+		check_eq(StateAccess.knowledge(session.state, signed).revealed.keys(), [MAIN[signed]], "%s：主能力" % sample)
+		check(session.knows(rival, StateAccess.MET), "%s：見過另一位" % sample)
 		check_eq(session.known_ability(rival, MAIN[rival]), GameSession.UNKNOWN, "%s：沒有替玩家揭露另一位的能力" % sample)
 		check_eq(Scout.deal(session, rival), GameSession.Outcome.WRONG_PHASE, "%s：不可重新簽約" % sample)
 
@@ -157,8 +157,8 @@ func test_signed_players_do_not_have_to_sign_again() -> void:
 func test_unsigned_player_explores_from_the_beginning() -> void:
 	write_bytes(store.path(ONE), read_bytes(FIXTURES % "scouting"))
 	var session: GameSession = store.load_slot(ONE, catalog()).session
-	for id: String in session.state.candidates:
-		check(session.state.candidates[id].marks.is_empty(), "%s 尚未遇見" % id)
+	for id: String in StateAccess.people(session.state):
+		check(StateAccess.knowledge(session.state, id).marks.is_empty(), "%s 尚未遇見" % id)
 	var story: Story = Stories.classic()
 	Scout.audition(story, session, "yuan")
 	check_eq(Scout.deal(session, "yuan"), GameSession.Outcome.OK, "可以走完探索與簽約")
@@ -203,8 +203,8 @@ func test_reads_the_recorded_schema_2_file() -> void:
 	check_eq(result.status, LOADED, "；".join(result.errors))
 	var body: Dictionary = SaveEnvelope.unpack(bytes, 2).body
 	var state: GameState = result.session.state
-	check_eq([state.artist.id, state.rival_id, state.phase, state.week, state.cash], ["mu", "yuan", GameState.Phase.REPORT, 1, 61000], "遊戲狀態")
-	check_eq(state.candidates["mu"].revealed.keys(), ["sing"], "揭露的能力")
+	check_eq([StateAccess.artist(state).id, StateAccess.rival_id(state), state.phase, state.week, StateAccess.cash(state)], ["mu", "yuan", GameState.Phase.REPORT, 1, 61000], "遊戲狀態")
+	check_eq(StateAccess.knowledge(state, "mu").revealed.keys(), ["sing"], "揭露的能力")
 	check(state.story.read.has_all(body["story"]["read"]), "已讀紀錄")
 	check(state.story.read.size() > 20 and state.story.choices.size() >= 3, "樣本包含劇情進度")
 	var written: Dictionary = _written(result)
@@ -237,10 +237,10 @@ func test_schema_2_exploration_is_kept() -> void:
 	check(session.can_sign("mu"), "完成過試演，不必重做")
 	check_eq(session.known_ability("mu", "sing"), 320, "已揭露的能力")
 	check(session.state.story.read.has_all(body["story"]["read"]), "已讀紀錄")
-	var known: RelationshipState = session.state.candidates["mu"].relationship
+	var known: RelationshipState = StateAccess.relationship(session.state, "mu")
 	check_eq(People.AXES.map(known.value), [25, 30, 35, 30, 30, 60], "江沐禾由起點開始，熟悉度依進度補上")
-	check_eq(People.AXES.map(session.state.candidates["yuan"].relationship.value), [30, 30, 30, 5, 35, 45], "許知遠只見過一面")
-	check_eq([session.state.candidates["mu"].visits, session.state.candidates["mu"].facts.keys()], [[1] as Array[int], ["had_offer"]], "拜訪日期與已說過的情報")
+	check_eq(People.AXES.map(StateAccess.relationship(session.state, "yuan").value), [30, 30, 30, 5, 35, 45], "許知遠只見過一面")
+	check_eq([StateAccess.knowledge(session.state, "mu").visits, StateAccess.knowledge(session.state, "mu").facts.keys()], [[1] as Array[int], ["had_offer"]], "拜訪日期與已說過的情報")
 	check_eq([session.state.prep_day, session.days_since_read("mu_dream_ask")], [1, 0], "視為全部發生在第 1 天")
 	check(session.share_ceiling("mu") != People.REFUSED, "舊進度不會變成無法簽約")
 
@@ -283,7 +283,7 @@ func test_reads_the_recorded_schema_3_file() -> void:
 	if result.session == null:
 		return
 	var body: Dictionary = SaveEnvelope.unpack(bytes, 3).body
-	var mu: CandidateState = result.session.state.candidates["mu"]
+	var mu: CandidateState = StateAccess.knowledge(result.session.state, "mu")
 	check_eq([result.session.state.prep_day, mu.visits], [3, [1, 2] as Array[int]], "日期")
 	check_eq(mu.relationship.events.slice(0, 3).map(func(event: RelationshipState.Event) -> String: return event.approach),
 		["push_sign", "joke", "apologize"], "事件順序")
@@ -317,7 +317,7 @@ func test_schema_3_contracts_stay_at_forty_percent() -> void:
 			continue
 		var session: GameSession = result.session
 		check(session.is_signed(sample[1]), "不必重新簽約")
-		check_eq(session.state.artist.contract.company_share, 40, "維持公司 40%")
+		check_eq(StateAccess.artist(session.state).contract.company_share, 40, "維持公司 40%")
 		check_eq(_without_contracts(result), SaveEnvelope.unpack(bytes, 3).body, "%s：帳本、現金與劇情都不變" % sample[0])
 		check_eq(session.state.ledger.size(), sample[2], "已結算的週數")
 		if session.state.phase == GameState.Phase.REPORT:
@@ -338,7 +338,7 @@ func test_schema_3_players_can_negotiate_right_away() -> void:
 	check_eq(journey.sit_down(), GameSession.Outcome.OK, "坐下來談")
 	journey.bargain()
 	check_eq(journey.sign(), GameSession.Outcome.OK, "簽約")
-	check_eq([result.session.state.artist.contract.terms, result.session.state.artist.contract.company_share >= 75], ["rookie", true], "還沒談過，直接使用新的條款")
+	check_eq([StateAccess.artist(result.session.state).contract.terms, StateAccess.artist(result.session.state).contract.company_share >= 75], ["rookie", true], "還沒談過，直接使用新的條款")
 
 
 func test_damaged_schema_3_content_is_refused() -> void:
@@ -390,17 +390,17 @@ func test_schema_4_contracts_keep_their_share_forever() -> void:
 		var session: GameSession = _load_sample("schema_4_signed_%d" % share).session
 		if session == null:
 			continue
-		check_eq([session.state.artist.contract.company_share, session.state.artist.loyalty], [share, 50], "%d%% 不變" % share)
+		check_eq([StateAccess.artist(session.state).contract.company_share, StateAccess.artist(session.state).loyalty], [share, 50], "%d%% 不變" % share)
 		check_eq([session.state.ledger[1][0].income, session.state.ledger[1][0].artist_income], [50 * share, 5000 - 50 * share], "%d%% 過去的帳本" % share)
 		if session.state.phase == GameState.Phase.REPORT:
 			session.close_report()
 		session.set_slot(0, "shift")
 		var preview: WeekReport = session.preview(session.state.plan)
-		var before: int = session.state.cash
+		var before: int = StateAccess.cash(session.state)
 		session.commit_week(session.state.plan)
 		var entry: LedgerEntry = session.state.ledger[session.state.week][0]
-		check_eq([entry.income, entry.artist_income, preview.cash_end], [50 * share, 5000 - 50 * share, session.state.cash], "%d%% 之後的收入" % share)
-		check(session.state.cash < before + 50 * 65, "沒有被提高到新合約的分成")
+		check_eq([entry.income, entry.artist_income, preview.cash_end], [50 * share, 5000 - 50 * share, StateAccess.cash(session.state)], "%d%% 之後的收入" % share)
+		check(StateAccess.cash(session.state) < before + 50 * 65, "沒有被提高到新合約的分成")
 		check_eq(store.save(TWO, session).status, SaveResult.Status.SAVED, "以目前版本寫入")
 		check_same(store.load_slot(TWO, catalog()).session, session, "%d%% 再次讀取" % share)
 
@@ -426,10 +426,10 @@ func test_reads_the_recorded_schema_5_files() -> void:
 		check_eq(_written(result), SaveEnvelope.unpack(read_bytes("res://tests/fixtures/saves/%s.json" % sample), 5).body, "%s：重新寫出的內容完全相同" % sample)
 		var state: GameState = result.session.state
 		if sample == "schema_5_talks":
-			var talks: ContractTalks = state.candidates["yuan"].talks
+			var talks: ContractTalks = StateAccess.talks(state, "yuan")
 			check_eq([talks.terms, talks.moves[0].offer < 50, talks.offer() >= 50], ["rookie", true, true], "保留舊條款的經過")
 		elif sample == "schema_5_signed":
-			check_eq([state.artist.contract.terms, state.artist.contract.company_share, state.artist.loyalty, state.ledger[1][0].income], ["rookie", 70, 65, 3500], "合約、忠誠度與收入")
+			check_eq([StateAccess.artist(state).contract.terms, StateAccess.artist(state).contract.company_share, StateAccess.artist(state).loyalty, state.ledger[1][0].income], ["rookie", 70, 65, 3500], "合約、忠誠度與收入")
 
 
 ## 補上的內容只取決於存檔的種子，因此每次讀取都相同，存檔後也不再改變。不同的種子有不同的結果。
@@ -440,8 +440,8 @@ func test_added_potential_never_changes_between_loads() -> void:
 		check_same(SaveStore.new(directory).load_slot(ONE, catalog()).session, first, "%s 再次讀取" % sample)
 		check_eq(store.save(TWO, first).status, SaveResult.Status.SAVED, "%s 以目前版本寫入" % sample)
 		check_same(store.load_slot(TWO, catalog()).session, first, "%s 寫入後讀取" % sample)
-		for id: String in first.state.candidates:
-			var potential: Potential = first.state.candidates[id].potential
+		for id: String in StateAccess.people(first.state):
+			var potential: Potential = StateAccess.potential(first.state, id)
 			seen[hash([id, potential.start, potential.caps])] = true
 			for ability: String in NEW_ABILITIES:
 				var span: Abilities.Span = first.catalog.abilities.templates[first.catalog.artists[id].template].spans[ability]
@@ -451,22 +451,22 @@ func test_added_potential_never_changes_between_loads() -> void:
 
 ## 固定的結果。之後調整 abilities.json 或產生規則時，升級舊存檔得到的數值也不可改變。
 func test_added_potential_is_frozen() -> void:
-	var candidates: Dictionary[String, CandidateState] = _load_sample("schema_5_scouting").session.state.candidates
+	var state: GameState = _load_sample("schema_5_scouting").session.state
 	for sample: Array in FROZEN:
-		var potential: Potential = candidates[sample[0]].potential
+		var potential: Potential = StateAccess.potential(state, sample[0])
 		check_eq([potential.aptitude, potential.start.values(), potential.caps.values()], [sample[1], Array(sample[2], TYPE_INT, "", null), Array(sample[3], TYPE_INT, "", null)], sample[0])
 
 
 ## 訓練過的能力與歷史帳本不變，升級後可以繼續訓練到原本的個人上限。
 func test_schema_5_growth_and_caps_are_kept() -> void:
 	var session: GameSession = _load_sample("schema_5_planning").session
-	var before: int = session.state.artist.abilities["act"]
-	check_eq([session.state.artist.id, before], ["yuan", 344], "已取得的成長")
+	var before: int = StateAccess.artist(session.state).abilities["act"]
+	check_eq([StateAccess.artist(session.state).id, before], ["yuan", 344], "已取得的成長")
 	var gained: int = session.preview(session.state.plan).ability_gains["act"]
 	check(gained > 24, "排好的課程仍然有效，而且更新後的訓練開始受天賦影響")
 	session.commit_week(session.state.plan)
-	check_eq(session.state.artist.abilities["act"], 344 + gained, "接著成長")
-	check_eq([session.state.candidates["mu"].potential.caps["act"], session.state.candidates["yuan"].potential.caps["sing"]], [500, 500], "原本的個人上限不變")
+	check_eq(StateAccess.artist(session.state).abilities["act"], 344 + gained, "接著成長")
+	check_eq([StateAccess.potential(session.state, "mu").caps["act"], StateAccess.potential(session.state, "yuan").caps["sing"]], [500, 500], "原本的個人上限不變")
 
 
 ## 上限不可低於已經練到的能力。
@@ -554,7 +554,7 @@ func test_reads_the_recorded_schema_6_files() -> void:
 			continue
 		check_eq(_without_traits(result), SaveEnvelope.unpack(read_bytes("res://tests/fixtures/saves/schema_6_%s.json" % name), 6).body, "%s：除了第 7 版新增的欄位，重新寫出的內容完全相同" % name)
 		var generation: int = Potential.FROM_OLD_SAVE if name == "upgraded" else 1
-		check(result.session.state.candidates.values().all(func(candidate: CandidateState) -> bool: return candidate.potential.generation == generation), "%s 的產生版本" % name)
+		check(StateAccess.people(result.session.state).all(func(id: String) -> bool: return StateAccess.potential(result.session.state, id).generation == generation), "%s 的產生版本" % name)
 
 
 ## 補上的天賦只取決於存檔的種子，讀取多少次都相同，而且與新遊戲使用相同的規則。
@@ -564,9 +564,9 @@ func test_added_traits_are_stable_and_frozen() -> void:
 		check_same(SaveStore.new(directory).load_slot(ONE, catalog()).session, first, "%s 再次讀取" % name)
 		check_eq(store.save(TWO, first).status, SaveResult.Status.SAVED, "%s 寫入" % name)
 		check_same(store.load_slot(TWO, catalog()).session, first, "%s 寫入後讀取" % name)
-	var candidates: Dictionary[String, CandidateState] = _load_sample("schema_6_scouting").session.state.candidates
+	var state: GameState = _load_sample("schema_6_scouting").session.state
 	for sample: Array in FROZEN_TRAITS:
-		check_eq(candidates[sample[0]].traits.ids(), Array(sample[1], TYPE_STRING, "", null), "%s 的固定結果" % sample[0])
+		check_eq(StateAccess.traits(state, sample[0]).ids(), Array(sample[1], TYPE_STRING, "", null), "%s 的固定結果" % sample[0])
 
 
 ## 凍結的抽取名單在目前的規則還是第 1 版時必須相同，否則新增天賦時忘了提高版本。
@@ -588,7 +588,7 @@ func test_frozen_pool_matches_generation_one() -> void:
 ## 升級後從零頭 0 開始，之後的訓練才受天賦影響。舊的上限仍然有效。
 func test_schema_6_training_continues_after_upgrading() -> void:
 	var session: GameSession = _load_sample("schema_6_planning_yuan").session
-	var before: int = session.state.artist.abilities["act"]
+	var before: int = StateAccess.artist(session.state).abilities["act"]
 	var history: Array = session.state.ledger.keys()
 	session.commit_week(session.state.plan)
 	var total: int = 0
@@ -598,7 +598,7 @@ func test_schema_6_training_continues_after_upgrading() -> void:
 			check(entry.ability_before >= 400, "這份樣本不會跨過階段")
 			total += 12 * 75 * entry.effect * 100
 	@warning_ignore("integer_division")
-	check_eq([session.state.artist.abilities["act"], session.state.artist.rests["act"]], [before + total / 1000000, total % 1000000], "由零頭 0 開始累積")
+	check_eq([StateAccess.artist(session.state).abilities["act"], StateAccess.artist(session.state).rests["act"]], [before + total / 1000000, total % 1000000], "由零頭 0 開始累積")
 	check_eq(history.size(), 3, "先前的三週都還在")
 	check_eq(store.save(TWO, session).status, SaveResult.Status.SAVED, "寫入")
 	check_same(store.load_slot(TWO, catalog()).session, session, "含零頭的存檔再次讀取")
@@ -640,7 +640,7 @@ func test_reads_the_recorded_schema_7_files() -> void:
 ## 零頭 0.16 換算後繼續累積。原本排好的課程照常執行，使用新的公式。
 func test_schema_7_rests_and_plans_carry_over() -> void:
 	var session: GameSession = _load_sample("schema_7_planning_mu").session
-	check_eq([session.state.artist.abilities["sing"], session.state.artist.rests["sing"]], [433, 160000], "433.16")
+	check_eq([StateAccess.artist(session.state).abilities["sing"], StateAccess.artist(session.state).rests["sing"]], [433, 160000], "433.16")
 	check_eq(session.state.plan.slots.values().count("vocal"), 2, "排好的課程還在")
 	session.commit_week(session.state.plan)
 	var total: int = 433160000
@@ -649,7 +649,7 @@ func test_schema_7_rests_and_plans_carry_over() -> void:
 			check_eq([entry.formula, entry.stage], [LedgerEntry.Formula.SEGMENTED, 75], "使用新的公式")
 			total += 12 * 75 * entry.effect * 100
 	@warning_ignore("integer_division")
-	check_eq([session.state.artist.abilities["sing"], session.state.artist.rests["sing"]], [total / 1000000, total % 1000000], "沒有遺失零頭")
+	check_eq([StateAccess.artist(session.state).abilities["sing"], StateAccess.artist(session.state).rests["sing"]], [total / 1000000, total % 1000000], "沒有遺失零頭")
 	check_eq(store.save(TWO, session).status, SaveResult.Status.SAVED, "新舊公式並存的帳本")
 	check_same(store.load_slot(TWO, catalog()).session, session, "再次讀取")
 
@@ -657,12 +657,12 @@ func test_schema_7_rests_and_plans_carry_over() -> void:
 ## 舊存檔已經到達上限時，排好的課程改為免費休息。
 func test_schema_7_capped_ability_stops_paying() -> void:
 	var session: GameSession = _load_sample("schema_7_capped").session
-	var before: int = session.state.artist.abilities["sing"]
-	check_eq(before, session.state.candidates["mu"].potential.caps["sing"], "已經到達上限")
+	var before: int = StateAccess.artist(session.state).abilities["sing"]
+	check_eq(before, StateAccess.potential(session.state, "mu").caps["sing"], "已經到達上限")
 	session.commit_week(session.state.plan)
 	var stopped: Array = session.report(2).interrupted
 	check_eq(stopped.map(func(entry: LedgerEntry) -> Array: return [entry.reason, entry.expense]), [[LedgerEntry.Reason.CAPPED, 0], [LedgerEntry.Reason.CAPPED, 0]], "兩堂課都不收費")
-	check_eq(session.state.artist.abilities["sing"], before, "能力不變")
+	check_eq(StateAccess.artist(session.state).abilities["sing"], before, "能力不變")
 	check_eq(store.save(TWO, session).status, SaveResult.Status.SAVED, "寫入")
 
 
@@ -779,7 +779,7 @@ func test_every_legal_schema_7_rest_is_converted() -> void:
 			_last_lesson(body)["rest"] = value
 			write_bytes(store.path(ONE), SaveEnvelope.pack(7, body))
 			var result: LoadResult = store.load_slot(ONE, catalog())
-			check(result.status == LOADED and result.session.state.artist.rests["sing"] == rest * 10000, "零頭 %s" % value)
+			check(result.status == LOADED and StateAccess.artist(result.session.state).rests["sing"] == rest * 10000, "零頭 %s" % value)
 
 
 ## 最後一堂歌藝課的紀錄。

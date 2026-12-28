@@ -208,7 +208,7 @@ func test_the_last_offence_is_remembered() -> void:
 	RelationshipRules.act(_people, "yuan", state, "treat_backup", "second")
 	RelationshipRules.act(_people, "yuan", state, "apologize", "sorry")
 	var session: GameSession = _new_game()
-	session.state.candidates["yuan"].relationship = state
+	StateAccess.knowledge(session.state, "yuan").relationship = state
 	for sample: Array in [["treat_backup", true], ["pry", false]]:
 		check_eq(session.meets(Story._conditions({"when": [{"type": "hurt_by", "artist": "yuan", "approach": sample[0]}]})), sample[1], "最近一次是 %s" % sample[0])
 
@@ -242,7 +242,7 @@ func test_the_session_only_accepts_sincerity_when_refused() -> void:
 	var effect: Story.Effect = Story.Effect.new()
 	effect.type = Story.EffectType.START_OVER
 	effect.artist = "mu"
-	var state: RelationshipState = session.state.candidates["mu"].relationship
+	var state: RelationshipState = StateAccess.relationship(session.state, "mu")
 	for axis: String in state.start:
 		state.start[axis] = 0 if axis == People.WARINESS else 100
 	session._apply([effect], "node")
@@ -386,14 +386,14 @@ func _total(state: RelationshipState) -> int:
 
 func test_copies_do_not_affect_each_other() -> void:
 	var session: GameSession = GameSession.new_game(_catalog, 42)
-	var original: CandidateState = session.state.candidates["mu"]
-	var copy: CandidateState = session.state.copy().candidates["mu"]
+	var original: CandidateState = StateAccess.knowledge(session.state, "mu")
+	var copy: CandidateState = StateAccess.knowledge(session.state.copy(), "mu")
 	RelationshipRules.act(_people, "mu", copy.relationship, "listen", "node")
 	copy.facts["cafe_job"] = true
 	copy.visits.append(3)
 	check_eq(copy.copy().visits, [3] as Array[int], "拜訪日期一併複製")
 	check_eq([original.relationship.events.size(), original.facts.size(), original.visits.size()], [0, 0, 0], "原本的紀錄不變")
-	check(session.state.copy().candidates["mu"].relationship.start == original.relationship.start, "起點一併複製")
+	check(StateAccess.relationship(session.state.copy(), "mu").start == original.relationship.start, "起點一併複製")
 
 
 ## 每一項都從正式資料改壞一處。
@@ -481,8 +481,8 @@ func test_draft_routes_end_and_lead_to_different_relationships() -> void:
 		var visited: Dictionary[String, bool] = {}
 		var ceilings: Dictionary[int, bool] = {}
 		for route: StoryWalker.Route in routes:
-			var candidate: CandidateState = route.session.state.candidates[artist_id]
-			check(candidate.has(CandidateState.Mark.MET), "%s 認識了新人" % [route.picks])
+			var candidate: CandidateState = StateAccess.knowledge(route.session.state, artist_id)
+			check(candidate.has(StateAccess.MET), "%s 認識了新人" % [route.picks])
 			check(candidate.relationship.events.size() == route.picks.size(), "%s 每個選擇都有影響" % [route.picks])
 			ceilings[route.session.share_ceiling(artist_id)] = true
 			for id: String in route.seen:
@@ -532,8 +532,8 @@ func test_a_relationship_choice_cannot_be_rewritten() -> void:
 		for first: StoryWalker.Route in StoryWalker.routes(story, _new_game, artist_id, Story.MEET):
 			var session: GameSession = _new_game()
 			_walk(story, session, artist_id, first.picks.duplicate(), "%s_first_wrap1" % artist_id)
-			check(not session.knows(artist_id, CandidateState.Mark.MET), "還沒認識就離開")
-			var candidate: CandidateState = session.state.candidates[artist_id]
+			check(not session.knows(artist_id, StateAccess.MET), "還沒認識就離開")
+			var candidate: CandidateState = StateAccess.knowledge(session.state, artist_id)
 			var before: Array = [candidate.relationship.events.size(), _values(candidate.relationship), candidate.facts.duplicate(), session.state.story.choices.duplicate()]
 			for attempt: Array in [["money", "price"], ["stay", "slow"], ["differ", "keep"], []]:
 				var seen: Array[String] = _walk(story, session, artist_id, attempt)
@@ -546,7 +546,7 @@ func test_choices_teach_facts() -> void:
 	for sample: Array in [["mu", ["money", "same"], ["cafe_job"]], ["mu", ["stay", "slow"], []], ["yuan", ["hard", "why"], ["saved_show"]]]:
 		var session: GameSession = _new_game()
 		Scout.play(story, session, sample[0], Story.MEET, sample[1].duplicate())
-		check_eq(session.state.candidates[sample[0]].facts.keys(), sample[2], "%s 得知的情報" % [sample[1]])
+		check_eq(StateAccess.knowledge(session.state, sample[0]).facts.keys(), sample[2], "%s 得知的情報" % [sample[1]])
 
 
 ## 規則層也不接受改寫，不只是畫面不再詢問。
@@ -592,9 +592,9 @@ func test_replays_always_repeat_the_first_route() -> void:
 		for visit: int in 6:
 			# 每次離開之後，其他地方發生的事都可能改變條件。
 			if rng.roll(0, 1) == 0:
-				RelationshipRules.act(_people, "mu", session.state.candidates["mu"].relationship, _people.approaches.keys()[rng.roll(0, _people.approaches.size() - 1)], "outside_%d" % visit)
+				RelationshipRules.act(_people, "mu", StateAccess.relationship(session.state, "mu"), _people.approaches.keys()[rng.roll(0, _people.approaches.size() - 1)], "outside_%d" % visit)
 			if rng.roll(0, 1) == 0:
-				session.state.candidates["mu"].facts["cafe_job"] = true
+				StateAccess.knowledge(session.state, "mu").facts["cafe_job"] = true
 			var player: StoryPlayer = StoryPlayer.new(null, session, scene)
 			var seen: Array[String] = []
 			var stop: int = rng.roll(1, 40)
@@ -634,7 +634,7 @@ func test_leaving_between_alternatives_does_not_show_both() -> void:
 	var player: StoryPlayer = StoryPlayer.new(null, session, scene)
 	player.advance()
 	check_eq(player.step.id, "mu_first_open3", "另一種說法仍然略過")
-	check(session.state.candidates["mu"].facts.is_empty(), "沒有多拿情報")
+	check(StateAccess.knowledge(session.state, "mu").facts.is_empty(), "沒有多拿情報")
 	var restored: GameSession = SaveCodec.decode(JSON.parse_string(JSON.stringify(SaveCodec.encode(session, 1, "0"))), _catalog).session
 	check_eq(restored.state.story.skipped.keys(), ["mu_first_open2"], "存檔記得略過的節點")
 
@@ -644,18 +644,18 @@ func test_a_removed_option_is_asked_again() -> void:
 	var story: Story = _draft()
 	var session: GameSession = _new_game()
 	session.state.story.choices["mu_first_ask"] = "removed_option"
-	RelationshipRules.act(_people, "mu", session.state.candidates["mu"].relationship, "listen", "mu_first_ask")
+	RelationshipRules.act(_people, "mu", StateAccess.relationship(session.state, "mu"), "listen", "mu_first_ask")
 	var player: StoryPlayer = StoryPlayer.new(story, session, story.scenes["mu_first"])
 	player.skip()
 	check(player.is_waiting_for_choice() and player.step.id == "mu_first_ask", "重新詢問")
 	player.choose("song")
 	check_eq(session.state.story.choices["mu_first_ask"], "song", "記下新的選擇")
-	check_eq(session.state.candidates["mu"].relationship.events.size(), 1, "同一個節點不再計算")
+	check_eq(StateAccess.relationship(session.state, "mu").events.size(), 1, "同一個節點不再計算")
 
 
 func test_story_conditions_read_the_relationship() -> void:
 	var session: GameSession = _new_game()
-	var relationship: RelationshipState = session.state.candidates["mu"].relationship
+	var relationship: RelationshipState = StateAccess.relationship(session.state, "mu")
 	var holds: Callable = func(condition: Dictionary) -> bool:
 		condition["artist"] = condition.get("artist", "mu")
 		return session.meets(Story._conditions({"when": [condition]}))
@@ -678,7 +678,7 @@ func test_story_conditions_read_the_relationship() -> void:
 	RelationshipRules.act(_people, "mu", relationship, "apologize", "d")
 	check(holds.call({"type": "repaired"}) and not holds.call({"type": "setback"}), "已修復")
 	check(not holds.call({"type": "fact", "fact": "cafe_job"}), "還不知道")
-	session.state.candidates["mu"].facts["cafe_job"] = true
+	StateAccess.knowledge(session.state, "mu").facts["cafe_job"] = true
 	check(holds.call({"type": "fact", "fact": "cafe_job"}), "已知道")
 	session.visit("mu")
 	check(not holds.call({"type": "visits", "at_least": 2}), "同一天只算一次")
@@ -698,18 +698,18 @@ func test_story_conditions_read_the_relationship() -> void:
 func test_ending_a_day_changes_nothing_but_the_date() -> void:
 	var session: GameSession = _new_game()
 	session.visit("mu")
-	RelationshipRules.act(_people, "mu", session.state.candidates["mu"].relationship, "listen", "node")
-	var before: Array = [session.state.cash, session.state.week, session.state.debt_weeks, session.contract_score("mu"), session.state.ledger.size()]
+	RelationshipRules.act(_people, "mu", StateAccess.relationship(session.state, "mu"), "listen", "node")
+	var before: Array = [StateAccess.cash(session.state), session.state.week, StateAccess.debt_weeks(session.state), session.contract_score("mu"), session.state.ledger.size()]
 	for count: int in 30:
 		check_eq(session.end_day(), GameSession.Outcome.OK, "結束今天")
 	check_eq(session.state.prep_day, 31, "第 31 天")
-	check_eq([session.state.cash, session.state.week, session.state.debt_weeks, session.contract_score("mu"), session.state.ledger.size()], before, "不花錢、不過週、不改變好感")
+	check_eq([StateAccess.cash(session.state), session.state.week, StateAccess.debt_weeks(session.state), session.contract_score("mu"), session.state.ledger.size()], before, "不花錢、不過週、不改變好感")
 	session.visit("nobody")
 	Scout.sign(session, "mu")
 	check_eq(session.end_day(), GameSession.Outcome.WRONG_PHASE, "簽約後不再有準備期")
 	check_eq([session.state.prep_day, session.state.week, session.state.phase], [31, 1, GameState.Phase.PLANNING], "由養成第 1 週開始")
 	session.visit("yuan")
-	check(session.state.candidates["yuan"].visits.is_empty(), "簽約後不再記錄拜訪")
+	check(StateAccess.knowledge(session.state, "yuan").visits.is_empty(), "簽約後不再記錄拜訪")
 
 
 func test_days_are_spoken_naturally() -> void:

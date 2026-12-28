@@ -17,7 +17,7 @@ func _reload(session: GameSession) -> GameSession:
 
 
 func _talks(session: GameSession, id: String) -> ContractTalks:
-	return session.state.candidates[id].talks
+	return StateAccess.talks(session.state, id)
 
 
 func _propose(session: GameSession, id: String, share: int) -> GameSession.Outcome:
@@ -42,16 +42,16 @@ func test_open_talks_finish_under_the_old_terms() -> void:
 		check_eq(_propose(session, "mu", share), GameSession.Outcome.INVALID_SHARE, "舊條款沒有 %d%%" % share)
 	check_eq([_propose(session, "mu", 45), _talks(session, "mu").offer(), session.counters_left("mu")], [OK, 45, 1], "依原本的規則同意")
 	session = _reload(session)
-	check_eq([session.sign_artist("mu", 45), session.state.artist.contract.terms, session.state.artist.contract.company_share], [OK, "trial", 45], "以舊條款簽約")
-	check_eq(session.state.artist.loyalty, 50, "談到舊條款的上限，沒有讓利")
-	check_eq(_reload(session).state.artist.contract.company_share, 45, "存讀檔後不變")
+	check_eq([session.sign_artist("mu", 45), StateAccess.artist(session.state).contract.terms, StateAccess.artist(session.state).contract.company_share], [OK, "trial", 45], "以舊條款簽約")
+	check_eq(StateAccess.artist(session.state).loyalty, 50, "談到舊條款的上限，沒有讓利")
+	check_eq(StateAccess.artist(_reload(session).state).contract.company_share, 45, "存讀檔後不變")
 
 
 ## 舊談判讓利到新合約不允許的 25%，仍然可以簽，也依舊條款的差距結算忠誠度。
 func test_old_terms_still_allow_the_lowest_share() -> void:
 	var session: GameSession = _load("schema_4_open")
 	check_eq([_propose(session, "mu", 25), session.sign_artist("mu", 25)], [OK, OK], "以 25% 簽約")
-	check_eq([session.state.artist.contract.company_share, session.state.artist.loyalty], [25, 70], "差距 20")
+	check_eq([StateAccess.artist(session.state).contract.company_share, StateAccess.artist(session.state).loyalty], [25, 70], "差距 20")
 	session.set_slot(0, "shift")
 	session.commit_week(session.state.plan)
 	check_eq(session.state.ledger[1][0].income, 1250, "收入")
@@ -73,7 +73,7 @@ func test_a_new_round_uses_the_new_terms_only_once() -> void:
 		var plan: RelationshipState.Event = RelationshipState.Event.new()
 		plan.source = "plan"
 		plan.approach = "clear_plan"
-		session.state.candidates[id].relationship.events.append(plan)
+		StateAccess.relationship(session.state, id).events.append(plan)
 		var rounds: int = _talks(session, id).rounds()
 		for attempt: int in 3:
 			_propose(session, id, _talks(session, id).offer() + 5)
@@ -84,14 +84,14 @@ func test_a_new_round_uses_the_new_terms_only_once() -> void:
 			session.open_talks(id)
 			check_eq([session.counters_left(id), _talks(session, id).rounds(), _talks(session, id).terms], [0, rounds, "rookie"], "之後再怎麼離開、換日或讀檔都不會再得到次數")
 		check_eq(session.sign_artist(id, _talks(session, id).offer()), OK, "以新的條款簽約")
-		check_eq(session.state.artist.contract.terms, "rookie", "合約記下條款")
+		check_eq(StateAccess.artist(session.state).contract.terms, "rookie", "合約記下條款")
 
 
 ## 改用新條款後關係先降後升，只要沒有超過以前談過的最高一級，就不會再重新開價。
 func test_the_old_high_point_carries_over() -> void:
 	var session: GameSession = _load("schema_4_ended")
 	check_eq(_talks(session, "mu").basis, 45, "舊條款談過的最高點，相當於新條款的 70%")
-	var start: Dictionary[String, int] = session.state.candidates["mu"].relationship.start
+	var start: Dictionary[String, int] = StateAccess.relationship(session.state, "mu").start
 	var original: Dictionary[String, int] = start.duplicate()
 	for axis: String in People.AXES:
 		start[axis] += 12 if axis == People.WARINESS else -12

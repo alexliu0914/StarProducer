@@ -97,11 +97,11 @@ func run(setup: Setup, rules: TrialRules = null) -> Result:
 	for index: int in rules.stages.size() if rules else 0:
 		catalog.courses.stages[index].percent = rules.stages[index]
 	var session: GameSession = Baseline.new_game(catalog, 42)
-	session.state.candidates[setup.artist].potential = middle(setup.artist)
-	session.state.candidates[setup.artist].traits = setup.traits
+	StateAccess.set_potential(session.state, setup.artist, middle(setup.artist))
+	StateAccess.set_traits(session.state, setup.artist, setup.traits)
 	Scout.sign(session, setup.artist, setup.share)
 	if setup.cash:
-		session.state.cash = setup.cash
+		StateAccess.set_cash(session.state, setup.cash)
 	if rules:
 		rules.stopped = 0
 	var result: Result = Result.new()
@@ -137,35 +137,34 @@ func _record(result: Result, session: GameSession, setup: Setup) -> void:
 			result.points += entry.ability_after - entry.ability_before
 		if not entry.reason in [LedgerEntry.Reason.PLANNED, LedgerEntry.Reason.RENT]:
 			result.stops[entry.reason] = result.stops.get(entry.reason, 0) + 1
-	var candidate: CandidateState = session.state.candidates[setup.artist]
-	for trait_id: String in candidate.known_traits:
+	for trait_id: String in StateAccess.knowledge(session.state, setup.artist).known_traits:
 		var item: Traits.Trait = catalog.traits.all[trait_id]
 		if item.kind != Traits.Kind.CORE and not result.found.any(func(text: String) -> bool: return text.begins_with(item.name)):
 			result.found.append("%s第 %d 週" % [item.name, week])
-	var value: int = session.state.artist.abilities[MAIN[setup.artist]]
+	var value: int = StateAccess.artist(session.state).abilities[MAIN[setup.artist]]
 	for goal: int in GOALS:
 		if value >= goal and not result.reached.has(goal):
 			result.reached[goal] = week
 			if goal == 900:
 				result.goal_fees = result.fees
-	if result.capped == 0 and value == candidate.potential.caps[MAIN[setup.artist]]:
+	if result.capped == 0 and value == StateAccess.potential(session.state, setup.artist).caps[MAIN[setup.artist]]:
 		result.capped = week
 	if session.is_bankrupt():
 		result.bankrupt = week
 	elif week in CHECKPOINTS:
-		result.values.append(session.state.artist.abilities.duplicate())
-		result.cash.append(session.state.cash)
+		result.values.append(StateAccess.artist(session.state).abilities.duplicate())
+		result.cash.append(StateAccess.cash(session.state))
 
 
 ## 只使用排程當下就知道的資訊。疲勞達 50 就先休息，並替當週其餘的課保留基礎課程的費用。
 func _plan(session: GameSession, setup: Setup, rules: TrialRules, spent: int) -> void:
-	var artist: ArtistState = session.state.artist
-	var caps: Dictionary[String, int] = session.state.candidates[setup.artist].potential.caps
+	var artist: ArtistState = StateAccess.artist(session.state)
+	var caps: Dictionary[String, int] = StateAccess.potential(session.state, setup.artist).caps
 	var fatigue: int = artist.fatigue
 	var shifts: int = setup.shifts
 	var budget: int = UNLIMITED
 	if setup.is_careful:
-		budget = session.state.cash + shifts * RevenueShare.company_part(catalog.actions["shift"].gross, artist.contract.company_share) - catalog.rent - RESERVE
+		budget = StateAccess.cash(session.state) + shifts * RevenueShare.company_part(catalog.actions["shift"].gross, artist.contract.company_share) - catalog.rent - RESERVE
 	budget = mini(budget, setup.fee_limit - spent)
 	# 會被規則擋下的課不收費，因此不必替它保留費用。
 	var charged: Array[bool] = []

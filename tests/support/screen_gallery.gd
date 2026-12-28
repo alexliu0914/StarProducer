@@ -357,7 +357,7 @@ func show(screen_name: String) -> void:
 		"13k-profile-forced":
 			sign_with("yuan")
 			# 測試數值。目前的課程還練不到這麼高。
-			service.session.state.artist.abilities["act"] = 612
+			StateAccess.artist(service.session.state).abilities["act"] = 612
 			shell.open(Routes.PROFILE, {"artist": "yuan"})
 		"08j-traits-unknown":
 			play("mu", [Story.MEET, Story.OBSERVE, Story.TALK])
@@ -389,7 +389,7 @@ func show(screen_name: String) -> void:
 			service.session.commit_week(service.session.state.plan)
 			service.session.close_report()
 			for ability: String in Abilities.IDS:
-				service.session.state.artist.abilities[ability] = Abilities.MAXIMUM
+				StateAccess.artist(service.session.state).abilities[ability] = Abilities.MAXIMUM
 			shell.open(Routes.PROFILE, {"artist": "yuan"})
 		"13d-empty-riverside":
 			sign_with("mu")
@@ -447,16 +447,16 @@ func _train_until_learned() -> void:
 
 ## 指定隨機天賦並全部揭露，用來展示不同稀有度。
 func _assign_traits(artist_id: String, positives: Array[String], negative: String) -> void:
-	var candidate: CandidateState = shell.context.service.session.state.candidates[artist_id]
+	var state: GameState = shell.context.service.session.state
 	var traits: TraitSet = TraitSet.new()
-	traits.generation = candidate.traits.generation
-	traits.cores = candidate.traits.cores
+	traits.generation = StateAccess.traits(state, artist_id).generation
+	traits.cores = StateAccess.traits(state, artist_id).cores
 	traits.positives = positives
 	traits.negative = negative
-	candidate.traits = traits
+	StateAccess.set_traits(state, artist_id, traits)
 	sign_with(artist_id)
 	for id: String in traits.ids():
-		shell.context.service.session.state.candidates[artist_id].known_traits[id] = true
+		StateAccess.knowledge(shell.context.service.session.state, artist_id).known_traits[id] = true
 
 
 func _pick_for_show(journey: Playthrough, options: Array[Story.Option]) -> Story.Option:
@@ -472,7 +472,7 @@ func _reach_table(artist_id: String, share: int, replies: Array = []) -> void:
 	_play_until(artist_id, "%s_idle" % artist_id)
 	var session: GameSession = shell.context.service.session
 	Playthrough.new(shell.context.content.story, session, artist_id, Playthrough.by_score(1)).play(Story.INVITE)
-	var talks: ContractTalks = session.state.candidates[artist_id].talks
+	var talks: ContractTalks = StateAccess.talks(session.state, artist_id)
 	# 新合約至少公司 50%，更低的條件只會出現在舊存檔。
 	talks.terms = session.catalog.people.current_terms if share >= 50 else "trial"
 	talks.basis = session.share_ceiling(artist_id)
@@ -592,7 +592,7 @@ func _show_problem_tickets() -> void:
 	rich.status = LoadResult.Status.RECOVERED
 	rich.source = LoadResult.Source.BACKUP
 	rich.session.state.week = 520
-	rich.session.state.cash = 123456789
+	StateAccess.set_cash(rich.session.state, 123456789)
 	rich.session.state.phase = GameState.Phase.REPORT
 	var exploring: LoadResult = LoadResult.new()
 	exploring.status = LoadResult.Status.LOADED
