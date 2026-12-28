@@ -18,8 +18,8 @@ func _init() -> void:
 	add_child(row)
 	var catalog: Catalog = ContentLoader.load_catalog().catalog
 	var session: GameSession = GameSession.new_game(catalog, 42)
-	var mu: Dictionary[String, int] = session.state.candidates["mu"].potential.start
-	var yuan: Dictionary[String, int] = session.state.candidates["yuan"].potential.start
+	var mu: Dictionary[String, int] = StateAccess.potential(session.state, "mu").start
+	var yuan: Dictionary[String, int] = StateAccess.potential(session.state, "yuan").start
 	var grown: Dictionary[String, int] = mu.duplicate()
 	for ability: String in ["sing", "dance", "create"]:
 		grown[ability] += {"sing": 48, "dance": 72, "create": 36}[ability]

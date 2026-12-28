@@ -28,7 +28,7 @@ func _marks(session: GameSession, artist_id: String) -> Array:
 
 ## 週次、資金與能力等，探索不可改變的內容。
 func _money_and_time(session: GameSession) -> Array:
-	return [session.state.week, session.state.cash, session.state.debt_weeks, session.state.phase, session.state.ledger.size(), session.rng.to_save()]
+	return [session.state.week, StateAccess.cash(session.state), StateAccess.debt_weeks(session.state), session.state.phase, session.state.ledger.size(), session.rng.to_save()]
 
 
 func test_full_route_for_both_artists() -> void:
@@ -52,7 +52,7 @@ func test_full_route_for_both_artists() -> void:
 		check_eq(Scout.deal(session, id), GameSession.Outcome.OK, "簽約")
 		check(session.is_signed(id) and not session.is_rival(id), "加入玩家")
 		check(session.is_rival(other) and not session.is_signed(other), "另一位加入競爭公司")
-		check_eq([session.state.week, session.state.cash], [1, 60000], "簽約不花錢也不過週")
+		check_eq([session.state.week, StateAccess.cash(session.state)], [1, 60000], "簽約不花錢也不過週")
 
 
 func test_observing_and_talking_work_in_any_order() -> void:
@@ -90,7 +90,7 @@ func test_signing_is_refused_until_the_audition_is_done() -> void:
 	check_eq(Scout.deal(session, "mu"), GameSession.Outcome.NOT_AUDITIONED, "還沒遇見")
 	Scout.audition(_story, session, "yuan")
 	check_eq(Scout.deal(session, "mu"), GameSession.Outcome.NOT_AUDITIONED, "看過的是另一位")
-	check(session.state.artist == null and session.state.rival_id == "", "狀態不變")
+	check(StateAccess.artist(session.state) == null and StateAccess.rival_id(session.state) == "", "狀態不變")
 	check_eq(session.state.phase, GameState.Phase.SCOUTING, "仍在探索")
 
 
@@ -101,10 +101,10 @@ func test_signing_happens_only_once() -> void:
 	var signals: Array[int] = [0]
 	session.progressed.connect(func() -> void: signals[0] += 1)
 	check_eq(Scout.deal(session, "yuan"), GameSession.Outcome.OK, "第一次")
-	var artist: ArtistState = session.state.artist
+	var artist: ArtistState = StateAccess.artist(session.state)
 	for id: String in ["yuan", "mu", "yuan"]:
 		check_eq(Scout.deal(session, id), GameSession.Outcome.WRONG_PHASE, "再次簽約 %s" % id)
-	check(session.state.artist == artist and session.state.rival_id == "mu", "藝人與對手不變")
+	check(StateAccess.artist(session.state) == artist and StateAccess.rival_id(session.state) == "mu", "藝人與對手不變")
 	check(not session.can_sign("yuan") and not session.can_sign("mu"), "簽約後兩位都不再可簽")
 	check_eq(signals[0], 1, "只觸發一次自動存檔")
 
@@ -114,7 +114,7 @@ func test_abilities_stay_hidden_until_revealed() -> void:
 	for id: String in MAIN:
 		var session: GameSession = _new_session()
 		var main: String = MAIN[id]
-		var start: Dictionary[String, int] = session.state.candidates[id].potential.start
+		var start: Dictionary[String, int] = StateAccess.potential(session.state, id).start
 		for action: String in [Story.MEET, Story.OBSERVE, Story.TALK]:
 			_play(session, id, action)
 			check(Abilities.IDS.all(func(ability: String) -> bool: return session.known_ability(id, ability) == GameSession.UNKNOWN), "%s 後六項仍未知" % action)
@@ -132,7 +132,7 @@ func test_abilities_stay_hidden_until_revealed() -> void:
 
 func test_revealed_ability_follows_this_game_and_training() -> void:
 	var session: GameSession = Baseline.new_game(_content.catalog, 42)
-	session.state.candidates["mu"].potential.start["sing"] = 333
+	StateAccess.potential(session.state, "mu").start["sing"] = 333
 	Scout.audition(_story, session, "mu")
 	check_eq(session.known_ability("mu", "sing"), 333, "沒有寫死的數字")
 	Scout.deal(session, "mu")
@@ -153,7 +153,7 @@ func test_repeating_everything_changes_nothing() -> void:
 	check_eq(session.state.candidates["mu"].revealed, {"sing": true} as Dictionary[String, bool], "揭露的能力相同")
 	check_eq(_money_and_time(session), before, "沒有得到金錢或時間")
 	Scout.deal(session, "mu")
-	check_eq(session.state.artist.abilities, session.state.candidates["mu"].potential.start, "能力沒有增加")
+	check_eq(StateAccess.artist(session.state).abilities, StateAccess.potential(session.state, "mu").start, "能力沒有增加")
 
 
 ## 效果跟著「第一次讀到」執行。即使日後加入不可重複的效果，重看也安全。
@@ -179,4 +179,4 @@ func test_preview_and_settlement_keep_scouting_progress() -> void:
 	session.commit_week(session.state.plan)
 	session.close_report()
 	check_eq(_marks(session, "yuan"), [MET, OBSERVED, TALKED, AUDITIONED], "結算後仍保留")
-	check_eq([session.state.rival_id, session.state.story.read.size()], ["mu", read], "對手與已讀紀錄仍保留")
+	check_eq([StateAccess.rival_id(session.state), session.state.story.read.size()], ["mu", read], "對手與已讀紀錄仍保留")

@@ -44,7 +44,7 @@ func _signed(id: String, positives: Array[String] = ["ideas", "camera_ease"], ne
 	traits.cores = cores if not cores.is_empty() else _content.catalog.artists[id].core_traits.duplicate()
 	traits.positives = positives
 	traits.negative = negative
-	session.state.candidates[id].traits = traits
+	StateAccess.set_traits(session.state, id, traits)
 	Scout.sign(session, id)
 	return session
 
@@ -139,9 +139,9 @@ func test_nothing_else_affects_the_draw() -> void:
 	var first: GameSession = GameSession.new_game(_content.catalog, 42)
 	var second: GameSession = GameSession.new_game(catalog, 42)
 	for id: String in CORES:
-		check_eq(_describe(second.state.candidates[id].traits), _describe(first.state.candidates[id].traits), "%s 名單順序" % id)
+		check_eq(_describe(StateAccess.traits(second.state, id)), _describe(StateAccess.traits(first.state, id)), "%s 名單順序" % id)
 		var potential: Potential = AbilityRules.generate(_content.catalog.abilities, _content.catalog.artists[id].template, 42, id)
-		check_eq([first.state.candidates[id].potential.start, first.state.candidates[id].potential.caps, first.state.candidates[id].potential.aptitude], [potential.start, potential.caps, potential.aptitude], "%s 的能力與資質不變" % id)
+		check_eq([StateAccess.potential(first.state, id).start, StateAccess.potential(first.state, id).caps, StateAccess.potential(first.state, id).aptitude], [potential.start, potential.caps, potential.aptitude], "%s 的能力與資質不變" % id)
 	check_eq(first.rng.to_save(), SeededRng.new(42).to_save(), "不動用一般事件的亂數")
 
 
@@ -219,9 +219,9 @@ func test_no_growth_is_hoarded_at_the_cap() -> void:
 		var growth: AbilityRules.Growth = _train_once(sample[0], sample[1], 12, 125, sample[2])
 		check_eq([growth.value, growth.rest], [sample[2], 0], "由 %d、零頭 %d 開始" % [sample[0], sample[1]])
 	var session: GameSession = _signed("mu")
-	session.state.artist.abilities["sing"] = 899
+	StateAccess.artist(session.state).abilities["sing"] = 899
 	_train(session, {0: "vocal", 1: "vocal"})
-	check_eq([session.state.artist.abilities["sing"], session.state.artist.rests["sing"]], [900, 0], "正式結算")
+	check_eq([StateAccess.artist(session.state).abilities["sing"], StateAccess.artist(session.state).rests["sing"]], [900, 0], "正式結算")
 
 
 ## 各能力的零頭互不影響，休息、打工、取消排程與預覽都不會產生零頭。
@@ -231,24 +231,24 @@ func test_rests_only_come_from_lessons() -> void:
 	for repeat: int in 5:
 		session.preview(session.state.plan)
 	session.set_slot(0, "rest")
-	check_eq(session.state.artist.rests.values().max(), 0, "預覽與取消")
+	check_eq(StateAccess.artist(session.state).rests.values().max(), 0, "預覽與取消")
 	_train(session, {0: "vocal", 1: "drama", 3: "shift", 4: "rehearse"})
-	check_eq([session.state.artist.rests["sing"], session.state.artist.rests["act"]], [400000, 400000], "歌藝 320：12 × 100% × 120% = 14.4，演技 180：12 × 120% = 14.4")
+	check_eq([StateAccess.artist(session.state).rests["sing"], StateAccess.artist(session.state).rests["act"]], [400000, 400000], "歌藝 320：12 × 100% × 120% = 14.4，演技 180：12 × 120% = 14.4")
 	session.close_report()
-	var before: Dictionary[String, int] = session.state.artist.rests.duplicate()
+	var before: Dictionary[String, int] = StateAccess.artist(session.state).rests.duplicate()
 	_train(session, {0: "shift", 1: "rehearse"})
-	check_eq(session.state.artist.rests, before, "沒有上課的一週")
+	check_eq(StateAccess.artist(session.state).rests, before, "沒有上課的一週")
 	session.close_report()
-	session.state.artist.fatigue = 90
+	StateAccess.artist(session.state).fatigue = 90
 	_train(session, {0: "vocal"})
-	check_eq([session.state.ledger[3][0].action_id, session.state.ledger[3][0].effect, session.state.artist.rests], ["rest", 0, before], "強制休息沒有成長")
+	check_eq([session.state.ledger[3][0].action_id, session.state.ledger[3][0].effect, StateAccess.artist(session.state).rests], ["rest", 0, before], "強制休息沒有成長")
 
 
 ## 疲勞先讓基礎成長減半，再乘上倍率。
 func test_fatigue_halves_before_the_bonus() -> void:
 	for sample: Array in [[49, 334, 400000], [50, 327, 200000]]:
 		var session: GameSession = _signed("mu")
-		session.state.artist.fatigue = sample[0]
+		StateAccess.artist(session.state).fatigue = sample[0]
 		_train(session, {0: "vocal"})
 		check_eq([session.state.ledger[1][0].ability_after, session.state.ledger[1][0].rest], [sample[1], sample[2]], "疲勞 %d" % sample[0])
 
@@ -318,7 +318,7 @@ func test_training_reveals_a_trait_after_it_has_worked_enough() -> void:
 ## 已經到達上限時看不出天賦有沒有作用，因此不會揭露。
 func test_a_capped_ability_teaches_nothing() -> void:
 	var session: GameSession = _signed("mu", ["steady_pitch", "supple"], "stiff")
-	session.state.artist.abilities["sing"] = 900
+	StateAccess.artist(session.state).abilities["sing"] = 900
 	_train(session, {0: "vocal", 1: "vocal", 3: "vocal", 4: "vocal"})
 	check(session.state.candidates["mu"].trait_progress.is_empty(), "沒有進度")
 

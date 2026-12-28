@@ -84,7 +84,7 @@ func test_loading_never_settles_or_autosaves() -> void:
 		check_eq(dump_session(service.session), expected, "第 %d 次讀檔" % attempt)
 	check_eq(_autosaves.size(), count, "讀檔不觸發自動存檔")
 	check_eq(service.session.commit_week(service.session.state.plan), GameSession.Outcome.WRONG_PHASE, "讀檔後不可再次結算同一週")
-	check_eq(service.session.state.cash, 61000, "收入與租金只計一次")
+	check_eq(StateAccess.cash(service.session.state), 61000, "收入與租金只計一次")
 
 
 func test_replaced_game_no_longer_autosaves() -> void:
@@ -131,7 +131,7 @@ func test_four_weeks_with_restarts_match_an_unbroken_game() -> void:
 			service.session.close_report()
 			service = _restart(AUTO)
 			check_same(service.session, unbroken, "%s 第 %d 週" % [artist_id, unbroken.state.week])
-		check_eq(service.session.state.cash, 64000, "%s 最終現金" % artist_id)
+		check_eq(StateAccess.cash(service.session.state), 64000, "%s 最終現金" % artist_id)
 		check_eq(service.session.rng.roll(0, 1000000), unbroken.rng.roll(0, 1000000), "後續亂數")
 
 

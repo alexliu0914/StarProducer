@@ -163,7 +163,7 @@ func transcript(rival: String, from: int = 0) -> PackedStringArray:
 	var lines: PackedStringArray = []
 	var artists: Dictionary[String, Catalog.Artist] = session.catalog.artists
 	var values: Dictionary = {"age": artists[artist_id].age, "rival": rival, "other": artists[session.other_artist(artist_id)].name}
-	values.merge(session.state.candidates[artist_id].potential.start)
+	values.merge(StateAccess.potential(session.state, artist_id).start)
 	for chapter: Chapter in chapters.slice(from):
 		# 平常的觀察沒有內容差異，不重複列出。
 		if chapter.scene.ends_with("_observe_again"):

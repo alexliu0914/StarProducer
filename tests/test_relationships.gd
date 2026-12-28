@@ -699,11 +699,11 @@ func test_ending_a_day_changes_nothing_but_the_date() -> void:
 	var session: GameSession = _new_game()
 	session.visit("mu")
 	RelationshipRules.act(_people, "mu", session.state.candidates["mu"].relationship, "listen", "node")
-	var before: Array = [session.state.cash, session.state.week, session.state.debt_weeks, session.contract_score("mu"), session.state.ledger.size()]
+	var before: Array = [StateAccess.cash(session.state), session.state.week, StateAccess.debt_weeks(session.state), session.contract_score("mu"), session.state.ledger.size()]
 	for count: int in 30:
 		check_eq(session.end_day(), GameSession.Outcome.OK, "結束今天")
 	check_eq(session.state.prep_day, 31, "第 31 天")
-	check_eq([session.state.cash, session.state.week, session.state.debt_weeks, session.contract_score("mu"), session.state.ledger.size()], before, "不花錢、不過週、不改變好感")
+	check_eq([StateAccess.cash(session.state), session.state.week, StateAccess.debt_weeks(session.state), session.contract_score("mu"), session.state.ledger.size()], before, "不花錢、不過週、不改變好感")
 	session.visit("nobody")
 	Scout.sign(session, "mu")
 	check_eq(session.end_day(), GameSession.Outcome.WRONG_PHASE, "簽約後不再有準備期")

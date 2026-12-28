@@ -53,7 +53,7 @@ func test_extreme_values_still_fit() -> void:
 	_gallery.show("03-office")
 	var state: GameState = _gallery.shell.context.state()
 	state.week = 520
-	state.cash = -1234567890
+	StateAccess.set_cash(state, -1234567890)
 	(_gallery.shell.screen.get_node("%TopBar") as TopBar).show_state(state)
 	_gallery.shell.screen.modal.confirm("這是一個特別長的標題用來檢查換行", "很長的說明文字會自動換行。".repeat(9), "確認這個動作", func() -> void: pass, "先不要，再想想")
 	await tree.process_frame

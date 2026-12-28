@@ -28,7 +28,7 @@ func test_every_concession_is_worth_its_bonus() -> void:
 		for share: int in expected:
 			var session: GameSession = _ready_to_sign(share, id)
 			check_eq(session.share_ceiling(id), 85, "上限")
-			check_eq([session.sign_artist(id, share), session.state.artist.loyalty], [OK, expected[share]], "%s 簽 %d%%" % [id, share])
+			check_eq([session.sign_artist(id, share), StateAccess.artist(session.state).loyalty], [OK, expected[share]], "%s 簽 %d%%" % [id, share])
 	for gap: int in range(0, 40):
 		@warning_ignore("integer_division")
 		check_eq(LoyaltyRules.at_signing(_people, 85, 85 - gap), 50 + mini(gap / 5 * 5, 20), "差距 %d" % gap)
@@ -43,7 +43,7 @@ func test_accepting_the_opening_counts() -> void:
 		for axis: String in People.AXES:
 			session.state.candidates[id].relationship.start[axis] = 5 if axis == People.WARINESS else 95
 		check_eq(Scout.deal(session, id), OK, "接受開價")
-		check_eq(session.state.artist.loyalty, 50 + {"mu": 20, "yuan": 15}[id], "%s 開價低於上限 %d" % [id, 85 - session.state.artist.contract.company_share])
+		check_eq(StateAccess.artist(session.state).loyalty, 50 + {"mu": 20, "yuan": 15}[id], "%s 開價低於上限 %d" % [id, 85 - StateAccess.artist(session.state).contract.company_share])
 
 
 ## 反覆調整、離開、讀檔、簽約失敗與重試，都只在成功的那一次結算。
@@ -54,18 +54,18 @@ func test_it_is_settled_exactly_once() -> void:
 	for attempt: int in 3:
 		check_eq(session.sign_artist("mu", 85), GameSession.Outcome.INVALID_SHARE, "過期的分成不會簽約")
 		session = _reload(session)
-		check(session.state.artist == null, "還沒簽約就沒有忠誠度")
-	check_eq([session.sign_artist("mu", 70), session.state.artist.loyalty], [OK, 65], "只看最後的差距")
+		check(StateAccess.artist(session.state) == null, "還沒簽約就沒有忠誠度")
+	check_eq([session.sign_artist("mu", 70), StateAccess.artist(session.state).loyalty], [OK, 65], "只看最後的差距")
 	for attempt: int in 3:
 		check_eq(session.sign_artist("mu", 70), GameSession.Outcome.WRONG_PHASE, "不能再簽一次")
 		session = _reload(session)
-		check_eq(session.state.artist.loyalty, 65, "讀檔不會重新計算")
+		check_eq(StateAccess.artist(session.state).loyalty, 65, "讀檔不會重新計算")
 	for week: int in 2:
 		session.set_slot(0, "shift")
 		session.preview(session.state.plan)
 		session.commit_week(session.state.plan)
 		session.close_report()
-	check_eq([session.state.artist.loyalty, session.state.copy().artist.loyalty], [65, 65], "預覽、結算與複製都不改變")
+	check_eq([StateAccess.artist(session.state).loyalty, StateAccess.artist(session.state.copy()).loyalty], [65, 65], "預覽、結算與複製都不改變")
 
 
 ## 忠誠度不影響評價與上限，評價之後改變也不影響忠誠度，因此不會互相循環。
@@ -74,12 +74,12 @@ func test_it_never_feeds_back_into_the_score() -> void:
 	var before: Array = [session.contract_score("mu"), session.share_ceiling("mu")]
 	session.sign_artist("mu", 65)
 	check_eq([session.contract_score("mu"), session.share_ceiling("mu")], before, "評價與上限不變")
-	session.state.artist.loyalty = 0
+	StateAccess.artist(session.state).loyalty = 0
 	check_eq([session.contract_score("mu"), session.share_ceiling("mu")], before, "忠誠度再低也一樣")
 	for axis: String in People.AXES:
 		session.state.candidates["mu"].relationship.start[axis] = 50
-	session.state.artist.loyalty = 70
-	check_eq(_reload(session).state.artist.loyalty, 70, "關係改變不會重新結算")
+	StateAccess.artist(session.state).loyalty = 70
+	check_eq(StateAccess.artist(_reload(session).state).loyalty, 70, "關係改變不會重新結算")
 
 
 ## 存檔只接受 0 到 100 的整數。

@@ -18,8 +18,8 @@ func test_must_sign_before_planning() -> void:
 	check_eq(Scout.sign(session, "nobody"), GameSession.Outcome.UNKNOWN_ARTIST, "不存在的藝人")
 	check_eq(Scout.sign(session, "yuan"), GameSession.Outcome.OK, "簽約")
 	check_eq(Scout.sign(session, "mu"), GameSession.Outcome.WRONG_PHASE, "只能先簽一位")
-	check_eq(session.state.artist.id, "yuan", "保留第一位")
-	check_eq(session.state.artist.abilities, {"sing": 180, "act": 320, "dance": 170, "charm": 290, "speech": 290, "create": 215} as Dictionary[String, int], "初始能力")
+	check_eq(StateAccess.artist(session.state).id, "yuan", "保留第一位")
+	check_eq(StateAccess.artist(session.state).abilities, {"sing": 180, "act": 320, "dance": 170, "charm": 290, "speech": 290, "create": 215} as Dictionary[String, int], "初始能力")
 
 
 func test_schedule_rejects_seventh_shift() -> void:
@@ -49,7 +49,7 @@ func test_commit_revalidates_the_plan() -> void:
 		plan.slots[slot] = "shift"
 	check_eq(session.commit_week(plan), GameSession.Outcome.WEEKLY_LIMIT, "提交時再次檢查")
 	check(session.preview(plan) == null, "不合法的計畫沒有預覽")
-	check_eq(session.state.cash, 60000, "現金不變")
+	check_eq(StateAccess.cash(session.state), 60000, "現金不變")
 
 
 func test_state_keeps_the_plan_that_was_executed() -> void:
@@ -67,12 +67,12 @@ func test_duplicate_and_stale_commits_are_rejected() -> void:
 	var first_plan: WeekPlan = session.state.plan
 	check_eq(session.commit_week(first_plan), GameSession.Outcome.OK, "第一次提交")
 	check_eq(session.commit_week(first_plan), GameSession.Outcome.WRONG_PHASE, "重複點擊")
-	check_eq(session.state.cash, 52000, "只扣一次租金")
+	check_eq(StateAccess.cash(session.state), 52000, "只扣一次租金")
 	check_eq(session.close_report(), GameSession.Outcome.OK, "關閉週報")
 	check_eq(session.close_report(), GameSession.Outcome.WRONG_PHASE, "重複關閉週報")
 	check_eq(session.state.week, 2, "只前進一週")
 	check_eq(session.commit_week(first_plan), GameSession.Outcome.STALE_WEEK, "舊週計畫")
-	check_eq(session.state.cash, 52000, "舊指令沒有效果")
+	check_eq(StateAccess.cash(session.state), 52000, "舊指令沒有效果")
 	check(session.state.plan.slots.is_empty(), "新的一週從空白計畫開始")
 
 
@@ -83,15 +83,15 @@ func test_preview_matches_commit_without_changing_state() -> void:
 	var rng_before: Dictionary[String, String] = session.rng.to_save()
 	var preview: WeekReport = session.preview(session.state.plan)
 	session.preview(session.state.plan)
-	var artist: ArtistState = session.state.artist
-	check_eq([session.state.cash, session.state.week, session.state.phase, session.state.ledger.size()],
+	var artist: ArtistState = StateAccess.artist(session.state)
+	check_eq([StateAccess.cash(session.state), session.state.week, session.state.phase, session.state.ledger.size()],
 		[60000, 1, GameState.Phase.PLANNING, 0], "預覽後的正式狀態")
 	check_eq([artist.abilities["sing"], artist.fatigue], [320, 0], "預覽後的藝人")
 	check_eq(session.rng.to_save(), rng_before, "預覽不推進亂數")
 
 	session.commit_week(session.state.plan)
 	check_eq(preview.cash_end, 52500, "預估餘額")
-	check_eq(session.state.cash, preview.cash_end, "實際結果與預估一致")
+	check_eq(StateAccess.cash(session.state), preview.cash_end, "實際結果與預估一致")
 
 
 func test_report_exists_only_for_settled_weeks() -> void:
@@ -115,7 +115,7 @@ func test_finished_game_accepts_no_commands() -> void:
 
 func test_editing_a_report_never_reaches_the_ledger_or_other_reports() -> void:
 	var session: GameSession = _session()
-	session.state.artist.fatigue = 80
+	StateAccess.artist(session.state).fatigue = 80
 	session.set_slot(0, "shift")
 	session.set_slot(2, "vocal")
 	session.commit_week(session.state.plan)
@@ -143,8 +143,8 @@ func test_editing_a_report_never_reaches_the_ledger_or_other_reports() -> void:
 func test_report_copies_every_field_of_the_ledger() -> void:
 	var session: GameSession = _session()
 	# 歌藝成長 120%，由 395 跨過 400，因此有零頭與跨過的階段。
-	session.state.candidates["mu"].traits.cores = ["born_voice", "writing_spark"]
-	session.state.artist.abilities["sing"] = 395
+	StateAccess.traits(session.state, "mu").cores = ["born_voice", "writing_spark"]
+	StateAccess.artist(session.state).abilities["sing"] = 395
 	session.set_slot(1, "shift")
 	session.set_slot(2, "vocal")
 	session.commit_week(session.state.plan)

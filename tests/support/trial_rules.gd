@@ -63,7 +63,7 @@ func settle(catalog: Catalog, state: GameState, plan: WeekPlan) -> void:
 			stopped += 1
 			entries.append(WeekRules.run_slot(catalog, state, slot, Catalog.REST, entries))
 			continue
-		var rest: int = state.artist.rests[ability] if ability else 0
+		var rest: int = StateAccess.artist(state).rests[ability] if ability else 0
 		var entry: LedgerEntry = WeekRules.run_slot(catalog, state, slot, planned, entries)
 		if entry.stat:
 			taken[ability] = taken.get(ability, 0) + 1
@@ -77,9 +77,9 @@ func settle(catalog: Catalog, state: GameState, plan: WeekPlan) -> void:
 ## 以減少後的訓練量重新計算這堂課。百分比直接乘進訓練量，並把訓練量的單位細分為百分之一，因此沒有捨去。
 func _reduce(catalog: Catalog, state: GameState, entry: LedgerEntry, rest: int, percent: int) -> void:
 	var growth: AbilityRules.Growth = AbilityRules.train(entry.ability_before, rest, entry.gain * entry.effect * entry.condition * percent,
-		catalog.courses.stages_from(entry.ability_before), state.candidates[state.artist.id].potential.caps[entry.stat], 100)
+		catalog.courses.stages_from(entry.ability_before), StateAccess.potential(state, StateAccess.artist(state).id).caps[entry.stat], 100)
 	entry.ability_after = growth.value
 	entry.rest = growth.rest
 	entry.crossed = growth.crossed
-	state.artist.abilities[entry.stat] = growth.value
-	state.artist.rests[entry.stat] = growth.rest
+	StateAccess.artist(state).abilities[entry.stat] = growth.value
+	StateAccess.artist(state).rests[entry.stat] = growth.rest

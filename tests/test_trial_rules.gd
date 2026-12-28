@@ -7,10 +7,10 @@ var _catalog: Catalog = ContentLoader.load_catalog().catalog
 func _session(artist_id: String = "mu", value: int = 620) -> GameSession:
 	var session: GameSession = Baseline.new_game(_catalog, 42)
 	for id: String in Abilities.IDS:
-		session.state.candidates[artist_id].potential.caps[id] = 1000
+		StateAccess.potential(session.state, artist_id).caps[id] = 1000
 	Scout.sign(session, artist_id, 70)
-	session.state.artist.abilities["sing"] = value
-	session.state.cash = 1000000
+	StateAccess.artist(session.state).abilities["sing"] = value
+	StateAccess.set_cash(session.state, 1000000)
 	return session
 
 
@@ -55,8 +55,8 @@ func test_the_official_rules_match_the_adopted_option() -> void:
 
 ## 不含原因與排定的動作：當時的模擬把超額的課直接記成主動休息。
 func _numbers(session: GameSession) -> Array:
-	return [session.state.cash, session.state.debt_weeks, session.state.artist.abilities, session.state.artist.rests, session.state.artist.fatigue,
-		session.state.candidates[session.state.artist.id].known_traits.keys(), session.state.candidates[session.state.artist.id].trait_progress,
+	return [StateAccess.cash(session.state), StateAccess.debt_weeks(session.state), StateAccess.artist(session.state).abilities, StateAccess.artist(session.state).rests, StateAccess.artist(session.state).fatigue,
+		session.state.candidates[StateAccess.artist(session.state).id].known_traits.keys(), session.state.candidates[StateAccess.artist(session.state).id].trait_progress,
 		session.state.ledger[session.state.week].map(func(entry: LedgerEntry) -> Array: return [entry.action_id, entry.expense, entry.income, entry.cash_after, entry.stat, entry.ability_after, entry.rest, entry.effect, entry.fatigue_after])]
 
 
@@ -82,7 +82,7 @@ func test_repeated_lessons_shrink_exactly() -> void:
 			exact += 12 * 75 * TrialRules.create(rule_id).percent_of(order + 1) * 100
 			check_eq([entry.ability_after * 1000000 + entry.rest, entry.expense, entry.condition], [exact, 1500, 100], "%s 第 %d 堂" % [rule_id, order + 1])
 	var crossing: GameSession = _session("mu", 399)
-	crossing.state.artist.rests["sing"] = 0
+	StateAccess.artist(crossing.state).rests["sing"] = 0
 	var entries: Array = _settle("C", crossing, {0: "drama", 1: "rest", 2: "vocal"})
 	check_eq(entries[2].ability_after * 1000000 + entries[2].rest, 408250000, "第一堂不遞減：1 + 11 × 75%")
 
@@ -98,7 +98,7 @@ func test_only_real_lessons_are_counted() -> void:
 	session.close_report()
 	entries = _settle("D", session, {0: "vocal"})
 	check_eq((entries[0].ability_after - entries[0].ability_before) * 1000000 + entries[0].rest - session.state.ledger[1][9].rest, 12 * 75 * 10000, "下一週重新計算")
-	for setup: Callable in [func(state: GameState) -> void: state.cash = 0, func(state: GameState) -> void: state.artist.fatigue = 100, func(state: GameState) -> void: state.candidates["mu"].potential.caps["sing"] = 620]:
+	for setup: Callable in [func(state: GameState) -> void: StateAccess.set_cash(state, 0), func(state: GameState) -> void: StateAccess.artist(state).fatigue = 100, func(state: GameState) -> void: StateAccess.potential(state, "mu").caps["sing"] = 620]:
 		var stopped: GameSession = _session()
 		setup.call(stopped.state)
 		var rules: TrialRules = TrialRules.create("B")

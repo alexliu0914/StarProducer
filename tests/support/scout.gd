@@ -29,8 +29,8 @@ static func sign(session: GameSession, artist_id: String, share: int = Contract.
 		agree(session, artist_id, share)
 	var outcome: GameSession.Outcome = session.sign_artist(artist_id, share)
 	# 舊合約簽下時還沒有忠誠度，讀進來一律從基準開始。
-	if outcome == GameSession.Outcome.OK and session.state.artist.contract.terms != session.catalog.people.current_terms:
-		session.state.artist.loyalty = session.catalog.people.loyalty_initial
+	if outcome == GameSession.Outcome.OK and StateAccess.artist(session.state).contract.terms != session.catalog.people.current_terms:
+		StateAccess.artist(session.state).loyalty = session.catalog.people.loyalty_initial
 	return outcome
 
 

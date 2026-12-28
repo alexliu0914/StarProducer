@@ -49,10 +49,10 @@ func _compare() -> PackedStringArray:
 		for proposal: String in PROPOSALS:
 			var cash: Array[int] = []
 			for share: int in [50, 70, 85]:
-				cash.append(_play("mu", share, PLANS[plan], WEEKS, PROPOSALS[proposal]).state.cash)
+				cash.append(StateAccess.cash(_play("mu", share, PLANS[plan], WEEKS, PROPOSALS[proposal]).state))
 			var long: GameSession = _play("mu", 50, PLANS[plan], LONG_RUN, PROPOSALS[proposal])
 			lines.append("|%s|%d|%d|%d|%d|%s|" % [proposal, cash[0], cash[1], cash[2], cash[2] - cash[0],
-				"第 %d 週破產" % long.state.week if long.is_bankrupt() else "剩 %d 元" % long.state.cash])
+				"第 %d 週破產" % long.state.week if long.is_bankrupt() else "剩 %d 元" % StateAccess.cash(long.state)])
 		lines.append("")
 	return lines
 
@@ -72,9 +72,9 @@ func _row(artist_id: String, share: int, slots: Array) -> String:
 			else:
 				lessons += entry.expense
 	var long: GameSession = _play(artist_id, share, slots, LONG_RUN)
-	return "|%d%%|%d|%d|%d|%d|%d|%d|%d|%s|%s|" % [share, company + artist, company, artist, lessons, rent, demo.state.cash,
-		demo.state.artist.abilities[LESSONS[artist_id][1]], "是" if demo.is_bankrupt() else "否",
-		"第 %d 週破產" % long.state.week if long.is_bankrupt() else "剩 %d 元" % long.state.cash]
+	return "|%d%%|%d|%d|%d|%d|%d|%d|%d|%s|%s|" % [share, company + artist, company, artist, lessons, rent, StateAccess.cash(demo.state),
+		StateAccess.artist(demo.state).abilities[LESSONS[artist_id][1]], "是" if demo.is_bankrupt() else "否",
+		"第 %d 週破產" % long.state.week if long.is_bankrupt() else "剩 %d 元" % StateAccess.cash(long.state)]
 
 
 func _play(artist_id: String, share: int, slots: Array, weeks: int, costs: Array = PROPOSALS["現行"]) -> GameSession:

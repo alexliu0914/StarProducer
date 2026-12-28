@@ -27,10 +27,10 @@ static func apply(session: GameSession) -> void:
 		for ability: String in Abilities.IDS:
 			potential.start[ability] = int(data[id]["start"][ability])
 			potential.caps[ability] = int(data[id]["caps"][ability])
-		session.state.candidates[id].potential = potential
+		StateAccess.set_potential(session.state, id, potential)
 		var traits: TraitSet = TraitSet.new()
 		traits.generation = session.catalog.traits.generation
 		traits.cores = CORES.duplicate()
 		traits.positives = POSITIVES.duplicate()
 		traits.negative = NEGATIVE
-		session.state.candidates[id].traits = traits
+		StateAccess.set_traits(session.state, id, traits)

@@ -149,20 +149,20 @@ func test_full_game_from_title_to_signed_studio() -> void:
 		_press(shell, "NextButton")
 		_read(shell)
 		check_eq(shell.current_route(), Routes.PROFILE, "試演後看人物資料")
-		check(_texts(shell.screen).contains(str(session.state.candidates[id].potential.start[main])), "揭露主能力")
+		check(_texts(shell.screen).contains(str(StateAccess.potential(session.state, id).start[main])), "揭露主能力")
 		_press(shell, "SignButton")
 		_read(shell, ["plan", "contract"])
 		check_eq(shell.current_route(), Routes.TALKS, "聽完條件後坐上談判桌")
 		var share: int = session.state.candidates[id].talks.offer()
 		_press(shell, "AcceptButton")
 		check_eq(shell.current_route(), Routes.CONTRACT, "接受條件後看正式合約")
-		check(session.state.artist == null, "看合約還不算簽約")
+		check(StateAccess.artist(session.state) == null, "看合約還不算簽約")
 		_press(shell, "SignButton")
 		check(_texts(shell.screen.modal).contains(catalog.artists[other].name) and _texts(shell.screen.modal).contains(shell.context.world.rival), "說明另一位的去向")
 		_press(shell, "NoticeConfirmButton")
 
 		check(session.is_signed(id) and session.is_rival(other), "正式簽約")
-		check_eq(session.state.artist.contract.company_share, share, "分成就是談妥的條件")
+		check_eq(StateAccess.artist(session.state).contract.company_share, share, "分成就是談妥的條件")
 		check_eq(shell.current_route(), Routes.DIALOGUE, "簽約成功劇情")
 		check(_stored(AUTO) != null and _stored(AUTO).is_signed(id), "已自動存檔")
 		_read(shell)
@@ -171,10 +171,10 @@ func test_full_game_from_title_to_signed_studio() -> void:
 		for expected: String in [catalog.artists[id].name, "疲勞 0", "60,000 元", "第 1 週", shell.context.world.rival, catalog.artists[other].name, "還沒有開放"]:
 			check(office.contains(expected), "工作室應顯示「%s」" % expected)
 		for ability: String in Abilities.IDS:
-			check(office.contains("%s %d" % [Abilities.NAMES[ability], session.state.candidates[id].potential.start[ability]]), "工作室應顯示六項能力的 %s" % ability)
+			check(office.contains("%s %d" % [Abilities.NAMES[ability], StateAccess.potential(session.state, id).start[ability]]), "工作室應顯示六項能力的 %s" % ability)
 		check_eq(_potentials(session), drawn, "走過所有畫面後，兩人的先天條件都不變")
 		check(_button(shell, "ScheduleButton").disabled and _button(shell, "ScheduleButton").text.contains("未開放"), "行程標示未開放")
-		check_eq([session.state.week, session.state.cash], [1, catalog.starting_cash], "探索與簽約不花錢也不過週")
+		check_eq([session.state.week, StateAccess.cash(session.state)], [1, catalog.starting_cash], "探索與簽約不花錢也不過週")
 		tear_down()
 		await tree.process_frame
 
@@ -226,7 +226,7 @@ func test_visiting_both_people_before_deciding() -> void:
 	_press(shell, "SignButton")
 	_read(shell, ["plan", "later"])
 	check_eq(shell.current_route(), Routes.PROFILE, "婉拒後回到原處")
-	check(_session(shell).state.artist == null, "沒有簽約")
+	check(StateAccess.artist(_session(shell).state) == null, "沒有簽約")
 	check(_session(shell).can_sign("mu") and _session(shell).can_sign("yuan"), "仍可選任何一位")
 	check_eq(_session(shell).state.story.choices["yuan_invite_ask"], "later", "記得婉拒過")
 
@@ -266,7 +266,7 @@ func test_arrow_keys_move_between_the_two_candidates() -> void:
 
 ## 畫面上不可有江沐禾未公開的能力、任何潛力上限或資質。known 為已經公開的能力。
 func _check_no_leak(shell: AppShell, screen_name: String, known: Array[String]) -> void:
-	var potential: Potential = _session(shell).state.candidates["mu"].potential
+	var potential: Potential = StateAccess.potential(_session(shell).state, "mu")
 	var text: String = _texts(shell.screen)
 	var shown: Array = known.map(func(ability: String) -> int: return potential.start[ability])
 	for ability: String in Abilities.IDS:
@@ -505,7 +505,7 @@ func test_only_the_player_ends_the_day() -> void:
 	_press(shell, "NoticeConfirmButton")
 	check_eq([shell.current_route(), _session(shell).state.prep_day], [Routes.OFFICE, 2], "進入第 2 天")
 	check(_texts(shell.screen).contains("準備期 第 2 天"), "顯示日期")
-	check_eq([_session(shell).state.cash, _session(shell).state.week], [60000, 1], "不花錢也不過週")
+	check_eq([StateAccess.cash(_session(shell).state), _session(shell).state.week], [60000, 1], "不花錢也不過週")
 	check_eq(_stored(EXPLORE).state.prep_day, 2, "換日後已保存")
 	_press(shell, "EndDayButton")
 	_press(shell, "NoticeConfirmButton")
@@ -598,7 +598,7 @@ func test_a_refusal_is_explained_and_can_be_overcome() -> void:
 		_press(shell, "SignButton")
 		_read(shell, ["contract"])
 		check("%s_refuse_read1" % id in session.state.story.read, "看完合約後，由對方說明")
-		check(session.state.artist == null and not session.state.candidates[id].talks.is_started(), "沒有開始談判")
+		check(StateAccess.artist(session.state) == null and not session.state.candidates[id].talks.is_started(), "沒有開始談判")
 		check_eq(shell.current_route(), Routes.PROFILE, "回到談簽約之前的地方")
 		check(not _texts(shell.screen).contains("評價"), "不顯示分數")
 		journey.start_over()
@@ -672,7 +672,7 @@ func test_replaying_the_audition_does_not_pile_up_screens() -> void:
 		_press(shell, "AgainButton")
 		_read(shell)
 		check_eq(shell.current_route(), Routes.PROFILE, "第 %d 次重看後回到資料" % (replay + 1))
-	check_eq(_session(shell).known_ability("mu", "sing"), _session(shell).state.candidates["mu"].potential.start["sing"], "能力沒有增加")
+	check_eq(_session(shell).known_ability("mu", "sing"), StateAccess.potential(_session(shell).state, "mu").start["sing"], "能力沒有增加")
 	await _back(shell)
 	check_eq(shell.current_route(), Routes.LOCATION, "返回一次就離開")
 

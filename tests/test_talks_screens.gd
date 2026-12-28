@@ -109,7 +109,7 @@ func test_every_share_reads_the_same_everywhere() -> void:
 			check(_text(shell, "NoticeBody").contains("公司 %d%%，藝人 %d%%" % [share, 100 - share]), "確認視窗")
 			check(not _text(shell, "NoticeBody").contains("付不出"), "新合約沒有租金警告")
 			_press(shell, "NoticeConfirmButton")
-			var contract: Contract = shell.context.service.session.state.artist.contract
+			var contract: Contract = StateAccess.artist(shell.context.service.session.state).contract
 			check_eq([contract.company_share, contract.artist_share()], [share, 100 - share], "寫入的合約")
 
 
@@ -157,7 +157,7 @@ func test_a_question_must_be_answered_first() -> void:
 			_press(shell, "LessButton")
 			_press(shell, button)
 			check_eq([shell.current_route(), (shell.screen as DialogueScreen)._player.scene.id], [Routes.DIALOGUE, "%s_yes_top" % id], "%s 先回到問題" % button)
-			check_eq([_talks(shell, id).moves.size(), session.state.artist], [moves, null], "沒有提案或簽約")
+			check_eq([_talks(shell, id).moves.size(), StateAccess.artist(session.state)], [moves, null], "沒有提案或簽約")
 			_read(shell)
 			check_eq([shell.current_route(), story.is_waiting_for_answer(session, id)], [Routes.TALKS, false], "回答之後回到談判桌")
 			_press(shell, "AcceptButton")
@@ -260,14 +260,14 @@ func test_accepting_shows_the_contract_and_can_be_cancelled() -> void:
 	check_eq(shell.current_route(), Routes.TALKS, "返回鍵回到談判桌")
 	_press(shell, "AcceptButton")
 	_press(shell, "ThinkButton")
-	check_eq([shell.current_route(), shell.context.service.session.state.artist], [Routes.TALKS, null], "再想一下，沒有簽約")
+	check_eq([shell.current_route(), StateAccess.artist(shell.context.service.session.state)], [Routes.TALKS, null], "再想一下，沒有簽約")
 	_press(shell, "AcceptButton")
 	_press(shell, "SignButton")
 	_press(shell, "NoticeCloseButton")
-	check(shell.context.service.session.state.artist == null, "取消確認，沒有簽約")
+	check(StateAccess.artist(shell.context.service.session.state) == null, "取消確認，沒有簽約")
 	_press(shell, "SignButton")
 	_press(shell, "NoticeConfirmButton")
-	check_eq(shell.context.service.session.state.artist.contract.company_share, 65, "以談妥的條件簽約")
+	check_eq(StateAccess.artist(shell.context.service.session.state).contract.company_share, 65, "以談妥的條件簽約")
 
 
 ## 暫緩與結束都回到原處。結束後當天只會婉拒，隔天可以重新提起。
@@ -412,8 +412,8 @@ func test_a_failed_save_never_signs_twice() -> void:
 	files.broken = false
 	_press(shell, "NoticeConfirmButton")
 	var stored: GameSession = _gallery.store.load_slot(SaveStore.Slot.AUTO, shell.context.content.catalog).session
-	check(stored != null and stored.is_signed("yuan") and stored.state.artist.contract.company_share == 65, "重試後存好同一份合約")
-	check_eq(session.state.cash, 60000, "沒有扣款")
+	check(stored != null and stored.is_signed("yuan") and StateAccess.artist(stored.state).contract.company_share == 65, "重試後存好同一份合約")
+	check_eq(StateAccess.cash(session.state), 60000, "沒有扣款")
 
 
 ## 畫面不提示上限、評價，也不說明對方還能讓多少。上限不同而其他相同時，畫面完全一樣。

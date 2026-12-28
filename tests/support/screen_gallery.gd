@@ -357,7 +357,7 @@ func show(screen_name: String) -> void:
 		"13k-profile-forced":
 			sign_with("yuan")
 			# 測試數值。目前的課程還練不到這麼高。
-			service.session.state.artist.abilities["act"] = 612
+			StateAccess.artist(service.session.state).abilities["act"] = 612
 			shell.open(Routes.PROFILE, {"artist": "yuan"})
 		"08j-traits-unknown":
 			play("mu", [Story.MEET, Story.OBSERVE, Story.TALK])
@@ -389,7 +389,7 @@ func show(screen_name: String) -> void:
 			service.session.commit_week(service.session.state.plan)
 			service.session.close_report()
 			for ability: String in Abilities.IDS:
-				service.session.state.artist.abilities[ability] = Abilities.MAXIMUM
+				StateAccess.artist(service.session.state).abilities[ability] = Abilities.MAXIMUM
 			shell.open(Routes.PROFILE, {"artist": "yuan"})
 		"13d-empty-riverside":
 			sign_with("mu")
@@ -592,7 +592,7 @@ func _show_problem_tickets() -> void:
 	rich.status = LoadResult.Status.RECOVERED
 	rich.source = LoadResult.Source.BACKUP
 	rich.session.state.week = 520
-	rich.session.state.cash = 123456789
+	StateAccess.set_cash(rich.session.state, 123456789)
 	rich.session.state.phase = GameState.Phase.REPORT
 	var exploring: LoadResult = LoadResult.new()
 	exploring.status = LoadResult.Status.LOADED

@@ -76,8 +76,8 @@ func test_every_share_pays_the_signed_ratio() -> void:
 			check_eq([ledger[0].income, ledger[0].artist_income], [50 * share, 5000 - 50 * share], "%s 打工" % label)
 			check_eq([ledger[1].income, ledger[1].artist_income, ledger[1].expense], [0, 0, 1500], "%s 課程由公司付" % label)
 			check_eq([ledger[21].income, ledger[21].artist_income, ledger[21].expense], [0, 0, 8000], "%s 租金由公司付" % label)
-			check_eq(session.state.cash, 60000 + 100 * share - 9500, "%s 現金" % label)
-			check_eq([preview.cash_end, preview.income], [session.state.cash, 100 * share], "%s 預覽與結算相同" % label)
+			check_eq(StateAccess.cash(session.state), 60000 + 100 * share - 9500, "%s 現金" % label)
+			check_eq([preview.cash_end, preview.income], [StateAccess.cash(session.state), 100 * share], "%s 預覽與結算相同" % label)
 			check_eq(session.report(1).income, 100 * share, "%s 週報" % label)
 
 
@@ -599,9 +599,9 @@ func test_the_contract_records_what_was_agreed() -> void:
 		RelationshipRules.act(_people, "yuan", session.state.candidates["yuan"].relationship, approach, "node_%d" % session.state.candidates["yuan"].relationship.events.size())
 	session.end_day()
 	check_eq(Scout.deal(session, "yuan"), OK, "簽約")
-	var contract: Contract = session.state.artist.contract
+	var contract: Contract = StateAccess.artist(session.state).contract
 	check_eq([contract.company_share + contract.artist_share(), contract.signed_day, contract.promises], [100, 2, ["fair_chance", "offer_credit"] as Array[String]], "合約內容")
-	check_eq(session.state.copy().artist.contract.company_share, contract.company_share, "複製狀態")
+	check_eq(StateAccess.artist(session.state.copy()).contract.company_share, contract.company_share, "複製狀態")
 
 
 ## 兩位新人的八種分成，都有由真實劇情談成的路線，而且實際收入正確。
@@ -613,7 +613,7 @@ func test_all_eight_shares_can_really_be_signed() -> void:
 				check(false, "%s 沒有談成 %d%% 的路線" % [id, share])
 				continue
 			var session: GameSession = deals[share].session
-			check_eq(session.state.artist.contract.company_share, share, "%s 的合約" % id)
+			check_eq(StateAccess.artist(session.state).contract.company_share, share, "%s 的合約" % id)
 			session.set_slot(0, "shift")
 			session.commit_week(session.state.plan)
 			check_eq([session.state.ledger[1][0].income, session.state.ledger[1][0].artist_income], [50 * share, 5000 - 50 * share], "%s %d%% 的收入" % [id, share])

@@ -23,9 +23,9 @@ func _play_every_deal(id: String) -> void:
 			check(false, "%s 沒有談成的路線" % label)
 			continue
 		var session: GameSession = _reload(deals[share].session, label + " 簽約後")
-		var contract: Dictionary = dump(session.state.artist.contract)
-		var loyalty: int = session.state.artist.loyalty
-		var ability: int = session.state.artist.abilities[MAIN_ABILITY[id]]
+		var contract: Dictionary = dump(StateAccess.artist(session.state).contract)
+		var loyalty: int = StateAccess.artist(session.state).loyalty
+		var ability: int = StateAccess.artist(session.state).abilities[MAIN_ABILITY[id]]
 		for week: int in range(1, 5):
 			fill_week(session)
 			session = _reload(session, "%s 第 %d 週排程" % [label, week])
@@ -34,7 +34,7 @@ func _play_every_deal(id: String) -> void:
 			check(dump(session.report(week)) == preview, "%s 第 %d 週的週報與預覽相同" % [label, week])
 			session = _reload(session, "%s 第 %d 週週報" % [label, week])
 			# 六份打工共 30,000 元，兩堂課 3,000 元，租金 8,000 元。
-			check_eq(session.state.cash, 60000 + week * (300 * share - 11000), "%s 第 %d 週現金" % [label, week])
+			check_eq(StateAccess.cash(session.state), 60000 + week * (300 * share - 11000), "%s 第 %d 週現金" % [label, week])
 			# 每堂課 12 點，乘上能力階段與天賦的倍率後加總，最後才捨去零頭。不到 400 時效率 100%，跨過之後的部分 75%。
 			var position: int = ability * 1000000
 			for page: Array in session.state.ledger.values():
@@ -50,11 +50,11 @@ func _play_every_deal(id: String) -> void:
 							position += growth * 75 / 100
 						check(entry.effect > 100, "%s 的核心天賦讓主能力成長更快" % label)
 			@warning_ignore("integer_division")
-			check_eq(session.state.artist.abilities[MAIN_ABILITY[id]], position / 1000000, "%s 第 %d 週主能力" % [label, week])
+			check_eq(StateAccess.artist(session.state).abilities[MAIN_ABILITY[id]], position / 1000000, "%s 第 %d 週主能力" % [label, week])
 			session.close_report()
 		session = _reload(session, label + " 月底")
 		check_eq([session.state.phase, session.is_bankrupt()], [GameState.Phase.FINISHED, false], "%s 正常走完首月" % label)
-		check(dump(session.state.artist.contract) == contract and session.state.artist.loyalty == loyalty, "%s 的合約與忠誠度沒有改變" % label)
+		check(dump(StateAccess.artist(session.state).contract) == contract and StateAccess.artist(session.state).loyalty == loyalty, "%s 的合約與忠誠度沒有改變" % label)
 		var paid: int = 0
 		for page: Array in session.state.ledger.values():
 			for entry: LedgerEntry in page:

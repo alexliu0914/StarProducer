@@ -42,7 +42,7 @@ func _list_deals(lines: PackedStringArray, artist_id: String) -> void:
 			session.set_slot(slot, "shift")
 		session.commit_week(session.state.plan)
 		var entry: LedgerEntry = session.state.ledger[1][0]
-		lines.append("|%d%%|%d|%d%%|%s|%d／%d|%d|%d|" % [session.state.artist.contract.company_share, score, talks.opening(), _steps(talks), entry.income, entry.artist_income, session.state.cash, session.state.artist.loyalty])
+		lines.append("|%d%%|%d|%d%%|%s|%d／%d|%d|%d|" % [StateAccess.artist(session.state).contract.company_share, score, talks.opening(), _steps(talks), entry.income, entry.artist_income, StateAccess.cash(session.state), StateAccess.artist(session.state).loyalty])
 	lines.append("")
 
 
@@ -72,7 +72,7 @@ func _list_loyalty(lines: PackedStringArray, artist_id: String) -> void:
 		for index: int in signing.lines.size():
 			if "_loyal" in signing.lines[index].id:
 				said.append(signing.texts[index])
-		lines.append("|%s|%d|%d|%s|" % ["直接接受開價 %d%%" % journey.talks().offer() if share == 0 else "%d%%" % share, gap, journey.session.state.artist.loyalty, "".join(said) if said else "—"])
+		lines.append("|%s|%d|%d|%s|" % ["直接接受開價 %d%%" % journey.talks().offer() if share == 0 else "%d%%" % share, gap, StateAccess.artist(journey.session.state).loyalty, "".join(said) if said else "—"])
 	lines.append("")
 
 

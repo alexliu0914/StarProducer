@@ -110,7 +110,7 @@ func test_no_screen_names_a_hidden_trait() -> void:
 			continue
 		var text: String = "\n".join(_texts(_gallery.shell.screen))
 		for id: String in session.state.candidates:
-			for hidden: String in session.state.candidates[id].traits.ids():
+			for hidden: String in StateAccess.traits(session.state, id).ids():
 				if not session.state.candidates[id].known_traits.has(hidden):
 					check(not text.contains(session.catalog.traits.all[hidden].name), "%s 出現了 %s 未揭露的 %s" % [screen_name, id, session.catalog.traits.all[hidden].name])
 
@@ -174,6 +174,6 @@ func test_scouting_never_names_a_hidden_trait() -> void:
 			for route: Array in [[Routes.PROFILE, {"artist": id}], [Routes.CANDIDATES, {}]]:
 				_gallery.shell.open(route[0], route[1])
 				var text: String = "\n".join(_texts(_gallery.shell.screen))
-				for hidden: String in _session().state.candidates[id].traits.ids():
+				for hidden: String in StateAccess.traits(_session().state, id).ids():
 					if not _session().state.candidates[id].known_traits.has(hidden):
 						check(not text.contains(_session().catalog.traits.all[hidden].name), "%s %s 之後出現 %s" % [id, action, _session().catalog.traits.all[hidden].name])

@@ -109,7 +109,7 @@ func test_a_refused_contract_cannot_be_signed() -> void:
 		var session: GameSession = journey.session
 		check(session.can_sign(id) and session.is_refused(id), "%s 肯看合約，但評價 %d 太低" % [id, journey.score()])
 		check_eq(Scout.deal(session, id), GameSession.Outcome.REFUSED, "%s 不能簽約" % id)
-		check(session.state.artist == null and session.state.phase == GameState.Phase.SCOUTING, "%s 仍在準備期" % id)
+		check(StateAccess.artist(session.state) == null and session.state.phase == GameState.Phase.SCOUTING, "%s 仍在準備期" % id)
 		journey.play(Story.REFUSE)
 		check(not journey.chapters[-1].lines.is_empty(), "%s 說明拒絕" % id)
 		check_eq(session.contract_score(id), journey.score(), "被拒絕不影響關係")

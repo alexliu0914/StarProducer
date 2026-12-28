@@ -48,8 +48,8 @@ func _row(artist_id: String, share: int, slots: Array) -> String:
 			if forced.has(entry.reason):
 				forced[entry.reason] += 1
 		if week in CHECKPOINTS and not session.is_bankrupt():
-			cash.append(str(session.state.cash))
-			ability.append(str(session.state.artist.abilities[_main(artist_id)]))
+			cash.append(str(StateAccess.cash(session.state)))
+			ability.append(str(StateAccess.artist(session.state).abilities[_main(artist_id)]))
 		session.close_report()
 	while cash.size() < CHECKPOINTS.size():
 		cash.append("—")
@@ -57,7 +57,7 @@ func _row(artist_id: String, share: int, slots: Array) -> String:
 	var weeks: float = session.state.week
 	return "|%d%%|%s|%s|%.1f|%.1f|%s|" % [share, "|".join(cash), "|".join(ability),
 		forced[LedgerEntry.Reason.EXHAUSTED] / weeks, forced[LedgerEntry.Reason.NO_CASH] / weeks,
-		"第 %d 週破產，主能力 %d" % [session.state.week, session.state.artist.abilities[_main(artist_id)]] if session.is_bankrupt() else "撐過 52 週"]
+		"第 %d 週破產，主能力 %d" % [session.state.week, StateAccess.artist(session.state).abilities[_main(artist_id)]] if session.is_bankrupt() else "撐過 52 週"]
 
 
 ## 資金用完之後才開始拚命工作，救不救得回來。
@@ -68,15 +68,15 @@ func _rescue() -> PackedStringArray:
 	for plan: String in ["全休息", "只上課：每天 1 堂，不工作", "訓練優先：2 份打工、9 堂課"]:
 		for share: int in [50, 70, 85]:
 			var session: GameSession = _start("mu", share)
-			while session.state.phase != GameState.Phase.FINISHED and session.state.debt_weeks == 0:
+			while session.state.phase != GameState.Phase.FINISHED and StateAccess.debt_weeks(session.state) == 0:
 				_settle(session, "mu", PLANS[plan])
 				session.close_report()
-			if session.state.debt_weeks == 0:
+			if StateAccess.debt_weeks(session.state) == 0:
 				lines.append("|%s|%d%%|沒有負債||||" % [plan, share])
 				continue
-			var first: Array = [session.state.week - 1, session.state.cash]
+			var first: Array = [session.state.week - 1, StateAccess.cash(session.state)]
 			_settle(session, "mu", [SHIFTS, [], []])
-			lines.append("|%s|%d%%|第 %d 週|%d|%d|%s|" % ([plan, share] + first + [session.state.cash, "破產" if session.is_bankrupt() else "救回"]))
+			lines.append("|%s|%d%%|第 %d 週|%d|%d|%s|" % ([plan, share] + first + [StateAccess.cash(session.state), "破產" if session.is_bankrupt() else "救回"]))
 	return lines
 
 

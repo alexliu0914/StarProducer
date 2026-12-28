@@ -168,7 +168,7 @@ func test_migrates_an_older_schema_in_memory() -> void:
 	var result: LoadResult = store.load_slot(ONE, catalog())
 	check_eq(result.errors, PackedStringArray(), "遷移")
 	check_eq(result.status, LOADED, "遷移後可讀")
-	check_eq(result.session.state.cash if result.session else 0, 60000, "money 改名為 cash")
+	check_eq(StateAccess.cash(result.session.state) if result.session else 0, 60000, "money 改名為 cash")
 	check_eq(read_bytes(store.path(ONE)), fixture, "讀檔不改原檔")
 	check_eq(store.save(ONE, result.session).status, SAVED, "之後以新版存檔")
 	check_eq(read_bytes(store.path(ONE, SaveStore.BACKUP)), fixture, "舊版檔案成為備份")
@@ -231,9 +231,9 @@ func test_reads_the_recorded_schema_1_file() -> void:
 	expected.state.candidates["yuan"].add(CandidateState.Mark.MET)
 	# 升級到第 6 版補上的內容由 test_save_migration.gd 檢查，這裡只比較其餘部分。
 	for id: String in expected.state.candidates:
-		expected.state.candidates[id].potential = result.session.state.candidates[id].potential
+		StateAccess.set_potential(expected.state, id, StateAccess.potential(result.session.state, id))
 	for ability: String in ["dance", "charm", "speech", "create"]:
-		expected.state.artist.abilities[ability] = result.session.state.candidates["mu"].potential.start[ability]
+		StateAccess.artist(expected.state).abilities[ability] = StateAccess.potential(result.session.state, "mu").start[ability]
 	# 依序升級到第 3 版時補上的內容。
 	for id: String in ["mu", "yuan"]:
 		expected.state.candidates[id].relationship.start["familiarity"] = {"mu": 30, "yuan": 5}[id]
@@ -246,7 +246,7 @@ func test_reads_the_recorded_schema_1_file() -> void:
 		candidate.talks = ContractTalks.new()
 	# 升級到第 7 版補上的天賦由 test_save_migration.gd 檢查。
 	for id: String in expected.state.candidates:
-		expected.state.candidates[id].traits = result.session.state.candidates[id].traits
+		StateAccess.set_traits(expected.state, id, StateAccess.traits(result.session.state, id))
 		expected.state.candidates[id].known_traits = result.session.state.candidates[id].known_traits.duplicate()
 	expected.state.candidates["mu"].relationship.start = {"trust": 25, "preference": 30, "respect": 35, "familiarity": 30, "affinity": 30, "wariness": 60}
 	check_same(result.session, expected, "內容")
@@ -257,7 +257,7 @@ func test_illegal_state_is_not_written() -> void:
 	store.save(ONE, session_at(2))
 	var before: PackedByteArray = read_bytes(store.path(ONE))
 	var broken: GameSession = session_at(3)
-	broken.state.cash += 1
+	StateAccess.set_cash(broken.state, StateAccess.cash(broken.state) + 1)
 	check_eq(store.save(ONE, broken).status, SaveResult.Status.INVALID_STATE, "與帳本不符的狀態")
 	check_eq(read_bytes(store.path(ONE)), before, "正式檔不變")
 	check_eq(DirAccess.get_files_at(directory).size(), 1, "沒有殘留暫存檔")

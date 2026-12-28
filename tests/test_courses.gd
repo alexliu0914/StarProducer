@@ -27,15 +27,15 @@ var _catalog: Catalog = ContentLoader.load_catalog().catalog
 func _session(traits: Array[String] = [], ability: String = "sing", value: int = 320, id: String = "mu") -> GameSession:
 	var session: GameSession = Baseline.new_game(_catalog, 42)
 	for each: String in Abilities.IDS:
-		session.state.candidates[id].potential.caps[each] = Abilities.MAXIMUM
+		StateAccess.potential(session.state, id).caps[each] = Abilities.MAXIMUM
 	var owned: TraitSet = OwnedTraits.new()
 	owned.generation = 1
 	owned.positives = traits
-	session.state.candidates[id].traits = owned
+	StateAccess.set_traits(session.state, id, owned)
 	Scout.sign(session, id)
 	session.state.candidates[id].known_traits.clear()
-	session.state.artist.abilities[ability] = value
-	session.state.cash = 10000000
+	StateAccess.artist(session.state).abilities[ability] = value
+	StateAccess.set_cash(session.state, 10000000)
 	return session
 
 
@@ -87,10 +87,10 @@ func test_every_course_trains_only_its_own_ability() -> void:
 	for row: Array in COURSES:
 		for level: int in 3:
 			var session: GameSession = _session([], row[0], 600)
-			var before: Dictionary[String, int] = session.state.artist.abilities.duplicate()
+			var before: Dictionary[String, int] = StateAccess.artist(session.state).abilities.duplicate()
 			var entry: LedgerEntry = _settle(session, {0: row[level + 1][0]})[0]
 			before[row[0]] = 600 + [6, 9, 13][level]
-			check_eq(session.state.artist.abilities, before, "%s：基礎 × 50%%" % row[level + 1][1])
+			check_eq(StateAccess.artist(session.state).abilities, before, "%s：基礎 × 50%%" % row[level + 1][1])
 			check_eq([entry.stat, entry.expense, entry.fatigue_after, entry.gain, entry.stage, entry.effect, entry.condition], [row[0], LEVELS[level][2], LEVELS[level][4], LEVELS[level][3], 50, 100, 100], "%s 的帳本" % row[level + 1][1])
 
 
@@ -98,13 +98,13 @@ func test_course_thresholds() -> void:
 	for row: Array in COURSES:
 		for sample: Array in [[1, 399, false], [1, 400, true], [2, 599, false], [2, 600, true]]:
 			var session: GameSession = _session([], row[0], sample[1])
-			var cash: int = session.state.cash
+			var cash: int = StateAccess.cash(session.state)
 			var entry: LedgerEntry = _settle(session, {0: _course(row[0], sample[0])})[0]
 			if sample[2]:
 				check_eq([entry.reason, entry.expense, entry.action_id], [LedgerEntry.Reason.PLANNED, LEVELS[sample[0]][2], _course(row[0], sample[0])], "%s %d 可以上課" % [row[0], sample[1]])
 			else:
 				check_eq([entry.reason, entry.expense, entry.action_id, entry.planned_id, entry.cash_after, entry.stat], [LedgerEntry.Reason.LOCKED, 0, "rest", _course(row[0], sample[0]), cash, ""], "%s %d 改為免費休息" % [row[0], sample[1]])
-				check_eq(session.state.artist.abilities[row[0]], sample[1], "能力不變")
+				check_eq(StateAccess.artist(session.state).abilities[row[0]], sample[1], "能力不變")
 
 
 ## 達到高階門檻後仍然可以選便宜的課程。
@@ -129,7 +129,7 @@ func test_every_stage_boundary() -> void:
 func test_the_worked_example() -> void:
 	for sample: Array in [[0, 516200000], [49, 516200000], [50, 508100000], [79, 508100000]]:
 		var session: GameSession = _session(["born_voice"], "sing", 500)
-		session.state.artist.fatigue = sample[0]
+		StateAccess.artist(session.state).fatigue = sample[0]
 		check_eq(_exact(_settle(session, {0: "pop_singing"})[0]), sample[1], "疲勞 %d" % sample[0])
 
 
@@ -321,8 +321,8 @@ func test_crossing_several_stages_and_the_cap() -> void:
 	growth = AbilityRules.train(9, 0, 1 * 100 * 100, stages, 1000)
 	check_eq([growth.value, growth.rest, growth.crossed.size()], [10, 0, 0], "剛好停在門檻，沒有進入下一段")
 	var session: GameSession = _session(["born_voice"], "sing", 895)
-	session.state.candidates["mu"].potential.caps["sing"] = 896
-	session.state.artist.rests["sing"] = 700000
+	StateAccess.potential(session.state, "mu").caps["sing"] = 896
+	StateAccess.artist(session.state).rests["sing"] = 700000
 	var entry: LedgerEntry = _settle(session, {0: "vocal"})[0]
 	check_eq([entry.ability_after, entry.rest], [896, 0], "到達個人上限後零頭歸零")
 
@@ -385,8 +385,8 @@ func _numbers(entry: LedgerEntry) -> Array:
 ## 途中到達上限時，之後的課改為免費休息，零頭歸零。
 func test_a_capped_ability_stops_costing_money() -> void:
 	var session: GameSession = _session([], "dance", 545)
-	session.state.candidates["mu"].potential.caps["dance"] = 550
-	session.state.artist.rests["dance"] = 900000
+	StateAccess.potential(session.state, "mu").caps["dance"] = 550
+	StateAccess.artist(session.state).rests["dance"] = 900000
 	var entries: Array[LedgerEntry] = _settle(session, {0: "rhythm_basics", 1: "rhythm_basics", 3: "pop_dance", 4: "choreography"})
 	check_eq([entries[0].ability_after, entries[0].rest, entries[0].expense], [550, 0, 1500], "最後一堂")
 	for slot: int in [1, 3, 4]:
@@ -396,14 +396,14 @@ func test_a_capped_ability_stops_costing_money() -> void:
 ## 每一種改成休息的原因都能在週報分辨。疲勞最優先，其次是沒有成長空間、門檻，最後才是資金。
 func test_every_reason_for_resting_is_distinct() -> void:
 	var session: GameSession = _session([], "sing", 320)
-	session.state.candidates["mu"].potential.caps["act"] = session.state.artist.abilities["act"]
-	session.state.cash = 1000
+	StateAccess.potential(session.state, "mu").caps["act"] = StateAccess.artist(session.state).abilities["act"]
+	StateAccess.set_cash(session.state, 1000)
 	var report: Array[LedgerEntry] = _settle(session, {0: "pop_singing", 1: "drama", 2: "vocal"})
 	check_eq(report.slice(0, 3).map(func(entry: LedgerEntry) -> LedgerEntry.Reason: return entry.reason), [LedgerEntry.Reason.LOCKED, LedgerEntry.Reason.CAPPED, LedgerEntry.Reason.NO_CASH], "三種原因")
 	check_eq(session.report(1).interrupted.size(), 3, "都列在被迫休息")
-	check_eq(session.state.cash, 1000 - _catalog.rent, "都沒有收費")
+	check_eq(StateAccess.cash(session.state), 1000 - _catalog.rent, "都沒有收費")
 	var tired: GameSession = _session([], "sing", 320)
-	tired.state.artist.fatigue = 80
+	StateAccess.artist(tired.state).fatigue = 80
 	check_eq(_settle(tired, {0: "pop_singing"})[0].reason, LedgerEntry.Reason.EXHAUSTED, "疲勞優先")
 
 
@@ -423,7 +423,7 @@ func test_every_trait_really_changes_a_course() -> void:
 						var traits: Array[String] = []
 						traits.assign(owned)
 						var session: GameSession = _session(traits, ability, scene["value"])
-						session.state.artist.fatigue = scene["fatigue"]
+						StateAccess.artist(session.state).fatigue = scene["fatigue"]
 						var before: int = session.state.candidates["mu"].trait_progress.get(item.id, 0)
 						results.append(_settle(session, scene["slots"])[scene["slot"]])
 						if owned and is_met and item.reveal == Traits.Reveal.LESSONS:
@@ -477,8 +477,8 @@ func test_levels_of_one_ability_count_as_the_same_kind() -> void:
 func test_the_second_core_traits_work() -> void:
 	for sample: Array in [["mu", "writing_spark", "idea_sparks", 125], ["yuan", "quick_wit", "speech_basics", 120]]:
 		var session: GameSession = Baseline.new_game(_catalog, 42)
-		session.state.candidates[sample[0]].traits.cores = _catalog.artists[sample[0]].core_traits.duplicate()
-		session.state.candidates[sample[0]].traits.positives = ["diligent", "adaptable"]
+		StateAccess.traits(session.state, sample[0]).cores = _catalog.artists[sample[0]].core_traits.duplicate()
+		StateAccess.traits(session.state, sample[0]).positives = ["diligent", "adaptable"]
 		Scout.sign(session, sample[0])
 		check_eq(_settle(session, {0: sample[2]})[0].effect, sample[3], "%s 的 %s" % sample.slice(0, 2))
 
@@ -502,17 +502,17 @@ func test_a_trait_hidden_by_the_limit_does_not_count() -> void:
 ## 沒有真的上課就不累積發現進度，也不改變能力與零頭。
 func test_only_real_lessons_reveal_traits() -> void:
 	for sample: Array in [
-		["資金不足", "vocal", func(session: GameSession) -> void: session.state.cash = 0],
-		["強制休息", "vocal", func(session: GameSession) -> void: session.state.artist.fatigue = 100],
+		["資金不足", "vocal", func(session: GameSession) -> void: StateAccess.set_cash(session.state, 0)],
+		["強制休息", "vocal", func(session: GameSession) -> void: StateAccess.artist(session.state).fatigue = 100],
 		["未達門檻", "pop_singing", func(_session_: GameSession) -> void: pass],
-		["到達上限", "vocal", func(session: GameSession) -> void: session.state.candidates["mu"].potential.caps["sing"] = 320],
+		["到達上限", "vocal", func(session: GameSession) -> void: StateAccess.potential(session.state, "mu").caps["sing"] = 320],
 		["條件不成立", "drama", func(_session_: GameSession) -> void: pass],
 	]:
 		var session: GameSession = _session(["steady_pitch"])
 		sample[2].call(session)
 		_settle(session, {0: sample[1]})
 		check(session.state.candidates["mu"].trait_progress.is_empty(), sample[0])
-		check_eq([session.state.artist.abilities["sing"], session.state.artist.rests["sing"]], [320, 0], "%s：歌藝不變" % sample[0])
+		check_eq([StateAccess.artist(session.state).abilities["sing"], StateAccess.artist(session.state).rests["sing"]], [320, 0], "%s：歌藝不變" % sample[0])
 	var again: GameSession = _session(["steady_pitch"])
 	again.set_slot(0, "vocal")
 	for repeat: int in 5:
@@ -524,7 +524,7 @@ func test_only_real_lessons_reveal_traits() -> void:
 	for repeat: int in 5:
 		again.report(1)
 		check_eq(again.commit_week(again.state.plan), GameSession.Outcome.WRONG_PHASE, "重複提交同一週")
-	check_eq([again.state.candidates["mu"].trait_progress, again.state.artist.abilities["sing"] * POINT + again.state.artist.rests["sing"]], [{"steady_pitch": 1} as Dictionary[String, int], settled], "重讀週報與重複提交都不累積")
+	check_eq([again.state.candidates["mu"].trait_progress, StateAccess.artist(again.state).abilities["sing"] * POINT + StateAccess.artist(again.state).rests["sing"]], [{"steady_pitch": 1} as Dictionary[String, int], settled], "重讀週報與重複提交都不累積")
 
 
 ## 成長不到 1 點，但得到零頭，仍然是有效的訓練。
@@ -545,8 +545,8 @@ func _offer(session: GameSession, course: String, slot: int = 0) -> CourseOffer:
 
 func test_offers_explain_every_course() -> void:
 	var session: GameSession = _session([], "sing", 450)
-	session.state.candidates["mu"].potential.caps["dance"] = session.state.artist.abilities["dance"]
-	session.state.cash = 3000
+	StateAccess.potential(session.state, "mu").caps["dance"] = StateAccess.artist(session.state).abilities["dance"]
+	StateAccess.set_cash(session.state, 3000)
 	var offers: Array[CourseOffer] = session.courses_at(session.state.plan, 0)
 	check_eq(offers.map(func(offer: CourseOffer) -> String: return offer.course.id), _catalog.courses.all.map(func(course: Courses.Course) -> String: return course.id), "依固定順序列出全部課程")
 	for sample: Array in [
@@ -556,11 +556,11 @@ func test_offers_explain_every_course() -> void:
 		var offer: CourseOffer = _offer(session, sample[0])
 		check_eq([offer.can_join(), offer.gain, offer.is_slowed, offer.explain()], sample.slice(1), sample[0])
 	check(_offer(session, "rhythm_basics").is_capped() and not _offer(session, "drama").is_capped(), "是否已無成長空間")
-	session.state.cash = 2000
+	StateAccess.set_cash(session.state, 2000)
 	check_eq(_offer(session, "pop_singing").explain(), "公司資金不足 3000 元", "資金不足")
-	session.state.artist.fatigue = 60
+	StateAccess.artist(session.state).fatigue = 60
 	check(_offer(session, "vocal").is_tired and _offer(session, "vocal").gain == 4, "疲勞減半：4.5")
-	session.state.artist.fatigue = 80
+	StateAccess.artist(session.state).fatigue = 80
 	check_eq(_offer(session, "vocal").explain(), "太累了，需要先休息", "強制休息")
 
 
@@ -598,13 +598,13 @@ func test_offers_do_not_leak_hidden_information() -> void:
 	var seen: Array = []
 	for cap: int in [700, 1000]:
 		var session: GameSession = _session(["heavenly_voice"], "sing", 450)
-		session.state.candidates["mu"].potential.caps["sing"] = cap
+		StateAccess.potential(session.state, "mu").caps["sing"] = cap
 		seen.append(session.courses_at(session.state.plan, 0).map(func(offer: CourseOffer) -> Array: return [offer.course.id, offer.reason, offer.value, offer.gain, offer.is_partial, offer.is_slowed, offer.is_tired, offer.explain()]))
 	check_eq(seen[0], seen[1], "上限 700 與 1000")
 	var fields: Array = CourseOffer.new().get_property_list().filter(func(field: Dictionary) -> bool: return field["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE).map(func(field: Dictionary) -> String: return field["name"])
 	check_eq(fields, ["course", "reason", "value", "gain", "is_partial", "is_slowed", "is_tired", "taken", "weekly_limit"], "新增欄位時必須確認不會洩漏天賦倍率或潛力上限")
 	var capped: GameSession = _session([], "sing", 707)
-	capped.state.candidates["mu"].potential.caps["sing"] = 707
+	StateAccess.potential(capped.state, "mu").caps["sing"] = 707
 	check(not _offer(capped, "vocal").explain().contains("707"), "不寫出上限的數字")
 
 
@@ -620,12 +620,12 @@ func test_course_costs_under_every_contract() -> void:
 		var session: GameSession = Baseline.new_game(_catalog, 42)
 		Scout.sign(session, "mu", 50 if share == 40 else share)
 		if share == 40:
-			session.state.artist.contract.company_share = 40
-		session.state.artist.abilities["sing"] = 610
-		session.state.candidates["mu"].potential.caps["sing"] = 1000
+			StateAccess.artist(session.state).contract.company_share = 40
+		StateAccess.artist(session.state).abilities["sing"] = 610
+		StateAccess.potential(session.state, "mu").caps["sing"] = 1000
 		_settle(session, {0: "shift", 1: "vocal", 3: "shift", 4: "pop_singing", 6: "shift", 7: "vocal_master"})
 		@warning_ignore("integer_division")
-		check_eq(session.state.cash, 60000 + 3 * 5000 * share / 100 - 1500 - 3000 - 6000 - 8000, "公司 %d%%" % share)
+		check_eq(StateAccess.cash(session.state), 60000 + 3 * 5000 * share / 100 - 1500 - 3000 - 6000 - 8000, "公司 %d%%" % share)
 		check_eq(session.report(1).action_cost, 10500, "週報的課程費用")
 
 
@@ -644,7 +644,7 @@ func test_results_are_identical_on_every_platform() -> void:
 			for entry: LedgerEntry in session.state.ledger[session.state.week]:
 				lines.append(str(_numbers(entry)))
 			session.close_report()
-		lines.append(str(session.state.candidates[session.state.artist.id].known_traits.keys()))
+		lines.append(str(session.state.candidates[StateAccess.artist(session.state).id].known_traits.keys()))
 	check_eq("\n".join(lines).sha256_text(), FINGERPRINT, "%d 筆紀錄" % lines.size())
 
 
@@ -760,7 +760,7 @@ func test_only_three_lessons_of_one_ability_each_week() -> void:
 			for order: int in amount:
 				# 每堂之後休息，並混合三種等級，換課程 ID 不能繞過限制。
 				slots[order * 3] = _course(row[0], order % 3)
-			var cash: int = session.state.cash
+			var cash: int = StateAccess.cash(session.state)
 			var entries: Array[LedgerEntry] = _settle(session, slots)
 			var fees: int = 0
 			for order: int in amount:
@@ -770,7 +770,7 @@ func test_only_three_lessons_of_one_ability_each_week() -> void:
 					check_eq([entry.reason, entry.stat], [LedgerEntry.Reason.PLANNED, row[0]], "%s 第 %d 堂" % [row[0], order + 1])
 				else:
 					check_eq([entry.reason, entry.action_id, entry.planned_id, entry.stat, entry.expense, entry.ability_after, entry.rest, entry.fatigue_after], [LedgerEntry.Reason.WEEKLY_LIMIT, "rest", _course(row[0], order % 3), "", 0, 0, 0, maxi(entry.fatigue_before - 20, 0)], "%s 第 %d 堂改為免費休息" % [row[0], order + 1])
-			check_eq([session.state.cash, session.report(1).interrupted.size()], [cash - fees - 8000, amount - 3], "%s %d 堂的費用與週報" % [row[0], amount])
+			check_eq([StateAccess.cash(session.state), session.report(1).interrupted.size()], [cash - fees - 8000, amount - 3], "%s %d 堂的費用與週報" % [row[0], amount])
 
 
 ## 六項能力各自計算，因此一週可以上滿六項。上限來自資料，不是寫死的數字。
@@ -780,7 +780,7 @@ func test_abilities_count_separately_and_the_limit_is_data() -> void:
 	var slots: Dictionary = {}
 	for index: int in 12:
 		slots[index] = _course(Abilities.IDS[index % 6])
-	session.state.artist.fatigue = 0
+	StateAccess.artist(session.state).fatigue = 0
 	_catalog.exhausted_fatigue = 100
 	var entries: Array[LedgerEntry] = _settle(session, slots)
 	check_eq(entries.filter(func(entry: LedgerEntry) -> bool: return entry.reason == LedgerEntry.Reason.WEEKLY_LIMIT).size(), 0, "每項兩堂，互不影響")
@@ -805,7 +805,7 @@ func test_artists_count_separately() -> void:
 	var second: GameSession = _session([], "sing", 320, "yuan")
 	for session: GameSession in [first, second]:
 		var entries: Array[LedgerEntry] = _settle(session, {0: "vocal", 3: "vocal", 6: "vocal"})
-		check_eq(entries.filter(func(entry: LedgerEntry) -> bool: return entry.stat == "sing").size(), 3, session.state.artist.id)
+		check_eq(entries.filter(func(entry: LedgerEntry) -> bool: return entry.stat == "sing").size(), 3, StateAccess.artist(session.state).id)
 
 
 ## 沒有真的上課就不消耗次數：每種停課各一次之後，仍然可以上滿三堂。
@@ -814,8 +814,8 @@ func test_failed_lessons_do_not_use_up_the_week() -> void:
 		["門檻不足", 320, 0, 1000000, "vocal_master", LedgerEntry.Reason.LOCKED], ["疲勞過高", 320, 100, 1000000, "vocal", LedgerEntry.Reason.EXHAUSTED],
 	]:
 		var session: GameSession = _session([], "sing", sample[1])
-		session.state.artist.fatigue = sample[2]
-		session.state.cash = sample[3]
+		StateAccess.artist(session.state).fatigue = sample[2]
+		StateAccess.set_cash(session.state, sample[3])
 		# 疲勞 100 時前兩格停課，之後休息到可以上課。
 		var entries: Array[LedgerEntry] = _settle(session, {0: sample[4], 1: sample[4], 6: "vocal", 9: "vocal", 12: "vocal", 15: "vocal"})
 		check_eq([entries[0].reason, entries[1].reason if sample[5] == LedgerEntry.Reason.LOCKED else sample[5]], [sample[5], sample[5]], sample[0])
@@ -823,12 +823,12 @@ func test_failed_lessons_do_not_use_up_the_week() -> void:
 		check_eq(entries[15].reason, LedgerEntry.Reason.WEEKLY_LIMIT, "%s之後的第四堂才超額" % sample[0])
 	# 沒錢停課後，打工賺到錢再上滿三堂。
 	var poor: GameSession = _session([], "sing", 320)
-	poor.state.cash = 0
+	StateAccess.set_cash(poor.state, 0)
 	var entries: Array[LedgerEntry] = _settle(poor, {0: "vocal", 1: "shift", 2: "shift", 3: "vocal", 6: "vocal", 9: "shift", 10: "vocal"})
 	check_eq([entries[0].reason, entries[3].reason, entries[6].reason, entries[10].reason], [LedgerEntry.Reason.NO_CASH, LedgerEntry.Reason.PLANNED, LedgerEntry.Reason.PLANNED, LedgerEntry.Reason.PLANNED], "沒錢的那一堂不計算")
 	# 到達上限時，原因是沒有成長空間，不是超額。
 	var capped: GameSession = _session([], "sing", 320)
-	capped.state.candidates["mu"].potential.caps["sing"] = 340
+	StateAccess.potential(capped.state, "mu").caps["sing"] = 340
 	entries = _settle(capped, {0: "vocal", 3: "vocal", 6: "vocal", 9: "vocal"})
 	check_eq([entries[6].reason, entries[9].reason], [LedgerEntry.Reason.CAPPED, LedgerEntry.Reason.CAPPED], "沒有成長空間優先說明")
 
