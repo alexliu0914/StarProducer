@@ -922,7 +922,20 @@
       "mode": "RGB",
       "name": "dialogue-four-v2.png",
       "path": "art/source/expressions/dialogue-four-v2.png",
-      "status": "REVIEW"
+      "status": "SUPERSEDED"
+    },
+    {
+      "size": 2415432,
+      "sha256": "5d026884d3dc9764d213c577c26360bbb34bdf7c205da18f702d0d6d24afb8a6",
+      "sha": "320c338124e70df1d361f8ace46c48ffa37cd2b3",
+      "dimensions": [
+        1086,
+        1448
+      ],
+      "mode": "RGB",
+      "name": "dialogue-four-v3.png",
+      "path": "art/source/expressions/dialogue-four-v3.png",
+      "status": "APPROVED"
     }
   ]
 }
