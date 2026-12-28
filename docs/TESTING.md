@@ -11,7 +11,7 @@ tools/verify.sh
 |資料驗證|`data/opening.json`、`data/abilities.json`、`data/courses.json`、`data/people.json`、`data/traits.json` 與 `data/story.json` 通過，重複 ID 的樣本必須被拒|
 |美術需求文件|`docs/ASSET_MANIFEST.md` 與 `data/art_manifest.json` 一致|
 |測試|`tests/test_*.gd` 全數通過，刻意失敗的樣本必須回傳非零|
-|美術容量工具|`tools/art/tests/` 的工具測試，並檢查遊戲素材的容量與底稿隔離。容量超標只警告，底稿混入或圖片損壞才算失敗|
+|美術容量工具|`tools/art/tests/` 的工具測試，並檢查遊戲素材的容量與底稿隔離。容量超標只警告，底稿混入、圖片損壞、匯入設定不符或二次有損才算失敗|
 |測試金鑰|`tools/test_debug_keystore.sh`，18 種情境。需要 JDK，CI 缺少時視為失敗，本機缺少時標示未驗證|
 
 每個測試檔案各自一個程序，使用獨立的 `user://`，同時執行的數量不超過處理器核心數。每個檔案的上限是 300 秒，超過就算失敗並列出名稱。超過 2 秒的測試會標出時間。

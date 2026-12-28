@@ -1,4 +1,6 @@
 # 美術與 APK 容量基準
+**這是套用 ART-OPT-002 之前的基準。** 套用後的 APK 為 51.60 MiB，見 [ART_COMPRESSION_REPORT](ART_COMPRESSION_REPORT.md) 的「正式套用」。
+
 2026-12-28 於 main `e5a391d10fcb05bb8c9b0c783ddaad1aacf72f50` 量測。Godot 4.7.2、Android Debug、arm64-v8a。
 
 **標示**：MEASURED 為實際量得，ESTIMATED 為模型估算，SIMULATED 為模擬測試，NOT VERIFIED 為尚未驗證。
@@ -94,11 +96,13 @@ MEASURED 的部分是 Godot 回報的貼圖資料大小。多數顯示卡會把 
 
 載入方式與人數增加後的估算見 [ART_MEMORY_STRATEGY](ART_MEMORY_STRATEGY.md)。
 ## 容量目標的評估
+2026-12-28 專案擁有者決定背景改為 900 KiB、頭像匯入尺寸改為 512×512，其餘不變。`city_map` 套用後為 1,015 KiB，是已知的 WARNING，不為它放寬門檻。下表是決定前的評估。
+
 目標記在 `tools/art/art_budget.json`。放在 `tools/` 而不是 `data/`，因為 `data/*.json` 會打包進 APK。單檔目標以**匯入後**的大小計算。
 
 |種類|目標|目前|評估|
 |---|---:|---:|---|
-|一般場景背景|500 KiB|556～1,037 KiB|**偏低**。品質 85 才大致達到，但暗部已有色塊。建議改為 900 KiB，待決定|
+|一般場景背景|500 KiB|556～1,037 KiB|**偏低**。品質 85 才大致達到，但暗部已有色塊。改為 900 KiB|
 |角色立繪|600 KiB|764～1,030 KiB|合理。改用品質 95 後為 228～382 KiB|
 |表情局部差分|80 KiB|未交付|合理。模擬圖無損約 52 KiB|
 |角色頭像|50 KiB|未交付|NOT VERIFIED。需搭配縮小匯入尺寸|

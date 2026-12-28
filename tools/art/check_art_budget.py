@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """依 tools/art/art_budget.json 檢查素材與套件。
 
-容量超標只列 WARNING。原始底稿混入遊戲或套件、違反資源隔離時列 ERROR，並回傳 1。輸入無法讀取時回傳 2。
+容量超標只列 WARNING。原始底稿混入遊戲或套件、違反資源隔離、匯入設定不符或二次有損時列 ERROR，並回傳 1。輸入無法讀取時回傳 2。
 用法：python3 tools/art/check_art_budget.py [--audit audit.json] [--package package.json]
 """
 from __future__ import annotations
@@ -40,11 +40,12 @@ def load_budget(path: pathlib.Path = BUDGET) -> dict:
         budget = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
         raise InvalidBudget(f"無法讀取容量設定：{error}") from error
-    _shape(budget, {"schema": int, "kinds": list, "package": dict, "isolation": dict}, "設定")
+    _shape(budget, {"schema": int, "kinds": list, "project_settings": dict, "package": dict, "isolation": dict}, "設定")
     if budget["schema"] != 1:
         raise InvalidBudget(f"不支援的 schema：{budget['schema']}")
     for kind in budget["kinds"]:
-        _shape(kind, {"id": str, "label": str, "paths": list, "max_kib": int, "max_size": list}, "kinds")
+        _shape(kind, {"id": str, "label": str, "paths": list, "max_kib": int, "max_size": list, "import": dict}, "kinds")
+        _values(kind["import"], f"{kind['id']}.import")
         _positive(kind["max_kib"], f"{kind['id']}.max_kib")
         if len(kind["max_size"]) != 2:
             raise InvalidBudget(f"{kind['id']}.max_size 必須是寬與高")
@@ -53,6 +54,7 @@ def load_budget(path: pathlib.Path = BUDGET) -> dict:
         if not kind["paths"] or not all(isinstance(pattern, str) and pattern for pattern in kind["paths"]):
             raise InvalidBudget(f"{kind['id']}.paths 必須是路徑樣式")
     _unique([kind["id"] for kind in budget["kinds"]], "kinds")
+    _values(budget["project_settings"], "project_settings")
     package = budget["package"]
     _shape(package, {"stage": str, "stages": list, "warning_mib": int, "reassess_mib": int}, "package")
     for stage in package["stages"]:
@@ -87,6 +89,30 @@ def _positive(value, where: str) -> None:
         raise InvalidBudget(f"{where} 必須是正整數")
 
 
+def _values(settings: dict, where: str) -> None:
+    for name, value in settings.items():
+        if not isinstance(value, (bool, int, float)):
+            raise InvalidBudget(f"{where} 的 {name} 必須是數字或布林值")
+
+
+def mismatches(expected: dict, actual: dict[str, str]) -> list[str]:
+    """逐項比對 Godot 設定檔中的值。沒有寫出的項目使用引擎預設，因此也算不符，避免升級引擎後預設改變。"""
+    found = []
+    for name, wanted in expected.items():
+        text = actual.get(name)
+        same = text == str(wanted).lower() if isinstance(wanted, bool) else _number(text) == wanted
+        if not same:
+            found.append(f"{name} 應為 {str(wanted).lower()}，目前為 {'未設定' if text is None else text}")
+    return found
+
+
+def _number(text: str | None) -> float | None:
+    try:
+        return float(text)
+    except (TypeError, ValueError):
+        return None
+
+
 def _unique(names: list[str], where: str) -> None:
     if not names or len(names) != len(set(names)):
         raise InvalidBudget(f"{where} 不可為空或重複")
@@ -114,7 +140,7 @@ def source_checksums(budget: dict, root: pathlib.Path = ROOT) -> dict[str, str]:
 
 
 def check_audit(audit: dict, budget: dict, sources: dict[str, str]) -> list[Finding]:
-    findings = []
+    findings = [Finding("ERROR", "project-settings", "project.godot", text) for text in audit["project_mismatches"]]
     for asset in audit["assets"]:
         path = asset["path"]
         if asset["sha256"] in sources:
@@ -138,8 +164,9 @@ def check_audit(audit: dict, budget: dict, sources: dict[str, str]) -> list[Find
         if width > kind["max_size"][0] or height > kind["max_size"][1]:
             findings.append(Finding("WARNING", "over-resolution", path,
                                     f"{width}×{height} 超過 {kind['max_size'][0]}×{kind['max_size'][1]}"))
-        if asset.get("lossy_source"):
-            findings.append(Finding("WARNING", "lossy-source", path, "原始檔已是有損壓縮，匯入時會再次壓縮或變大。請改用無損檔"))
+        if asset["lossy_source"]:
+            findings.append(Finding("ERROR", "lossy-source", path, "原始檔已是有損壓縮，匯入時會再壓縮一次。請改用無損檔"))
+        findings += [Finding("ERROR", "import-settings", path, text) for text in asset["import_mismatches"]]
     for group in audit["duplicates"]:
         findings.append(Finding("WARNING", "duplicate", group[0], "內容完全相同：" + "、".join(group[1:])))
     for asset in audit["assets"]:
@@ -193,7 +220,7 @@ def check_package(package: dict, budget: dict, sources: dict[str, str]) -> list[
 REPORT_FIELDS = {
     "package": {"kind": str, "commit": str, "size": int, "sha256": str, "architectures": list, "build_mode": str, "engine": str,
                 "problems": list, "categories": dict, "entries": list},
-    "audit": {"assets": list, "totals": dict, "duplicates": list},
+    "audit": {"assets": list, "totals": dict, "duplicates": list, "project_mismatches": list},
 }
 
 

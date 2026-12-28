@@ -87,6 +87,19 @@ class Audit(support.FolderCase):
             "assets/art/extra.webp": "unreferenced", "assets/fonts/a.otf": "direct", "assets/by_uid.webp": "direct",
             "assets/placeholder/icons/old.svg": "unreferenced"})
 
+    def test_import_and_project_settings_are_compared(self):
+        self.write(OFFICE, support.webp(4, 4))
+        self.assertTrue(self.run_audit()[1][OFFICE]["import_mismatches"], "沒有匯入設定")
+        good = "compress/mode=1\ncompress/lossy_quality=0.95\nmipmaps/generate=true\n"
+        self.write(OFFICE + ".import", good)
+        self.write("project.godot", "[rendering]\ntextures/webp_compression/compression_method=6\ntextures/webp_compression/lossless_compression_factor=100.0\n")
+        report, assets = self.run_audit()
+        self.assertEqual((assets[OFFICE]["import_mismatches"], report["project_mismatches"]), ([], []))
+        self.write(OFFICE + ".import", good.replace("mode=1", "mode=0"))
+        self.write("project.godot", "[other]\ntextures/webp_compression/compression_method=6\n")
+        report, assets = self.run_audit()
+        self.assertEqual((len(assets[OFFICE]["import_mismatches"]), len(report["project_mismatches"])), (1, 2))
+
     def test_never_changes_the_project(self):
         self.write(OFFICE, support.webp(4, 4))
         before = {path: path.stat().st_mtime_ns for path in self.folder.rglob("*")}

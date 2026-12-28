@@ -15,7 +15,32 @@
 3. **舊存檔的比較基準**：預期結果只由重構前的正式程式凍結，不讓重構後的程式同時產生預期值與實際值。
 4. **P1.4 前置條件**：五條路徑全部隔離，`step` 與 `scene` 不再列為可能的例外。
 5. **亂數一致性**：盤點後確認目前沒有任何正式規則抽取主亂數，隨機內容都在開局由獨立來源決定。
-## ART-OPT-001：美術容量管理，2026-12-28，待審查
+## ART-OPT-002：正式壓縮設定，2026-12-28，待審查
+分支 `claude/art-opt-002`，由 main `7328784` 建立。只改匯入設定、檢查工具與文件，**沒有修改遊戲程式、數值、存檔、原始 PNG 與 WebP**。
+### 完成範圍
+* 兩張人物改為 Lossy 0.95，背景維持 0.95，WebP 編碼器用最高強度。
+* APK 由 55,468,948 降為 54,104,980 位元組（−1.30 MiB）。透明度逐像素不變，臉部 41 dB 以上。
+* 壓縮設定寫進 `tools/art/art_budget.json` 並由工具檢查，二次有損改為 ERROR。
+* 背景目標 900 KiB、頭像匯入尺寸 512。`city_map` 1,015 KiB 是已知的 WARNING。
+### 重現指令
+```bash
+rm -rf .godot/imported && tools/verify.sh
+tools/build_android.sh
+python3 tools/art/experiments/release_compare.py 基準專案目錄 . build/art/release
+```
+### 測試結果
+|項目|狀態|證據|
+|---|---|---|
+|遊戲測試 533 項（新增 1 項）、工具測試 79 項、金鑰測試 18 項|PASS|本機 `tools/verify.sh`|
+|品質 0.90 會被測試擋下|PASS|暫時改設定後確認|
+|Linux、Windows、Android|以 PR 的檢查為準||
+|手機實機|PENDING DEVICE VALIDATION|未執行|
+### 畫面位置
+`docs/images/art-opt-002/`，套用前後的人物與遊戲畫面。
+### 限制與下一步
+* 頭像尚未交付。512×512 能否達到 50 KiB 的目標還不知道，交付後再決定壓縮方式。
+* 字型精簡暫緩。
+## ART-OPT-001：美術容量管理，2026-12-28，已合併（PR #18）
 分支 `claude/art-opt-001`，PR #18，由 main `e5a391d` 建立，已合入 main `d7c6542`。只新增工具、流程與文件，**沒有修改遊戲程式、數值、存檔、正式素材與匯入設定**。
 ### 完成範圍
 * 容量基準：APK 52.90 MiB，引擎 51.8%、字型 32.1%、美術 10.7%。底稿沒有進入 APK。見 [ART_SIZE_BASELINE](docs/ART_SIZE_BASELINE.md)。
