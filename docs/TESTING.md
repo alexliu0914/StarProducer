@@ -47,6 +47,7 @@ tools/art/size_report.sh pck origin/main          # 與 main 比較遊戲內容�
 |`test_overlays.py`|九種表情的設定、差異範圍、輪廓、臉部以外的改變、羽化帶色差、五官穿透、服裝共用、產生工具不覆寫原圖|
 |`test_expression_prototype.py`|在獨立的 Godot 專案執行回退與服裝規則。沒有 Godot 時略過，Linux CI 不允許略過|
 |`test_layering.py`、`test_memory_model.py`|表情圖層的重組、對齊、穿透與接縫，估算模型|
+|`test_align_expression.py`|對齊、色偏修正與局部合成，必須退件的反例，立繪與交付圖不被覆寫，結果可重現|
 ## 存檔的額外檢查
 ```bash
 tools/test_save_kill.sh                                         # 反覆強制終止存檔中的程序，僅 Linux

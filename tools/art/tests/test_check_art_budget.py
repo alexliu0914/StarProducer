@@ -25,7 +25,7 @@ def codes(findings, level="ERROR"):
 class Budget(support.FolderCase):
     def test_the_project_budget_is_valid(self):
         budget = load_budget()
-        self.assertEqual(len(source_checksums(budget)), 70)
+        self.assertEqual(len(source_checksums(budget)), 78)
 
     def test_rejects_invalid_settings(self):
         good = json.loads(BUDGET.read_text(encoding="utf-8"))
@@ -96,6 +96,19 @@ class PackageRules(unittest.TestCase):
         for size, expected in ((100, []), (101, ["over-stage"]), (401, ["capacity"]), (501, ["reassess"])):
             findings = check_package(report | {"size": size * 1024 * 1024}, load_budget(), {})
             self.assertEqual((codes(findings), codes(findings, "WARNING")), ([], expected))
+
+
+class ArchivedDrafts(unittest.TestCase):
+    def test_every_archived_draft_is_known(self):
+        """美術分支 cdc1a73 的 78 張底稿。以下是 2026-12-29 新增的。"""
+        lines = (support.TOOLS / "source_archive.sha256").read_text(encoding="utf-8").splitlines()
+        self.assertEqual((len(lines), len({line.split("  ")[0] for line in lines})), (78, 78))
+        for name in ("expressions/dialogue-four-v2.png", "expressions/dialogue-four-v3.png", "characters/tang-neutral-v2.png",
+                     "characters/tang-neutral-v3.png", "characters/zhou-neutral-v1.png", "expressions/mu-surprised-v1.png", "expressions/mu-surprised-study-v2.png", "expressions/mu-surprised-study-v3.png"):
+            digest = next(line.split("  ")[0] for line in lines if line.endswith(f"art/source/{name}"))
+            asset = {"path": "assets/art/x.webp", "type": "image", "sha256": digest, "error": "x", "usage": "manifest"}
+            with self.subTest(name):
+                self.assertIn("source-in-game", codes(check_audit({"assets": [asset], "duplicates": [], "project_mismatches": []}, load_budget(), source_checksums(load_budget()))))
 
 
 class AuditRules(unittest.TestCase):
