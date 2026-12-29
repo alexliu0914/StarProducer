@@ -29,7 +29,7 @@ tools/check_mutations.py save_store
 |項目|狀態|證據|
 |---|---|---|
 |修正前|RED|新測試 13 項中 8 項失敗：改動資料後狀態為 `DAMAGED`、存檔回傳 `SAVED`、原檔被移到 `.damaged`、主檔受保護時改用備份|
-|修正後|GREEN|`test_save_protection.gd` 21 項、`test_saves_screen.gd` 24 項、`test_save_store.gd` 19 項全部通過|
+|修正後|GREEN|`test_save_protection.gd` 21 項、`test_saves_screen.gd` 23 項、`test_save_store.gd` 19 項全部通過|
 |`tools/verify.sh`|PASS|本機 Linux，結果見 PR|
 |變異檢查|見 PR|`save_store`、`save_envelope`、`saves_screen`、`game_service` 四個檔案|
 |既有的存讀檔與備份復原|沒有退化|`test_save_store.gd` 與 `tools/test_save_kill.sh` 的結果見 PR|

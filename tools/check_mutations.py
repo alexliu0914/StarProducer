@@ -185,6 +185,8 @@ MUTATIONS = [
     (SAVES, "if mode != Mode.DELETE and _is_protected(slot):", "if false:"),
     (SAVES, "if mode == Mode.LOAD and backup.session:", "if false:"),
     (SAVES, "result.session == null and not _is_protected(slot)", "result.session == null"),
+    (SAVES, "slot in AUTOMATIC and not _is_protected(slot)", "slot in AUTOMATIC"),
+    (SAVES, "body + (\"\\n\\n\" + loss if loss else \"\")", "body"),
     (SAVES, "and _results[slot].status != LoadResult.Status.UNREADABLE", ""),
     # 自動存檔
     (SERVICE, "inspect(slot)\n\tif result.session:\n\t\t_use", "inspect(slot)\n\tif true:\n\t\t_use"),

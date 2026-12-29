@@ -313,6 +313,47 @@ func test_older_backup_of_a_protected_slot_is_only_loaded_when_chosen() -> void:
 	check(FileAccess.get_file_as_bytes(_gallery.store.path(THREE, SaveStore.BACKUP)) == backup, "備份不變")
 
 
+func test_protected_automatic_slot_can_be_archived_even_with_a_readable_backup() -> void:
+	var shell: AppShell = await _open("14-saves")
+	var backup: PackedByteArray = FileAccess.get_file_as_bytes(_gallery.store.path(AUTO))
+	_write_rejected(AUTO, AUTO)
+	var file: FileAccess = FileAccess.open(_gallery.store.path(AUTO, SaveStore.BACKUP), FileAccess.WRITE)
+	file.store_buffer(backup)
+	file.close()
+	shell.screen.refresh()
+	check(not _ticket(shell, AUTO).disabled, "存檔分頁可以點選受保護的自動槽")
+	check(_ticket(shell, SaveStore.Slot.EXPLORE).disabled, "沒有受保護的自動槽仍然不能手動寫入")
+	_ticket(shell, AUTO).pressed.emit()
+	check_eq(shell.screen.get_node("%NoticeTitle").text, "封存後清出欄位？", "提供封存，不是手動寫入")
+	_press(shell, "NoticeConfirmButton")
+	check_eq(shell.screen.get_node("%NoticeTitle").text, "已封存", "結果")
+	var kept: PackedStringArray = _kept_files()
+	check(kept.size() >= 2, "原檔與備份都有副本：%s" % [kept])
+	check("\n".join(kept).contains("auto.json.kept.") and "\n".join(kept).contains("auto.json.bak.kept."), "副本以原本的檔名開頭")
+	_press(shell, "NoticeCloseButton")
+	check(_text(shell, AUTO).begins_with("空白欄位"), "自動槽清出")
+	check_eq(shell.context.service.autosave().status, SaveResult.Status.SAVED, "自動存檔恢復")
+
+
+func test_loading_a_backup_also_warns_about_the_exploration_slot() -> void:
+	var shell: AppShell = await _open("14-saves")
+	# 探索槽是目前這一局，備份是另一局還沒簽約的進度。
+	var other: GameSession = GameSession.new_game(ContentLoader.load_catalog().catalog, 7)
+	_gallery.store.save(THREE, other)
+	var backup: PackedByteArray = FileAccess.get_file_as_bytes(_gallery.store.path(THREE))
+	_write_rejected(THREE, ONE)
+	var file: FileAccess = FileAccess.open(_gallery.store.path(THREE, SaveStore.BACKUP), FileAccess.WRITE)
+	file.store_buffer(backup)
+	file.close()
+	check(_gallery.store.load_slot(SaveStore.Slot.EXPLORE, ContentLoader.load_catalog().catalog).session != null, "探索槽裡有另一份進度")
+	_press(shell, "LoadTab")
+	_ticket(shell, THREE).pressed.emit()
+	check_eq(shell.screen.get_node("%NoticeTitle").text, "讀取較舊的備份？", "先確認")
+	var body: String = shell.screen.get_node("%NoticeBody").text
+	check(body.contains("目前還沒存檔的進度會消失"), "說明目前的進度會消失")
+	check(body.contains("「探索」欄位裡還有另一份進度"), "說明探索槽會被取代")
+
+
 func test_deleting_needs_confirmation() -> void:
 	var shell: AppShell = await _open("14-saves")
 	_press(shell, "DeleteTab")

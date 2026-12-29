@@ -74,7 +74,8 @@ func refresh() -> void:
 		_tickets[slot].show_slot(context.art, context.content.catalog, SLOT_NAMES[slot], result)
 		match mode:
 			Mode.SAVE:
-				_tickets[slot].disabled = slot in AUTOMATIC
+				# 自動槽不能手動寫入，但受保護時要能點選，才有地方封存。
+				_tickets[slot].disabled = slot in AUTOMATIC and not _is_protected(slot)
 			Mode.LOAD:
 				_tickets[slot].disabled = result.session == null and not _is_protected(slot)
 			Mode.DELETE:
@@ -114,8 +115,9 @@ func _ask_about_protected(slot: SaveStore.Slot) -> void:
 	var reason: String = "「%s」%s" % [SLOT_NAMES[slot], SaveTicket.STATUS_TEXTS[_results[slot].status][1]]
 	var backup: LoadResult = context.service.inspect_backup(slot)
 	if mode == Mode.LOAD and backup.session:
-		modal.confirm("讀取較舊的備份？", "%s\n找到%s的備份。讀取後這個欄位仍然受保護，新的進度要存到其他欄位。" % [reason, TopBar.date_text(backup.session.state)],
-			"讀取備份", _load_backup.bind(slot))
+		var body: String = "%s\n找到%s的備份。讀取後這個欄位仍然受保護，新的進度要存到其他欄位。" % [reason, TopBar.date_text(backup.session.state)]
+		var loss: String = _loss_of_loading(slot, backup.session)
+		modal.confirm("讀取較舊的備份？", body + ("\n\n" + loss if loss else ""), "讀取備份", _load_backup.bind(slot))
 	else:
 		modal.confirm("封存後清出欄位？", "%s\n原檔會原樣另存一份，確認無誤後才清出這個欄位。" % reason, "封存", _archive.bind(slot))
 
@@ -149,10 +151,8 @@ func _save(slot: SaveStore.Slot) -> void:
 
 ## 讀檔前先說明會失去什麼，取消時目前遊戲完全不變。
 func _ask_to_load(slot: SaveStore.Slot) -> void:
-	var loss: String = "目前還沒存檔的進度會消失。" if context.state() else ""
 	var found: LoadResult = _results[slot]
-	if slot != SaveStore.Slot.EXPLORE and context.service.would_replace_exploration(found.session):
-		loss += ("\n" if loss else "") + "「探索」欄位裡還有另一份進度，繼續探索後會被取代。"
+	var loss: String = _loss_of_loading(slot, found.session)
 	if found.status == LoadResult.Status.RECOVERED:
 		var body: String = RECOVERY_TEXTS[found.source][0] % TopBar.date_text(found.session.state)
 		if loss:
@@ -162,6 +162,14 @@ func _ask_to_load(slot: SaveStore.Slot) -> void:
 		modal.confirm("讀取這份存檔？", loss, "讀取", _load.bind(slot))
 	else:
 		_load(slot)
+
+
+## 讀取這一局會失去什麼。沒有時為空字串。
+func _loss_of_loading(slot: SaveStore.Slot, next: GameSession) -> String:
+	var loss: String = "目前還沒存檔的進度會消失。" if context.state() else ""
+	if slot != SaveStore.Slot.EXPLORE and context.service.would_replace_exploration(next):
+		loss += ("\n" if loss else "") + "「探索」欄位裡還有另一份進度，繼續探索後會被取代。"
+	return loss
 
 
 func _load(slot: SaveStore.Slot) -> void:
