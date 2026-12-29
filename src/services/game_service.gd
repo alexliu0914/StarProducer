@@ -18,6 +18,8 @@ var _store: SaveStore
 var _kept_in: int = NOWHERE
 ## 最近一次成功寫入或讀出時的進度，用來判斷有沒有新進展。
 var _saved_progress: int = 0
+## 這一局已經沒有任何一份可以讀取，即使沒有新進展，下一個保存點也要寫入。
+var _has_lost_copy: bool = false
 
 
 func _init(game_catalog: Catalog, store: SaveStore = SaveStore.new(), game_story: Story = null) -> void:
@@ -44,7 +46,12 @@ func close_game() -> void:
 func save_game(slot: SaveStore.Slot) -> SaveResult:
 	if session == null:
 		return SaveResult.new(SaveResult.Status.NO_GAME)
-	return _store.save(slot, session)
+	var is_changed: bool = has_unsaved_progress()
+	var result: SaveResult = _store.save(slot, session)
+	# 讀取時的那一份已經換成較新的內容，不能再拿來和 _saved_progress 比較。
+	if result.status == SaveResult.Status.SAVED and slot == _kept_in and is_changed:
+		_kept_in = NOWHERE
+	return result
 
 
 ## 讀檔成功才替換目前遊戲，否則目前遊戲完全不變。沒有先讓玩家確認內容，供啟動流程與工具使用；
@@ -112,6 +119,8 @@ func archive_save(slot: SaveStore.Slot) -> SaveStore.ArchiveResult:
 	var result: SaveStore.ArchiveResult = _store.archive(slot)
 	if result.outcome == SaveStore.ArchiveResult.Outcome.CLEARED:
 		_forget(slot)
+		# 欄位已經清空，自動存檔又寫得進去了。玩家自己刪除時不同，那時不寫回來。
+		_has_lost_copy = session != null and _kept_in == NOWHERE and slot == _automatic_slot()
 	return result
 
 
@@ -166,7 +175,7 @@ class AutosaveRisk extends RefCounted:
 	var stored: GameSession
 	## 種子相同：同一局較晚的進度，或由同一個開局走上不同的路。種子不同就是另一局。
 	var is_same_seed: bool = false
-	## 兩份停在同一週，只差排到一半的行程。只有 REPLACES 時有意義。
+	## 已經發生的事 next 都有，只有排好但還沒結算的行程會被取代。只有 REPLACES 時有意義。
 	var is_only_draft: bool = false
 
 
@@ -198,6 +207,7 @@ func autosave() -> SaveResult:
 	if result.status == SaveResult.Status.SAVED:
 		_kept_in = slot
 		_saved_progress = _progress_of(session)
+		_has_lost_copy = false
 		if slot == SaveStore.Slot.AUTO:
 			_clear_finished_exploration()
 	autosaved.emit(result)
@@ -212,7 +222,7 @@ func flush_progress() -> void:
 
 
 func has_unsaved_progress() -> bool:
-	return session != null and _saved_progress != _progress_of(session)
+	return session != null and (_has_lost_copy or _saved_progress != _progress_of(session))
 
 
 ## 結束今日探索。先確保今天的進度已保存，換日後再存一次。
@@ -232,6 +242,7 @@ func _use(next: GameSession) -> void:
 	session = next
 	session.use_story(story)
 	_saved_progress = _progress_of(session)
+	_has_lost_copy = false
 	session.progressed.connect(autosave)
 	session.explored.connect(_on_explored)
 
@@ -262,18 +273,19 @@ static func _continues(later: GameSession, earlier: GameSession) -> bool:
 	var kept: Contract = after.artist.contract
 	if [kept.terms, kept.company_share, kept.signed_day] != [signed.terms, signed.company_share, signed.signed_day]:
 		return false
-	# 週次與階段不必另外比較：較晚的週次或已經結算的那一週，帳本一定多出一頁。
+	# 週次與階段不必另外比較：已經結算的每一週，帳本都多出一頁。關閉週報不會多出一頁，但那時只可能失去草稿，見 _drops_draft。
 	for week: int in before.ledger:
 		if not after.ledger.has(week) or not _same_week(after.ledger[week], before.ledger[week]):
 			return false
 	return true
 
 
-## 同一局停在同一週的排程，但 stored 已經排好的行程與 next 不同。取代之後，那份草稿就沒有了。
-## stored 還沒排任何活動，或 next 已經結算這一週時，沒有東西可以失去。
+## 同一局，但 stored 有排好而還沒結算的行程，next 沒有相同的一份。取代之後，那份草稿就沒有了。
+## next 可能停在同一週的排程，也可能停在前一週的週報，兩者的帳本相同。next 已經結算那一週，或 stored 還沒排任何活動時，沒有東西可以失去。
 static func _drops_draft(next: GameSession, stored: GameSession) -> bool:
-	return stored.state.phase == GameState.Phase.PLANNING and next.state.phase == GameState.Phase.PLANNING and next.state.week == stored.state.week \
-		and not stored.state.plan.slots.is_empty() and stored.state.plan.slots != next.state.plan.slots
+	var draft: Dictionary[int, String] = stored.current_plan().slots
+	var kept: WeekPlan = next.current_plan()
+	return not draft.is_empty() and not next.state.ledger.has(stored.state.week) and (kept.week != stored.state.week or kept.slots != draft)
 
 
 ## 兩週的帳本逐筆相同。現金逐筆連續，因此任何一格不同，之後的每一筆都會不同。

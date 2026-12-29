@@ -156,7 +156,7 @@ func test_another_draft_of_the_same_week_is_described_before_loading() -> void:
 	_press(shell, "SaveButton")
 	_press(shell, "LoadTab")
 	(shell.screen.get_node("%%Tickets/Ticket%d" % ONE) as Button).pressed.emit()
-	check(_body(shell).contains("同一週的另一份行程（第 1 週，江沐禾）"), "說明會失去的是行程：%s" % _body(shell))
+	check(_body(shell).contains("排好的行程（第 1 週，江沐禾）"), "說明會失去的是行程：%s" % _body(shell))
 	check(not _body(shell).contains("比這份新"), "不可說成較新的進度")
 	_press(shell, "NoticeCloseButton")
 	check_eq(session.current_plan().slots, {0: "shift"} as Dictionary[int, String], "取消後不變")

@@ -192,6 +192,52 @@ func test_another_draft_of_the_same_week_is_pointed_out() -> void:
 	check_eq([earlier.kind, earlier.is_only_draft], [REPLACES, false], "較早的週次是另一種提醒")
 
 
+## 帳本在關閉週報時不會多出一頁，因此上一週的週報看起來已經包含全部經過，但沒有下一週排好的行程。
+func test_the_report_before_the_draft_also_loses_it() -> void:
+	store.save(AUTO, _draft(2, {0: "shift", 1: "vocal"}))
+	var report: GameSession = session_at(1)
+	fill_week(report)
+	report.commit_week(report.current_plan())
+	check_eq(report.state.phase, GameState.Phase.REPORT, "停在第 1 週的週報")
+	var risk: GameService.AutosaveRisk = _service().autosave_risk(report)
+	check_eq([risk.kind, risk.is_only_draft], [REPLACES, true], "關閉週報之後就會被空白行程取代")
+	store.delete(AUTO)
+	store.save(AUTO, _draft(2, {}))
+	check_eq(_service().autosave_risk(report).kind, NONE, "第 2 週還沒排任何活動")
+
+
+## 讀取受保護欄位的備份再封存那個欄位之後，這一局只剩記憶體裡的一份。欄位已經清空，下一個保存點要寫入。
+func test_archiving_the_only_copy_makes_the_game_unsaved() -> void:
+	store.save(AUTO, session_at(2, catalog(70000)))
+	var newer: PackedByteArray = read_bytes(store.path(AUTO))
+	store.delete(AUTO)
+	store.save(AUTO, session_at(2))
+	write_bytes(store.path(AUTO, SaveStore.BACKUP), read_bytes(store.path(AUTO)))
+	write_bytes(store.path(AUTO), newer)
+	var service: GameService = _service()
+	check_eq(service.load_confirmed_backup(AUTO, service.inspect_backup(AUTO).session).outcome, GameService.ConfirmedLoad.Outcome.LOADED, "讀取備份")
+	check(not service.has_unsaved_progress(), "備份還在")
+	check_eq(service.archive_save(AUTO).outcome, SaveStore.ArchiveResult.Outcome.CLEARED, "封存")
+	check(service.has_unsaved_progress(), "已經沒有可以讀取的一份")
+	service.flush_progress()
+	check_same(_restarted(), service.session, "下一個保存點寫入清空的欄位")
+	check(not service.has_unsaved_progress(), "寫入之後就不再重複")
+	service.delete_save(AUTO)
+	service.flush_progress()
+	check(_restarted() == null, "玩家自己刪除的存檔不會被寫回來")
+
+
+## 讀取手動欄位、修改、覆蓋同一個欄位，再改回來：欄位裡的已經是另一份行程。
+func test_overwriting_the_loaded_slot_is_noticed() -> void:
+	store.save(ONE, _draft(2, {0: "shift"}))
+	var service: GameService = _service()
+	service.load_game(ONE)
+	service.session.set_slot(0, "vocal")
+	service.save_game(ONE)
+	service.session.set_slot(0, "shift")
+	check(not service.is_progress_kept(), "欄位裡是練唱，不是打工")
+
+
 func test_an_empty_draft_is_nothing_to_lose() -> void:
 	store.save(AUTO, _draft(2, {}))
 	check_eq(_service().autosave_risk(_draft(2, {0: "drama"})).kind, NONE, "自動槽還沒排任何活動")

@@ -407,6 +407,40 @@ func test_discoveries_match_what_was_learned_that_week() -> void:
 	check(Baseline.new_game(catalog(), 42).discoveries(1).is_empty(), "還沒簽約")
 
 
+## 由舊版升級的進度接著玩。第 6 版以前的天賦是升級時才補上的，無法確定是哪一週發現，因此不回答，不可猜錯。
+func test_discoveries_in_upgraded_saves_are_right_or_silent() -> void:
+	var found: int = 0
+	var silent: int = 0
+	for file: String in DirAccess.get_files_at("res://tests/fixtures/saves"):
+		if not file.begins_with("schema_10_") or not file.ends_with(".json"):
+			continue
+		var session: GameSession = SaveCodec.decode(SaveEnvelope.unpack(FileAccess.get_file_as_bytes("res://tests/fixtures/saves/" + file), 10).body, catalog()).session
+		if session.state.artist == null:
+			continue
+		var known_traits: Dictionary = session.state.candidates[session.active_artist_id()].known_traits
+		while session.state.phase != GameState.Phase.FINISHED:
+			if session.state.phase == GameState.Phase.PLANNING:
+				var known: Array = known_traits.keys()
+				session.commit_week(_plan(session, {0: "speech_basics", 3: "rhythm_basics", 6: "posture", 9: "vocal", 12: "drama", 15: "idea_sparks", 18: "speech_basics"}))
+				known_traits = session.state.candidates[session.active_artist_id()].known_traits
+				var expected: Array = known_traits.keys().filter(func(id: String) -> bool: return not id in known)
+				if session.state.candidates[session.active_artist_id()].traits.generation == 0:
+					silent += expected.size()
+					expected = []
+				check_eq(session.discoveries(session.state.week).map(func(item: Traits.Trait) -> String: return item.id), expected, "%s 第 %d 週" % [file, session.state.week])
+				found += expected.size()
+			session.close_report()
+	check(found > 5 and silent > 5, "兩種都有測到：%d、%d 項" % [found, silent])
+
+
+## 第 7 版以前的帳本沒有記錄疲勞倍率，但有記錄疲勞，不可說成沒有受到影響。
+func test_slowed_lessons_in_an_old_ledger() -> void:
+	var body: Dictionary = SaveEnvelope.unpack(FileAccess.get_file_as_bytes("res://tests/fixtures/saves/schema_10_from_7_report.json"), 10).body
+	var report: WeekReport = SaveCodec.decode(body, catalog()).session.report(1)
+	check_eq(report.slowed.size(), report.entries.filter(func(entry: LedgerEntry) -> bool: return entry.stat != "" and entry.fatigue_before >= 50).size(), "成長減半的課")
+	check_eq(report.slowed.size(), 10, "這份存檔有 10 堂")
+
+
 ## 日後調整天賦資料時，推算的結果可能與當時不同。不論如何都不可說出玩家還不知道的天賦。
 func test_discoveries_never_leak_an_unknown_trait() -> void:
 	for sample: int in 20:

@@ -178,7 +178,7 @@ func _loss_of_loading(slot: SaveStore.Slot, next: GameSession) -> String:
 			var stored: GameState = risk.stored.state
 			var progress: String = "%s，%s" % [TopBar.date_text(stored), context.content.catalog.artists[stored.artist.id].name]
 			if risk.is_only_draft:
-				losses.append("「自動」欄位裡是同一週的另一份行程（%s），繼續玩之後會被取代。" % progress)
+				losses.append("「自動」欄位裡有排好的行程（%s），這份存檔沒有，繼續玩之後會被取代。" % progress)
 			elif risk.is_same_seed:
 				losses.append("「自動」欄位裡的進度（%s）比這份新，或走了不同的路，繼續玩之後會被取代。" % progress)
 			else:

@@ -528,6 +528,8 @@ func sign_quietly(artist_id: String) -> void:
 	service.session.progressed.disconnect(service.autosave)
 	Scout.sign(service.session, artist_id, 70)
 	service.session.progressed.connect(service.autosave)
+	# 換頁時也不補存，否則會改動準備好的存檔槽，直接改過數值的展示狀態還會跳出存檔失敗。
+	service._saved_progress = GameService._progress_of(service.session)
 
 
 ## 開啟對話並前進到指定節點，每句都完整顯示。

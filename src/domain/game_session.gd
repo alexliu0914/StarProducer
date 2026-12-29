@@ -752,7 +752,7 @@ func settled_outlook() -> WeekOutlook:
 ## settled 為剛結算完的狀態。
 func _outlook_of(settled: GameState) -> WeekOutlook:
 	var result: WeekOutlook = WeekOutlook.new()
-	result.report = WeekReport.from_ledger(settled.ledger, settled.week)
+	result.report = WeekReport.from_ledger(settled.ledger, settled.week, catalog.tired_fatigue)
 	result.debt_weeks = settled.debt_weeks
 	result.is_bankrupt = _is_bankrupt(settled)
 	result.is_final = _is_final(settled)
@@ -867,26 +867,31 @@ func growth_of(report: WeekReport) -> Array[AbilityGrowth]:
 
 
 ## 這一週在訓練中發現的天賦。內容是副本。存檔沒有記錄是哪一週發現的，因此由帳本重新推算。
-## 日後調整天賦資料後，舊週次的結果可能與當時不同，但一定不會包含玩家還不知道的天賦。
+## 推算到最後必須與現在知道的完全相同，否則無法確定是哪一週，一律為空。日後調整天賦資料的舊進度就是這種情況。
+## 產生版本為 0 的天賦是升級舊存檔時才補上的，不知道從哪一堂課開始計算，也一律為空。
 func discoveries(week: int) -> Array[Traits.Trait]:
 	var result: Array[Traits.Trait] = []
-	if state.artist == null or not state.ledger.has(week):
+	if state.artist == null or not state.ledger.has(week) or state.candidates[state.artist.id].traits.generation == 0:
 		return result
 	var actual: CandidateState = state.candidates[state.artist.id]
 	var learner: CandidateState = actual.copy()
 	learner.trait_progress.clear()
 	learner.known_traits.clear()
-	for page: int in range(1, week + 1):
-		var earlier: Array[LedgerEntry] = []
+	for page: int in range(1, state.ledger.size() + 1):
 		var known: Array[String] = learner.known_traits.keys()
+		var earlier: Array[LedgerEntry] = []
 		for entry: LedgerEntry in state.ledger[page]:
 			if entry.stat:
 				TraitRules.learn(catalog.traits, learner, TraitRules.lesson(earlier, entry.stat, entry.ability_before, entry.fatigue_before >= catalog.tired_fatigue))
 			earlier.append(entry)
 		if page == week:
 			for id: String in learner.known_traits:
-				if not id in known and actual.known_traits.has(id):
+				if not id in known:
 					result.append(catalog.traits.all[id].copy())
+	var is_same: bool = learner.trait_progress == actual.trait_progress and actual.known_traits.keys().all(func(id: String) -> bool:
+		return learner.known_traits.has(id) or catalog.traits.all[id].reveal != Traits.Reveal.LESSONS) and actual.known_traits.has_all(learner.known_traits.keys())
+	if not is_same:
+		result.clear()
 	return result
 
 
@@ -943,7 +948,7 @@ func commit_week(plan: WeekPlan) -> Outcome:
 
 ## 尚未結算的週次回傳 null。
 func report(week: int) -> WeekReport:
-	return WeekReport.from_ledger(state.ledger, week)
+	return WeekReport.from_ledger(state.ledger, week, catalog.tired_fatigue)
 
 
 ## 看完週報後進入下一週，或結束遊戲。

@@ -822,12 +822,8 @@ func test_saving_and_loading_at_every_stage() -> void:
 		check(shell.context.state() == null, "回到標題後遊戲已結束")
 		_press(shell, "LoadButton")
 		(shell.screen.get_node("%%Tickets/Ticket%d" % THREE) as Button).pressed.emit()
-		if stage == ["signed"]:
-			# 簽約後換頁就會保存，因此自動欄位已經是這一局，沒有別的進度會被取代。
-			check(GameService.is_same_save(_stored(AUTO), _stored(THREE)) and not shell.screen.modal.is_open(), "不必提醒")
-		else:
-			# 自動欄位裡是預先放入的另一份進度，簽約之後就會取代它。
-			_accept_autosave_warning(shell)
+		# 自動欄位裡是預先放入的另一份進度。這裡的簽約不經過自動存檔，因此每個階段都會取代它。
+		_accept_autosave_warning(shell)
 		check_eq(shell.current_route(), Routes.OFFICE, "%s：讀檔後回到工作室" % [stage])
 		check_eq(SaveCodec.encode(_session(shell), 0, ""), expected, "%s：進度完全相同" % [stage])
 		_travel(shell, "mu")
@@ -915,8 +911,6 @@ func test_leaving_the_app_saves_what_was_read() -> void:
 		shell.propagate_notification(event)
 		check_eq(_stored(EXPLORE).state.story.read.size(), _session(shell).state.story.read.size(), "已讀紀錄寫入")
 		_gallery.show("13-office-mu")
-		# 簽約後的進度也要保存，但沒有變動時不重寫。
-		shell.context.service.flush_progress()
 		var formal: String = FileAccess.get_md5(_gallery.store.path(AUTO))
 		shell.propagate_notification(event)
 		check_eq(FileAccess.get_md5(_gallery.store.path(AUTO)), formal, "沒有變動時不因切換背景改寫自動存檔")

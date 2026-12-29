@@ -21,14 +21,14 @@ var slowed: Array[LedgerEntry] = []
 var interrupted: Array[LedgerEntry] = []
 
 
-## 該週沒有紀錄時回傳 null。
-static func from_ledger(ledger: Dictionary[int, Array], report_week: int) -> WeekReport:
+## 該週沒有紀錄時回傳 null。tired_fatigue 只用來判斷沒有記錄疲勞倍率的舊帳本。
+static func from_ledger(ledger: Dictionary[int, Array], report_week: int, tired_fatigue: int) -> WeekReport:
 	if not ledger.has(report_week):
 		return null
 	var report: WeekReport = WeekReport.new()
 	report.week = report_week
 	for entry: LedgerEntry in ledger[report_week]:
-		report._add(entry.copy())
+		report._add(entry.copy(), tired_fatigue)
 	var first: LedgerEntry = report.entries[0]
 	report.cash_start = first.cash_after - first.income + first.expense
 	report.cash_end = report.entries[-1].cash_after
@@ -37,15 +37,15 @@ static func from_ledger(ledger: Dictionary[int, Array], report_week: int) -> Wee
 	return report
 
 
-func _add(entry: LedgerEntry) -> void:
+func _add(entry: LedgerEntry, tired_fatigue: int) -> void:
 	entries.append(entry)
 	income += entry.income
 	# 租金不屬於任何一格，它的疲勞固定是 0，不可當成週末的疲勞。
 	if entry.slot != LedgerEntry.NO_SLOT:
 		fatigue_peak = maxi(fatigue_peak, entry.fatigue_after)
 		fatigue_end = entry.fatigue_after
-	# 舊公式的帳本沒有記錄疲勞倍率，為 0。
-	if entry.condition > 0 and entry.condition < 100:
+	# 以當時記錄的倍率為準。舊公式的帳本只記錄了疲勞。
+	if entry.stat and (entry.fatigue_before >= tired_fatigue if entry.formula == LedgerEntry.Formula.LEGACY else entry.condition < 100):
 		slowed.append(entry)
 	match entry.reason:
 		LedgerEntry.Reason.RENT:
