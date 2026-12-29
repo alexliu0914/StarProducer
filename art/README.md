@@ -82,4 +82,4 @@ DRAFT 是尚未確認核准紀錄的草稿，送審改為 REVIEW，核准後改�
 - [四人微笑、為難、堅定 V3](../art/source/expressions/dialogue-four-v3.png) · APPROVED
 - [唐心妍普通表情單人基礎立繪 V2](../art/source/characters/tang-neutral-v2.png) · APPROVED（僅外觀，高度不足）
 - [唐心妍普通表情單人基礎立繪 V3](../art/source/characters/tang-neutral-v3.png) · APPROVED（外觀已核准，待技術驗收）
-- [周以辰普通表情單人基礎立繪 V1](../art/source/characters/zhou-neutral-v1.png) · REVIEW
+- [周以辰普通表情單人基礎立繪 V1](../art/source/characters/zhou-neutral-v1.png) · APPROVED（外觀已核准，待技術驗收）
