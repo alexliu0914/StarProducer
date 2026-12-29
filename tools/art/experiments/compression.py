@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import concurrent.futures
 import json
+import os
 import pathlib
 import re
 import shutil
@@ -26,7 +27,8 @@ from compare_image_quality import compare, compare_pixels, finite, load, over  #
 
 WORK = ROOT / "build/art/compression"
 VERSIONS = dict(re.findall(r"^(GODOT_\w+)=(\S+)", (ROOT / "tools/versions.env").read_text(encoding="utf-8"), re.M))
-GODOT = ROOT / f".toolchain/godot-{VERSIONS['GODOT_VERSION']}-{VERSIONS['GODOT_STATUS']}/godot"
+TOOLCHAIN = pathlib.Path(os.environ.get("STARPRODUCER_TOOLCHAIN", ROOT / ".toolchain"))
+GODOT = TOOLCHAIN / f"godot-{VERSIONS['GODOT_VERSION']}-{VERSIONS['GODOT_STATUS']}/godot"
 
 # 名稱、正式素材、站立的場景，以及需要特別檢查的範圍（左、上、右、下）。
 IMAGES = {
