@@ -342,6 +342,22 @@ func test_archive_that_cannot_copy_says_nothing_changed() -> void:
 	check(_kept_files().is_empty(), "沒有留下副本")
 
 
+func test_temporarily_unreadable_slot_is_not_offered_for_archiving() -> void:
+	var shell: AppShell = await _open("14-saves")
+	_write_rejected(THREE, ONE)
+	var files: PickyFiles = PickyFiles.new()
+	files.unreadable.append(SaveStore.FILE_NAMES[THREE])
+	_gallery.store._files = files
+	shell.screen.refresh()
+	check(_text(shell, THREE).begins_with("暫時無法讀取"), "說明稍後再試")
+	_ticket(shell, THREE).pressed.emit()
+	check(shell.screen.get_node("%NoticeTitle").text != "封存後清出欄位？", "讀不到的檔案無法封存，不提供封存")
+	_press(shell, "NoticeCloseButton")
+	_press(shell, "LoadTab")
+	check(_ticket(shell, THREE).disabled, "讀取分頁不能點選")
+	check(_kept_files().is_empty(), "沒有留下副本")
+
+
 func test_older_backup_of_a_protected_slot_is_only_loaded_when_chosen() -> void:
 	var shell: AppShell = await _open("14-saves")
 	var backup: PackedByteArray = FileAccess.get_file_as_bytes(_gallery.store.path(ONE))
