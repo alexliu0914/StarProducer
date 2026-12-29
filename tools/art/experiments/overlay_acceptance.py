@@ -57,7 +57,10 @@ DISPLAY_LIMITS = {
     "switch": 2,
 }
 # 反例與應該抓到它的項目。只要有一種畫面超過門檻就算抓到，因為正式條件是每一種畫面都要通過。
-CAUGHT_BY = {"shifted-1px": "B", "off-grid": "B", "alpha-border": "B", "ghost": "B", "hard-drift-6": "jump", "feather-drift-6": "offset", "feather-drift-3": "offset"}
+CAUGHT_BY = {"shifted-1px": "B", "off-grid": "B", "alpha-border": "B", "ghost": "B", "hard-drift-6": "jump", "feather-drift-6": "offset", "feather-drift-3": "offset",
+             "chroma-hard": "channel_jump", "chroma-feather": "channel_offset"}
+# 紅升綠降。三個色版平均後互相抵銷，必須逐色版量才看得到。
+CHROMA = (6, -6, 0)
 
 
 def expression_of(body: np.ndarray, character: str, name: str, face: np.ndarray) -> np.ndarray:
@@ -65,7 +68,7 @@ def expression_of(body: np.ndarray, character: str, name: str, face: np.ndarray)
     return np.where(face[..., None], warp(body, CHARACTERS[character], FACES[name]), body)
 
 
-def drifted(full: np.ndarray, levels: int) -> np.ndarray:
+def drifted(full: np.ndarray, levels: int | tuple[int, int, int]) -> np.ndarray:
     """整張臉的色調偏移，模擬重新繪製後膚色不同。"""
     result = full.copy()
     result[..., :3] = np.clip(full[..., :3].astype(int) + levels, 0, 255)
@@ -163,6 +166,8 @@ def build() -> tuple[Project, list[dict], dict]:
             "hard-drift-6": (hard_patch(base, drifted(surprised, 6), area), area, False),
             "feather-drift-6": (overlays.build_patch(base, drifted(surprised, 6), area), area, False),
             "feather-drift-2": (overlays.build_patch(base, drifted(surprised, 2), area), area, False),
+            "chroma-hard": (hard_patch(base, drifted(surprised, CHROMA), area), area, False),
+            "chroma-feather": (overlays.build_patch(base, drifted(surprised, CHROMA), area), area, False),
             "feather-drift-3": (overlays.build_patch(base, drifted(surprised, 3), area), area, False),
         }
         for name, (patch, _, border) in person["broken"].items():
@@ -250,6 +255,12 @@ def edge_scores(change: np.ndarray, calm: np.ndarray, ratio: float) -> tuple[flo
     return max(jumps), max(offsets)
 
 
+def all_edge_scores(change: np.ndarray, calm: np.ndarray, ratio: float) -> tuple[float, float, float, float]:
+    """跳動與偏移，先以三個色版的平均量，再逐色版量並取最大值。"""
+    channels = [edge_scores(np.repeat(change[..., [index]], 3, axis=-1), calm, ratio) for index in range(3)]
+    return (*edge_scores(change, calm, ratio), max(jump for jump, _ in channels), max(offset for _, offset in channels))
+
+
 def score(task: tuple) -> dict:
     character, quality, view, calm, broken, layout = task
     prefix, result = f"{character}-{quality}-{view}", {"B": {}, "C": {}, "broken": {}, "fade": {}, "switch": {}}
@@ -263,15 +274,15 @@ def score(task: tuple) -> dict:
             overlay = shot(f"{prefix}-{background}-overlay_{name}")
             error = np.abs(overlay - shot(f"{prefix}-{background}-baked_{name}"))
             result["B"][f"{name}-{background}"] = [int(error.max()), float(error.mean())]
-            result["C"][f"{name}-{background}"] = edge_scores(overlay - plain, skin[name], ratio)
+            result["C"][f"{name}-{background}"] = all_edge_scores(overlay - plain, skin[name], ratio)
     plain, baked = shot(f"{prefix}-theatre-plain"), shot(f"{prefix}-theatre-baked_surprised")
     for name in broken:
         overlay = shot(f"{prefix}-theatre-broken_{name}")
-        jump, offset = edge_scores(overlay - plain, skin["surprised"], ratio)
-        result["broken"][name] = {"B": int(np.abs(overlay - baked).max()), "jump": jump, "offset": offset}
+        jump, offset, channel_jump, channel_offset = all_edge_scores(overlay - plain, skin["surprised"], ratio)
+        result["broken"][name] = {"B": int(np.abs(overlay - baked).max()), "jump": jump, "offset": offset, "channel_jump": channel_jump, "channel_offset": channel_offset}
     # 實際的匯入檔每一層 mipmap 各自壓縮，縮小顯示時與實驗貼圖不同，因此邊界另外以它量一次。
     real = shot(f"{prefix}-theatre-real_plain")
-    result["real"] = {name: edge_scores(shot(f"{prefix}-theatre-real_{name}") - real, skin[name], ratio) for name in names}
+    result["real"] = {name: all_edge_scores(shot(f"{prefix}-theatre-real_{name}") - real, skin[name], ratio) for name in names}
     result["real_difference"] = int(np.abs(real - plain).max())
     if quality == "q95":
         for percent in (25, 50, 75):
@@ -352,14 +363,22 @@ def compression_passes(value: dict) -> bool:
 def verdict(report: dict) -> list[str]:
     """合格的組合必須全部符合，反例必須被指定的項目抓到。"""
     failures, caught = [], {name: 0.0 for name in CAUGHT_BY}
-    limits = {"B": DISPLAY_LIMITS["recomposition_q95"], "jump": DISPLAY_LIMITS["edge_jump"], "offset": DISPLAY_LIMITS["edge_offset"]}
+    limits = {"B": DISPLAY_LIMITS["recomposition_q95"], "jump": DISPLAY_LIMITS["edge_jump"], "offset": DISPLAY_LIMITS["edge_offset"],
+              "channel_jump": DISPLAY_LIMITS["edge_jump"], "channel_offset": DISPLAY_LIMITS["edge_offset"]}
     for key, value in report["display"].items():
         quality = key.split("-")[1]
         rows = {f"recomposition_{quality}": [item[0] for item in value["B"].values()] + [item["overlay"] for item in value["fade"].values()] + [value.get("dim", 0)],
                 "edge_jump": [item[0] for item in [*value["C"].values(), *value["real"].values()]], "edge_offset": [item[1] for item in [*value["C"].values(), *value["real"].values()]],
                 "switch": [item[2] for name, item in value["switch"].items() if name.endswith("-patch")]}
+        if quality == "lossless":
+            # 逐色版只用無損立繪判斷。品質 95 的立繪有壓縮造成的色度誤差，會與覆蓋圖的色差混在一起，因此只列出數值。
+            for name, index in (("edge_jump", 2), ("edge_offset", 3)):
+                worst = max(item[index] for item in [*value["C"].values(), *value["real"].values()])
+                failures += [f"{key} 逐色版 {name} {worst} 超過 {DISPLAY_LIMITS[name]}"] if worst > DISPLAY_LIMITS[name] else []
         failures += [f"{key} {name} {max(items)} 超過 {DISPLAY_LIMITS[name]}" for name, items in rows.items() if max(items) > DISPLAY_LIMITS[name]]
         for name, measure in CAUGHT_BY.items():
+            if measure.startswith("channel") and quality != "lossless":
+                continue
             caught[name] = max(caught[name], value["broken"][name][measure] / limits[measure])
         failures += [f"{key} 分兩次繪製沒有被抓到" for item in value["fade"].values() if item["twice"] <= DISPLAY_LIMITS["recomposition_q95"]]
         # 普通表情沒有覆蓋圖時，每一種畫面都應該看得出閃動。無損立繪沒有壓縮誤差，因此不適用。
@@ -415,6 +434,9 @@ def summarize(report: dict) -> None:
             f" 偏移 {min(value['broken'][name]['offset'] for key, value in report['display'].items() if key.endswith(f'{quality}-{view}')):.2f}" for quality in ("lossless", "q95") for view in VIEWS))
     for key, value in report["display"].items():
         print(f"正式匯入檔 {key:<22} 與實驗貼圖最大差 {value['real_difference']}　跳動 {max(item[0] for item in value['real'].values()):.2f}　偏移 {max(item[1] for item in value['real'].values()):.2f}")
+    for quality in ("lossless", "q95"):
+        rows = [item for key, value in report["display"].items() if f"-{quality}-" in key for item in [*value["C"].values(), *value["real"].values()]]
+        print(f"逐色版 {quality} 跳動 {max(item[2] for item in rows):.2f}　偏移 {max(item[3] for item in rows):.2f}")
     print("間距", {key: value["clearance"] for key, value in report["checks"].items()})
     print("B 超過 2 的組合", sorted({(key, name.split("-")[0], item[0]) for key, value in report["display"].items() for name, item in value["B"].items() if item[0] > 2}))
     print("淡化", {key: value["fade"] for key, value in report["display"].items() if value["fade"]})
