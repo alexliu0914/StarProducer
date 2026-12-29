@@ -269,6 +269,21 @@ class Bases(unittest.TestCase):
         checks.check_same_pictures([one, two], {})
         self.assertEqual((codes(one), one.decision), (["similar-picture"], checks.REVIEW))
 
+    def test_a_subtle_expression_is_not_called_a_draft(self):
+        """很淡的微笑接近自己的核准立繪，由人確認。立繪原封不動當成表情交付，或相近的是別人的圖，仍然退件。"""
+        with Image.open(APPROVED["yuan"]) as image:
+            base = np.asarray(image).astype(np.float64)
+        smile = delivery_rehearsal.expression_of("yuan/growth2", "smile").astype(np.float64) - delivery_rehearsal.base_of("yuan/growth2")
+        subtle, same = (checks.thumbnail(np.clip(np.rint(base + smile * strength), 0, 255).astype(np.uint8)) for strength in (0.4, 0))
+        gap = checks.difference(subtle, checks.known_pictures()["art_sources/p13b/characters/yuan/reference.png"])
+        self.assertTrue(checks.SAME_PICTURE < gap <= checks.SIMILAR_PICTURE, gap)
+        for body, name, picture, expected in (("yuan/default", "smile", subtle, ["similar-picture"]), ("yuan/default", "smile", same, ["draft"]), ("mu/default", "smile", subtle, ["draft"]),
+                                              ("yuan/growth2", "smile", subtle, ["draft"]), ("zhou/default", "reference", subtle, ["draft"])):
+            item = checks.Item("x.png", body, name, "x", picture=picture)
+            checks.check_same_pictures([item], checks.known_pictures())
+            with self.subTest(body=body, name=name, expected=expected):
+                self.assertEqual(codes(item), expected)
+
     def test_the_recorded_rehearsal_matches_expectations(self):
         """演練太久，不在 CI 執行。提交的結果只要有一項不符，或與文件的數字不同，就不能通過。"""
         result = json.loads((checks.ROOT / "docs/images/art-opt-004b/rehearsal-results.json").read_text(encoding="utf-8"))

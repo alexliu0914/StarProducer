@@ -44,7 +44,8 @@ REACH = 20
 SAME_FACE = align_expression.UNCHANGED
 # 縮小顯示時，覆蓋圖與先合成再縮小的最大差。與 overlay_acceptance.py 的無損門檻相同。
 RECOMPOSITION = 2
-# 縮圖每格 8×8 像素，以最大的色階差比對。重新存檔的同一張圖：預乘透明度最多差 1，有損壓縮（WebP 品質 85）最多差 6.6。
+# 縮圖每格 8×8 像素，以最大的色階差比對。重新存檔的同一張圖：預乘透明度最多差 1，
+# 有損壓縮（WebP 品質 85）在全部 7 張底稿最多差 7.2。
 # 全規模演練中，同一套服裝的不同表情最少差 12.9。格子放大到 16×16 時兩者會重疊，不能使用。
 THUMBNAIL = 8
 SAME_PICTURE = 2
@@ -125,6 +126,13 @@ def is_formal_source(item: Item, archived: str) -> bool:
     character, outfit = item.body.split("/")
     neutral = re.fullmatch(rf"art/source/characters/{re.escape(character)}-neutral-v\d+\.png", archived)
     return bool(neutral and outfit == "default" and item.name == REFERENCE) or archived.endswith(f"/{item.path}")
+
+
+def is_own_base(item: Item, archived: str) -> bool:
+    """這張表情所依據的，同一位藝人的初始造型立繪。"""
+    character, outfit = item.body.split("/")
+    neutral = rf"art/source/characters/{re.escape(character)}-neutral-v\d+\.png|art_sources/\w+/characters/{re.escape(character)}/reference\.png"
+    return outfit == "default" and item.name != REFERENCE and bool(re.fullmatch(neutral, archived))
 
 
 # ---- 檔案 ----
@@ -245,12 +253,17 @@ def known_pictures() -> dict[str, str]:
 def check_same_pictures(items: list[Item], known: dict[str, str]) -> None:
     """重新存檔的設計稿、退件稿、其他藝人的圖或重複交付，校驗碼不同但畫面相同。
 
-    與底稿相近就退件。同一批的兩張圖只有相同才退件，相近時由人確認，避免誤退差異很小的表情。
+    與底稿相近就退件。同一批的兩張圖，或表情與它依據的立繪，只有相同才退件，相近時由人確認，避免誤退差異很小的表情。
     """
     seen: list[Item] = []
     for item in (item for item in items if item.picture):
         for path, picture in known.items():
-            if difference(item.picture, picture) <= SIMILAR_PICTURE and not is_formal_source(item, path) and "draft" not in [note.code for note in item.notes]:
+            gap = difference(item.picture, picture)
+            if gap > SIMILAR_PICTURE or is_formal_source(item, path) or "draft" in [note.code for note in item.notes]:
+                continue
+            if gap > SAME_PICTURE and is_own_base(item, path):
+                item.add(REVIEW, "similar-picture", f"畫面與依據的立繪 {path} 幾乎相同，請確認表情有改變")
+            else:
                 item.add(REJECT, "draft", f"畫面與 {path} 相同，不可當成這張圖的正式素材")
         for other in (other for other in seen if other.sha256 != item.sha256):
             gap = difference(item.picture, other.picture)
