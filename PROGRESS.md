@@ -3,7 +3,7 @@
 ## 目前狀態，2026-12-28
 |項目|狀態|
 |---|---|
-|main|`ea17b91fc4de9a6cb78c1045a31ca01fd77ecf04`，SAVE-001 到 SAVE-004（PR #25、#26、#27、#29）、P1.4-PRE（PR #28）、ART-OPT-002（PR #20）、ART-OPT-003（PR #21）與 ART-OPT-004（PR #23）已合併，存檔第 10 版，最低支援第 10 版|
+|main|`8bf4889595b52444944ae9a5fb88d5de7b4efd0c`，SAVE-001 到 SAVE-004（PR #25、#26、#27、#29）、P1.4-PRE（PR #28）、ART-OPT-002 到 004（PR #20、#21、#23）與 ART-OPT-004B（PR #31）已合併，存檔第 10 版，最低支援第 10 版|
 |可以玩的範圍|開場、探索、談判與簽約。每週排程、徵選與事件還沒有畫面|
 |規則已完成、沒有畫面|排程、預覽、週報、六類課程、每週堂數、疲勞、租金、負債與破產|
 |沒有實作|徵選結算、事件與 `choice` 階段、對手成長、粉絲、作品、結局畫面|
@@ -36,7 +36,7 @@ tools/check_mutations.py domain/story_player
 * `start_scene` 可以由任何場景的起點開始，不檢查場景的進入條件。能不能進入由 `Story.scene_for()` 決定，與先前相同。
 * GDScript 沒有真正的私有成員，以底線開頭的內部欄位仍可被刻意存取。
 ## 最近一次更新，存檔工作線：SAVE-005 技術設計，2026-12-29，架構已核准，尚未實作
-**只有設計文件與實驗。沒有修改正式程式、遊戲資料、存檔格式與凍結樣本。** 專案擁有者核准九項設計決策，並要求兩項補強，已完成，等待最終審查。
+**只有設計文件與實驗。沒有修改正式程式、遊戲資料、存檔格式與凍結樣本。** 專案擁有者核准九項設計決策與兩項補強，設計於最終審查通過（審查的提交 `4cad7a2`）。
 ### 完成範圍
 * [SAVE-005-PLAN](docs/SAVE-005-PLAN.md)：九項正式決策、資料依賴分類、第 11 版欄位與範圍、第 10 版遷移、舊行程的判斷規則、與 P1.4 共用的介面、已發布 ID 的盤點、相容性矩陣、測試矩陣、PR 切分。
 * 決策重點：第 11 版只新增 `frame` 的開局現金、最後一週、負債寬限；不加入 `game_id`；不寫入租金；拆成 005A、005B、005C；**P1.4 不等待 SAVE-005B**。
@@ -54,7 +54,7 @@ tools/verify.sh
 |相容性實驗|已實測|在拋棄式副本修改記憶體中的資料，逐一讀取 95 份第 10 版樣本並接著玩到結束，共 25 種改動。見 SAVE-005-PLAN 的「相容性矩陣」|
 |開局現金推導的風險|已實測|九種重新計算校驗碼的竄改，第 10 版全部拒絕，初稿的推導接受其中六種。見「為什麼不由內容推導開局現金」|
 |第 11 版、舊行程規則、共用介面|**沒有測試**|只有規格，尚未實作|
-|`tools/verify.sh`|PASS|本機 Linux，同步 main `ea17b91` 之後。這次只修改文件|
+|`tools/verify.sh`|PASS|本機 Linux，同步 main `8bf4889` 之後。這次只修改文件|
 |實機|未執行|PENDING DEVICE VALIDATION|
 ### 限制
 * 實驗沒有涵蓋兩項以上同時改動的組合、手機上的行為，以及 52 週以上的進度。
@@ -63,8 +63,8 @@ tools/verify.sh
 * PR #22 維持原狀。
 ## 下一步
 依 [P1-DELIVERY-PLAN](docs/P1-DELIVERY-PLAN.md) 的「後續的 PR」。每一項由專案擁有者核准後才開始：
-1. SAVE-005-PLAN 的最終審查
-2. SAVE-005A 原檔保留的修正與已發布 ID 的保護，之後 SAVE-005B 第 11 版
+1. SAVE-005A 原檔保留的修正與已發布 ID 的保護（已核准開始）
+2. SAVE-005B 第 11 版，在 005A 之後
 3. SAVE-005C 舊行程的相容與修正，可以平行
 4. P1.4 每週排程與養成。前置修正已合併，不等待 SAVE-005B，與 005C 共用 SAVE-005-PLAN 定義的介面
 5. FIX-001 測試與 CI 的可信度、FIX-002 待機不重繪，與其他項目沒有依賴
@@ -80,12 +80,12 @@ tools/verify.sh
 |第一次匯入素材失敗時，輸出被丟棄而且錯誤被忽略，之後才以找不到字型檔中斷，看不到真正的原因。2026-12-29 官方建置發生一次，重跑後通過|`tools/common.sh` 的 `import_project`|FIX-001|
 |標題畫面的版本文字寫死為「P1.3E 開發版」|`title_screen.gd`|P1.4|
 ## 進行中的美術工作
-獨立的工作線，不受開發順序變更影響。ART-OPT-002（PR #20）與 003（PR #21）已合併，004（PR #23）待審查，各自的紀錄在 [docs/progress](docs/progress/) 的同名檔案。
+獨立的工作線，不受開發順序變更影響。ART-OPT-002、003、004（PR #20、#21、#23）已合併，ART-OPT-004B 待審查，各自的紀錄在 [docs/progress](docs/progress/) 的同名檔案。
 * **壓縮**：人物與背景 Lossy 0.95，原始檔無損並禁止二次有損，字型精簡暫緩。WebP 無損強度目前為 100，加入第一批正式覆蓋圖時另開變更改為 99。
 * **容量目標**：背景 900 KiB、立繪 600 KiB、覆蓋圖 80 KiB、頭像匯入 512×512。`city_map` 超過目標是已知的警告。
 * **表情**：方案 B，基礎立繪加局部覆蓋圖。九種表情互不替代，每套服裝九張，包含 `neutral`。沒有覆蓋圖時顯示原始立繪。還沒有接進遊戲，整合需要另外核准。
-* **美術現況**：四位藝人的九種表情設計稿都已核准，正式覆蓋圖尚未交付（NOT VERIFIED）。唐心妍基礎立繪 V3 與周以辰 V1 已交付，外觀都已核准，**正式技術驗收尚未完成**：周以辰的量測全部符合，唐心妍的鞋底差 1 像素，等美術端修正。見 [CHARACTER_DELIVERY](docs/CHARACTER_DELIVERY.md) 與 [BACKLOG](BACKLOG.md) 的「美術待辦」。
-* **整批驗收工具**：ART-OPT-004B 已實作，在分支 `claude/art-opt-004b`，等專案擁有者確認後才建立 PR。
+* **美術現況**：四位藝人的九種表情設計稿都已核准，正式覆蓋圖尚未交付（NOT VERIFIED）。唐心妍基礎立繪 V4（外觀已核准的 V3 平移 1 像素）與周以辰 V1（外觀已核准）的量測都符合，等待正式技術驗收的確認。周以辰可以製作表情；**唐心妍是側臉，現行的覆蓋圖蓋不滿遠側的五官，做法待決定**，見 [BASE_ASSESSMENT](docs/BASE_ASSESSMENT.md)。
+* **整批驗收工具**：ART-OPT-004B，用法見 [DELIVERY_ACCEPTANCE](docs/DELIVERY_ACCEPTANCE.md)，待審查。
 ## 索引
 |需要|文件|
 |---|---|
@@ -97,7 +97,7 @@ tools/verify.sh
 |長期設計|[01-GDD](docs/01-GDD.md)、[MULTI_ARTIST_SYSTEM](docs/MULTI_ARTIST_SYSTEM.md)、[INDUSTRY_WORLD](docs/INDUSTRY_WORLD.md)、[P1.3G-PLAN](docs/P1.3G-PLAN.md)、[P1.3G-1-PLAN](docs/P1.3G-1-PLAN.md)|
 |表情覆蓋圖|[EXPRESSION_OVERLAY](docs/EXPRESSION_OVERLAY.md)、[ART-OPT-003 紀錄](docs/progress/ART-OPT-003.md)|
 |美術|[ART_DIRECTION](docs/ART_DIRECTION.md)、[ART_SIZE_BASELINE](docs/ART_SIZE_BASELINE.md)、[ART_MEMORY_STRATEGY](docs/ART_MEMORY_STRATEGY.md)|
-|美術交付|[CHARACTER_DELIVERY](docs/CHARACTER_DELIVERY.md)、[EXPRESSION_ALIGNMENT](docs/EXPRESSION_ALIGNMENT.md)、[ART-OPT-PLAN](docs/ART-OPT-PLAN.md)、[ART-OPT-004 紀錄](docs/progress/ART-OPT-004.md)|
+|美術交付|[CHARACTER_DELIVERY](docs/CHARACTER_DELIVERY.md)、[EXPRESSION_ALIGNMENT](docs/EXPRESSION_ALIGNMENT.md)、[ART-OPT-PLAN](docs/ART-OPT-PLAN.md)、[ART-OPT-004 紀錄](docs/progress/ART-OPT-004.md)、[DELIVERY_ACCEPTANCE](docs/DELIVERY_ACCEPTANCE.md)、[BASE_ASSESSMENT](docs/BASE_ASSESSMENT.md)、[ART-OPT-004B 紀錄](docs/progress/ART-OPT-004B.md)|
 |過去的進度|[docs/progress/2026-12.md](docs/progress/2026-12.md)|
 
 由工具產生、不需要每次閱讀的大型文件：`STORY_SCRIPT.md`、`STORY_ROUTES.md`、`STORY_FLOW.md`、`NEGOTIATION_ROUTES.md`、`COURSE_BALANCE_DATA.csv`、`ASSET_MANIFEST.md`、`TRAIT_CATALOG.md`、`COURSE_CATALOG.md`。需要查特定台詞或數值時再搜尋。

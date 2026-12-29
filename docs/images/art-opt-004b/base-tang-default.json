@@ -1,0 +1,427 @@
+{
+ "schema": 1,
+ "report": "base-assessment",
+ "body": "tang/default",
+ "source": "art/source/characters/tang-neutral-v4.png",
+ "sha256": "0c1c8c47f9310c8f1eec272f96b88775ecd209c39ad0f26becdb36bc09de9aec",
+ "base": {
+  "empty": false,
+  "left": 230,
+  "right": 795,
+  "top": 11,
+  "bottom": 1525,
+  "height": 1514,
+  "foot_center": 498.0,
+  "transparent_share": 0.6735,
+  "noise_share": 0.0003,
+  "stray_pixels": 0
+ },
+ "proposal": {
+  "status": "PROPOSED",
+  "foot": [
+   498,
+   1522
+  ],
+  "patch": [
+   448,
+   208,
+   192,
+   192
+  ],
+  "face": [
+   [
+    426,
+    118
+   ],
+   [
+    434,
+    112
+   ],
+   [
+    452,
+    112
+   ],
+   [
+    478,
+    112
+   ],
+   [
+    500,
+    118
+   ],
+   [
+    508,
+    130
+   ],
+   [
+    506,
+    160
+   ],
+   [
+    504,
+    190
+   ],
+   [
+    502,
+    215
+   ],
+   [
+    488,
+    230
+   ],
+   [
+    462,
+    238
+   ],
+   [
+    444,
+    237
+   ],
+   [
+    434,
+    229
+   ],
+   [
+    429,
+    215
+   ],
+   [
+    425,
+    200
+   ],
+   [
+    422,
+    188
+   ],
+   [
+    420,
+    176
+   ],
+   [
+    420,
+    164
+   ],
+   [
+    423,
+    153
+   ],
+   [
+    423,
+    140
+   ],
+   [
+    423,
+    122
+   ]
+  ],
+  "offset": [
+   70,
+   120
+  ],
+  "face_on_canvas": [
+   [
+    496,
+    238
+   ],
+   [
+    504,
+    232
+   ],
+   [
+    522,
+    232
+   ],
+   [
+    548,
+    232
+   ],
+   [
+    570,
+    238
+   ],
+   [
+    578,
+    250
+   ],
+   [
+    576,
+    280
+   ],
+   [
+    574,
+    310
+   ],
+   [
+    572,
+    335
+   ],
+   [
+    558,
+    350
+   ],
+   [
+    532,
+    358
+   ],
+   [
+    514,
+    357
+   ],
+   [
+    504,
+    349
+   ],
+   [
+    499,
+    335
+   ],
+   [
+    495,
+    320
+   ],
+   [
+    492,
+    308
+   ],
+   [
+    490,
+    296
+   ],
+   [
+    490,
+    284
+   ],
+   [
+    493,
+    273
+   ],
+   [
+    493,
+    260
+   ],
+   [
+    493,
+    242
+   ]
+  ],
+  "patch_in_source": [
+   378,
+   88,
+   192,
+   192
+  ]
+ },
+ "alpha": {
+  "max": 255,
+  "opaque_pixels": 483293,
+  "soft_share": 0.0616,
+  "enclosed_pixels": 45970
+ },
+ "coverage": {
+  "texture_pixels": 36864,
+  "drawn_pixels": 23395,
+  "feather_pixels": 4068,
+  "face_pixels": 9673,
+  "face_not_covered": 1018,
+  "face_never_drawn": 500
+ },
+ "features": {
+  "brow_l": {
+   "label": "遠側眉",
+   "box": [
+    423,
+    122,
+    441,
+    132
+   ],
+   "pixels": 180,
+   "covered_share": 0.5056,
+   "never_drawn_share": 0.3056,
+   "outside_outline": 0
+  },
+  "brow_r": {
+   "label": "近側眉",
+   "box": [
+    455,
+    121,
+    503,
+    136
+   ],
+   "pixels": 720,
+   "covered_share": 1.0,
+   "never_drawn_share": 0.0,
+   "outside_outline": 0
+  },
+  "eye_l": {
+   "label": "遠側眼",
+   "box": [
+    423,
+    139,
+    441,
+    152
+   ],
+   "pixels": 234,
+   "covered_share": 0.5556,
+   "never_drawn_share": 0.265,
+   "outside_outline": 0
+  },
+  "eye_r": {
+   "label": "近側眼",
+   "box": [
+    462,
+    138,
+    498,
+    156
+   ],
+   "pixels": 648,
+   "covered_share": 1.0,
+   "never_drawn_share": 0.0,
+   "outside_outline": 0
+  },
+  "mouth": {
+   "label": "嘴",
+   "box": [
+    428,
+    195,
+    465,
+    211
+   ],
+   "pixels": 592,
+   "covered_share": 0.8784,
+   "never_drawn_share": 0.022,
+   "outside_outline": 0
+  }
+ },
+ "simulated": {
+  "smile": {
+   "problems": [
+    "ring-colour",
+    "show-through"
+   ],
+   "uncovered_pixels": 142.0,
+   "clipped_pixels": 43,
+   "clearance": 0,
+   "largest_error": 52
+  },
+  "happy": {
+   "problems": [
+    "ring-colour",
+    "show-through"
+   ],
+   "uncovered_pixels": 304.0,
+   "clipped_pixels": 77,
+   "clearance": 0,
+   "largest_error": 134
+  },
+  "confident": {
+   "problems": [
+    "ring-colour",
+    "show-through"
+   ],
+   "uncovered_pixels": 233.0,
+   "clipped_pixels": 39,
+   "clearance": 0,
+   "largest_error": 116
+  },
+  "determined": {
+   "problems": [
+    "ring-colour",
+    "show-through"
+   ],
+   "uncovered_pixels": 204.0,
+   "clipped_pixels": 36,
+   "clearance": 0,
+   "largest_error": 175
+  },
+  "tired": {
+   "problems": [
+    "ring-colour",
+    "show-through"
+   ],
+   "uncovered_pixels": 326.0,
+   "clipped_pixels": 57,
+   "clearance": 0,
+   "largest_error": 160
+  },
+  "disappointed": {
+   "problems": [
+    "ring-colour",
+    "show-through"
+   ],
+   "uncovered_pixels": 289.0,
+   "clipped_pixels": 71,
+   "clearance": 0,
+   "largest_error": 116
+  },
+  "troubled": {
+   "problems": [
+    "ring-colour",
+    "show-through"
+   ],
+   "uncovered_pixels": 226.0,
+   "clipped_pixels": 48,
+   "clearance": 0,
+   "largest_error": 171
+  },
+  "surprised": {
+   "problems": [
+    "ring-colour",
+    "show-through"
+   ],
+   "uncovered_pixels": 421.0,
+   "clipped_pixels": 130,
+   "clearance": 0,
+   "largest_error": 188
+  }
+ },
+ "findings": [
+  {
+   "level": "HUMAN",
+   "code": "look",
+   "message": "神情、長相與方向必須由人確認"
+  },
+  {
+   "level": "WARNING",
+   "code": "enclosed",
+   "message": "人物範圍內有 45970 個透明像素被人物圍住，請確認是手臂與身體之間的空隙，不是去背的破洞"
+  },
+  {
+   "level": "WARNING",
+   "code": "soft-edges",
+   "message": "半透明像素為不透明像素的 6.2%，高於 5%。多半是飄動的頭髮，請在深色與淺色背景上確認沒有殘留底色"
+  },
+  {
+   "level": "ERROR",
+   "code": "feature-uncovered",
+   "message": "遠側眉只有 51% 能完全蓋住，31% 完全畫不到。換表情時會露出原本的五官"
+  },
+  {
+   "level": "ERROR",
+   "code": "feature-uncovered",
+   "message": "遠側眼只有 56% 能完全蓋住，26% 完全畫不到。換表情時會露出原本的五官"
+  },
+  {
+   "level": "ERROR",
+   "code": "feature-uncovered",
+   "message": "嘴只有 88% 能完全蓋住，2% 完全畫不到。換表情時會露出原本的五官"
+  },
+  {
+   "level": "WARNING",
+   "code": "clipped",
+   "message": "模擬表情有像素超出臉部輪廓，已還原為立繪，最多 130 個（surprised）。眉毛上方的空間有限，蓋在眉毛上的頭髮必須保持原樣"
+  },
+  {
+   "level": "ERROR",
+   "code": "simulated-expressions",
+   "message": "八種模擬表情有 8 種不能做成覆蓋圖：smile、happy、confident、determined、tired、disappointed、troubled、surprised"
+  }
+ ],
+ "count": {
+  "ERROR": 4,
+  "WARNING": 3,
+  "HUMAN": 1
+ },
+ "base_result": "PASS",
+ "expression_result": "NOT_READY",
+ "human_review": "PENDING"
+}
