@@ -25,7 +25,8 @@
 |002|正式壓縮設定、設定檢查、前後 APK|PR #20，已合併|
 |003|覆蓋圖工具、顯示原型與驗收方式|PR #21，已合併|
 |004 規格與研究|[交付規格](CHARACTER_DELIVERY.md)、[自動對齊](EXPRESSION_ALIGNMENT.md)|PR #23，已合併|
-|004B|整批驗收工具，串接 003 的檢查與自動對齊|已實作，見 [DELIVERY_ACCEPTANCE](DELIVERY_ACCEPTANCE.md)，獨立的 PR，待審查|
+|004B|整批驗收工具，串接 003 的檢查與自動對齊|PR #31，已合併，見 [DELIVERY_ACCEPTANCE](DELIVERY_ACCEPTANCE.md)|
+|005|側臉覆蓋圖原型：顏色延伸到人物輪廓|獨立的 PR，待審查，見 [EDGE_OVERLAY](EDGE_OVERLAY.md)|
 |正式整合|修改 `CharacterView`、`ArtLibrary` 與美術清單|未核准|
 ## 九種表情的相容性
 ### 現況
@@ -54,11 +55,11 @@
 ### 無損強度改為 99
 加入第一批正式覆蓋圖時另開變更，同步 `project.godot`、`art_budget.json`、檢查工具、測試與技術文件。要驗證的項目見 ART-OPT-003 的 EXPRESSION_OVERLAY「已決定」。
 ### 基礎立繪的待辦
-1. 唐心妍 `default` V4：與外觀已核准的 V3 相同，只平移 1 像素，量測符合。遠側的眉、眼與嘴角緊貼輪廓，**不能以現行的覆蓋圖製作表情**，做法待決定。
-2. 周以辰 `default` V1：外觀已核准，量測符合，可以製作表情，眼鏡必須固定。
-3. 兩張都還要由專案擁有者看過並核准，才登記定位與臉部輪廓。
+唐心妍 V4 與周以辰 V1 已於 2026-12-29 正式核准，見 [BASE_ASSESSMENT](BASE_ASSESSMENT.md)。
 
-結果與可行的方向見 [BASE_ASSESSMENT](BASE_ASSESSMENT.md)。
+1. 周以辰的臉部遮罩可以進入表情試作，眼鏡與瀏海必須保持原樣。
+2. 唐心妍的臉部遮罩座標暫定。她的正式表情要等 ART-OPT-005 的做法核准並正式採用。
+3. 兩位登記到美術清單與遊戲需要另外核准。
 ### 正式整合
 需要另外核准，內容如下：
 * `CharacterView` 以著色器一次畫完立繪與覆蓋圖。換場時遊戲會淡化人物，分兩次畫會使臉變濃。

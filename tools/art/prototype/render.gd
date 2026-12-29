@@ -4,8 +4,11 @@ extends SceneTree
 const ExpressionFigure = preload("res://expression_figure.gd")
 
 ## 名稱: [畫面大小, 立繪高度, 人物定位點, 對應到立繪的位置]。與遊戲的地點畫面、720p 對話及 S23 Ultra 對話相同。
+## full1440 是 S23 Ultra 的地點畫面。small 比遊戲的任何畫面都小，只用來檢查較小的 mipmap。
 const VIEWS: Dictionary[String, Array] = {
 	"full720": [Vector2(1280, 720), 470.0, Vector2(0.615, 0.825), Vector2(0.5, 0.9635)],
+	"small": [Vector2(1280, 720), 240.0, Vector2(0.615, 0.825), Vector2(0.5, 0.9635)],
+	"full1440": [Vector2(3088, 1440), 940.0, Vector2(0.615, 0.825), Vector2(0.5, 0.9635)],
 	"bust720": [Vector2(1280, 720), 1620.6, Vector2(0.6137, 0.4391), Vector2(0.5478, 0.1462)],
 	"bust1440": [Vector2(3088, 1440), 3241.3, Vector2(0.6137, 0.4391), Vector2(0.5478, 0.1462)],
 }
@@ -82,7 +85,8 @@ func _prepare(job: Dictionary, layout: Dictionary) -> SubViewport:
 	node.modulate = Color(job["tint"][0], job["tint"][1], job["tint"][2], job["opacity"])
 	viewport.add_child(node)
 	root.add_child(viewport)
-	layout[job["view"]] = [figure.position.x - window.position.x, figure.position.y - window.position.y, ratio]
+	# 同一種畫面大小可以有不同的裁切範圍，各自記錄位置。
+	layout[job.get("layout", job["view"])] = [figure.position.x - window.position.x, figure.position.y - window.position.y, ratio]
 	return viewport
 
 
