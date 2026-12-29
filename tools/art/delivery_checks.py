@@ -132,13 +132,15 @@ def collect(batch: pathlib.Path, roster: dict) -> tuple[list[Item], list[Note]]:
         notes.append(Note(REJECT, "empty", "沒有任何可以檢查的圖片"))
     notes += _check_sums(batch, items)
     drafts = known_drafts()
-    seen: dict[str, str] = {}
+    seen: dict[str, Item] = {}
     for item in items:
         if item.sha256 in drafts:
             item.add(REJECT, "draft", f"內容就是 {drafts[item.sha256]}，設計稿與既有原圖不可重複交付")
         if item.sha256 in seen:
-            item.add(REJECT, "duplicate-file", f"與 {seen[item.sha256]} 是同一個檔案")
-        seen.setdefault(item.sha256, item.path)
+            # 看不出哪一個名稱才對，因此兩張都退件。
+            for one, other in ((item, seen[item.sha256]), (seen[item.sha256], item)):
+                one.add(REJECT, "duplicate-file", f"與 {other.path} 是同一個檔案")
+        seen.setdefault(item.sha256, item)
     return items, notes
 
 
@@ -224,24 +226,32 @@ def check_same_pictures(items: list[Item], approved: dict[str, str]) -> None:
 
 # ---- 基礎立繪 ----
 
-def main_figure(solid: np.ndarray, step: int = 4) -> np.ndarray:
-    """人物本體與周圍 REACH 像素。由最厚實的地方往外填滿，沒有相連的物件不算在內。以縮小的格子計算，誤差不到一格。"""
-    cells = Image.fromarray(solid.reshape(solid.shape[0] // step, step, solid.shape[1] // step, step).any(axis=(1, 3))).convert("L")
-    depth = np.asarray(cells.filter(ImageFilter.BoxBlur(12))).astype(int) * (np.asarray(cells) > 0)
+def main_figure(alpha: np.ndarray, step: int = 4) -> tuple[np.ndarray, np.ndarray]:
+    """人物本體，以及本體周圍 REACH 像素。由最厚實的地方往外填滿，沒有相連的物件不算在內。以縮小的格子計算，誤差不到兩格。"""
+    def cells(mask: np.ndarray) -> np.ndarray:
+        return mask.reshape(mask.shape[0] // step, step, mask.shape[1] // step, step).any(axis=(1, 3))
+
+    def enlarge(mask: np.ndarray) -> np.ndarray:
+        return np.repeat(np.repeat(mask, step, axis=0), step, axis=1)
+
+    solid = cells(alpha >= 128)
+    depth = np.asarray(Image.fromarray(solid).convert("L").filter(ImageFilter.BoxBlur(12))).astype(int) * solid
     row, column = np.unravel_index(int(depth.argmax()), depth.shape)
-    ImageDraw.floodfill(cells, (int(column), int(row)), 128)
-    figure = Image.fromarray(np.where(np.asarray(cells) == 128, 255, 0).astype(np.uint8)).filter(ImageFilter.MaxFilter(2 * (REACH // step) + 1))
-    return np.asarray(figure.resize((solid.shape[1], solid.shape[0]), Image.Resampling.NEAREST)) > 0
+    filled = Image.fromarray(cells(alpha >= ALPHA_FLOOR)).convert("L")
+    ImageDraw.floodfill(filled, (int(column), int(row)), 128)
+    body = np.asarray(filled) == 128
+    around = np.asarray(Image.fromarray(body).convert("L").filter(ImageFilter.MaxFilter(2 * (REACH // step) + 1))) > 0
+    return enlarge(body), enlarge(around)
 
 
 def measure_base(pixels: np.ndarray) -> dict:
     alpha = pixels[..., 3]
     if not (alpha >= ALPHA_CEILING).any():
         return {"empty": True}
-    # 只量人物本體。否則空白處的一個小點就能讓頭頂或鞋底看起來符合規格。
-    near = main_figure(alpha >= 128)
-    shape, solid = (alpha >= ALPHA_FLOOR), (alpha >= 128) & near
-    rows, columns = np.flatnonzero((shape & near).any(axis=1)), np.flatnonzero((shape & near).any(axis=0))
+    # 只量相連的人物本體。否則空白處的一個小點就能讓頭頂或鞋底看起來符合規格。
+    body, near = main_figure(alpha)
+    shape, solid = (alpha >= ALPHA_FLOOR), (alpha >= 128) & body
+    rows, columns = np.flatnonzero((shape & body).any(axis=1)), np.flatnonzero((shape & body).any(axis=0))
     feet_rows = np.flatnonzero(solid.any(axis=1))
     feet = np.flatnonzero(solid[max(0, feet_rows[-1] - 60):feet_rows[-1] + 1].any(axis=0))
     return {"empty": False, "left": int(columns[0]), "right": int(columns[-1]), "top": int(rows[0]), "bottom": int(rows[-1]),

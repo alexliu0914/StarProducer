@@ -6,6 +6,7 @@ import io
 import json
 import os
 import pathlib
+import subprocess
 import sys
 import unittest
 from unittest import mock
@@ -127,7 +128,7 @@ class Files(support.FolderCase):
     def test_duplicates_and_drafts_are_found(self):
         place(self.batch, {"characters/mu/default/smile.png": b"same", "characters/mu/default/happy.png": b"same", "characters/mu/growth2/reference.png": APPROVED["mu"]})
         items = self.collect()[0]
-        self.assertEqual(codes(items["characters/mu/default/smile.png"]), ["duplicate-file"])
+        self.assertEqual([codes(items[f"characters/mu/default/{name}.png"]) for name in ("smile", "happy")], [["duplicate-file"]] * 2, "看不出哪一個名稱才對")
         self.assertEqual(codes(items["characters/mu/growth2/reference.png"]), ["draft"])
         self.assertGreaterEqual(len(checks.known_drafts()), 73)
 
@@ -200,6 +201,10 @@ class Bases(unittest.TestCase):
         pixels[10, 500] = pixels[1528, 500] = (255, 255, 255, 60)
         item = self.check(pixels)
         self.assertLessEqual({"head-top", "foot-bottom", "stray"}, set(codes(item)))
+        close = figure()
+        close[:40], close[1510:] = 0, 0
+        close[22, 500] = close[1527, 500] = (255, 255, 255, 60)
+        self.assertLessEqual({"head-top", "foot-bottom"}, set(codes(self.check(close))), "離人物不到 20 像素的小點也不算")
 
     def test_saving_again_does_not_hide_a_draft_or_a_duplicate(self):
         approved = checks.approved_pictures()
@@ -242,6 +247,9 @@ class Reviews(support.FolderCase):
             records = accept_delivery.merge_reviews([self.item(digest=digest * 64)], records)
         record = records[self.item().path]
         self.assertEqual((record["status"], [old["note"] for old in record["history"]]), ("PENDING", ["嘴巴不對"]))
+        opinion = self.review("PENDING", note="眉毛再低一點") | {"reviewer": "", "date": ""}
+        kept = accept_delivery.merge_reviews([self.item(digest="d" * 64)], {self.item().path: opinion})[self.item().path]
+        self.assertEqual([old["note"] for old in kept["history"]], ["眉毛再低一點"], "還沒決定時留下的意見")
         restored = accept_delivery.merge_reviews([self.item()], records)[self.item().path]
         self.assertEqual((restored["status"], restored["note"]), ("REJECTED", "嘴巴不對"))
 
@@ -263,6 +271,13 @@ class Reviews(support.FolderCase):
         (output / "reviews.json").write_text(json.dumps({"schema": 1, "items": {"x.png": self.review()}}), encoding="utf-8")
         with self.assertRaises(checks.InvalidBatch):
             accept_delivery.read_reviews(output, given)
+        # 退件紀錄已經移到歷史時，同樣不可被較舊的審核表蓋掉。
+        later = self.review("PENDING", "b" * 64) | {"reviewer": "", "date": "", "history": [{key: value for key, value in self.review("REJECTED").items() if key != "history"}]}
+        (output / "reviews.json").write_text(json.dumps({"schema": 1, "items": {"x.png": later}}), encoding="utf-8")
+        with self.assertRaises(checks.InvalidBatch):
+            accept_delivery.read_reviews(output, given)
+        same = self.write("same.json", json.dumps({"schema": 1, "items": {"x.png": later}}))
+        self.assertEqual(accept_delivery.read_reviews(output, same)[0], {"x.png": later})
 
     def test_optional_fields_may_be_left_out(self):
         record = {key: value for key, value in self.review().items() if key not in ("note", "history", "context")}
@@ -366,6 +381,26 @@ class Batch(support.FolderCase):
         other[600:700, 400:500, :3] = 30
         report = self.run_batch({"characters/mu/default/reference.png": other, "characters/mu/default/surprised.png": self.surprised})
         self.assertEqual({item["name"]: item["decision"] for item in report["items"]}, {"reference": "review", "surprised": "waiting"})
+
+    def test_an_approved_base_must_be_reviewed_again_when_another_one_is_registered(self):
+        name = "characters/zhou/default/reference.png"
+        self.run_batch({name: figure()})
+        reviews = json.loads((self.output / "reviews.json").read_text(encoding="utf-8"))
+        reviews["items"][name].update(status="APPROVED", reviewer="擁有者", date="2026-12-29")
+        (self.output / "reviews.json").write_text(json.dumps(reviews), encoding="utf-8")
+        real = overlays.load_sets()
+
+        def registered(reference):
+            record = real["sets"][1]
+            return real | {"sets": [record | {"id": "zhou_default", "bodies": {"char_zhou_default_body": {"reference": str(reference), "foot": [500, 1529]}}}]}
+
+        self.assertEqual(self.run_batch({}, sets=registered(self.batch / name))["result"], "accepted", "登記的就是核准的這一張")
+        self.assertEqual(self.run_batch({}, sets=registered(APPROVED["yuan"]))["result"], "pending", "登記了另一張")
+
+    def test_a_console_without_chinese_does_not_change_the_exit_code(self):
+        place(self.batch, {"characters/zhou/default/reference.png": np.zeros_like(figure())})
+        run = subprocess.run([sys.executable, str(support.TOOLS / "accept_delivery.py"), str(self.batch), "--output", str(self.output)], env={**os.environ, "PYTHONIOENCODING": "cp1252"}, capture_output=True, check=False)
+        self.assertEqual(run.returncode, 2, run.stderr[-500:])
 
     def test_simulated_overlays_are_kept_apart(self):
         self.run_batch({"characters/mu/default/surprised.png": self.surprised}, {"simulated": True})

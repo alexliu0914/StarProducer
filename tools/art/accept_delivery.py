@@ -104,11 +104,21 @@ def merge_reviews(items: list[Item], previous: dict[str, dict]) -> dict[str, dic
         if old and (old["sha256"], old["context"]) == (item.sha256, item.context):
             merged[item.path] = old
             continue
-        if old and old["status"] != "PENDING":
+        if old and _touched(old):
             history.append({name: value for name, value in old.items() if name != "history"})
         same = next((record for record in reversed(history) if (record["sha256"], record["context"]) == (item.sha256, item.context)), None)
         merged[item.path] = {**(same or {"sha256": item.sha256, "context": item.context, "status": "PENDING", "reviewer": "", "date": "", "note": ""}), "history": history}
     return dict(sorted(merged.items()))
+
+
+def _touched(record: dict) -> bool:
+    """有人填寫過，包含還沒決定但已留下意見的紀錄。"""
+    return record["status"] != "PENDING" or any(record[key] for key in ("reviewer", "date", "note"))
+
+
+def _written(record: dict | None) -> list[dict]:
+    """一筆紀錄中由人填寫的全部內容，包含歷史。"""
+    return [] if record is None else [{key: value for key, value in one.items() if key != "history"} for one in [record, *record["history"]] if _touched(one)]
 
 
 def read_reviews(output: pathlib.Path, given: pathlib.Path | None) -> tuple[dict[str, dict], bytes | None]:
@@ -122,7 +132,7 @@ def read_reviews(output: pathlib.Path, given: pathlib.Path | None) -> tuple[dict
     records = load_reviews(given)
     if stored is not None:
         for name, record in load_reviews(own).items():
-            if record["status"] != "PENDING" and records.get(name) != record:
+            if any(one not in _written(records.get(name)) for one in _written(record)):
                 raise InvalidBatch(f"輸出目錄的 reviews.json 有 {name} 的審核紀錄，與指定的審核表不同。請先合併成一份")
     return records, stored
 
@@ -188,6 +198,8 @@ def process_body(name: str, items: list[Item], batch: pathlib.Path, output: path
         if pixels is not None and item.sha256 != registered:
             item.values["picture"] = checks.picture_digest(pixels)
         if item.name == REFERENCE:
+            # 登記的就是這一張時，核准維持有效。登記了另一張，核准就要重新確認。
+            item.context = context if item is replaced else ""
             if pixels is not None:
                 picture = item.values
                 checks.check_base(item, pixels, exceptions)
@@ -378,6 +390,10 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--manifest", type=pathlib.Path, default=SETS_MANIFEST)
     parser.add_argument("--roster", type=pathlib.Path, default=checks.ROSTER)
     options = parser.parse_args(arguments)
+    # 主控台印不出中文時也不可中斷，否則結束碼會變成 1，看起來像待審核。
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="backslashreplace")
     try:
         report = run(options.batch, options.output, roster=checks.load_roster(options.roster), sets=overlays.load_sets(options.sets, options.manifest), reviews=options.reviews)
     except (InvalidBatch, overlays.InvalidSets) as error:
