@@ -89,6 +89,24 @@ func test_changing_a_result_never_reaches_the_game() -> void:
 		check(dump(_ask_everything(session, plan)) == expected, "%s：再次查詢的結果不變" % stage)
 
 
+## 上面的局沒有發現任何天賦，因此另外找有發現的局。
+func test_changing_a_discovery_never_reaches_the_rules() -> void:
+	var found: int = 0
+	for sample: int in 40:
+		var session: GameSession = GameSession.new_game(catalog(), sample + 1)
+		Scout.sign(session, ["mu", "yuan"][sample % 2], 60)
+		while session.state.phase == GameState.Phase.PLANNING and session.state.week <= 4:
+			session.commit_week(_plan(session, {0: "speech_basics", 3: "rhythm_basics", 6: "posture", 9: "vocal", 12: "drama", 15: "idea_sparks", 18: "speech_basics"}))
+			var week: int = session.state.week
+			var rules: Variant = dump(session.catalog.traits)
+			var expected: Variant = dump(session.discoveries(week))
+			found += session.discoveries(week).size()
+			_spoil(session.discoveries(week))
+			check(dump(session.catalog.traits) == rules and dump(session.discoveries(week)) == expected, "種子 %d 第 %d 週" % [sample + 1, week])
+			session.close_report()
+	check(found > 5, "有測到發現：%d 項" % found)
+
+
 func _spoil(value: Variant) -> void:
 	if value is Array:
 		for item: Variant in value:
@@ -286,6 +304,14 @@ func test_fatigue_in_the_report_ignores_the_rent_row() -> void:
 	check_eq(rested.preview(rested.current_plan()).fatigue_peak, 90, "一開始就是最高時，也要算進去")
 
 
+## 疲勞剛好等於門檻時，成長就已經減少。
+func test_a_lesson_exactly_at_the_tired_threshold_is_slowed() -> void:
+	for sample: Array in [[49, 0], [50, 1]]:
+		var session: GameSession = new_session()
+		session.state.artist.fatigue = sample[0]
+		check_eq(session.preview(_plan(session, {0: "vocal"})).slowed.size(), sample[1], "疲勞 %d" % sample[0])
+
+
 ## 預覽、週報與選課時的說明是同一句話。
 func test_interruptions_are_explained_the_same_everywhere() -> void:
 	var reasons: Dictionary[LedgerEntry.Reason, int] = {}
@@ -477,3 +503,6 @@ func test_an_interrupted_signing_story_can_be_replayed() -> void:
 		var later: GameSession = new_session(catalog(), id)
 		later.commit_week(later.current_plan())
 		check(not story.can_replay_signing(later), "第一週結算之後不再提供")
+		later.close_report()
+		check_eq(later.state.phase, GameState.Phase.PLANNING, "第 2 週的排程")
+		check(not story.can_replay_signing(later), "第 2 週也不再提供")

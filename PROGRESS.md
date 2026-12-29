@@ -9,27 +9,34 @@
 |沒有實作|徵選結算、事件與 `choice` 階段、對手成長、粉絲、作品、結局畫面|
 |開發方向|2026-12-28 重新排定：先完成單人的養成循環，多藝人與演藝圈在 P1.6 之後重新評估|
 |Android 與 Windows 實機|15 項維持 **DEFERRED**，見 [TESTING](docs/TESTING.md)。專案擁有者目前沒有時間實機測試，其餘未實機確認的項目為 PENDING DEVICE VALIDATION|
-## 最近一次更新，玩法工作線：P1.4A 流程與畫面設計，2026-12-30，已核准
-由 main `ea17b91` 建立，已同步到 `8bf4889`。**只有設計文件與獨立原型。沒有修改正式程式、遊戲資料、存檔格式、測試與素材。** 前一次的紀錄見 [P1.4-PRE](docs/progress/P1.4-PRE.md)。
+## 最近一次更新，玩法工作線：P1.4B 查詢與保存，2026-12-30，待審查
+由 P1.4A 的 `14bc3ef`（PR #32）接續。**沒有改變存檔格式、遊戲規則與平衡數值，沒有新的畫面。** 前一次的紀錄見 [P1.4A](docs/progress/P1.4A.md)。
 ### 完成範圍
-* [P1.4A-DESIGN](docs/P1.4A-DESIGN.md)：功能盤點、玩家流程、三個排程方案的比較、選活動與預覽與週報的資訊架構、需要的查詢、中斷恢復、與 SAVE-005 的分工、PR 切分、規格矛盾，以及核准的四項決策（P4-D1 到 P4-D4）與附加要求。
-* `tools/prototypes/p1_4/`：六張設計原型。使用正式元件、立繪與規則計算，不接上遊戲，不寫入存檔，不包含在 APK 內。
+* `GameSession` 新增每週行程、預覽與週報需要的唯讀查詢，契約見 [P1.4B-QUERIES](docs/P1.4B-QUERIES.md)。`check_plan` 改用 `plan_problems`，供 SAVE-005C 沿用。
+* 簽約後換頁、進入背景與關閉遊戲時，保存排程草稿與劇情。寫入失敗的進度在下一個保存點補存，跨過一週也一樣。
+* 讀取的進度會取代自動槽裡排好的行程時先提醒，包含同一週的另一份草稿與前一週的週報。
+* `opening.json` 的活動加入名稱，排練標示為暫時不列為選項（P4-D3）。
 ### 重現指令
 ```bash
-tools/prototypes/p1_4/capture.sh /tmp/p1_4   # 需要 Xvfb，約 20 秒。方案 B 在大字加瀏海下放不下，因此結束碼為 1
 tools/verify.sh
+tools/test_save_kill.sh
+tools/check_mutations.py services/game_service   # 其他受影響的檔案見 PR
 ```
 ### 測試結果
 |項目|狀態|證據|
 |---|---|---|
-|原型的版面檢查|C 與 A 為 0 項，B 有 9 項|六張圖 × 1280×720、1600×720、大字加兩側瀏海。B 的 9 項都在大字加瀏海，是方案的缺點，不是待修的錯誤|
-|`tools/verify.sh`|PASS|本機 Linux，606 項測試與 18 項金鑰測試。正式程式沒有修改|
+|實作前|RED|查詢 23 項中 19 項失敗，保存 9 項中 8 項失敗，畫面 6 項全部失敗。審查後補的 5 項也先確認失敗|
+|實作後|GREEN|`test_week_queries` 25 項、`test_draft_saving` 12 項、`test_progress_screens` 6 項、`test_content` 新增 1 項|
+|`tools/verify.sh`|@@VERIFY@@|本機 Linux|
+|`tools/test_save_kill.sh`|@@KILL@@|改為每週三個保存點：草稿、結算、關閉週報|
+|變異檢查|@@MUT@@|受影響的 14 個檔案|
 |實機|未執行|PENDING DEVICE VALIDATION|
 ### 畫面位置
-圖片不加入版本庫，以上面的指令重新產生。
+沒有新畫面。工作室返回標題的說明與存讀檔的提醒文字有修改。
 ### 限制
-* 原型是靜態畫面，不能操作。「連續填入」只畫了按鈕。
-* 點擊次數為推算，沒有實際測量。
+* 非預期終止只保證回到最後一個成功的保存點。
+* 讀檔仍然一律回工作室，重看簽約劇情只有查詢沒有入口，都由 P1.4C、P1.4D 完成。
+* 設定與已讀紀錄的安全寫入、標題的版本文字建議另開獨立 PR。
 ## 最近一次更新，存檔工作線：SAVE-004 帳本稽核獨立，2026-12-29，已合併（PR #29）
 由 main `34c4966` 建立，已同步到 `9911d73`（P1.4-PRE）。**純重構：存檔格式、讀寫結果、接受與拒絕的判定、錯誤訊息都沒有改變。** 沒有修改遊戲規則、數值、資料與素材，沒有新增存檔欄位。
 ### 完成範圍
@@ -91,7 +98,7 @@ tools/characterize_saves.sh --time
 |需要|文件|
 |---|---|
 |順序、決策、PR 切分|[P1-DELIVERY-PLAN](docs/P1-DELIVERY-PLAN.md)、[04-Roadmap](docs/04-Roadmap.md)、[BACKLOG](BACKLOG.md)|
-|下一個畫面|[P1.4-PLAN](docs/P1.4-PLAN.md)、[P1.4A-DESIGN](docs/P1.4A-DESIGN.md)、[UI_DESIGN](docs/UI_DESIGN.md)、[SCREEN_FLOW](docs/SCREEN_FLOW.md)|
+|下一個畫面|[P1.4-PLAN](docs/P1.4-PLAN.md)、[P1.4A-DESIGN](docs/P1.4A-DESIGN.md)、[P1.4B-QUERIES](docs/P1.4B-QUERIES.md)、[UI_DESIGN](docs/UI_DESIGN.md)、[SCREEN_FLOW](docs/SCREEN_FLOW.md)|
 |規則|[02-Rules](docs/02-Rules.md)、[COURSE_SYSTEM](docs/COURSE_SYSTEM.md)、[ABILITY_SYSTEM](docs/ABILITY_SYSTEM.md)、[TRAIT_SYSTEM](docs/TRAIT_SYSTEM.md)、[CONTRACT_SYSTEM](docs/CONTRACT_SYSTEM.md)、[RELATIONSHIP_SYSTEM](docs/RELATIONSHIP_SYSTEM.md)|
 |存檔|[SAVE_SYSTEM](docs/SAVE_SYSTEM.md)、[SAVE_FORMAT](docs/SAVE_FORMAT.md)|
 |架構與流程|[03-Architecture](docs/03-Architecture.md)、[DEVELOPMENT](docs/DEVELOPMENT.md)、[TESTING](docs/TESTING.md)、[BUILD](docs/BUILD.md)|

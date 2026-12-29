@@ -126,6 +126,23 @@ func test_a_failed_save_is_retried_at_the_next_point() -> void:
 		check(service.is_progress_saved(), "%s：已保存" % stage)
 
 
+## 草稿已經保存，只有結算那一次寫入失敗。兩者的行程相同，但結算還沒保存，不可漏掉。
+func test_a_settlement_that_failed_after_a_saved_draft_is_retried() -> void:
+	var files: BreakableFiles = BreakableFiles.new()
+	store = SaveStore.new(directory, files)
+	var service: GameService = _signed()
+	fill_week(service.session)
+	service.flush_progress()
+	check(service.is_progress_saved(), "草稿已保存")
+	files.is_broken = true
+	service.session.commit_week(service.session.current_plan())
+	files.is_broken = false
+	check(service.has_unsaved_progress() and not service.is_progress_saved(), "結算還沒保存")
+	service.flush_progress()
+	check_eq(_restarted().state.phase, GameState.Phase.REPORT, "補存的是週報")
+	check_same(_restarted(), service.session, "補存之後相同")
+
+
 ## 週初保存成功之後，整週的寫入都失敗。下一週的空行程與這一週的空行程看起來一樣，不可誤判為已保存。
 func test_an_empty_draft_next_week_is_not_mistaken_for_the_saved_one() -> void:
 	var files: BreakableFiles = BreakableFiles.new()
@@ -143,6 +160,7 @@ func test_an_empty_draft_next_week_is_not_mistaken_for_the_saved_one() -> void:
 ## 結算後在任何一步中斷，重新啟動只會是「還沒結算」或「週報」，再玩下去也不會重複扣款或成長。
 func test_every_interruption_leaves_one_of_two_states() -> void:
 	for mode: FaultyFiles.Mode in [FaultyFiles.Mode.CRASH, FaultyFiles.Mode.TORN_CRASH]:
+		var interrupted: int = 0
 		for fail_at: int in range(1, 30):
 			tear_down()
 			store = SaveStore.new(directory)
@@ -167,7 +185,9 @@ func test_every_interruption_leaves_one_of_two_states() -> void:
 			check_eq(loaded.commit_week(loaded.state.plan), GameSession.Outcome.WRONG_PHASE, "不能再結算一次")
 			check(dump_session(loaded) == settled, "第 %d 步中斷：接著玩的結果相同，沒有重複扣款或成長" % fail_at)
 			if not files.was_triggered():
-				return
+				break
+			interrupted += 1
+		check(interrupted > 3 and interrupted < 29, "模式 %d 的每一步都中斷過：%d 步" % [mode, interrupted])
 
 
 func _draft(week: int, slots: Dictionary) -> GameSession:
@@ -225,6 +245,24 @@ func test_archiving_the_only_copy_makes_the_game_unsaved() -> void:
 	service.delete_save(AUTO)
 	service.flush_progress()
 	check(_restarted() == null, "玩家自己刪除的存檔不會被寫回來")
+
+
+## 封存與這一局無關的欄位，不影響這一局，也不可因此寫入自動槽取代另一局。
+func test_archiving_another_slot_changes_nothing() -> void:
+	const TWO: SaveStore.Slot = SaveStore.Slot.MANUAL_2
+	store.save(TWO, session_at(2, catalog(70000)))
+	var newer: PackedByteArray = read_bytes(store.path(TWO))
+	store.delete(TWO)
+	write_bytes(store.path(TWO), newer)
+	store.save(AUTO, _draft(3, {0: "drama"}))
+	store.save(ONE, _draft(2, {0: "shift"}))
+	var automatic: PackedByteArray = read_bytes(store.path(AUTO))
+	var service: GameService = _service()
+	service.load_game(ONE)
+	check_eq(service.archive_save(TWO).outcome, SaveStore.ArchiveResult.Outcome.CLEARED, "封存")
+	check(not service.has_unsaved_progress() and service.is_progress_kept(), "讀取的欄位還在")
+	service.flush_progress()
+	check(read_bytes(store.path(AUTO)) == automatic, "自動槽裡的另一局不變")
 
 
 ## 讀取手動欄位、修改、覆蓋同一個欄位，再改回來：欄位裡的已經是另一份行程。
