@@ -113,7 +113,13 @@ def render(report: dict) -> str:
 def verify(record: dict, owner: str, folder: pathlib.Path) -> list[Problem]:
     """檢查已產生的一組覆蓋圖，包含每一套共用的服裝。"""
     patches, problems = {}, []
-    for path in sorted(folder.glob("patch_*.webp")):
+    allowed = {f"patch_{name}.webp" for name in EXPRESSIONS}
+    for path in sorted(folder.iterdir()):
+        if path.name not in allowed:
+            # 副檔名、大小寫或位置不同的覆蓋圖若被略過，就會誤判為完整。
+            if path.name not in ("report.json", "report.md"):
+                problems.append(Problem("unknown-file", f"不認識的檔案或目錄 {path.name}"))
+            continue
         name = path.stem.removeprefix("patch_")
         try:
             data = path.read_bytes()
@@ -123,6 +129,8 @@ def verify(record: dict, owner: str, folder: pathlib.Path) -> list[Problem]:
                 patches[name] = np.asarray(image.convert("RGBA"))
         except (BrokenAsset, UnidentifiedImageError, Image.DecompressionBombError, OSError, SyntaxError, ValueError) as error:
             problems.append(Problem("unreadable", f"{name} 無法解碼：{error}"))
+    if record["patches"] and set(record["patches"]) != set(patches):
+        problems.append(Problem("not-registered", f"設定列出 {'、'.join(sorted(record['patches']))}，目錄內為 {'、'.join(sorted(patches)) or '沒有'}"))
     entry = record["bodies"][owner]
     with Image.open(ROOT / entry["reference"]) as image:
         base = overlays.to_canvas(image, entry["foot"])
@@ -152,7 +160,7 @@ def main(arguments: list[str] | None = None) -> int:
         owner = options.body or next(iter(record["bodies"]))
         if options.verify:
             problems = verify(record, owner, options.verify)
-            print("\n".join(problem.message for problem in problems) or "完整")
+            print("\n".join(problem.message for problem in problems) or ("完整" if any(options.verify.iterdir()) else "沒有覆蓋圖，會顯示原始立繪"))
             return 1 if problems else 0
         report = build(record, owner, options.source, options.output)
     except InvalidSets as error:

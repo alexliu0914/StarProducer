@@ -3,7 +3,7 @@
 ## 目前狀態，2026-12-28
 |項目|狀態|
 |---|---|
-|main|`34c4966`，SAVE-001 到 SAVE-003（PR #25、#26、#27）已合併，存檔第 10 版，最低支援第 10 版|
+|main|`1a7a39bc5ffb1e107d88090ef04cc142c3156da6`，SAVE-001（PR #25）與 SAVE-002（PR #26）已合併，存檔第 10 版，最低支援第 10 版（SAVE-003 待審查）|
 |可以玩的範圍|開場、探索、談判與簽約。每週排程、徵選與事件還沒有畫面|
 |規則已完成、沒有畫面|排程、預覽、週報、六類課程、每週堂數、疲勞、租金、負債與破產|
 |沒有實作|徵選結算、事件與 `choice` 階段、對手成長、粉絲、作品、結局畫面|
@@ -60,11 +60,7 @@ tools/check_mutations.py save_store
 |CI 的文件篩選漏掉 `TRAIT_CATALOG` 與 `COURSE_*`；main 上被取消的執行可能讓合併未經驗證；缺少簽章金鑰時建置仍成功|`.github/workflows/`、`tools/debug_keystore.sh`|FIX-001|
 |標題畫面的版本文字寫死為「P1.3E 開發版」|`title_screen.gd`|P1.4|
 ## 進行中的美術工作
-獨立的工作線，不受開發順序變更影響。ART-OPT-002、003、004 分別為 PR #20、#21、#23，都待審查，各自的紀錄在 [docs/progress](docs/progress/) 的同名檔案。美術製作暫停中，不影響這些工作。
-* **壓縮**：人物與背景 Lossy 0.95，原始檔無損並禁止二次有損，字型精簡暫緩。WebP 無損強度目前為 100，加入第一批正式覆蓋圖時另開變更改為 99。
-* **容量目標**：背景 900 KiB、立繪 600 KiB、覆蓋圖 80 KiB、頭像匯入 512×512。`city_map` 超過目標是已知的警告。
-* **表情**：方案 B，基礎立繪加局部覆蓋圖。九種表情互不替代，每套服裝九張，包含 `neutral`。沒有覆蓋圖時顯示原始立繪。
-* **美術現況**：四位藝人的九種表情設計稿都已核准，正式覆蓋圖尚未交付（NOT VERIFIED）。唐心妍與周以辰的正式立繪朝畫面左側。
+獨立的工作線，不受開發順序變更影響。已決定的項目見 [docs/progress/2026-12.md](docs/progress/2026-12.md) 的「ART-OPT-001」：人物與背景 Lossy 0.95、WebP 最高強度、原始檔無損並禁止二次有損、字型精簡暫緩、表情採方案 B。ART-OPT-002 到 004 為進行中的 PR（#20、#21、#23）。背景的單檔目標與頭像的匯入尺寸尚未決定，頭像暫定 512×512。
 ## 索引
 |需要|文件|
 |---|---|
@@ -74,7 +70,6 @@ tools/check_mutations.py save_store
 |存檔|[SAVE_SYSTEM](docs/SAVE_SYSTEM.md)、[SAVE_FORMAT](docs/SAVE_FORMAT.md)|
 |架構與流程|[03-Architecture](docs/03-Architecture.md)、[DEVELOPMENT](docs/DEVELOPMENT.md)、[TESTING](docs/TESTING.md)、[BUILD](docs/BUILD.md)|
 |長期設計|[01-GDD](docs/01-GDD.md)、[MULTI_ARTIST_SYSTEM](docs/MULTI_ARTIST_SYSTEM.md)、[INDUSTRY_WORLD](docs/INDUSTRY_WORLD.md)、[P1.3G-PLAN](docs/P1.3G-PLAN.md)、[P1.3G-1-PLAN](docs/P1.3G-1-PLAN.md)|
-|表情覆蓋圖|[EXPRESSION_OVERLAY](docs/EXPRESSION_OVERLAY.md)、[ART-OPT-003 紀錄](docs/progress/ART-OPT-003.md)|
 |美術|[ART_DIRECTION](docs/ART_DIRECTION.md)、[ART_SIZE_BASELINE](docs/ART_SIZE_BASELINE.md)、[ART_MEMORY_STRATEGY](docs/ART_MEMORY_STRATEGY.md)|
 |過去的進度|[docs/progress/2026-12.md](docs/progress/2026-12.md)|
 

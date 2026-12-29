@@ -13,7 +13,7 @@ python3 tools/art/experiments/overlay_acceptance.py
 ### 測試結果
 |項目|狀態|證據|
 |---|---|---|
-|遊戲測試 588 項、工具測試 110 項、金鑰測試 18 項|PASS|本機 `tools/verify.sh`|
+|遊戲測試 588 項、工具測試 111 項、金鑰測試 18 項|PASS|本機 `tools/verify.sh`|
 |三種縮放、四種背景、九種表情|PASS（模擬圖，桌面）|1,194 張畫面，十種反例全部抓到|
 |Linux 與 Windows CI|以 PR 的檢查為準||
 |真正的表情圖|未驗證|尚未交付|

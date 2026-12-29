@@ -281,7 +281,8 @@ def check_delivered(base: np.ndarray, patches: dict[str, np.ndarray], area: list
             problems.append(Problem("mask", f"{name} 的遮罩與基礎立繪算出的不同"))
         else:
             # neutral 整張都是立繪，其他表情只有臉部輪廓以內可以不同。
-            fixed = (weight > 0) if name == NEUTRAL else (weight > 0) & ~face[region(area)]
+            # 遮罩為 0 的顏色也要相同：縮小顯示時 mipmap 會把它混進羽化帶，看得出色差。
+            fixed = np.ones(weight.shape, bool) if name == NEUTRAL else ~face[region(area)]
             if (patch[fixed][:, :3] != crop[fixed][:, :3]).any():
                 problems.append(Problem("neutral-differs" if name == NEUTRAL else "outside-change", f"{name} 在{'覆蓋範圍' if name == NEUTRAL else '臉部輪廓以外'}與基礎立繪不同"))
     return problems
