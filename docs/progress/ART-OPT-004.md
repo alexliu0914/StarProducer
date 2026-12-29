@@ -22,4 +22,4 @@ python3 tools/art/experiments/align_expression.py
 ### 獨立審查
 兩輪共 13 項成立，全部修正並補上測試。最重要的是耳環與瀏海在矩形範圍內被改掉時不會回報，也會進入成品，現在只採用臉部輪廓以內的像素。成品在輪廓以外與立繪逐像素相同。頭部移動的上限由 1.5 收緊為 0.8 像素。
 ### 下一步
-整批驗收工具為 ART-OPT-004B，另外的 PR。唐心妍基礎立繪 V2 的外觀已確認，但人物高度與定位不符規格，見 CHARACTER_DELIVERY。
+整批驗收工具為 ART-OPT-004B，另外的 PR。唐心妍基礎立繪 V2 的外觀核准保留，技術驗收待修正，不登記例外。恢復美術開發時製作 V3，見 [CHARACTER_DELIVERY](../CHARACTER_DELIVERY.md) 與 [BACKLOG](../../BACKLOG.md)。
