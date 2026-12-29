@@ -1,0 +1,438 @@
+"""整批美術交付的檢查：檔案、基礎立繪、表情、重複素材、缺圖與重組。需要 Pillow 與 numpy。
+
+只讀取交付檔案。規格見 docs/CHARACTER_DELIVERY.md。表情的對齊由 experiments/align_expression.py 負責，覆蓋圖的檢查由 overlays.py 負責，
+這裡只串接兩者，不另外定義門檻。圖片不通過時應退回重畫，不可為了通過而調整數值。
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import pathlib
+import struct
+import sys
+from dataclasses import asdict, dataclass, field
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter, UnidentifiedImageError
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent / "experiments"))
+import align_expression  # noqa: E402
+import overlays  # noqa: E402
+from build_official_art import ALPHA_CEILING, ALPHA_FLOOR, CANVAS, FOOT  # noqa: E402
+from overlays import EXPRESSIONS, NEUTRAL, ROOT  # noqa: E402
+
+ROSTER = ROOT / "tools/art/delivery_roster.json"
+CHECKSUMS = [ROOT / "art_sources/p13b/SHA256SUMS", ROOT / "tools/art/source_archive.sha256"]
+REFERENCE = "reference"
+SIZE = (1024, 1536)
+# 基礎立繪的定位，單位為原圖像素，見交付規格的「人物定位」。
+HEAD_TOP, FOOT_BOTTOM, FOOT_CENTER = (6, 25), (1525, 1531), (440, 580)
+MARGIN, SIDE = 4, 560
+NOISE_SHARE = 0.02
+# 離人物超過這個距離仍有內容，就是背景殘留或另一個物件。
+REACH = 20
+# 兩種表情之間，臉部改變的像素低於這個比例時視為同一張圖。與 align_expression 判斷「表情沒有改變」相同。
+SAME_FACE = align_expression.UNCHANGED
+# 縮小顯示時，覆蓋圖與先合成再縮小的最大差。與 overlay_acceptance.py 的無損門檻相同。
+RECOMPOSITION = 2
+
+PASS, REVIEW, REJECT, WAITING = "pass", "review", "reject", "waiting"
+
+
+class InvalidBatch(ValueError):
+    """批次目錄、名冊或設定不能使用，無法開始檢查。"""
+
+
+@dataclass(frozen=True)
+class Note:
+    level: str  # reject、review 或 info
+    code: str
+    message: str
+
+
+@dataclass
+class Item:
+    """一張交付圖的結果。decision 只代表量測，是否採用另由人工審核決定。"""
+
+    path: str
+    body: str  # 角色/服裝
+    name: str  # reference 或表情 ID
+    sha256: str = ""
+    decision: str = PASS
+    notes: list[Note] = field(default_factory=list)
+    values: dict = field(default_factory=dict)
+    # 人工審核時看到的依據：登記的立繪、定位、覆蓋範圍與臉部輪廓。任何一項改變，審核就失效。
+    context: str = ""
+
+    def add(self, level: str, code: str, message: str) -> None:
+        self.notes.append(Note(level, code, message))
+        order = [PASS, WAITING, REVIEW, REJECT]
+        if level in order and order.index(level) > order.index(self.decision):
+            self.decision = level
+
+    def report(self) -> dict:
+        return asdict(self)
+
+
+def load_roster(path: pathlib.Path = ROSTER) -> dict:
+    try:
+        roster = json.loads(path.read_text(encoding="utf-8"))
+        ids = [[record["id"] for record in roster[name]] for name in ("characters", "outfits")]
+        exceptions = roster["exceptions"]
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError, KeyError, TypeError) as error:
+        raise InvalidBatch(f"無法讀取名冊：{error}") from error
+    if any(not names or len(names) != len(set(names)) for names in ids) or roster.get("schema") != 1:
+        raise InvalidBatch("名冊的版本不符，或 ID 空白、重複")
+    for item in exceptions:
+        if set(item) != {"body", "code", "reason"} or not item["reason"] or item["body"] not in {f"{character}/{outfit}" for character in ids[0] for outfit in ids[1]}:
+            raise InvalidBatch(f"例外必須有 body、code 與 reason：{item}")
+        if item["code"] not in ("head-top", "foot-bottom", "foot-center", "side"):
+            raise InvalidBatch(f"只有定位可以登記例外：{item['code']}")
+    return roster
+
+
+def body_id(body: str) -> str:
+    """角色/服裝 換成美術清單的 ID。"""
+    return "char_{}_{}_body".format(*body.split("/"))
+
+
+def known_drafts() -> dict[str, str]:
+    """核准原圖與底稿的校驗碼。交付圖與它們相同，代表誤用了設計稿或重複交付。"""
+    known = {}
+    for path in CHECKSUMS:
+        for line in filter(str.strip, path.read_text(encoding="utf-8").splitlines()):
+            digest, _, name = line.partition("  ")
+            known[digest] = name
+    return known
+
+
+# ---- 檔案 ----
+
+def collect(batch: pathlib.Path, roster: dict) -> tuple[list[Item], list[Note]]:
+    """列出批次內的圖片，並核對位置、名稱與校驗碼。回傳每張圖與整批的問題。"""
+    if not batch.is_dir():
+        raise InvalidBatch(f"批次目錄不存在：{batch}")
+    characters, outfits = ({record["id"] for record in roster[name]} for name in ("characters", "outfits"))
+    items, notes = [], []
+    for path in sorted(batch.rglob("*")):
+        relative = path.relative_to(batch)
+        # 壓縮檔中的檔名可能不是 UTF-8，直接寫進報告會中斷。
+        name = os.fsencode(relative.as_posix()).decode("utf-8", "backslashreplace")
+        if path.is_symlink():
+            notes.append(Note(REJECT, "symlink", f"{name} 是符號連結，不讀取"))
+        elif path.is_dir() or name in ("SHA256SUMS", ".gdignore", "delivery.json"):
+            continue
+        elif len(relative.parts) == 4 and relative.parts[0] == "characters" and relative.parts[1] in characters and relative.parts[2] in outfits \
+                and path.suffix == ".png" and path.stem in (REFERENCE, *EXPRESSIONS[1:]):
+            items.append(Item(name, "/".join(relative.parts[1:3]), path.stem, hashlib.sha256(path.read_bytes()).hexdigest()))
+        else:
+            notes.append(Note(REJECT, "unknown-file", f"{name} 的位置或檔名不符規格"))
+    if not items:
+        notes.append(Note(REJECT, "empty", "沒有任何可以檢查的圖片"))
+    notes += _check_sums(batch, items)
+    drafts = known_drafts()
+    seen: dict[str, str] = {}
+    for item in items:
+        if item.sha256 in drafts:
+            item.add(REJECT, "draft", f"內容就是 {drafts[item.sha256]}，設計稿與既有原圖不可重複交付")
+        if item.sha256 in seen:
+            item.add(REJECT, "duplicate-file", f"與 {seen[item.sha256]} 是同一個檔案")
+        seen.setdefault(item.sha256, item.path)
+    return items, notes
+
+
+def _check_sums(batch: pathlib.Path, items: list[Item]) -> list[Note]:
+    path = batch / "SHA256SUMS"
+    if not path.is_file() or path.is_symlink():
+        return [Note(REJECT, "checksums", "缺少 SHA256SUMS")]
+    listed, notes = {}, []
+    for line in filter(str.strip, path.read_text(encoding="utf-8", errors="replace").splitlines()):
+        digest, _, name = line.partition("  ")
+        if len(digest) != 64 or not name or name in listed:
+            notes.append(Note(REJECT, "checksums", f"SHA256SUMS 有格式錯誤或重複的行：{line[:120]}"))
+            continue
+        listed[name.removeprefix("./")] = digest.lower()
+    # 這兩個檔案可以列出，也可以省略。列出時同樣要相符。
+    for name in ("delivery.json", ".gdignore"):
+        digest, other = listed.pop(name, None), batch / name
+        if digest and not (other.is_file() and hashlib.sha256(other.read_bytes()).hexdigest() == digest):
+            notes.append(Note(REJECT, "checksums", f"{name} 與 SHA256SUMS 不符"))
+    delivered = {item.path for item in items}
+    notes += [Note(REJECT, "checksums", f"SHA256SUMS 列出但沒有交付：{name}") for name in sorted(set(listed) - delivered)]
+    for item in items:
+        if listed.get(item.path) != item.sha256:
+            item.add(REJECT, "checksum", "沒有列在 SHA256SUMS" if item.path not in listed else "內容與 SHA256SUMS 不符")
+    return notes
+
+
+def read_png(path: pathlib.Path, item: Item) -> np.ndarray | None:
+    """只接受 8 位元 RGBA 的 PNG。Pillow 會默默轉換 16 位元，因此直接看檔頭。"""
+    data = path.read_bytes()
+    if data[:8] != b"\x89PNG\r\n\x1a\n" or len(data) < 33:
+        item.add(REJECT, "format", "不是 PNG")
+        return None
+    width, height, depth, colour = struct.unpack(">IIBB", data[16:26])
+    if (width, height) != SIZE:
+        item.add(REJECT, "size", f"必須是 {SIZE[0]}×{SIZE[1]}，實際為 {width}×{height}")
+    if (depth, colour) != (8, 6):
+        item.add(REJECT, "format", f"必須是 8 位元 RGBA，實際為 {depth} 位元、色彩類型 {colour}")
+    if b"iCCP" in data[:data.find(b"IDAT")]:
+        item.add(REJECT, "icc", "附有色彩描述檔，轉換後的顏色會不同")
+    if item.decision == REJECT:
+        return None
+    try:
+        with Image.open(path) as image:
+            image.load()
+            return np.asarray(image)
+    except (UnidentifiedImageError, Image.DecompressionBombError, OSError, SyntaxError, ValueError) as error:
+        item.add(REJECT, "unreadable", f"無法解碼：{error}")
+        return None
+
+
+def picture_digest(pixels: np.ndarray) -> str:
+    """畫面內容的指紋。重新存檔會改變檔案但不改變畫面，因此另外比對。看不見的雜訊與顏色不計。"""
+    seen = pixels.copy()
+    seen[seen[..., 3] < ALPHA_FLOOR] = 0
+    return hashlib.sha256(seen.tobytes()).hexdigest()
+
+
+def approved_pictures() -> dict[str, str]:
+    """核准的人物原圖。"""
+    result = {}
+    for path in sorted((ROOT / "art_sources").glob("*/characters/**/*.png")):
+        with Image.open(path) as image:
+            if image.size == SIZE and image.mode == "RGBA":
+                result[picture_digest(np.asarray(image))] = path.relative_to(ROOT).as_posix()
+    return result
+
+
+def check_same_pictures(items: list[Item], approved: dict[str, str]) -> None:
+    """重新存檔的設計稿或重複交付，校驗碼不同但畫面相同。"""
+    seen: dict[str, Item] = {}
+    for item in items:
+        digest = item.values.get("picture")
+        if digest is None:
+            continue
+        if digest in approved and "draft" not in [note.code for note in item.notes]:
+            item.add(REJECT, "draft", f"畫面與核准的 {approved[digest]} 完全相同，不可重複交付")
+        if digest in seen and "duplicate-file" not in [note.code for note in item.notes]:
+            for one, other in ((item, seen[digest]), (seen[digest], item)):
+                one.add(REJECT, "duplicate-picture", f"畫面與 {other.path} 完全相同")
+        seen.setdefault(digest, item)
+
+
+# ---- 基礎立繪 ----
+
+def main_figure(solid: np.ndarray, step: int = 4) -> np.ndarray:
+    """人物本體與周圍 REACH 像素。由最厚實的地方往外填滿，沒有相連的物件不算在內。以縮小的格子計算，誤差不到一格。"""
+    cells = Image.fromarray(solid.reshape(solid.shape[0] // step, step, solid.shape[1] // step, step).any(axis=(1, 3))).convert("L")
+    depth = np.asarray(cells.filter(ImageFilter.BoxBlur(12))).astype(int) * (np.asarray(cells) > 0)
+    row, column = np.unravel_index(int(depth.argmax()), depth.shape)
+    ImageDraw.floodfill(cells, (int(column), int(row)), 128)
+    figure = Image.fromarray(np.where(np.asarray(cells) == 128, 255, 0).astype(np.uint8)).filter(ImageFilter.MaxFilter(2 * (REACH // step) + 1))
+    return np.asarray(figure.resize((solid.shape[1], solid.shape[0]), Image.Resampling.NEAREST)) > 0
+
+
+def measure_base(pixels: np.ndarray) -> dict:
+    alpha = pixels[..., 3]
+    if not (alpha >= ALPHA_CEILING).any():
+        return {"empty": True}
+    # 只量人物本體。否則空白處的一個小點就能讓頭頂或鞋底看起來符合規格。
+    near = main_figure(alpha >= 128)
+    shape, solid = (alpha >= ALPHA_FLOOR), (alpha >= 128) & near
+    rows, columns = np.flatnonzero((shape & near).any(axis=1)), np.flatnonzero((shape & near).any(axis=0))
+    feet_rows = np.flatnonzero(solid.any(axis=1))
+    feet = np.flatnonzero(solid[max(0, feet_rows[-1] - 60):feet_rows[-1] + 1].any(axis=0))
+    return {"empty": False, "left": int(columns[0]), "right": int(columns[-1]), "top": int(rows[0]), "bottom": int(rows[-1]),
+            "foot_center": round((int(feet[0]) + int(feet[-1])) / 2, 1), "transparent_share": round(float((alpha == 0).mean()), 4),
+            "noise_share": round(float(((alpha > 0) & (alpha < ALPHA_FLOOR)).mean()), 4), "stray_pixels": int((shape & ~near).sum())}
+
+
+def check_base(item: Item, pixels: np.ndarray, exceptions: dict[str, str]) -> None:
+    """exceptions 是這套服裝登記過的例外，鍵為問題代碼。只有定位可以有例外，而且會留在報告中。"""
+    values = item.values = measure_base(pixels)
+    if values["empty"]:
+        item.add(REJECT, "empty-picture", "沒有不透明的內容")
+        return
+
+    def place(code: str, wrong: bool, message: str) -> None:
+        if wrong and code in exceptions:
+            item.add("info", code, f"{message}。已登記例外：{exceptions[code]}")
+        elif wrong:
+            item.add(REJECT, code, message)
+
+    if values["transparent_share"] < 0.05:
+        item.add(REJECT, "background", "沒有去背")
+    if min(values["left"], values["top"], SIZE[0] - 1 - values["right"], SIZE[1] - 1 - values["bottom"]) < MARGIN:
+        item.add(REJECT, "margin", f"內容離畫布邊緣不到 {MARGIN} 像素，可能被切掉")
+    if values["noise_share"] > NOISE_SHARE:
+        item.add(REJECT, "noise", f"空白處的雜訊占 {values['noise_share']:.1%}，上限 {NOISE_SHARE:.0%}")
+    if values["stray_pixels"]:
+        item.add(REVIEW, "stray", f"離人物 {REACH} 像素以外有 {values['stray_pixels']} 個像素的內容")
+    place("head-top", not HEAD_TOP[0] <= values["top"] <= HEAD_TOP[1], f"頭頂在 y={values['top']}，應為 {HEAD_TOP[0]}～{HEAD_TOP[1]}")
+    place("foot-bottom", not FOOT_BOTTOM[0] <= values["bottom"] <= FOOT_BOTTOM[1], f"鞋底在 y={values['bottom']}，應為 {FOOT_BOTTOM[0]}～{FOOT_BOTTOM[1]}")
+    place("foot-center", not FOOT_CENTER[0] <= values["foot_center"] <= FOOT_CENTER[1], f"雙腳中點在 x={values['foot_center']}，應為 {FOOT_CENTER[0]}～{FOOT_CENTER[1]}")
+    place("side", max(values["foot_center"] - values["left"], values["right"] - values["foot_center"]) > SIDE, f"左右超出雙腳中點 {SIDE} 像素，放進遊戲畫布時會被切掉")
+    item.add("info", "look", "神情、長相與方向必須由人確認")
+
+
+# ---- 表情 ----
+
+@dataclass(frozen=True)
+class Body:
+    """一套已登記的服裝：核准的立繪、定位、覆蓋範圍與臉部輪廓。"""
+
+    name: str
+    reference: pathlib.Path
+    foot: tuple[int, int]
+    patch: tuple[int, ...]
+    face: tuple[tuple[int, int], ...]
+
+    def context(self) -> str:
+        """審核依據的指紋。"""
+        reference = hashlib.sha256(self.reference.read_bytes()).hexdigest()
+        return hashlib.sha256(json.dumps([reference, self.foot, self.patch, self.face]).encode()).hexdigest()
+
+    @property
+    def offset(self) -> tuple[int, int]:
+        return tuple(round(size * ratio) - at for size, ratio, at in zip(CANVAS, FOOT, self.foot))
+
+    @property
+    def outline(self) -> tuple[tuple[int, int], ...]:
+        """原圖座標的臉部輪廓。"""
+        return tuple((x - self.offset[0], y - self.offset[1]) for x, y in self.face)
+
+    @property
+    def alignment_box(self) -> tuple[int, int, int, int]:
+        """對齊時不看的矩形，原圖座標。由覆蓋範圍往內縮，並完整包含臉部輪廓。"""
+        left, top = self.patch[0] - self.offset[0], self.patch[1] - self.offset[1]
+        columns, rows = [x for x, _ in self.outline], [y for _, y in self.outline]
+        return (min(left + 26, min(columns) - 4), min(top + 20, min(rows) - 4), max(left + self.patch[2] - 26, max(columns) + 4), max(top + self.patch[3] - 20, max(rows) + 4))
+
+
+def registered_bodies(sets: dict) -> dict[str, Body]:
+    return {name: Body(name, ROOT / source["reference"], tuple(source["foot"]), tuple(record["patch"]), tuple(map(tuple, record["face"])))
+            for record in sets["sets"] for name, source in record["bodies"].items()}
+
+
+@dataclass
+class Prepared:
+    """核准立繪在原圖與畫布上的像素，同一套服裝的九種表情共用。"""
+
+    body: Body
+    source: np.ndarray
+    canvas: np.ndarray
+    face: np.ndarray
+
+    @classmethod
+    def load(cls, body: Body) -> Prepared:
+        with Image.open(body.reference) as image:
+            canvas = overlays.to_canvas(image, list(body.foot))
+            return cls(body, np.asarray(image.convert("RGBA")), canvas, overlays.face_mask([list(point) for point in body.face], canvas.shape[:2]))
+
+
+def on_canvas(pixels: np.ndarray, prepared: Prepared) -> np.ndarray:
+    """與 overlays.to_canvas 的結果相同。Alpha 與核准立繪完全一樣時，清理後的 Alpha 也一樣，不必重算，快三倍。"""
+    if (pixels[..., 3] != prepared.source[..., 3]).any():
+        return overlays.to_canvas(Image.fromarray(pixels), list(prepared.body.foot))
+    placed = Image.new("RGBA", CANVAS)
+    placed.paste(Image.fromarray(pixels), prepared.body.offset)
+    result = np.asarray(placed).copy()
+    result[..., 3] = prepared.canvas[..., 3]
+    return result
+
+
+def check_expression(item: Item, pixels: np.ndarray, prepared: Prepared) -> np.ndarray | None:
+    """回傳可以做成覆蓋圖的完整表情（畫布座標），退件時為 None。
+
+    先直接檢查。不合格時才嘗試對齊並只取臉部，這種圖即使通過也一律需要人工確認。
+    """
+    canvas = on_canvas(pixels, prepared)
+    area = list(prepared.body.patch)
+    check = overlays.check_expression(prepared.canvas, canvas, area, prepared.face)
+    item.values["overlay"] = check.values
+    if not check.problems:
+        if check.values["changed_pixels"] < SAME_FACE * prepared.face.sum():
+            item.add(REVIEW, "face-unchanged", "臉部幾乎沒有改變，可能交錯檔案")
+        item.values["aligned"] = False
+        item.add("info", "look", "神情、長相與五官位置必須由人確認")
+        return canvas
+    item.values["direct_problems"] = [problem.message for problem in check.problems]
+    reasons = align_expression.inspect(Image.fromarray(prepared.source), Image.fromarray(pixels))
+    if reasons:
+        for found in reasons:
+            item.add(REJECT, found["code"], found["message"])
+        return None
+    result = align_expression.analyse(prepared.source, pixels, prepared.body.alignment_box, prepared.body.outline)
+    item.values["aligned"], item.values["alignment"] = True, align_expression.finite(result["measured"])
+    for found in align_expression.judge(result["measured"]):
+        item.add(REJECT, found["code"], f"{found['message']}（{_number(found['value'])}，上限或下限 {found['limit']}）")
+    if item.decision == REJECT:
+        return None
+    item.add(REVIEW, "aligned", "不是只改臉部的圖。已對齊並只採用臉部，其餘沿用核准的立繪")
+    for found in align_expression.remarks(result["measured"]):
+        item.add(REVIEW if found["review"] else "info", found["code"], f"{found['message']}（{_number(found['value'])}）")
+    canvas = on_canvas(result["composite"], prepared)
+    check = overlays.check_expression(prepared.canvas, canvas, area, prepared.face)
+    item.values["overlay"] = check.values
+    for problem in check.problems:
+        item.add(REJECT, problem.code, f"對齊後：{problem.message}")
+    return None if check.problems else canvas
+
+
+def _number(value) -> str:
+    return f"{value:.3g}" if isinstance(value, float) else str(value)
+
+
+def check_different_faces(items: dict[str, Item], faces: dict[str, np.ndarray], prepared: Prepared) -> None:
+    """九種表情互不替代。兩種表情的臉幾乎相同時，兩張都要由人確認。"""
+    names, minimum = list(faces), SAME_FACE * prepared.face.sum()
+    crop = overlays.region(list(prepared.body.patch))
+    for index, first in enumerate(names):
+        for second in names[index + 1:]:
+            if overlays.changed_pixels(faces[first][crop], faces[second][crop]).sum() < minimum:
+                for one, other in ((first, second), (second, first)):
+                    items[one].add(REVIEW, "same-face", f"與 {other} 的臉幾乎相同，兩種表情不可互相替代")
+
+
+# ---- 重組 ----
+
+def recompose(prepared: Prepared, full: np.ndarray, patch: np.ndarray) -> dict[str, int]:
+    """覆蓋圖疊回立繪，與完整表情比較。縮小的各層模擬 mipmap：立繪與覆蓋圖先各自縮小再混合，與先合成再縮小比較。"""
+    area = list(prepared.body.patch)
+    baked = overlays.compose(prepared.canvas, patch, area)
+    face = prepared.face & (prepared.canvas[..., 3] == 255)
+    result = {"1": int(np.abs(baked.astype(int) - full)[face].max(initial=0)), "outside": int((baked != prepared.canvas).any(axis=-1)[~prepared.face].sum()),
+              "alpha": int((baked[..., 3] != prepared.canvas[..., 3]).sum())}
+    crop = overlays.region(area)
+
+    def shrink(pixels: np.ndarray, factor: int) -> np.ndarray:
+        pixels = pixels.astype(np.float64)
+        return pixels.reshape(pixels.shape[0] // factor, factor, pixels.shape[1] // factor, factor, -1).mean(axis=(1, 3))
+
+    for factor in (2, 4):
+        below, top, wanted = (shrink(pixels, factor) for pixels in (prepared.canvas[crop], patch, baked[crop]))
+        weight = top[..., 3:] / 255
+        solid = below[..., 3] == 255
+        shown = np.rint(below[..., :3] * (1 - weight) + top[..., :3] * weight)
+        result[str(factor)] = int(np.abs(shown - np.rint(wanted[..., :3]))[solid].max(initial=0))
+    return result
+
+
+def coverage(roster: dict, sets: dict, items: list[Item], states: dict[str, str] | None = None) -> dict:
+    """四位藝人、五套服裝與九種表情的缺圖表。退件的圖以最後結果為準，包含人工退件。已登記的服裝視為已有基礎立繪。"""
+    bodies = registered_bodies(sets)
+    patches = {name: set(record["patches"]) for record in sets["sets"] for name in record["bodies"]}
+    decisions = {(item.body, NEUTRAL if item.name == REFERENCE else item.name): REJECT if states and states[item.path] == "rejected" else item.decision for item in items}
+    table = {}
+    for character in roster["characters"]:
+        for outfit in roster["outfits"]:
+            body = f"{character['id']}/{outfit['id']}"
+            row = {}
+            for expression in EXPRESSIONS:
+                existing = body_id(body) in bodies if expression == NEUTRAL else expression in patches.get(body_id(body), ())
+                row[expression] = decisions.get((body, expression)) or ("existing" if existing else "missing")
+            table[body] = row
+    states = [state for row in table.values() for state in row.values()]
+    return {"table": table, "total": len(states), "missing": states.count("missing")}

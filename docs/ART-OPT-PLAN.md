@@ -23,7 +23,7 @@
 |002|正式壓縮設定、設定檢查、前後 APK|PR #20，待審查|
 |003|覆蓋圖工具、顯示原型與驗收方式|PR #21，待審查|
 |004 規格與研究|[交付規格](CHARACTER_DELIVERY.md)、[自動對齊](EXPRESSION_ALIGNMENT.md)|本 PR，待審查|
-|004B|整批驗收工具，串接 003 的檢查與自動對齊|已核准，在隔離的工作區開發。#21 與 #23 合併後才建立獨立的 PR|
+|004B|整批驗收工具，串接 003 的檢查與自動對齊|已實作，見 [DELIVERY_ACCEPTANCE](DELIVERY_ACCEPTANCE.md)。#21 與 #23 合併後才建立獨立的 PR|
 |正式整合|修改 `CharacterView`、`ArtLibrary` 與美術清單|未核准|
 ## 九種表情的相容性
 ### 現況
@@ -48,12 +48,7 @@
 * 需要同步的位置：`Story.EXPRESSIONS`、`tools/build_story_script.py` 的中文名稱、`docs/DIALOGUE_SYSTEM.md`、美術清單。劇本真的用到新表情時才改第一項，避免與 P1.3G-1 同時修改 `story.gd`。
 ## 接下來的工作
 ### ART-OPT-004B 整批驗收工具
-`tools/art/accept_delivery.py <批次目錄>`，讀取交付規格的每一項條件，輸出 Markdown、JSON 與對照圖，包含缺圖、重複素材與人工審核狀態。不修改交付檔案，也不寫入 `assets/`。
-1. 檢查檔名、格式、位元深度、尺寸、校驗碼，以及是否誤用參考稿。
-2. 檢查基礎立繪的定位、留白與 Alpha。
-3. 對齊並只合成臉部，結果另外輸出。
-4. 以 003 的檢查產生覆蓋圖。兩邊的臉部輪廓改為共用 `expression_sets.json`，目前各存一份，座標系不同但範圍相同。
-5. 確認批次目錄有 `.gdignore`，而且校驗碼已加入 `art_budget.json` 的底稿清單。
+已實作 `tools/art/accept_delivery.py`，依賴 PR #21 與 #23。兩者合併後以最新 main 重新核對，再建立獨立的 PR。
 ### 無損強度改為 99
 加入第一批正式覆蓋圖時另開變更，同步 `project.godot`、`art_budget.json`、檢查工具、測試與技術文件。要驗證的項目見 ART-OPT-003 的 EXPRESSION_OVERLAY「已決定」。
 ### 正式整合

@@ -1,0 +1,462 @@
+"""整批美術交付的驗收。需要 Pillow 與 numpy，缺少時的處理與 test_align_expression.py 相同。圖片全部是模擬素材。"""
+import contextlib
+import dataclasses
+import hashlib
+import io
+import json
+import os
+import pathlib
+import sys
+import unittest
+from unittest import mock
+
+import support
+
+sys.path.insert(0, str(support.TOOLS / "experiments"))
+try:
+    import numpy as np
+    from PIL import Image
+
+    import accept_delivery
+    import align_expression
+    import delivery_checks as checks
+    import overlays
+except ImportError:
+    if os.environ.get("ART_REQUIRE_PILLOW"):
+        raise
+    raise unittest.SkipTest("未驗證：沒有 Pillow 與 numpy，略過整批驗收的測試")
+
+APPROVED = {name: overlays.ROOT / f"art_sources/p13b/characters/{name}/reference.png" for name in ("mu", "yuan")}
+
+
+def codes(item, level=None):
+    return [note.code for note in item.notes if level is None or note.level == level]
+
+
+def place(batch: pathlib.Path, images: dict, information: dict | None = None) -> None:
+    """寫入圖片與正確的校驗碼。值可以是像素、位元組或既有檔案的路徑。"""
+    for name, content in images.items():
+        path = batch / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if isinstance(content, np.ndarray):
+            Image.fromarray(content).save(path, compress_level=1)
+        else:
+            path.write_bytes(content if isinstance(content, bytes) else content.read_bytes())
+    sums = "".join(f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.relative_to(batch).as_posix()}\n" for path in sorted(batch.rglob("*.png")))
+    (batch / "SHA256SUMS").write_text(sums, encoding="utf-8")
+    if information:
+        (batch / "delivery.json").write_text(json.dumps(information), encoding="utf-8")
+
+
+def figure() -> np.ndarray:
+    """符合定位規格的長方形人物。"""
+    pixels = np.zeros((checks.SIZE[1], checks.SIZE[0], 4), np.uint8)
+    pixels[10:1529, 300:700] = (120, 90, 80, 254)
+    return pixels
+
+
+class Roster(support.FolderCase):
+    def test_four_artists_five_outfits_nine_expressions(self):
+        coverage = checks.coverage(checks.load_roster(), overlays.load_sets(), [])
+        self.assertEqual((len(coverage["table"]), coverage["total"], coverage["missing"]), (20, 180, 178))
+        self.assertEqual(coverage["table"]["mu/default"]["neutral"], "existing")
+        self.assertEqual({len(row) for row in coverage["table"].values()}, {9})
+
+    def test_only_placement_can_have_exceptions_and_they_need_a_reason(self):
+        good = json.loads(checks.ROSTER.read_text(encoding="utf-8"))
+        for change in ({"body": "tang/growth5", "code": "silhouette", "reason": "x"}, {"body": "tang/growth5", "code": "head-top", "reason": ""}, {"body": "nobody/default", "code": "side", "reason": "x"}):
+            with self.subTest(change), self.assertRaises(checks.InvalidBatch):
+                checks.load_roster(self.write("名冊.json", json.dumps(good | {"exceptions": [change]})))
+        checks.load_roster(self.write("名冊.json", json.dumps(good | {"exceptions": [{"body": "tang/growth5", "code": "head-top", "reason": "盤髮"}]})))
+
+    def test_the_alignment_uses_the_same_area_as_the_study(self):
+        """對齊的門檻是以這兩個矩形驗證的。由覆蓋範圍推算的結果必須相同。"""
+        for name, body in checks.registered_bodies(overlays.load_sets()).items():
+            character = name.split("_")[1]
+            self.assertEqual((body.alignment_box, body.outline), (align_expression.FACES[character], align_expression.OUTLINES[character]))
+
+
+class Files(support.FolderCase):
+    def setUp(self):
+        super().setUp()
+        self.batch = self.folder / "批次 一"
+        self.batch.mkdir()
+        self.roster = checks.load_roster()
+
+    def collect(self):
+        items, notes = checks.collect(self.batch, self.roster)
+        return {item.path: item for item in items}, [note.code for note in notes]
+
+    def test_only_specified_paths_are_accepted(self):
+        good = "characters/tang/growth3/tired.png"
+        wrong = ["characters/tang/growth9/tired.png", "characters/xia/default/tired.png", "characters/mu/default/laugh.png", "characters/mu/default/neutral.png",
+                 "characters/mu/smile.png", "characters/mu/default/smile.PNG", "smile.png", "characters/mu/default/smile.jpg"]
+        place(self.batch, {name: name.encode() for name in [good, *wrong]})
+        items, notes = self.collect()
+        self.assertEqual(list(items), [good])
+        self.assertEqual(notes.count("unknown-file"), len(wrong))
+
+    def test_checksums_must_match_exactly(self):
+        name = "characters/mu/default/smile.png"
+        place(self.batch, {name: b"one", "characters/mu/default/tired.png": b"two"})
+        items, notes = self.collect()
+        self.assertEqual((notes, [item.decision for item in items.values()]), ([], ["pass", "pass"]))
+        (self.batch / name).write_bytes(b"changed")
+        self.assertEqual(codes(self.collect()[0][name]), ["checksum"])
+        (self.batch / name).unlink()
+        self.assertEqual(self.collect()[1], ["checksums"])
+        (self.batch / "SHA256SUMS").unlink()
+        self.assertEqual(self.collect()[1], ["checksums"])
+
+    def test_the_checksum_list_may_include_the_information_file(self):
+        place(self.batch, {"characters/mu/default/smile.png": b"one"}, {"simulated": True})
+        sums = self.batch / "SHA256SUMS"
+        text = sums.read_text(encoding="utf-8")
+        for digest, expected in ((hashlib.sha256((self.batch / "delivery.json").read_bytes()).hexdigest(), []), ("0" * 64, ["checksums"]), ("zz", ["checksums"])):
+            sums.write_text(f"{text}{digest}  delivery.json\n", encoding="utf-8")
+            self.assertEqual(self.collect()[1], expected, digest)
+
+    @unittest.skipUnless(sys.platform == "linux", "只有 Linux 可以建立這種檔名")
+    def test_file_names_that_are_not_utf8_are_reported(self):
+        place(self.batch, {"characters/mu/default/smile.png": b"one"})
+        (pathlib.Path(os.fsdecode(os.fsencode(self.batch) + b"/\xa4\xa4.png"))).write_bytes(b"x")
+        items, notes = checks.collect(self.batch, self.roster)
+        self.assertEqual([note.code for note in notes], ["unknown-file"])
+        notes[0].message.encode("utf-8")
+
+    def test_duplicates_and_drafts_are_found(self):
+        place(self.batch, {"characters/mu/default/smile.png": b"same", "characters/mu/default/happy.png": b"same", "characters/mu/growth2/reference.png": APPROVED["mu"]})
+        items = self.collect()[0]
+        self.assertEqual(codes(items["characters/mu/default/smile.png"]), ["duplicate-file"])
+        self.assertEqual(codes(items["characters/mu/growth2/reference.png"]), ["draft"])
+        self.assertGreaterEqual(len(checks.known_drafts()), 73)
+
+    def test_links_are_not_followed(self):
+        path = self.batch / "characters/mu/default/smile.png"
+        path.parent.mkdir(parents=True)
+        try:
+            path.symlink_to(APPROVED["mu"])
+        except OSError:
+            self.skipTest("未驗證：不能建立符號連結")
+        self.assertEqual(self.collect()[1], ["symlink", "empty", "checksums"])
+
+    def test_format_is_read_from_the_header(self):
+        def saved(image, **options):
+            data = io.BytesIO()
+            image.save(data, **{"format": "PNG", "compress_level": 1} | options)
+            return data.getvalue()
+
+        plain = Image.fromarray(figure())
+        good = saved(plain)
+        deep = bytearray(good)
+        deep[24] = 16
+        cases = {"size": saved(plain.resize((512, 768))), "format": saved(plain.convert("RGB")), "icc": saved(plain, icc_profile=b"profile"), "unreadable": good[:5000]}
+        cases = [*cases.items(), ("format", bytes(deep)), ("format", saved(plain.convert("RGB"), format="JPEG")), ("format", b"")]
+        for code, data in cases:
+            item = checks.Item("x.png", "mu/default", "smile")
+            with self.subTest(code):
+                self.assertIsNone(checks.read_png(self.write("x.png", data), item))
+                self.assertEqual((codes(item), item.decision), ([code], "reject"))
+        item = checks.Item("x.png", "mu/default", "smile")
+        self.assertEqual((checks.read_png(self.write("x.png", good), item) == figure()).all(), True)
+
+
+class Bases(unittest.TestCase):
+    def check(self, pixels, exceptions=None):
+        item = checks.Item("x.png", "tang/growth5", "reference")
+        checks.check_base(item, pixels, exceptions or {})
+        return item
+
+    def test_the_approved_figures_pass_their_own_rules(self):
+        for path in APPROVED.values():
+            self.assertEqual(self.check(np.asarray(Image.open(path))).decision, "pass")
+        self.assertEqual(self.check(figure()).decision, "pass")
+
+    def test_every_rule_is_enforced(self):
+        def changed(area, value):
+            pixels = figure()
+            pixels[area] = value
+            return pixels
+
+        opaque = (120, 90, 80, 254)
+        cases = {
+            "head-top": changed(np.s_[:100], 0), "foot-bottom": changed(np.s_[1440:], 0), "foot-center": np.roll(figure(), 200, axis=1),
+            "margin": changed(np.s_[700:720, :300], opaque), "noise": changed(np.s_[:, :40], (0, 0, 0, 5)), "stray": changed(np.s_[60:70, 60:70], opaque),
+            "empty-picture": np.zeros_like(figure()), "background": np.full_like(figure(), 254),
+        }
+        for code, pixels in cases.items():
+            with self.subTest(code):
+                item = self.check(pixels)
+                self.assertIn(code, codes(item))
+                self.assertEqual(item.decision, "review" if code == "stray" else "reject")
+        wide = np.zeros_like(figure())
+        wide[10:1529, 380:520] = opaque
+        wide[700:720, 380:1015] = opaque
+        self.assertEqual(codes(self.check(wide), "reject"), ["side"])
+
+    def test_specks_do_not_satisfy_the_placement(self):
+        pixels = figure()
+        pixels[:100], pixels[1440:] = 0, 0
+        pixels[10, 500] = pixels[1528, 500] = (255, 255, 255, 60)
+        item = self.check(pixels)
+        self.assertLessEqual({"head-top", "foot-bottom", "stray"}, set(codes(item)))
+
+    def test_saving_again_does_not_hide_a_draft_or_a_duplicate(self):
+        approved = checks.approved_pictures()
+        self.assertEqual(sorted(approved.values()), ["art_sources/p13b/characters/mu/reference.png", "art_sources/p13b/characters/yuan/reference.png"])
+        digest = next(name for name, path in approved.items() if "yuan" in path)
+        one, two, other = (checks.Item(f"{name}.png", "zhou/default", "reference", name, values={"picture": picture}) for name, picture in (("a", digest), ("b", digest), ("c", "different")))
+        checks.check_same_pictures([one, two, other], approved)
+        self.assertEqual((set(codes(one)), set(codes(two)), codes(other)), ({"draft", "duplicate-picture"}, {"draft", "duplicate-picture"}, []))
+        noisy = figure()
+        noisy[0, 0] = (9, 9, 9, 5)
+        self.assertEqual(checks.picture_digest(noisy), checks.picture_digest(figure()))
+
+    def test_a_registered_exception_stays_visible(self):
+        pixels = figure()
+        pixels[:100] = 0
+        item = self.check(pixels, {"head-top": "盤髮"})
+        self.assertEqual((item.decision, codes(item)), ("pass", ["head-top", "look"]))
+        self.assertIn("盤髮", item.notes[0].message)
+
+
+class Reviews(support.FolderCase):
+    def item(self, decision="pass", digest="a" * 64):
+        return checks.Item("characters/mu/default/smile.png", "mu/default", "smile", digest, decision)
+
+    def review(self, status="APPROVED", digest="a" * 64, context="", note=""):
+        return {"sha256": digest, "context": context, "status": status, "reviewer": "擁有者", "date": "2026-12-29", "note": note, "history": []}
+
+    def test_an_approval_belongs_to_one_exact_file(self):
+        item, approved = self.item(), self.review()
+        self.assertEqual(accept_delivery.merge_reviews([item], {item.path: approved})[item.path], approved)
+        renewed = accept_delivery.merge_reviews([self.item(digest="b" * 64)], {item.path: approved})[item.path]
+        self.assertEqual((renewed["status"], [old["status"] for old in renewed["history"]]), ("PENDING", ["APPROVED"]))
+        self.assertEqual(accept_delivery.merge_reviews([], {"other.png": approved}), {"other.png": approved}, "沒有交付的紀錄不可遺失")
+
+    def test_nothing_a_person_wrote_is_lost(self):
+        """退件意見經過兩次換圖仍在，換回原本的圖時恢復當時的結果。"""
+        first = self.review("REJECTED", note="嘴巴不對")
+        records = {self.item().path: first}
+        for digest in ("b", "c"):
+            records = accept_delivery.merge_reviews([self.item(digest=digest * 64)], records)
+        record = records[self.item().path]
+        self.assertEqual((record["status"], [old["note"] for old in record["history"]]), ("PENDING", ["嘴巴不對"]))
+        restored = accept_delivery.merge_reviews([self.item()], records)[self.item().path]
+        self.assertEqual((restored["status"], restored["note"]), ("REJECTED", "嘴巴不對"))
+
+    def test_an_approval_ends_when_the_base_figure_changes(self):
+        item = self.item()
+        item.context = "new"
+        self.assertEqual(accept_delivery.merge_reviews([item], {item.path: self.review(context="old")})[item.path]["status"], "PENDING")
+        item.context = "old"
+        self.assertEqual(accept_delivery.merge_reviews([item], {item.path: self.review(context="old")})[item.path]["status"], "APPROVED")
+        body = next(iter(checks.registered_bodies(overlays.load_sets()).values()))
+        moved = [dataclasses.replace(body, **change) for change in ({"foot": (1, 2)}, {"patch": (0, 0, 192, 192)}, {"face": body.face[1:]}, {"reference": APPROVED["yuan"]})]
+        self.assertEqual(len({one.context() for one in [body, *moved]}), 5)
+
+    def test_two_review_files_are_never_merged_silently(self):
+        output = self.folder / "out"
+        output.mkdir()
+        given = self.write("given.json", json.dumps({"schema": 1, "items": {}}))
+        self.assertEqual(accept_delivery.read_reviews(output, given), ({}, None))
+        (output / "reviews.json").write_text(json.dumps({"schema": 1, "items": {"x.png": self.review()}}), encoding="utf-8")
+        with self.assertRaises(checks.InvalidBatch):
+            accept_delivery.read_reviews(output, given)
+
+    def test_optional_fields_may_be_left_out(self):
+        record = {key: value for key, value in self.review().items() if key not in ("note", "history", "context")}
+        loaded = accept_delivery.load_reviews(self.write("r.json", json.dumps({"schema": 1, "items": {"x": record}})))
+        self.assertEqual(loaded["x"], self.review())
+
+    def test_a_person_cannot_overrule_a_rejection_and_the_tool_cannot_approve(self):
+        for decision, status, simulated, expected in (("pass", "PENDING", False, "pending"), ("pass", "APPROVED", False, "accepted"), ("review", "APPROVED", False, "accepted"),
+                                                       ("reject", "APPROVED", False, "rejected"), ("waiting", "APPROVED", False, "pending"), ("pass", "REJECTED", False, "rejected"),
+                                                       ("pass", "APPROVED", True, "simulated")):
+            with self.subTest(decision=decision, status=status, simulated=simulated):
+                self.assertEqual(accept_delivery.final_state(self.item(decision), self.review(status), simulated), expected)
+
+    def test_incomplete_reviews_are_refused(self):
+        cases = ["{", "[]", '{"schema":2,"items":{}}', json.dumps({"schema": 1, "items": {"x": {"status": "OK"}}}), json.dumps({"schema": 1, "items": {"x": self.review() | {"reviewer": ""}}})]
+        for text in cases:
+            with self.subTest(text), self.assertRaises(checks.InvalidBatch):
+                accept_delivery.load_reviews(self.write("reviews.json", text))
+
+
+class Batch(support.FolderCase):
+    """以核准的江沐禾加上模擬表情跑完整個流程。每張圖要一兩秒，因此只跑一次，逐項檢查結果。"""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.mu = align_expression.approved()["mu"]
+        cls.surprised, cls.tired = (align_expression.expression_of(cls.mu, "mu", name) for name in ("surprised", "tired"))
+
+    def setUp(self):
+        super().setUp()
+        self.batch, self.output = self.folder / "p14 & 測試", self.folder / "結果"
+        self.batch.mkdir()
+
+    def run_batch(self, images, information=None, **options):
+        place(self.batch, images, information)
+        return accept_delivery.run(self.batch, self.output, workers=1, **options)
+
+    def test_a_mixed_batch_from_start_to_finish(self):
+        shifted, earring = np.roll(self.tired, 6, axis=1), align_expression.spoil(self.surprised, "mu", "ear")
+        red = figure()
+        red[..., 0] = 200
+        smile = "characters/mu/default/smile.png"
+        report = self.run_batch({smile: self.surprised, "characters/mu/default/tired.png": shifted, "characters/mu/default/happy.png": earring, "characters/mu/default/troubled.png": self.mu[:, ::-1],
+                                 "characters/zhou/default/reference.png": red, "characters/zhou/default/smile.png": figure()}, {"simulated": False, "note": "<script>alert(1)</script>"})
+        items = {item["path"].removeprefix("characters/"): item for item in report["items"]}
+        found = {name: (item["decision"], item["state"], {note["code"] for note in item["notes"] if note["level"] != "info"}) for name, item in items.items()}
+        self.assertEqual(found["mu/default/tired.png"], ("review", "pending", {"aligned"}), "平移可以修正，但不能自動通過")
+        self.assertEqual(found["mu/default/troubled.png"][:2], ("reject", "rejected"))
+        self.assertLessEqual({"aligned", "ignored_beside_face", "same-face"}, found["mu/default/happy.png"][2])
+        self.assertIn("same-face", found["mu/default/smile.png"][2], "九種表情互不替代")
+        self.assertEqual(found["zhou/default/smile.png"], ("waiting", "pending", {"not-registered"}))
+        self.assertEqual(found["zhou/default/reference.png"][:2], ("pass", "pending"))
+        self.assertEqual((report["result"], report["coverage"]["missing"]), ("rejected", 180 - 2 - 6))
+        for name in ("smile", "tired", "happy"):
+            error = items[f"mu/default/{name}.png"]["values"]["recomposition"]
+            self.assertTrue(error["outside"] == error["alpha"] == 0 and max(error[level] for level in "124") <= checks.RECOMPOSITION)
+        folder = self.output / "overlays/mu/default"
+        self.assertEqual(sorted(path.stem for path in folder.iterdir()), ["patch_happy", "patch_neutral", "patch_smile", "patch_tired"])
+        record = overlays.load_sets()["sets"][0]
+        import build_overlays
+        self.assertEqual(build_overlays.verify(record, "char_mu_default_body", folder), [], "產生的覆蓋圖通過 ART-OPT-003 的整組檢查")
+
+        page = (self.output / "report.html").read_text(encoding="utf-8")
+        self.assertNotIn("<script", page)
+        self.assertIn("p14 &amp; 測試", page)
+        self.assertNotIn("http", page.lower().replace("https-", ""), "報告不可載入外部資源")
+        for item in report["items"]:
+            picture = f"images/{item['body']}/{item['name']}.jpg"
+            self.assertEqual(f'src="{picture}"' in page, (self.output / picture).exists(), picture)
+
+        # 退件的重交，其餘由人核准。
+        for name in ("characters/mu/default/troubled.png", "characters/mu/default/happy.png", "characters/zhou/default/smile.png"):
+            (self.batch / name).unlink()
+        reviews = json.loads((self.output / "reviews.json").read_text(encoding="utf-8"))
+        for review in reviews["items"].values():
+            self.assertEqual(review["status"], "PENDING")
+            review.update(status="APPROVED", reviewer="擁有者", date="2026-12-29")
+        (self.output / "reviews.json").write_text(json.dumps(reviews), encoding="utf-8")
+        before = {path: path.read_bytes() for path in self.batch.rglob("*") if path.is_file()}
+        report = self.run_batch({})
+        self.assertEqual((report["result"], report["summary"]["accepted"]), ("accepted", 3))
+        self.assertEqual(report["bodies"]["mu/default"]["patches"], ["neutral", "smile", "tired"])
+        self.assertEqual({path: data for path, data in before.items() if path.name != "SHA256SUMS"},
+                         {path: path.read_bytes() for path in self.batch.rglob("*") if path.is_file() and path.name != "SHA256SUMS"}, "交付檔案沒有改變")
+        self.assertFalse((self.output / "overlays/mu/default/patch_happy.webp").exists(), "上一次的結果不可留下")
+
+    def test_rejected_by_a_person_leaves_no_overlay(self):
+        name = "characters/mu/default/surprised.png"
+        report = self.run_batch({name: self.surprised})
+        folder = self.output / "overlays/mu/default"
+        self.assertEqual((report["bodies"]["mu/default"]["patches"], len(list(folder.iterdir()))), (["neutral", "surprised"], 2))
+        reviews = json.loads((self.output / "reviews.json").read_text(encoding="utf-8"))
+        reviews["items"][name].update(status="REJECTED", reviewer="擁有者", date="2026-12-29")
+        (self.output / "reviews.json").write_text(json.dumps(reviews), encoding="utf-8")
+        report = self.run_batch({})
+        self.assertEqual((report["result"], report["coverage"]["table"]["mu/default"]["surprised"], folder.exists()), ("rejected", "reject", False))
+
+    def test_a_new_base_figure_stops_the_expressions_drawn_on_the_old_one(self):
+        other = self.mu.copy()
+        other[600:700, 400:500, :3] = 30
+        report = self.run_batch({"characters/mu/default/reference.png": other, "characters/mu/default/surprised.png": self.surprised})
+        self.assertEqual({item["name"]: item["decision"] for item in report["items"]}, {"reference": "review", "surprised": "waiting"})
+
+    def test_simulated_overlays_are_kept_apart(self):
+        self.run_batch({"characters/mu/default/surprised.png": self.surprised}, {"simulated": True})
+        self.assertFalse((self.output / "overlays").exists())
+        self.assertTrue((self.output / "overlays-SIMULATED/mu/default/patch_surprised.webp").exists())
+
+    def test_folders_of_other_people_are_never_cleaned(self):
+        foreign = self.folder / "docs"
+        (foreign / "images").mkdir(parents=True)
+        (foreign / "images/keep.png").write_bytes(b"x")
+        with self.assertRaises(checks.InvalidBatch):
+            accept_delivery.run(self.batch, foreign)
+        self.assertTrue((foreign / "images/keep.png").exists())
+        self.run_batch({"characters/zhou/default/reference.png": figure()})
+        try:
+            accept_delivery.shutil.rmtree(self.output / "images")
+            (self.output / "images").symlink_to(self.batch, target_is_directory=True)
+        except OSError:
+            self.skipTest("未驗證：不能建立符號連結")
+        with self.assertRaises(checks.InvalidBatch):
+            accept_delivery.run(self.batch, self.output)
+
+    def test_reviews_written_during_the_run_are_not_overwritten(self):
+        self.run_batch({"characters/zhou/default/reference.png": figure()})
+        path = self.output / "reviews.json"
+
+        def meanwhile(*task):
+            path.write_text(path.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+            return process(*task)
+
+        process = accept_delivery.process_body
+        before = (self.output / "report.json").read_bytes()
+        with mock.patch.object(accept_delivery, "process_body", meanwhile), self.assertRaises(checks.InvalidBatch):
+            accept_delivery.run(self.batch, self.output, workers=1)
+        self.assertEqual(before, (self.output / "report.json").read_bytes())
+        self.assertTrue(path.read_text(encoding="utf-8").endswith("\n\n"))
+
+    def test_simulated_material_can_never_be_approved(self):
+        report = self.run_batch({"characters/zhou/default/reference.png": figure()}, {"simulated": True})
+        self.assertEqual((report["result"], report["summary"]["accepted"], (self.output / "reviews.json").exists()), ("simulated", 0, False))
+        self.assertIn("SIMULATED", (self.output / "report.html").read_text(encoding="utf-8"))
+        place(self.batch, {}, {"simulated": "false"})
+        with self.assertRaises(checks.InvalidBatch):
+            accept_delivery.run(self.batch, self.output)
+
+    def test_originals_and_official_folders_are_never_written(self):
+        for output in (self.batch, self.batch / "out", self.folder, self.folder / "art_sources/x", self.folder / "ASSETS/x"):
+            with self.subTest(str(output)), self.assertRaises(checks.InvalidBatch):
+                accept_delivery.run(self.batch, output)
+
+    def test_exit_codes(self):
+        name = "characters/zhou/default/reference.png"
+        place(self.batch, {name: figure()})
+        arguments = [str(self.batch), "--output", str(self.output)]
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(accept_delivery.main(arguments), 1)
+            reviews = json.loads((self.output / "reviews.json").read_text(encoding="utf-8"))
+            reviews["items"][name].update(status="APPROVED", reviewer="擁有者", date="2026-12-29")
+            path = self.write("審核.json", json.dumps(reviews))
+            for wrong in ([str(self.batch)], [*arguments, "--unknown"]):
+                with self.assertRaises(SystemExit) as stopped:
+                    accept_delivery.main(wrong)
+                self.assertEqual(stopped.exception.code, 3, "預設的 2 代表退件")
+            self.assertEqual(accept_delivery.main([*arguments, "--reviews", str(path)]), 0)
+            place(self.batch, {name: np.zeros_like(figure())})
+            self.assertEqual(accept_delivery.main([*arguments, "--reviews", str(path)]), 2)
+            self.assertEqual(accept_delivery.main([*arguments, "--reviews", str(self.folder / "沒有.json")]), 3)
+            self.assertEqual(accept_delivery.main([str(self.folder / "沒有"), "--output", str(self.output)]), 3)
+            with mock.patch.object(accept_delivery, "run", side_effect=RuntimeError("中斷")):
+                self.assertEqual(accept_delivery.main(arguments), 3)
+
+    def test_the_quick_placement_equals_the_official_one(self):
+        prepared = checks.Prepared.load(next(iter(checks.registered_bodies(overlays.load_sets()).values())))
+        thinner = self.surprised.copy()
+        thinner[200:260, 300:420, 3] = 0
+        for label, pixels in {"輪廓相同": self.surprised, "輪廓不同": thinner}.items():
+            with self.subTest(label):
+                self.assertTrue((checks.on_canvas(pixels, prepared) == overlays.to_canvas(Image.fromarray(pixels), list(prepared.body.foot))).all())
+
+    def test_a_wrong_overlay_fails_the_recomposition(self):
+        prepared = checks.Prepared.load(next(iter(checks.registered_bodies(overlays.load_sets()).values())))
+        full = overlays.to_canvas(Image.fromarray(self.surprised), list(prepared.body.foot))
+        area = list(prepared.body.patch)
+        patch = overlays.build_patch(prepared.canvas, full, area, prepared.face)
+        good = checks.recompose(prepared, full, patch)
+        self.assertLessEqual(max(good.values()), checks.RECOMPOSITION)
+        self.assertGreater(checks.recompose(prepared, full, np.roll(patch, 1, axis=1))["1"], 20)
+        faded = patch.copy()
+        faded[..., 3] //= 2
+        self.assertGreater(checks.recompose(prepared, full, faded)["1"], 20)
+
+
+if __name__ == "__main__":
+    unittest.main()

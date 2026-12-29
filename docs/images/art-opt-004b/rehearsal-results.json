@@ -1,0 +1,148 @@
+{
+ "note": "SIMULATED 模擬素材，不是正式美術。只用來測試工具，任何結果都不能算核准。",
+ "bodies": 20,
+ "pictures": 179,
+ "coverage": {
+  "total": 180,
+  "missing": 1
+ },
+ "decisions": {
+  "pass": 151,
+  "review": 6,
+  "reject": 6,
+  "waiting": 16
+ },
+ "result": "rejected",
+ "recomposition_worst": {
+  "1": 0,
+  "2": 1,
+  "4": 1,
+  "outside": 0,
+  "alpha": 0
+ },
+ "recomposed": 139,
+ "faults": [
+  {
+   "body": "mu/growth2",
+   "picture": "smile",
+   "fault": "shifted",
+   "decision": "review",
+   "codes": [
+    "aligned"
+   ]
+  },
+  {
+   "body": "mu/growth3",
+   "picture": "happy",
+   "fault": "earring",
+   "decision": "review",
+   "codes": [
+    "aligned",
+    "ignored_beside_face",
+    "ignored_spot"
+   ]
+  },
+  {
+   "body": "mu/growth4",
+   "picture": "tired",
+   "fault": "mirrored",
+   "decision": "reject",
+   "codes": [
+    "ambiguous",
+    "colour_out_of_range",
+    "head_moved",
+    "low_correlation",
+    "not_converged",
+    "outline_differs",
+    "ring_mismatch",
+    "transform_out_of_range",
+    "uncertain"
+   ]
+  },
+  {
+   "body": "yuan/growth2",
+   "picture": "confident",
+   "fault": "clothes",
+   "decision": "review",
+   "codes": [
+    "aligned",
+    "ignored_body",
+    "ignored_spot"
+   ]
+  },
+  {
+   "body": "yuan/growth3",
+   "picture": "smile",
+   "fault": "tilted",
+   "decision": "reject",
+   "codes": [
+    "head_moved"
+   ]
+  },
+  {
+   "body": "tang/growth2",
+   "picture": "surprised",
+   "fault": "missing",
+   "decision": "missing",
+   "codes": []
+  },
+  {
+   "body": "tang/growth3",
+   "picture": "troubled",
+   "fault": "copied",
+   "decision": "review",
+   "codes": [
+    "same-face"
+   ]
+  },
+  {
+   "body": "tang/growth4",
+   "picture": "happy",
+   "fault": "checksum",
+   "decision": "reject",
+   "codes": [
+    "checksum"
+   ]
+  },
+  {
+   "body": "zhou/growth2",
+   "picture": "tired",
+   "fault": "unchanged",
+   "decision": "review",
+   "codes": [
+    "face-unchanged"
+   ]
+  },
+  {
+   "body": "zhou/growth3",
+   "picture": "determined",
+   "fault": "smaller",
+   "decision": "reject",
+   "codes": [
+    "size"
+   ]
+  },
+  {
+   "body": "zhou/growth5",
+   "picture": "reference",
+   "fault": "lowered",
+   "decision": "reject",
+   "codes": [
+    "base-replaced",
+    "foot-bottom",
+    "head-top"
+   ]
+  },
+  {
+   "body": "tang/growth5",
+   "picture": "reference",
+   "fault": "cropped",
+   "decision": "reject",
+   "codes": [
+    "base-replaced",
+    "foot-bottom"
+   ]
+  }
+ ],
+ "unexpected": []
+}
