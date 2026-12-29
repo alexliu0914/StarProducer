@@ -418,6 +418,14 @@ func show(screen_name: String) -> void:
 			_ask_to_load(SaveStore.Slot.MANUAL_3)
 
 
+## 把畫面與目前遊戲使用的劇情一起換成測試劇情。正在播放的場景隨即失效，要重新開啟對話。
+func use_story(story: Story) -> void:
+	shell.context.content.story = story
+	shell.context.service.story = story
+	if shell.context.service.session:
+		shell.context.service.session.use_story(story)
+
+
 ## 以正式劇情推進目前遊戲，回答固定，預設走到試演結束。今天沒有新的內容可聊時，先換到下一天。
 func play(artist_id: String, actions: Array = [Story.MEET, Story.OBSERVE, Story.TALK, Story.AUDITION]) -> void:
 	var story: Story = shell.context.content.story

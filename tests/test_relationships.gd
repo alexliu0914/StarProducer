@@ -515,7 +515,7 @@ func test_draft_return_visit_remembers_the_first_meeting() -> void:
 ## 走一段相遇，走到指定節點就中途離開。
 func _walk(story: Story, session: GameSession, artist_id: String, picks: Array, stop: String = "") -> Array[String]:
 	var seen: Array[String] = []
-	var player: StoryPlayer = StoryPlayer.new(story, session, story.scenes["%s_first" % artist_id])
+	var player: StoryPlayer = Stories.play(story, session, "%s_first" % artist_id)
 	while player.step and player.step.id != stop:
 		seen.append(player.step.id)
 		if player.is_waiting_for_choice():
@@ -553,13 +553,19 @@ func test_choices_teach_facts() -> void:
 func test_the_session_refuses_to_rewrite_a_decided_choice() -> void:
 	var story: Story = _draft()
 	var session: GameSession = _new_game()
-	var step: Story.Step = null
-	for candidate: Story.Step in story.scenes["mu_first"].steps:
-		if candidate.id == "mu_first_ask":
-			step = candidate
-	session.choose(step, step.options[0])
-	session.choose(step, step.options[3])
-	check_eq(session.state.story.choices[step.id], step.options[0].id, "保留第一次的選擇")
+	Stories.play(story, session, "mu_first").skip()
+	var options: Array[Story.Option] = session.options_at("mu_first_ask")
+	check(session.choose("mu_first_ask", options[0].id), "第一次接受")
+	check(not session.choose("mu_first_ask", options[3].id), "第二次拒絕")
+	# 從頭重看，走到同一個問題時也一樣。
+	session.start_scene("mu_first")
+	while session.current_step_id() != "mu_first_ask":
+		if not session.skip_step(session.current_step_id()):
+			session.read_step(session.current_step_id())
+			session.leave_step(session.current_step_id())
+	session.read_step("mu_first_ask")
+	check(not session.choose("mu_first_ask", options[3].id), "重看時也拒絕")
+	check_eq(session.state.story.choices["mu_first_ask"], options[0].id, "保留第一次的選擇")
 
 
 ## 不論劇情怎麼寫，離開再重來都只會重演當時的路線。
@@ -585,7 +591,8 @@ func test_replays_always_repeat_the_first_route() -> void:
 			for choice: Dictionary in node.get("choices", []):
 				if rng.roll(0, 1) == 0:
 					choice.erase("effects")
-		var scene: Story.Scene = Story.from_data(data).scenes["mu_first"]
+		# 隨機組合的劇情沒有經過 StoryValidator，只有測試可以這樣注入。
+		var story: Story = Story.from_data(data)
 		var session: GameSession = _new_game()
 		var longest: Array[String] = []
 		var finished: bool = false
@@ -595,7 +602,7 @@ func test_replays_always_repeat_the_first_route() -> void:
 				RelationshipRules.act(_people, "mu", session.state.candidates["mu"].relationship, _people.approaches.keys()[rng.roll(0, _people.approaches.size() - 1)], "outside_%d" % visit)
 			if rng.roll(0, 1) == 0:
 				session.state.candidates["mu"].facts["cafe_job"] = true
-			var player: StoryPlayer = StoryPlayer.new(null, session, scene)
+			var player: StoryPlayer = Stories.play(story, session, "mu_first")
 			var seen: Array[String] = []
 			var stop: int = rng.roll(1, 40)
 			while player.step and seen.size() < stop:
@@ -625,13 +632,13 @@ func test_leaving_between_alternatives_does_not_show_both() -> void:
 	var first: Array = [{"type": "visits", "artist": "mu", "at_least": 2, "is": false}]
 	data["scenes"][0]["nodes"][0].merge({"when": first, "effects": [{"type": "act", "artist": "mu", "approach": "give_space"}]})
 	data["scenes"][0]["nodes"][1].merge({"when": again, "effects": [{"type": "learn", "artist": "mu", "fact": "cafe_job"}]})
-	var scene: Story.Scene = Story.from_data(data).scenes["mu_first"]
+	var story: Story = Story.from_data(data)
 	var session: GameSession = _new_game()
 	session.visit("mu")
-	check_eq(StoryPlayer.new(null, session, scene).step.id, "mu_first_open1", "第一種說法")
+	check_eq(Stories.play(story, session, "mu_first").step.id, "mu_first_open1", "第一種說法")
 	session.end_day()
 	session.visit("mu")
-	var player: StoryPlayer = StoryPlayer.new(null, session, scene)
+	var player: StoryPlayer = Stories.play(story, session, "mu_first")
 	player.advance()
 	check_eq(player.step.id, "mu_first_open3", "另一種說法仍然略過")
 	check(session.state.candidates["mu"].facts.is_empty(), "沒有多拿情報")
@@ -645,7 +652,7 @@ func test_a_removed_option_is_asked_again() -> void:
 	var session: GameSession = _new_game()
 	session.state.story.choices["mu_first_ask"] = "removed_option"
 	RelationshipRules.act(_people, "mu", session.state.candidates["mu"].relationship, "listen", "mu_first_ask")
-	var player: StoryPlayer = StoryPlayer.new(story, session, story.scenes["mu_first"])
+	var player: StoryPlayer = Stories.play(story, session, "mu_first")
 	player.skip()
 	check(player.is_waiting_for_choice() and player.step.id == "mu_first_ask", "重新詢問")
 	player.choose("song")

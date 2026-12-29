@@ -55,18 +55,19 @@ func run(watch: bool = true, gap: int = 1) -> Playthrough:
 
 func play(action: String) -> void:
 	var scene: Story.Scene = story.scene_for(session, artist_id, action)
-	var player: StoryPlayer = StoryPlayer.new(story, session, scene)
+	var player: StoryPlayer = Stories.play(story, session, scene.id)
 	var chapter: Chapter = null
-	var current: Story.Scene = null
-	while player.step:
-		if player.scene != current:
-			current = player.scene
+	while true:
+		var step: Story.Step = player.step
+		if step == null:
+			return
+		if chapter == null or player.scene_id() != chapter.scene:
 			chapter = Chapter.new()
 			chapter.day = session.state.prep_day
-			chapter.scene = current.id
+			chapter.scene = player.scene_id()
 			chapters.append(chapter)
-		chapter.lines.append(player.step)
-		chapter.texts.append(SpokenText.fill(player.step.text, session, artist_id))
+		chapter.lines.append(step)
+		chapter.texts.append(SpokenText.fill(step.text, session, artist_id))
 		if player.is_waiting_for_choice():
 			var option: Story.Option = policy.call(self, player.options())
 			chapter.picks.append(option.id)
