@@ -265,7 +265,7 @@ def run(batch: pathlib.Path, output: pathlib.Path, *, roster: dict | None = None
         checked += group
         notes += [Note(REJECT, "overlay-set", f"{task[0]}：{problem}") for problem in summary["problems"]]
     checked.sort(key=lambda item: item.path)
-    checks.check_same_pictures(checked, checks.approved_pictures())
+    checks.check_same_pictures(checked, checks.known_pictures())
     merged = merge_reviews(checked, previous)
     states = {item.path: final_state(item, merged[item.path], simulated) for item in checked}
     remove_rejected(output / OVERLAYS[simulated], checked, states, summaries)

@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import pathlib
+import re
 import struct
 import sys
 from dataclasses import asdict, dataclass, field
@@ -24,6 +25,8 @@ from overlays import EXPRESSIONS, NEUTRAL, ROOT  # noqa: E402
 
 ROSTER = ROOT / "tools/art/delivery_roster.json"
 CHECKSUMS = [ROOT / "art_sources/p13b/SHA256SUMS", ROOT / "tools/art/source_archive.sha256"]
+# 美術分支中 1024×1536 RGBA 底稿的畫面指紋，由 index_archive.py 產生。
+ARCHIVED_PICTURES = ROOT / "tools/art/archive_pictures.json"
 REFERENCE = "reference"
 SIZE = (1024, 1536)
 # 基礎立繪的定位，單位為原圖像素，見交付規格的「人物定位」。
@@ -103,6 +106,17 @@ def known_drafts() -> dict[str, str]:
     return known
 
 
+def is_formal_source(item: Item, archived: str) -> bool:
+    """美術分支同時存放設計稿與正式交付的圖，因此清單中的檔案不一定是設計稿。
+
+    只有兩種算正式交付：同一位藝人的單人普通立繪，以及依規格的目錄存放、位置與名稱完全相同的圖。
+    其餘一律視為設計稿或退件，例如表情對照圖與已退件的試產。
+    """
+    character, outfit = item.body.split("/")
+    neutral = re.fullmatch(rf"art/source/characters/{re.escape(character)}-neutral-v\d+\.png", archived)
+    return bool(neutral and outfit == "default" and item.name == REFERENCE) or archived.endswith(f"/{item.path}")
+
+
 # ---- 檔案 ----
 
 def collect(batch: pathlib.Path, roster: dict) -> tuple[list[Item], list[Note]]:
@@ -130,7 +144,9 @@ def collect(batch: pathlib.Path, roster: dict) -> tuple[list[Item], list[Note]]:
     drafts = known_drafts()
     seen: dict[str, Item] = {}
     for item in items:
-        if item.sha256 in drafts:
+        if item.sha256 in drafts and is_formal_source(item, drafts[item.sha256]):
+            item.add("info", "source", f"來自美術分支的 {drafts[item.sha256]}")
+        elif item.sha256 in drafts:
             item.add(REJECT, "draft", f"內容就是 {drafts[item.sha256]}，設計稿與既有原圖不可重複交付")
         if item.sha256 in seen:
             # 看不出哪一個名稱才對，因此兩張都退件。
@@ -195,9 +211,9 @@ def picture_digest(pixels: np.ndarray) -> str:
     return hashlib.sha256(seen.tobytes()).hexdigest()
 
 
-def approved_pictures() -> dict[str, str]:
-    """核准的人物原圖。"""
-    result = {}
+def known_pictures() -> dict[str, str]:
+    """核准的人物原圖，以及美術分支中尺寸與格式符合正式素材的底稿，包含退件稿。"""
+    result = json.loads(ARCHIVED_PICTURES.read_text(encoding="utf-8"))
     for path in sorted((ROOT / "art_sources").glob("*/characters/**/*.png")):
         with Image.open(path) as image:
             if image.size == SIZE and image.mode == "RGBA":
@@ -205,15 +221,15 @@ def approved_pictures() -> dict[str, str]:
     return result
 
 
-def check_same_pictures(items: list[Item], approved: dict[str, str]) -> None:
-    """重新存檔的設計稿或重複交付，校驗碼不同但畫面相同。"""
+def check_same_pictures(items: list[Item], known: dict[str, str]) -> None:
+    """重新存檔的設計稿、退件稿、其他藝人的圖或重複交付，校驗碼不同但畫面相同。"""
     seen: dict[str, Item] = {}
     for item in items:
         digest = item.values.get("picture")
         if digest is None:
             continue
-        if digest in approved and "draft" not in [note.code for note in item.notes]:
-            item.add(REJECT, "draft", f"畫面與核准的 {approved[digest]} 完全相同，不可重複交付")
+        if digest in known and not is_formal_source(item, known[digest]) and "draft" not in [note.code for note in item.notes]:
+            item.add(REJECT, "draft", f"畫面與 {known[digest]} 完全相同，不可當成這張圖的正式素材")
         if digest in seen and "duplicate-file" not in [note.code for note in item.notes]:
             for one, other in ((item, seen[digest]), (seen[digest], item)):
                 one.add(REJECT, "duplicate-picture", f"畫面與 {other.path} 完全相同")

@@ -16,7 +16,7 @@
 |基礎立繪|一律為 `neutral`，周以辰也不微笑。缺少表情時顯示 `neutral`|
 |容量|背景 900 KiB、立繪 600 KiB、覆蓋圖 80 KiB、頭像匯入 512×512。`city_map` 的 WARNING 保留|
 |人物高度|基礎立繪目標 1,510 像素，合格 1,500～1,525，全部藝人相同，不登記例外。遊戲中的身高差異另外處理|
-|唐心妍 V2|外觀核准保留，技術驗收待修正，不作為正式基礎立繪，不修改或覆蓋。V3 已交付|
+|唐心妍 V2|外觀核准保留，技術驗收待修正，不作為正式基礎立繪，不修改或覆蓋。V4 取代，見下方|
 |參考稿|表情設計稿與五階段造型只供設計，不裁切、不直接套用|
 |實機|PENDING DEVICE VALIDATION|
 ## 進度
@@ -50,15 +50,15 @@
 * 需要同步的位置：`Story.EXPRESSIONS`、`tools/build_story_script.py` 的中文名稱、`docs/DIALOGUE_SYSTEM.md`、美術清單。劇本真的用到新表情時才改第一項，避免與 P1.3G-1 同時修改 `story.gd`。
 ## 接下來的工作
 ### ART-OPT-004B 整批驗收工具
-已實作 `tools/art/accept_delivery.py`，依賴 PR #21 與 #23。兩者合併後以最新 main 重新核對，再建立獨立的 PR。
+已實作 `tools/art/accept_delivery.py` 與 `tools/art/assess_base.py`，用法見 [DELIVERY_ACCEPTANCE](DELIVERY_ACCEPTANCE.md)。
 ### 無損強度改為 99
 加入第一批正式覆蓋圖時另開變更，同步 `project.godot`、`art_budget.json`、檢查工具、測試與技術文件。要驗證的項目見 ART-OPT-003 的 EXPRESSION_OVERLAY「已決定」。
 ### 基礎立繪的待辦
-1. 唐心妍 `default` V3：已交付，外觀核准。鞋底差 1 像素，請美術端修正後重新輸出。
-2. 周以辰 `default` V1：已交付，外觀核准，量測全部符合。
-3. 兩張的正式技術驗收：由專案擁有者看過，再由開發端登記定位與臉部輪廓。需要另外核准才開始。
+1. 唐心妍 `default` V4：與外觀已核准的 V3 相同，只平移 1 像素，量測符合。遠側的眉、眼與嘴角緊貼輪廓，**不能以現行的覆蓋圖製作表情**，做法待決定。
+2. 周以辰 `default` V1：外觀已核准，量測符合，可以製作表情，眼鏡必須固定。
+3. 兩張都還要由專案擁有者看過並核准，才登記定位與臉部輪廓。
 
-量測結果見 [CHARACTER_DELIVERY](CHARACTER_DELIVERY.md)。
+結果與可行的方向見 [BASE_ASSESSMENT](BASE_ASSESSMENT.md)。
 ### 正式整合
 需要另外核准，內容如下：
 * `CharacterView` 以著色器一次畫完立繪與覆蓋圖。換場時遊戲會淡化人物，分兩次畫會使臉變濃。

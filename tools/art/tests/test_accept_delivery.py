@@ -110,6 +110,18 @@ class Files(support.FolderCase):
         (self.batch / "SHA256SUMS").unlink()
         self.assertEqual(self.collect()[1], ["checksums"])
 
+    def test_only_formal_pictures_from_the_archive_are_accepted(self):
+        """美術分支的清單也包含正式立繪。設計稿、退件稿與放錯人的圖仍然退件。"""
+        cases = {
+            ("tang/default", "reference", "art/source/characters/tang-neutral-v4.png"): True, ("zhou/default", "reference", "art/source/characters/tang-neutral-v4.png"): False,
+            ("tang/growth2", "reference", "art/source/characters/tang-neutral-v4.png"): False, ("tang/default", "smile", "art/source/characters/tang-neutral-v4.png"): False,
+            ("mu/default", "surprised", "art/source/expressions/mu-surprised-v1.png"): False, ("mu/default", "surprised", "art/source/expressions/mu-surprised-study-v3.png"): False,
+            ("zhou/default", "reference", "art/source/characters/dancer-host-v1.png"): False, ("mu/default", "smile", "art/p14a/characters/mu/default/smile.png"): True,
+        }
+        for (body, name, archived), expected in cases.items():
+            with self.subTest(body=body, name=name, archived=archived):
+                self.assertEqual(checks.is_formal_source(checks.Item(f"characters/{body}/{name}.png", body, name), archived), expected)
+
     def test_the_checksum_list_may_include_the_information_file(self):
         place(self.batch, {"characters/mu/default/smile.png": b"one"}, {"simulated": True})
         sums = self.batch / "SHA256SUMS"
@@ -208,12 +220,26 @@ class Bases(unittest.TestCase):
         self.assertLessEqual({"head-top", "foot-bottom"}, set(codes(self.check(close))), "離人物不到 20 像素的小點也不算")
 
     def test_saving_again_does_not_hide_a_draft_or_a_duplicate(self):
-        approved = checks.approved_pictures()
-        self.assertEqual(sorted(approved.values()), ["art_sources/p13b/characters/mu/reference.png", "art_sources/p13b/characters/yuan/reference.png"])
-        digest = next(name for name, path in approved.items() if "yuan" in path)
-        one, two, other = (checks.Item(f"{name}.png", "zhou/default", "reference", name, values={"picture": picture}) for name, picture in (("a", digest), ("b", digest), ("c", "different")))
-        checks.check_same_pictures([one, two, other], approved)
-        self.assertEqual((set(codes(one)), set(codes(two)), codes(other)), ({"draft", "duplicate-picture"}, {"draft", "duplicate-picture"}, []))
+        """重新存檔會改變校驗碼。退件稿、其他藝人的圖與核准原圖仍要認得出來。"""
+        known = {path: digest for digest, path in checks.known_pictures().items()}
+        with Image.open(APPROVED["yuan"]) as image:
+            self.assertEqual(known["art_sources/p13b/characters/yuan/reference.png"], checks.picture_digest(np.asarray(image)))
+        cases = {("mu/default", "surprised", "art/source/expressions/mu-surprised-v1.png"): ["draft"], ("zhou/default", "reference", "art/source/characters/tang-neutral-v4.png"): ["draft"],
+                 ("tang/growth2", "reference", "art/source/characters/zhou-neutral-v1.png"): ["draft"], ("zhou/default", "reference", "art/source/characters/zhou-neutral-v1.png"): [],
+                 ("tang/default", "reference", "art/source/characters/tang-neutral-v4.png"): [], ("mu/growth2", "reference", "art_sources/p13b/characters/mu/reference.png"): ["draft"]}
+        for (body, name, path), expected in cases.items():
+            item = checks.Item("x.png", body, name, "resaved", values={"picture": known[path]})
+            with self.subTest(body=body, name=name, path=path):
+                checks.check_same_pictures([item], checks.known_pictures())
+                self.assertEqual(codes(item), expected)
+        one, two = (checks.Item(f"{name}.png", "zhou/default", "reference", name, values={"picture": "same"}) for name in "ab")
+        checks.check_same_pictures([one, two], {})
+        self.assertEqual((codes(one), codes(two)), (["duplicate-picture"], ["duplicate-picture"]))
+
+    def test_the_picture_list_belongs_to_the_archive_list(self):
+        self.assertLessEqual(set(checks.known_pictures().values()), set(checks.known_drafts().values()) | {f"art_sources/p13b/characters/{name}/reference.png" for name in APPROVED})
+
+    def test_equal_pictures_have_equal_digests(self):
         noisy = figure()
         noisy[0, 0] = (9, 9, 9, 5)
         self.assertEqual(checks.picture_digest(noisy), checks.picture_digest(figure()))

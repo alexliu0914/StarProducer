@@ -1,9 +1,9 @@
 # 整批美術交付的驗收
 ART-OPT-004B，2026-12-29。一次檢查一整批交付，產生視覺報告、機器可讀的結果、覆蓋圖與人工審核表。規格見 [CHARACTER_DELIVERY](CHARACTER_DELIVERY.md)。
 
-**標示**：MEASURED 為實際量得，SIMULATED 為模擬測試，NOT VERIFIED 為尚未驗證。目前沒有正式的表情圖，全部數據都來自模擬素材。
+**標示**：MEASURED 為實際量得，SIMULATED 為模擬測試，NOT VERIFIED 為尚未驗證。目前沒有正式的表情圖，表情的數據都來自模擬素材。兩張真實的基礎立繪見 [BASE_ASSESSMENT](BASE_ASSESSMENT.md)。
 
-依賴 ART-OPT-003（PR #21）的覆蓋圖工具與 ART-OPT-004（PR #23）的規格與自動對齊。這裡不另外定義表情的門檻。
+使用 ART-OPT-003 的覆蓋圖工具，以及 ART-OPT-004 的規格與自動對齊。這裡不另外定義表情的門檻。
 ## 使用
 ```bash
 python3 tools/art/accept_delivery.py 批次目錄 --output build/art/delivery/批次名稱
@@ -28,7 +28,7 @@ python3 tools/art/accept_delivery.py 批次目錄 --output build/art/delivery/�
 |---|---|
 |位置與檔名、符號連結、`SHA256SUMS` 是否完整相符|退件|
 |8 位元 RGBA 的 PNG、1024×1536、沒有色彩描述檔|退件|
-|與核准原圖或 73 張底稿的檔案相同，也就是誤交設計稿。重新存檔的核准人物原圖以畫面內容比對|退件|
+|與核准原圖或 79 張底稿的檔案相同，也就是誤交設計稿或退件稿。同一位藝人的 `<角色>-neutral-v<版本>.png` 交付為初始造型的基礎立繪，以及依規格目錄存放的圖除外。重新存檔時以畫面內容比對，涵蓋核准的人物原圖，以及美術分支中 1024×1536 RGBA 的底稿|退件|
 |同一批內有相同的檔案，或重新存檔但畫面相同的圖|兩張都退件|
 |兩種表情的臉幾乎相同，例如以 `happy` 代替 `smile`|需人工確認|
 |基礎立繪的頭頂、鞋底、人物高度（1,500～1,525 像素）、雙腳中點、左右範圍、留白與雜訊|退件，所有藝人相同，沒有例外|
@@ -42,6 +42,12 @@ python3 tools/art/accept_delivery.py 批次目錄 --output build/art/delivery/�
 * 交付的基礎立繪與已登記的不同時，為需人工確認，同一套的表情標示為**無法檢查**。新的立繪登記之後才能檢查依據它的表情。
 * 沒有登記臉部輪廓的服裝只能檢查基礎立繪，表情標示為**無法檢查**，不會當成通過。
 * 藝人與服裝列在 `tools/art/delivery_roster.json`。所有藝人與服裝使用相同的規格，工具不提供登記例外的方式。遊戲中的身高差異另外處理。
+## 新的基礎立繪
+每套新服裝要先評估，才知道能不能用覆蓋圖製作表情：
+```bash
+python3 tools/art/assess_base.py tang/default 立繪.png --output build/art/base
+```
+建議的腳底、覆蓋範圍、臉部輪廓與五官位置由人畫在 `tools/art/base_proposals.json`，工具檢查五官是否都在輪廓內、是否完全蓋得住，並以八種模擬表情走完重組。五官有任何像素蓋不滿就是 ERROR。這一步只提出建議，不會登記到遊戲。
 ## 人工審核
 量測符合不代表核准。工具看不出神情、長相與五官位置是否正確。
 1. 看過 `report.html`。
@@ -84,7 +90,7 @@ SIMULATED。以江沐禾與許知遠的核准立繪，改變衣服顏色並水�
 [原始數據](images/art-opt-004b/rehearsal-results.json)
 ## 限制
 * 真正的美術 NOT VERIFIED。第一批交付後要重新核對各項門檻是否合理，不通過時應重畫。
-* 73 張底稿只能以檔案的校驗碼辨識，因為底稿不在這個分支。重新存檔的設計稿只有核准的人物原圖認得出來，其餘靠尺寸與人工確認。
+* 底稿清單由 `tools/art/index_archive.py` 依美術分支更新。美術分支增加底稿後要重新執行，否則認不出新的設計稿與退件稿。畫面稍有修改的退件稿仍需要由人辨認。
 * 每套新服裝要先在 `tools/art/expression_sets.json` 登記定位、覆蓋範圍與臉部輪廓，才能檢查表情。登記需要人工畫出輪廓。
 * 縮小顯示以平均模擬，不是 Godot 的實際畫面。實際畫面由 `overlay_acceptance.py` 驗證。
 * 手機：PENDING DEVICE VALIDATION。
