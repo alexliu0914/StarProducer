@@ -63,7 +63,7 @@
 |來源（PR #22）|內容|處理|目標|移轉時必須重新驗證|
 |---|---|---|---|---|
 |`tests/fixtures/saves/schema_10_*.json`|第 10 版原始樣本 55 份：探索、談判、剛簽約、排程、週報、結束、負債、破產、對手保有完整紀錄|保留原始輸入|SAVE-001 已取 13 份（各階段至少一份），預期結果由 `test_save_protection.gd` 自己指定。其餘 42 份由 SAVE-003 取用|以當時的 main 逐份讀取，確認可讀。**不沿用 PR #22 的預期結果**|
-|`schema_10_random_moved_*` 四份，`test_baseline_play.gd` 的主亂數檢查|主亂數離開初始狀態的存檔，讀回後的下一次結果必須接續|檢查已由 P1.4-PRE 重寫為 `test_rng_continuation.gd`，在測試中抽取後存讀檔。四份樣本沒有移入|P1.4-PRE|先讓讀檔改成以種子重建亂數，確認測試會失敗|
+|`schema_10_random_moved_*` 四份，`test_baseline_play.gd` 的主亂數檢查|主亂數離開初始狀態的存檔，讀回後的下一次結果必須接續|保留|P1.4-PRE|先讓讀檔改成以種子重建亂數，確認測試會失敗|
 |`tests/fixtures/golden/runs.json`、`golden_script.gd`、`golden_cases.gd`、`test_baseline_play.gd`|兩位人物、八種分成的四週經營 54 場，含現金邊界、提早破產與輪流拜訪|保留操作腳本，**預期結果重新產生**|P1.3G-1R|在 P1.3G-1R 開始時，以當時的 main 產生。中間的 PR 若改變了行為，舊的結果就不是正確的基準|
 |`golden/continuations.json`|每份樣本接著玩到結束，139 條|只保留第 10 版樣本的部分，重新產生|SAVE-005、P1.3G-1R|升級後接著玩的結果與升級前相同|
 |`golden/new_games.json`|13 個種子開新遊戲的全部內容|保留|P1.3G-1R|與當時的 main 相同才沿用|
