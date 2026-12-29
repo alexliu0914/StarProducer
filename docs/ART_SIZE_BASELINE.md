@@ -1,4 +1,6 @@
 # 美術與 APK 容量基準
+**這是套用 ART-OPT-002 之前的基準。** 套用後的 APK 為 51.60 MiB，見 [ART_COMPRESSION_REPORT](ART_COMPRESSION_REPORT.md) 的「正式套用」。
+
 2026-12-28 於 main `e5a391d10fcb05bb8c9b0c783ddaad1aacf72f50` 量測。Godot 4.7.2、Android Debug、arm64-v8a。
 
 **標示**：MEASURED 為實際量得，ESTIMATED 為模型估算，SIMULATED 為模擬測試，NOT VERIFIED 為尚未驗證。
@@ -77,7 +79,7 @@ MEASURED。[Actions 52291075964](https://github.com/alexliu0914/StarProducer/act
 判斷方式：尋找 `res://` 路徑與 uid、清單 ID 是否出現在程式或資料，以及 `char_%s_%s_body` 這類格式字串能否組出該 ID。
 ## 底稿是否進入 APK
 MEASURED，結果為沒有。APK 內的圖片已改名為雜湊檔名，只看檔名不能判斷，因此逐項核對：
-1. 每個檔案的 SHA-256 與底稿的校驗碼比對，清單在 `tools/art/source_archive.sha256`。量測基準時為 61 張，之後隨備份分支 `999116c` 更新為 70 張，重新核對的結果相同。
+1. 每個檔案的 SHA-256 與底稿的校驗碼比對，清單在 `tools/art/source_archive.sha256`。量測基準時為 61 張，之後隨備份分支更新，目前為 `cdc1a73` 的 78 張，重新核對的結果相同。
 2. 每張匯入的圖片由套件內的 `.import` 對應表追溯到原始路徑，必須位於 `assets/`、匯入成貼圖，且不可與草稿同名。Godot 的 Image 匯入器會保留整張原圖，因此列為錯誤。
 3. `assets.sparsepck` 的檔案目錄與 ZIP 內容雙向核對路徑、大小與 MD5。
 4. 巢狀的 PCK 或 ZIP 會展開檢查。加密或無法讀取的套件一律視為錯誤。
@@ -94,11 +96,13 @@ MEASURED 的部分是 Godot 回報的貼圖資料大小。多數顯示卡會把 
 
 載入方式與人數增加後的估算見 [ART_MEMORY_STRATEGY](ART_MEMORY_STRATEGY.md)。
 ## 容量目標的評估
+2026-12-28 專案擁有者決定背景改為 900 KiB、頭像匯入尺寸改為 512×512，其餘不變。`city_map` 套用後為 1,015 KiB，是已知的 WARNING，不為它放寬門檻。下表是決定前的評估。
+
 目標記在 `tools/art/art_budget.json`。放在 `tools/` 而不是 `data/`，因為 `data/*.json` 會打包進 APK。單檔目標以**匯入後**的大小計算。
 
 |種類|目標|目前|評估|
 |---|---:|---:|---|
-|一般場景背景|500 KiB|556～1,037 KiB|**偏低**。品質 85 才大致達到，但暗部已有色塊。建議改為 900 KiB，待決定|
+|一般場景背景|500 KiB|556～1,037 KiB|**偏低**。品質 85 才大致達到，但暗部已有色塊。改為 900 KiB|
 |角色立繪|600 KiB|764～1,030 KiB|合理。改用品質 95 後為 228～382 KiB|
 |表情局部差分|80 KiB|未交付|合理。模擬圖無損約 52 KiB|
 |角色頭像|50 KiB|未交付|NOT VERIFIED。需搭配縮小匯入尺寸|

@@ -16,16 +16,16 @@ import subprocess
 import sys
 
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from compression import GODOT, LOSSLESS, LOSSY, PROJECT, ROOT, current_parameters, godot  # noqa: E402
 from compare_image_quality import compare_pixels, finite  # noqa: E402
 from compression_sheets import OUT, TILE, sheet  # noqa: E402
+from overlays import FEATHER, align, feather_mask, patch_masks  # noqa: E402
 
 WORK = ROOT / "build/art/layering"
 PATCH = (544, 176, 160, 160)
-FEATHER = 10
 # 五官中心與半徑，單位為立繪像素。
 CHARACTERS = {
     "mu": {"brow_l": (584, 217, 16, 8), "brow_r": (636, 210, 22, 8), "eye_l": (585, 235, 17, 11), "eye_r": (641, 227, 18, 11), "mouth": (621, 282, 24, 13)},
@@ -78,25 +78,6 @@ def warp(pixels: np.ndarray, features: dict, settings: tuple) -> np.ndarray:
     return np.where(shift[..., None] == 0, pixels, mixed.round()).astype(np.uint8)
 
 
-def feather_mask(size: tuple[int, int], width: int) -> np.ndarray:
-    """中央完全不透明，邊緣漸淡到 0。"""
-    def ramp(length: int) -> np.ndarray:
-        distance = np.minimum(np.arange(length), np.arange(length)[::-1])
-        return np.clip(distance / width, 0, 1)
-    return (np.minimum(ramp(size[1])[:, None], ramp(size[0])[None]) * 255).round().astype(np.uint8)
-
-
-def patch_masks(alpha: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """覆蓋圖的硬邊與羽化遮罩。
-
-    髮絲與輪廓的半透明像素不可疊兩次，否則邊緣會變粗，因此只在人物完全不透明的內側作用。
-    """
-    solid = Image.fromarray(np.where(alpha == 255, 255, 0).astype(np.uint8)).filter(ImageFilter.MinFilter(9))
-    hard = np.asarray(solid)
-    inside = np.asarray(solid.filter(ImageFilter.BoxBlur(3))).astype(int) * hard // 255
-    return hard, np.minimum(inside, feather_mask((alpha.shape[1], alpha.shape[0]), FEATHER)).astype(np.uint8)
-
-
 def ellipse_mask(shape: tuple[int, int], feature: tuple, grow: float = 1.6, soft: float = 0.35) -> np.ndarray:
     y, x = np.mgrid[:shape[0], :shape[1]]
     cx, cy, rx, ry = feature
@@ -137,7 +118,7 @@ def prepare() -> dict:
         folder.mkdir()
         body = np.asarray(Image.open(ROOT / f"assets/art/characters/{character}/default/body.webp").convert("RGBA"))
         loose = {name: (round(cx - rx * 2.1), round(cy - ry * 2.6), round(rx * 4.2), round(ry * 5.2)) for name, (cx, cy, rx, ry) in features.items()}
-        parts = {name: align(area) for name, area in loose.items()}
+        parts = {name: tuple(align(area)) for name, area in loose.items()}
         spec["characters"][character] = {"patch": PATCH, "parts": parts, "parts_unaligned": loose}
         save(folder / "base.webp", body, character)
         save(folder / "base95.webp", body, character, lossy=True)
@@ -167,12 +148,6 @@ def prepare() -> dict:
                 save(folder / f"{kind}_{expression}.webp", np.dstack([pixels[..., :3], opacity]), character)
     (project / "spec.json").write_text(json.dumps(spec), encoding="utf-8")
     return changed
-
-
-def align(area: tuple, step: int = 16) -> tuple:
-    """對齊到 step 的格線。mipmap 每層減半，沒有對齊的圖層縮小顯示時會與基底錯開。"""
-    left, top = area[0] // step * step, area[1] // step * step
-    return left, top, -(-(area[0] + area[2] - left) // step) * step, -(-(area[1] + area[3] - top) // step) * step
 
 
 def save(path: pathlib.Path, pixels: np.ndarray, character: str, lossy: bool = False) -> None:

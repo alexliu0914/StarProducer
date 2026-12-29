@@ -58,5 +58,7 @@ build_base || { echo "沒有可比較的基準"; rm -f "$OUT/base.json"; }
 
 status=0
 python3 "$TOOLS/generate_art_report.py" --head "$OUT/head.json" --base "$OUT/base.json" --audit "$OUT/audit.json" --output "$OUT" || status=$?
+# 成品可能無法下載，因此報告也寫進執行紀錄。
+if [[ -f "$OUT/report.md" ]]; then cat "$OUT/report.md"; fi
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" && -f "$OUT/report.md" ]]; then cat "$OUT/report.md" >>"$GITHUB_STEP_SUMMARY"; fi
 exit "$status"

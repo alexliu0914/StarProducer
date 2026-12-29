@@ -16,7 +16,7 @@ import subprocess
 import sys
 
 from asset_formats import RASTER, BrokenAsset, read_ctex, read_image, read_svg_size, texture_bytes
-from check_art_budget import ROOT, InvalidBudget, kind_of, load_budget
+from check_art_budget import ROOT, InvalidBudget, kind_of, load_budget, mismatches
 
 AUDIO = {".ogg", ".mp3", ".wav"}
 FONTS = {".ttf", ".otf", ".woff", ".woff2"}
@@ -48,6 +48,7 @@ def audit(root: pathlib.Path, budget: dict) -> dict:
         total["not_imported"] += asset["imported_bytes"] is None
         total["decoded_bytes"] += asset.get("decoded_bytes") or 0
     return {"report": "audit", "schema": 1, "assets": assets, "totals": dict(sorted(totals.items())),
+            "project_mismatches": mismatches(budget["project_settings"], _project_settings(root)),
             "duplicates": sorted(group for group in groups.values() if len(group) > 1), "repository": _tracked_sizes(root)}
 
 
@@ -63,6 +64,7 @@ def _describe(root: pathlib.Path, path: pathlib.Path, budget: dict, references: 
     }
     if asset["type"] != "image":
         return asset
+    asset["import_mismatches"] = mismatches(kind["import"], settings) if kind else []
     try:
         if path.suffix.lower() == ".svg":
             width, height = read_svg_size(data.decode("utf-8", "replace"))
@@ -82,6 +84,18 @@ def _describe(root: pathlib.Path, path: pathlib.Path, budget: dict, references: 
         "imported_size": [texture.width, texture.height] if texture else None, "pixel_format": pixel_format, "mipmaps": mipmaps, "import_lossy": texture.lossy if texture else None,
         "decoded_bytes": texture_bytes(width, height, pixel_format, mipmaps),
     }
+
+
+def _project_settings(root: pathlib.Path) -> dict[str, str]:
+    """project.godot 的設定，鍵包含所在的區段。"""
+    settings, section = {}, ""
+    path = root / "project.godot"
+    for line in path.read_text(encoding="utf-8").splitlines() if path.is_file() else []:
+        if match := re.fullmatch(r"\[(\w+)\]", line.strip()):
+            section = match[1]
+        elif match := re.match(r"([\w/.]+)=(.*)$", line):
+            settings[f"{section}/{match[1]}"] = match[2]
+    return settings
 
 
 def _import_settings(root: pathlib.Path, path: pathlib.Path) -> tuple[dict[str, str], pathlib.Path | None]:

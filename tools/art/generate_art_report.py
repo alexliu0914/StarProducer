@@ -88,6 +88,7 @@ def render(comparison: dict, head: dict, findings: list[Finding], audit: dict | 
     status = comparison["status"]
     lines = [f"# 美術與套件容量報告", "", f"量測對象：{KINDS[current['kind']]}", "", "|項目|基準|目前|差異|", "|---|---:|---:|---:|",
              f"|總容量|{mib(base['size']) if base else status}|{mib(current['size'])}|{mib(comparison['delta'], True) if status == COMPARED else status}|",
+             f"|總容量，位元組|{format(base['size'], ',') if base else status}|{current['size']:,}|{format(comparison['delta'], '+,') if status == COMPARED else status}|",
              f"|commit|{code(base['commit']) if base else '—'}|{code(current['commit'])}||"]
     for field, label in CONDITIONS.items():
         if field != "kind":
