@@ -180,7 +180,7 @@ MUTATIONS = [
     (STORE, "for suffix: String in [MAIN, TEMPORARY, BACKUP, PREVIOUS, DAMAGED]:", "for suffix: String in [MAIN]:"),
     (STORE, "\t\tif result.error != OK:\n\t\t\tresult.outcome = ArchiveResult.Outcome.NOT_KEPT\n\t\t\tresult.files.clear()\n\t\t\treturn result\n", ""),
     (STORE, "\t\t\tresult.outcome = ArchiveResult.Outcome.NOT_KEPT\n", ""),
-    (STORE, "\t\tresult.outcome = ArchiveResult.Outcome.KEPT_NOT_CLEARED\n", ""),
+    (STORE, "result.outcome = ArchiveResult.Outcome.KEPT_NOT_CLEARED", "result.outcome = ArchiveResult.Outcome.CLEARED"),
     (STORE, "\t\t\tif existing.error != OK:\n\t\t\t\treturn existing.error\n", ""),
     (STORE, "\t\t\tif existing.bytes != original.bytes:\n\t\t\t\tcontinue\n", ""),
     (STORE, "if error == OK and written.error != OK:", "if false:"),
