@@ -163,4 +163,4 @@ session.courses_at(plan, slot) -> Array[CourseOffer]
 2. 已發布的課程不要改成不開放，否則已經排入的存檔會無法讀取。
 3. 執行 `tools/build_course_doc.gd` 與 `tools/simulate_courses.gd`，並更新 `test_courses.gd` 的規格與指紋。
 ## 驗證
-`test_courses.gd`、`test_week_rules.gd`、`test_traits.gd`、`test_save_codec.gd`、`test_save_migration.gd`、`test_month_journey.gd`。
+`test_courses.gd`、`test_week_rules.gd`、`test_traits.gd`、`test_save_codec.gd`、`test_save_samples.gd`、`test_month_journey.gd`。

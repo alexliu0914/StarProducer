@@ -17,6 +17,8 @@ const STATUS_TEXTS: Dictionary[LoadResult.Status, Array] = {
 	LoadResult.Status.NEWER_SCHEMA: ["較新的存檔", "請先更新遊戲。"],
 	LoadResult.Status.INCOMPATIBLE_CATALOG: ["版本不同的存檔", "這個版本無法讀取。"],
 	LoadResult.Status.MIGRATION_FAILED: ["無法升級的存檔", "原檔已保留。"],
+	LoadResult.Status.RETIRED_SCHEMA: ["不再支援的舊版存檔", "版本太舊，這個版本已經無法讀取。原檔沒有更動。"],
+	LoadResult.Status.REJECTED: ["受保護的存檔", "與這個版本的規則不符，原檔沒有更動。"],
 }
 
 ## RECOVERED 的來源。中斷的存檔可能是最新進度，不可稱為備份。
