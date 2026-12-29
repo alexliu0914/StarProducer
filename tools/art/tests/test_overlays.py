@@ -394,6 +394,13 @@ class Tool(support.FolderCase):
         neutral.write_bytes(good[:40])
         self.assertIn("unreadable", codes_of())
         neutral.write_bytes(good)
+        # 一般的重新存檔會改掉遮罩外的顏色。畫面上看不到，但縮小顯示時會混進羽化帶。
+        hidden = pixels.copy()
+        self.assertTrue((hidden[..., 3] == 0).any())
+        hidden[hidden[..., 3] == 0, :3] = 255
+        Image.fromarray(hidden).save(neutral, "WEBP", lossless=True, exact=True)
+        self.assertEqual(codes_of(), ["neutral-differs"])
+        neutral.write_bytes(good)
         for code, change in {"mask": np.s_[5:9, 5:9, 3], "outside-change": np.s_[14:18, 60:64, 0]}.items():
             broken = np.asarray(Image.open(self.output / "patch_smile.webp")).copy()
             broken[change] = broken[change] // 2 + 1
@@ -401,6 +408,17 @@ class Tool(support.FolderCase):
             with self.subTest(code):
                 self.assertEqual(codes_of(), [code])
             build_overlays.build(self.record, "first", self.source, self.output)
+
+    def test_files_that_would_be_skipped_are_problems(self):
+        """副檔名或大小寫不同、多一層目錄時，若只看 patch_*.webp 就會誤判為完整。"""
+        for name in ("patch_smile.png", "patch_Smile.webp", "patch_smile.WEBP", "patch_laugh.webp", "mu_default/patch_smile.webp"):
+            with self.subTest(name):
+                folder = self.folder / f"整組 {name.replace('/', ' ')}"
+                (folder / name).parent.mkdir(parents=True)
+                (folder / name).write_bytes(support.png())
+                self.assertIn("unknown-file", [problem.code for problem in build_overlays.verify(self.record, "first", folder)])
+        self.output.mkdir()
+        self.assertEqual([problem.code for problem in build_overlays.verify(self.record | {"patches": ["neutral", "smile"]}, "first", self.output)], ["not-registered"])
 
     def test_a_finished_set_cannot_be_used_by_a_different_outfit(self):
         self.deliver(smile=expression())
