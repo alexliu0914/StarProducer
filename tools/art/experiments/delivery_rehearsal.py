@@ -35,7 +35,7 @@ STAND_IN = {"mu": ("mu", False), "yuan": ("yuan", False), "tang": ("mu", True), 
 FAULTS = {
     ("mu/growth2", "smile"): ("shifted", "review"), ("mu/growth3", "happy"): ("earring", "review"), ("mu/growth4", "tired"): ("mirrored", "reject"),
     ("yuan/growth2", "confident"): ("clothes", "review"), ("yuan/growth3", "smile"): ("tilted", "reject"), ("tang/growth2", "surprised"): ("missing", "missing"),
-    ("tang/growth3", "troubled"): ("copied", "review"), ("tang/growth4", "happy"): ("checksum", "reject"), ("zhou/growth2", "tired"): ("unchanged", "review"),
+    ("tang/growth3", "troubled"): ("copied", "reject"), ("tang/growth4", "happy"): ("checksum", "reject"), ("zhou/growth2", "tired"): ("unchanged", "review"),
     ("zhou/growth3", "determined"): ("smaller", "reject"), ("zhou/growth5", "reference"): ("lowered", "reject"), ("tang/growth5", "reference"): ("cropped", "reject"),
 }
 
@@ -164,9 +164,9 @@ def main() -> int:
             # 交付的基礎立繪與登記的不同時，同一套的表情沒有可靠的依據。
             if name != checks.REFERENCE and (body, checks.REFERENCE) in FAULTS:
                 expected = "waiting"
-            # 複製的表情有兩張，兩張都要由人確認。
+            # 看不出哪一個名稱才對，因此被複製的那一張也退件。
             if (body, name) == ("tang/growth3", "disappointed"):
-                expected = "review"
+                expected = "reject"
             if actual != expected:
                 wrong.append(f"{body} {name} {fault}：預期 {expected}，實際 {actual}")
     worst = {level: max(item["values"]["recomposition"][level] for item in report["items"] if "recomposition" in item["values"]) for level in ("1", "2", "4", "outside", "alpha")}

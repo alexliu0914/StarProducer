@@ -196,14 +196,12 @@ def process_body(name: str, items: list[Item], batch: pathlib.Path, output: path
     for item in items:
         pixels = checks.read_png(batch / item.path, item)
         if pixels is not None and item.sha256 != registered:
-            item.values["picture"] = checks.picture_digest(pixels)
+            item.picture = checks.thumbnail(pixels)
         if item.name == REFERENCE:
             # 登記的就是這一張時，核准維持有效。登記了另一張，核准就要重新確認。
             item.context = context if item is replaced else ""
             if pixels is not None:
-                picture = item.values
                 checks.check_base(item, pixels)
-                item.values |= picture
                 picture_base(pixels, pictures / "reference.jpg", simulated)
             if item is replaced:
                 item.add(REVIEW, "base-replaced", "這套服裝已登記另一張基礎立繪。更換後全部表情都要重做")

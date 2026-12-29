@@ -221,28 +221,43 @@ class Bases(unittest.TestCase):
 
     def test_saving_again_does_not_hide_a_draft_or_a_duplicate(self):
         """重新存檔會改變校驗碼。退件稿、其他藝人的圖與核准原圖仍要認得出來。"""
-        known = {path: digest for digest, path in checks.known_pictures().items()}
-        with Image.open(APPROVED["yuan"]) as image:
-            self.assertEqual(known["art_sources/p13b/characters/yuan/reference.png"], checks.picture_digest(np.asarray(image)))
+        known = checks.known_pictures()
         cases = {("mu/default", "surprised", "art/source/expressions/mu-surprised-v1.png"): ["draft"], ("zhou/default", "reference", "art/source/characters/tang-neutral-v4.png"): ["draft"],
                  ("tang/growth2", "reference", "art/source/characters/zhou-neutral-v1.png"): ["draft"], ("zhou/default", "reference", "art/source/characters/zhou-neutral-v1.png"): [],
                  ("tang/default", "reference", "art/source/characters/tang-neutral-v4.png"): [], ("mu/growth2", "reference", "art_sources/p13b/characters/mu/reference.png"): ["draft"]}
         for (body, name, path), expected in cases.items():
-            item = checks.Item("x.png", body, name, "resaved", values={"picture": known[path]})
+            item = checks.Item("x.png", body, name, "resaved", picture=known[path])
             with self.subTest(body=body, name=name, path=path):
-                checks.check_same_pictures([item], checks.known_pictures())
+                checks.check_same_pictures([item], known)
                 self.assertEqual(codes(item), expected)
-        one, two = (checks.Item(f"{name}.png", "zhou/default", "reference", name, values={"picture": "same"}) for name in "ab")
+        one, two = (checks.Item(f"{name}.png", "zhou/default", "reference", name, picture=checks.thumbnail(figure())) for name in "ab")
         checks.check_same_pictures([one, two], {})
         self.assertEqual((codes(one), codes(two)), (["duplicate-picture"], ["duplicate-picture"]))
 
-    def test_the_picture_list_belongs_to_the_archive_list(self):
-        self.assertLessEqual(set(checks.known_pictures().values()), set(checks.known_drafts().values()) | {f"art_sources/p13b/characters/{name}/reference.png" for name in APPROVED})
+    def test_real_files_are_recognised_after_saving_them_again(self):
+        """以核准原圖實際重新存檔。預乘透明度的軟體會讓數十萬個像素差 1 階。"""
+        path = "art_sources/p13b/characters/yuan/reference.png"
+        with Image.open(APPROVED["yuan"]) as image:
+            image.load()
+        lossy = io.BytesIO()
+        image.save(lossy, "WEBP", quality=90)
+        premultiplied = image.convert("RGBa").convert("RGBA")
+        self.assertGreater(int((np.asarray(premultiplied) != np.asarray(image)).any(axis=-1).sum()), 100_000)
+        for label, saved in {"原檔": image, "預乘透明度": premultiplied, "有損壓縮": Image.open(lossy).convert("RGBA")}.items():
+            with self.subTest(label):
+                self.assertTrue(checks.same_picture(checks.thumbnail(np.asarray(saved)), checks.known_pictures()[path]))
 
-    def test_equal_pictures_have_equal_digests(self):
-        noisy = figure()
-        noisy[0, 0] = (9, 9, 9, 5)
-        self.assertEqual(checks.picture_digest(noisy), checks.picture_digest(figure()))
+    def test_different_expressions_are_different_pictures(self):
+        """容差不可大到把正常的表情當成同一張。取差異最小的一種。"""
+        with Image.open(APPROVED["mu"]) as image:
+            base = np.asarray(image)
+        pictures = [checks.thumbnail(pixels) for pixels in (base, *(align_expression.expression_of(base, "mu", name) for name in ("confident", "down", "tired")))]
+        for index, first in enumerate(pictures):
+            for second in pictures[index + 1:]:
+                self.assertFalse(checks.same_picture(first, second))
+
+    def test_the_picture_list_belongs_to_the_archive_list(self):
+        self.assertLessEqual(set(checks.known_pictures()), set(checks.known_drafts().values()) | {f"art_sources/p13b/characters/{name}/reference.png" for name in APPROVED})
 
     def test_every_artist_has_the_same_height(self):
         """目標 1510，合格 1500～1525。唐心妍 V2 為 1350，因此退件。"""

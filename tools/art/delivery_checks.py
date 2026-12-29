@@ -5,6 +5,7 @@
 """
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import os
@@ -12,6 +13,7 @@ import pathlib
 import re
 import struct
 import sys
+import zlib
 from dataclasses import asdict, dataclass, field
 
 import numpy as np
@@ -25,7 +27,7 @@ from overlays import EXPRESSIONS, NEUTRAL, ROOT  # noqa: E402
 
 ROSTER = ROOT / "tools/art/delivery_roster.json"
 CHECKSUMS = [ROOT / "art_sources/p13b/SHA256SUMS", ROOT / "tools/art/source_archive.sha256"]
-# 美術分支中 1024×1536 RGBA 底稿的畫面指紋，由 index_archive.py 產生。
+# 美術分支中 1024×1536 RGBA 底稿的縮圖，由 index_archive.py 產生。
 ARCHIVED_PICTURES = ROOT / "tools/art/archive_pictures.json"
 REFERENCE = "reference"
 SIZE = (1024, 1536)
@@ -41,6 +43,10 @@ REACH = 20
 SAME_FACE = align_expression.UNCHANGED
 # 縮小顯示時，覆蓋圖與先合成再縮小的最大差。與 overlay_acceptance.py 的無損門檻相同。
 RECOMPOSITION = 2
+# 兩張縮圖的最大差不超過這個色階就是同一張圖。同一張圖重新存檔，包含預乘透明度與有損壓縮，最多差 3.5；
+# 不同的表情最少差 6.3，平移 1 像素為 15.8。
+SAME_PICTURE = 4.5
+THUMBNAIL = 16
 
 PASS, REVIEW, REJECT, WAITING = "pass", "review", "reject", "waiting"
 
@@ -69,6 +75,8 @@ class Item:
     values: dict = field(default_factory=dict)
     # 人工審核時看到的依據：登記的立繪、定位、覆蓋範圍與臉部輪廓。任何一項改變，審核就失效。
     context: str = ""
+    # 縮圖，只用來找出相同的畫面，不寫進報告。
+    picture: str = ""
 
     def add(self, level: str, code: str, message: str) -> None:
         self.notes.append(Note(level, code, message))
@@ -77,7 +85,7 @@ class Item:
             self.decision = level
 
     def report(self) -> dict:
-        return asdict(self)
+        return {key: value for key, value in asdict(self).items() if key != "picture"}
 
 
 def load_roster(path: pathlib.Path = ROSTER) -> dict:
@@ -204,36 +212,41 @@ def read_png(path: pathlib.Path, item: Item) -> np.ndarray | None:
         return None
 
 
-def picture_digest(pixels: np.ndarray) -> str:
-    """畫面內容的指紋。重新存檔會改變檔案但不改變畫面，因此另外比對。看不見的雜訊與顏色不計。"""
-    seen = pixels.copy()
-    seen[seen[..., 3] < ALPHA_FLOOR] = 0
-    return hashlib.sha256(seen.tobytes()).hexdigest()
+def thumbnail(pixels: np.ndarray) -> str:
+    """畫面的縮圖，每格 16×16 像素的平均，合成到灰底並保留透明度。
+
+    重新存檔會改變校驗碼，有些繪圖軟體還會讓每個像素差 1 階，因此比對畫面時要有容差，不能用雜湊。
+    """
+    alpha = pixels[..., 3:].astype(np.float64)
+    alpha[alpha < ALPHA_FLOOR] = 0
+    shown = np.dstack([pixels[..., :3] * (alpha / 255) + 128 * (1 - alpha / 255), alpha])
+    rows, columns = shown.shape[0] // THUMBNAIL, shown.shape[1] // THUMBNAIL
+    cells = shown.reshape(rows, THUMBNAIL, columns, THUMBNAIL, 4).mean(axis=(1, 3))
+    return base64.b64encode(zlib.compress(np.rint(cells).astype(np.uint8).tobytes(), 9)).decode("ascii")
+
+
+def same_picture(first: str, second: str) -> bool:
+    one, two = (np.frombuffer(zlib.decompress(base64.b64decode(text)), np.uint8).astype(int) for text in (first, second))
+    return one.size == two.size and int(np.abs(one - two).max()) <= SAME_PICTURE
 
 
 def known_pictures() -> dict[str, str]:
-    """核准的人物原圖，以及美術分支中尺寸與格式符合正式素材的底稿，包含退件稿。"""
-    result = json.loads(ARCHIVED_PICTURES.read_text(encoding="utf-8"))
-    for path in sorted((ROOT / "art_sources").glob("*/characters/**/*.png")):
-        with Image.open(path) as image:
-            if image.size == SIZE and image.mode == "RGBA":
-                result[picture_digest(np.asarray(image))] = path.relative_to(ROOT).as_posix()
-    return result
+    """美術分支中尺寸與格式符合正式素材的底稿，包含核准的人物原圖與退件稿。鍵為路徑，值為縮圖。"""
+    return json.loads(ARCHIVED_PICTURES.read_text(encoding="utf-8"))
 
 
 def check_same_pictures(items: list[Item], known: dict[str, str]) -> None:
     """重新存檔的設計稿、退件稿、其他藝人的圖或重複交付，校驗碼不同但畫面相同。"""
-    seen: dict[str, Item] = {}
-    for item in items:
-        digest = item.values.get("picture")
-        if digest is None:
-            continue
-        if digest in known and not is_formal_source(item, known[digest]) and "draft" not in [note.code for note in item.notes]:
-            item.add(REJECT, "draft", f"畫面與 {known[digest]} 完全相同，不可當成這張圖的正式素材")
-        if digest in seen and "duplicate-file" not in [note.code for note in item.notes]:
-            for one, other in ((item, seen[digest]), (seen[digest], item)):
-                one.add(REJECT, "duplicate-picture", f"畫面與 {other.path} 完全相同")
-        seen.setdefault(digest, item)
+    seen: list[Item] = []
+    for item in (item for item in items if item.picture):
+        for path, picture in known.items():
+            if same_picture(item.picture, picture) and not is_formal_source(item, path) and "draft" not in [note.code for note in item.notes]:
+                item.add(REJECT, "draft", f"畫面與 {path} 相同，不可當成這張圖的正式素材")
+        for other in seen:
+            if same_picture(item.picture, other.picture) and item.sha256 != other.sha256:
+                for one, two in ((item, other), (other, item)):
+                    one.add(REJECT, "duplicate-picture", f"畫面與 {two.path} 相同")
+        seen.append(item)
 
 
 # ---- 基礎立繪 ----

@@ -3,7 +3,7 @@
 
 輸入是解開的美術分支目錄，只讀取。輸出兩份清單，圖片本身不會加入這個分支：
 * source_archive.sha256：全部底稿的檔案校驗碼，與美術分支的 SHA256SUMS 相同。
-* archive_pictures.json：可能被誤認為正式素材的圖（1024×1536 RGBA）的畫面指紋。重新存檔會改變校驗碼，畫面指紋不會。
+* archive_pictures.json：可能被誤認為正式素材的圖（1024×1536 RGBA）的縮圖。重新存檔會改變校驗碼，縮圖幾乎不變。
 用法：git archive origin/art/source-archive art art_sources | tar -x -C 目錄 && python3 tools/art/index_archive.py 目錄
 """
 from __future__ import annotations
@@ -29,8 +29,8 @@ def index(root: pathlib.Path) -> tuple[str, dict[str, str]]:
             raise SystemExit(f"{name} 與 SHA256SUMS 不符")
         with Image.open(path) as image:
             if image.size == checks.SIZE and image.mode == "RGBA":
-                pictures[checks.picture_digest(np.asarray(image))] = name
-    return text, dict(sorted(pictures.items(), key=lambda item: item[1]))
+                pictures[name] = checks.thumbnail(np.asarray(image))
+    return text, dict(sorted(pictures.items()))
 
 
 def main() -> int:
@@ -40,7 +40,7 @@ def main() -> int:
     text, pictures = index(pathlib.Path(sys.argv[1]))
     (checks.ROOT / "tools/art/source_archive.sha256").write_text(text, encoding="utf-8")
     checks.ARCHIVED_PICTURES.write_text(json.dumps(pictures, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    print(f"底稿 {len(text.splitlines())} 張，記錄畫面指紋 {len(pictures)} 張")
+    print(f"底稿 {len(text.splitlines())} 張，記錄縮圖 {len(pictures)} 張")
     return 0
 
 
