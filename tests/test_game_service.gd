@@ -499,3 +499,135 @@ class BrokenAutoFiles extends SaveFiles:
 
 	func remove(path: String) -> Error:
 		return ERR_FILE_CANT_WRITE if broken and path.contains(target) else super(path)
+
+
+## 以下為 SAVE-002：讀取另一份進度之前，判斷之後的自動存檔會不會取代自動槽裡的進度。
+
+const NONE: GameService.AutosaveRisk.Kind = GameService.AutosaveRisk.Kind.NONE
+const REPLACES: GameService.AutosaveRisk.Kind = GameService.AutosaveRisk.Kind.REPLACES
+const BLOCKED: GameService.AutosaveRisk.Kind = GameService.AutosaveRisk.Kind.BLOCKED
+
+
+## 以固定行程推進到指定週次。種子決定是不是同一局。
+func _game(seed_value: int, artist_id: String, week: int, share: int = 60) -> GameSession:
+	var session: GameSession = Baseline.new_game(catalog(), seed_value)
+	Scout.sign(session, artist_id, share)
+	while session.state.week < week:
+		fill_week(session)
+		session.commit_week(session.state.plan)
+		session.close_report()
+	return session
+
+
+func _risk(next: GameSession) -> GameService.AutosaveRisk:
+	return _service().autosave_risk(next)
+
+
+func test_empty_autosave_slot_is_no_risk() -> void:
+	check_eq(_risk(_game(1, "mu", 2)).kind, NONE, "自動槽是空的")
+	check_eq(_risk(Baseline.new_game(catalog(), 1)).kind, NONE, "還沒簽約的進度")
+
+
+func test_same_game_at_the_same_or_a_later_point_is_no_risk() -> void:
+	store.save(AUTO, _game(1, "mu", 2))
+	check_eq(_risk(_game(1, "mu", 2)).kind, NONE, "同一份進度")
+	check_eq(_risk(_game(1, "mu", 3)).kind, NONE, "同一局較晚的進度，自動存檔只會往前")
+	var report: GameSession = _game(1, "mu", 2)
+	fill_week(report)
+	report.commit_week(report.state.plan)
+	check_eq(_risk(report).kind, NONE, "同一週已經結算")
+	var draft: GameSession = _game(1, "mu", 2)
+	draft.set_slot(0, "shift")
+	check_eq(_risk(draft).kind, NONE, "同一週只差排到一半的行程")
+
+
+func test_another_game_would_replace_the_autosave() -> void:
+	store.save(AUTO, _game(1, "mu", 3))
+	var risk: GameService.AutosaveRisk = _risk(_game(2, "yuan", 2))
+	check_eq(risk.kind, REPLACES, "另一局")
+	check(not risk.is_same_seed, "種子不同")
+	check_eq(risk.stored.state.week if risk.stored else 0, 3, "指出會被取代的進度")
+	check_eq(risk.stored.state.artist.id if risk.stored else "", "mu", "指出會被取代的藝人")
+
+
+func test_another_game_with_the_same_artist_and_week_is_still_another_game() -> void:
+	var stored: GameSession = _game(1, "mu", 2)
+	var other: GameSession = _game(2, "mu", 2)
+	# 基準角色的能力固定，因此兩局的藝人、週次、現金與能力全部相同，只有種子不同。
+	check_eq(other.state.cash, stored.state.cash, "現金相同")
+	check_eq(other.state.artist.abilities, stored.state.artist.abilities, "能力相同")
+	store.save(AUTO, stored)
+	var risk: GameService.AutosaveRisk = _risk(other)
+	check_eq(risk.kind, REPLACES, "不能只看藝人、週次與金額")
+	check(not risk.is_same_seed, "種子不同")
+
+
+func test_earlier_point_of_the_same_game_would_roll_the_autosave_back() -> void:
+	store.save(AUTO, _game(1, "mu", 3))
+	var risk: GameService.AutosaveRisk = _risk(_game(1, "mu", 2))
+	check_eq(risk.kind, REPLACES, "同一局較早的進度")
+	check(risk.is_same_seed, "種子相同")
+	check_eq(risk.stored.state.week if risk.stored else 0, 3, "較晚的進度會被取代")
+	check_eq(_risk(Baseline.new_game(catalog(), 1)).kind, REPLACES, "回到簽約之前也一樣，簽約後就會取代")
+
+
+func test_same_opening_played_differently_would_replace_the_autosave() -> void:
+	store.save(AUTO, _game(1, "mu", 3))
+	var other_artist: GameService.AutosaveRisk = _risk(_game(1, "yuan", 3))
+	check_eq(other_artist.kind, REPLACES, "同一個開局簽了另一位")
+	check(other_artist.is_same_seed, "種子相同")
+	check_eq(_risk(_game(1, "mu", 3, 55)).kind, REPLACES, "同一位但合約不同")
+	var rested: GameSession = Baseline.new_game(catalog(), 1)
+	Scout.sign(rested, "mu", 60)
+	while rested.state.week < 4:
+		rest_one_week(rested)
+	check_eq(_risk(rested).kind, REPLACES, "週次較晚，但前幾週的經過不同")
+
+
+func test_protected_autosave_slot_is_blocked_not_replaced() -> void:
+	var content: Catalog = catalog(70000)
+	store.save(AUTO, _game(1, "mu", 3))
+	var before: PackedByteArray = read_bytes(store.path(AUTO))
+	var risk: GameService.AutosaveRisk = _service(content).autosave_risk(Baseline.new_game(content, 2))
+	check_eq(risk.kind, BLOCKED, "自動槽受保護")
+	check(risk.stored == null, "讀不出來，沒有可以描述的進度")
+	check(read_bytes(store.path(AUTO)) == before, "判斷風險不改動檔案")
+
+
+func test_damaged_autosave_uses_the_readable_backup_to_judge() -> void:
+	store.save(AUTO, _game(1, "mu", 2))
+	store.save(AUTO, _game(1, "mu", 3))
+	write_text(store.path(AUTO), "damaged")
+	var risk: GameService.AutosaveRisk = _risk(_game(2, "yuan", 2))
+	check_eq(risk.kind, REPLACES, "備份裡還有進度")
+	check_eq(risk.stored.state.week if risk.stored else 0, 2, "以備份的進度說明")
+	check_eq(_risk(_game(1, "mu", 3)).kind, NONE, "這一局已經包含備份的進度")
+	store.delete(AUTO)
+	write_text(store.path(AUTO), "damaged")
+	check_eq(_risk(_game(2, "yuan", 2)).kind, NONE, "主檔與備份都讀不出來，沒有進度可以失去")
+
+
+func test_judging_the_risk_changes_no_file_and_no_game() -> void:
+	var service: GameService = _service()
+	service.start_new_game(5)
+	var playing: GameSession = service.session
+	store.save(AUTO, _game(1, "mu", 3))
+	store.save(EXPLORE, Baseline.new_game(catalog(), 9))
+	var files: Dictionary = {}
+	for file: String in DirAccess.get_files_at(directory):
+		files[file] = read_bytes(directory.path_join(file))
+	service.autosave_risk(_game(2, "yuan", 2))
+	check(service.session == playing, "目前遊戲不變")
+	for file: String in DirAccess.get_files_at(directory):
+		check(files.get(file) == read_bytes(directory.path_join(file)), "%s 不變" % file)
+	check_eq(DirAccess.get_files_at(directory).size(), files.size(), "沒有新增或刪除檔案")
+	check_eq(_autosaves.size(), 0, "沒有觸發自動存檔")
+
+
+func test_same_save_compares_the_whole_content() -> void:
+	check(GameService.is_same_save(_game(1, "mu", 2), _game(1, "mu", 2)), "完全相同")
+	check(not GameService.is_same_save(_game(1, "mu", 2), _game(1, "mu", 3)), "週次不同")
+	check(not GameService.is_same_save(_game(1, "mu", 2), _game(2, "mu", 2)), "種子不同")
+	var draft: GameSession = _game(1, "mu", 2)
+	draft.set_slot(0, "shift")
+	check(not GameService.is_same_save(_game(1, "mu", 2), draft), "行程不同")
