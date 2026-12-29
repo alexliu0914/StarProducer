@@ -307,19 +307,59 @@ func test_only_lines_read_before_can_be_skipped() -> void:
 func test_skipping_stops_at_the_first_new_line() -> void:
 	var shell: AppShell = await _open()
 	_gallery.show("07i-skip-read")
+	# 上次讀過之後，劇情改版了第三句。
+	var data: Dictionary = Stories.data(ContentLoader.STORY_PATH)
+	var steps: Array = _nodes_of(data, "mu_first")
+	steps[2]["text"] += "（改寫過）"
+	_gallery.use_story(Story.from_data(data))
+	shell.open(Routes.DIALOGUE, {"artist": "mu", "action": Story.MEET})
 	var screen: DialogueScreen = shell.screen
-	var steps: Array[Story.Step] = screen._player.scene.steps
-	steps[2].text += "（改寫過）"
+	screen._finish_typing()
 	_press(shell, "SkipButton")
-	check_eq(screen._player.step.id, steps[2].id, "台詞改寫後視為沒讀過")
+	check_eq(screen._player.step.id, steps[2]["id"], "台詞改寫後視為沒讀過")
 	for press: int in 3:
 		_press(shell, "AdvanceButton")
-	check_eq(screen._player.step.id, steps[2].id, "連點快轉不會跳過沒讀過的台詞")
+	check_eq(screen._player.step.id, steps[2]["id"], "連點快轉不會跳過沒讀過的台詞")
 	while Time.get_ticks_msec() < screen._settle_until:
 		await tree.process_frame
 	screen._finish_typing()
 	_press(shell, "AdvanceButton")
-	check_eq(screen._player.step.id, steps[3].id, "之後照常前進")
+	check_eq(screen._player.step.id, steps[3]["id"], "之後照常前進")
+
+
+func _nodes_of(data: Dictionary, scene_id: String) -> Array:
+	return data["scenes"].filter(func(scene: Dictionary) -> bool: return scene["id"] == scene_id)[0]["nodes"]
+
+
+## 選項顯示之後條件改變：不接受，不留下紀錄，並重新列出現在可以選的。
+func test_an_option_that_stopped_being_available_is_offered_again() -> void:
+	var data: Dictionary = Stories.data(ContentLoader.STORY_PATH)
+	for node: Dictionary in _nodes_of(data, "mu_first"):
+		if node["id"] == "mu_first_ask":
+			node["choices"][1]["when"] = [{"type": "fact", "artist": "mu", "fact": "cafe_job", "is": false}]
+	var shell: AppShell = await _open()
+	_gallery.show("05-riverside")
+	shell.context.service.start_new_game(42)
+	_gallery.use_story(Story.from_data(data))
+	shell.open(Routes.DIALOGUE, {"artist": "mu", "action": Story.MEET}, true)
+	var screen: DialogueScreen = shell.screen
+	_advance_until(shell, func() -> bool: return screen.get_node("%Choices").visible)
+	check_eq(screen.get_node("%Choices").get_child_count(), 4, "原本有四個選項")
+	var gone: Button = screen.get_node("%Choices").get_child(1)
+	var label: String = gone.text
+	_session(shell).state.candidates["mu"].facts["cafe_job"] = true
+	var lines: int = shell.context.history.lines.size()
+	screen._settle_until = 0
+	gone.pressed.emit()
+	check_eq(screen._player.step.id, "mu_first_ask", "停在同一句")
+	check(_session(shell).state.story.choices.is_empty(), "沒有記錄選擇")
+	check_eq(shell.context.history.lines.size(), lines, "對話紀錄沒有增加")
+	var offered: Array = screen.get_node("%Choices").get_children().map(func(button: Button) -> String: return button.text)
+	check(screen.get_node("%Choices").visible and offered.size() == 3 and not label in offered, "重新列出三個選項：%s" % [offered])
+	screen._settle_until = 0
+	(screen.get_node("%Choices").get_child(0) as Button).pressed.emit()
+	check_eq(_session(shell).state.story.choices.size(), 1, "其他選項照常可以選")
+	check(shell.context.history.lines.any(func(line: DialogueHistory.Line) -> bool: return line.speaker == "你選擇"), "這次才寫入紀錄")
 
 
 ## 台詞還在出現時不能選擇。原本想看完整句的那一下，不會替玩家做決定。
@@ -681,11 +721,13 @@ func test_replaying_the_audition_does_not_pile_up_screens() -> void:
 func test_an_empty_scene_never_traps_the_player() -> void:
 	var shell: AppShell = await _open()
 	_gallery.show("05-riverside")
-	for scene: Story.Scene in shell.context.content.story.scenes.values():
-		if scene.artist == "mu" and scene.action == Story.OBSERVE:
-			for step: Story.Step in scene.steps:
-				step.once = true
-				_session(shell).state.story.read[step.id] = true
+	var data: Dictionary = Stories.data(ContentLoader.STORY_PATH)
+	for scene: Dictionary in data["scenes"]:
+		if scene["artist"] == "mu" and scene["action"] == Story.OBSERVE:
+			for node: Dictionary in scene["nodes"]:
+				node["once"] = true
+				_session(shell).state.story.read[node["id"]] = 1
+	_gallery.use_story(Story.from_data(data))
 	_press(shell, "ObserveButton")
 	check_eq(shell.current_route(), Routes.DIALOGUE, "進入空的場景")
 	_press(shell, "AdvanceButton")
@@ -1032,7 +1074,7 @@ func test_leaving_the_meeting_does_not_reopen_the_choice() -> void:
 	var shell: AppShell = await _open()
 	var context: UiContext = shell.context
 	var errors: PackedStringArray = []
-	context.content.story = StoryWalker.load_draft(Stories.MEETINGS, context.service.catalog, errors)
+	_gallery.use_story(StoryWalker.load_draft(Stories.MEETINGS, context.service.catalog, errors))
 	_new_game(shell)
 	_travel(shell, "mu")
 	_advance_until(shell, func() -> bool: return shell.screen.get_node("%Choices").visible)

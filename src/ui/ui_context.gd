@@ -27,7 +27,7 @@ func _init(
 	art = library
 	content = ContentLoader.load_all()
 	if content.story:
-		service = GameService.new(content.catalog, store)
+		service = GameService.new(content.catalog, store, content.story)
 	world = World.load_world()
 	read_log = log
 

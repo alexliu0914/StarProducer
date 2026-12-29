@@ -9,7 +9,33 @@
 |沒有實作|徵選結算、事件與 `choice` 階段、對手成長、粉絲、作品、結局畫面|
 |開發方向|2026-12-28 重新排定：先完成單人的養成循環，多藝人與演藝圈在 P1.6 之後重新評估|
 |Android 與 Windows 實機|15 項維持 **DEFERRED**，見 [TESTING](docs/TESTING.md)。專案擁有者目前沒有時間實機測試，其餘未實機確認的項目為 PENDING DEVICE VALIDATION|
-## 最近一次更新：SAVE-002 跨進度覆寫警告，2026-12-29，待審查
+## 最近一次更新，玩法工作線：P1.4-PRE 前置修正，2026-12-29，待審查
+由 main `1a7a39b` 建立。存檔與玩法兩條工作線同時進行，各保留最近一次更新。**沒有改變存檔格式與版本、遊戲規則、數值、劇情與素材，沒有開始 P1.4 的畫面。**
+### 完成範圍
+* 五條路徑都改為深層副本：`GameSession.terms_of()`、`decided_option()`、`StoryPlayer.options()`、`step`、`scene`。後兩者不能由外部指定。
+* `GameSession.choose()` 只接受節點 ID 與選項 ID，由正式劇情重新查找並確認條件。`read_step()` 與 `skip_step()` 也只接受 ID。做法見 [P1.4-PLAN](docs/P1.4-PLAN.md) 的「實作結果」。
+* 選項顯示之後條件改變時，對話畫面停在同一句，重新列出可以選的選項。
+* 主亂數不在初始狀態的存讀檔測試。只在測試中抽取，正式流程沒有增加亂數消耗。
+* 直接修改正式劇情或傳入自製節點的測試，改為注入測試劇情。
+### 重現指令
+```bash
+tools/verify.sh
+tools/check_mutations.py domain/story_player
+```
+### 測試結果
+|項目|狀態|證據|
+|---|---|---|
+|修正前|RED|在 `1a7a39b` 以舊介面重現，8 項全部失敗：五條路徑都能改變正式資料，偽造的效果、不存在或其他節點的選項、條件不成立的選項與自製節點都被執行|
+|修正後|GREEN|`test_story_isolation.gd` 13 項、`test_rng_continuation.gd` 3 項、對話畫面 1 項|
+|`tools/verify.sh`|PASS|本機 Linux，618 項測試與 18 項金鑰測試。`STORY_ROUTES.md` 與 `NEGOTIATION_ROUTES.md` 逐位元相同|
+|變異檢查|見 PR|本次新增與受影響的 7 個程式檔的項目|
+|效能|可接受|`test_story_coverage` 單獨執行由 35.0 秒增為 41.5 秒，`test_full_story` 由 20.0 秒增為 22.0 秒，上限 300 秒沒有改變。取得一個節點約 0.02 毫秒，整個場景約 0.5 毫秒，畫面不再複製場景|
+|實機|未執行|PENDING DEVICE VALIDATION|
+### 限制
+* `Catalog`、`Story` 的公開內容與 `Story.scene_for()` 仍是正式物件，依規格不在這次的範圍。
+* `start_scene` 可以由任何場景的起點開始，不檢查場景的進入條件。能不能進入由 `Story.scene_for()` 決定，與先前相同。
+* GDScript 沒有真正的私有成員，以底線開頭的內部欄位仍可被刻意存取。
+## 最近一次更新，存檔工作線：SAVE-002 跨進度覆寫警告，2026-12-29，待審查
 由 main `19f1f3c` 建立。**沒有改變存檔格式與版本、遊戲規則、數值與素材，沒有移除第 1 到 9 版，SAVE-001 的保護沒有放寬。**
 ### 根本原因
 讀取存檔前只檢查探索槽（`would_replace_exploration`），沒有檢查自動槽。讀取另一局之後，下一次結算的自動存檔就取代自動槽，再下一次連備份也被擠掉，玩家事先不知道。
@@ -48,7 +74,7 @@ tools/check_mutations.py game_service
 1. SAVE-003 第 1 到 9 版退役，接在 SAVE-002 之後
 2. FIX-001 測試與 CI 的可信度
 3. FIX-002 待機不重繪
-4. P1.4-PRE 前置修正
+4. P1.4-PRE 前置修正，已實作，待審查
 
 第 2 到 4 項彼此沒有依賴，可以同時進行。
 ## 已知的問題
