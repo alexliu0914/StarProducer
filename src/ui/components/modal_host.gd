@@ -169,9 +169,11 @@ func _dismiss_notice() -> void:
 
 
 func _accept() -> void:
-	if Time.get_ticks_msec() < _settle_until:
+	# 視窗已經關閉、或同一次確認已經執行過時不再執行，連點才不會做兩次。
+	if not is_open() or not _on_confirm.is_valid() or Time.get_ticks_msec() < _settle_until:
 		return
 	var action: Callable = _on_confirm
+	_on_confirm = Callable()
 	close()
 	action.call()
 

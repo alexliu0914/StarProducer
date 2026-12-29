@@ -265,6 +265,17 @@ class Files(support.FolderCase):
         self.delivery.write_bytes(bytes(data))
         self.assertEqual([item["code"] for item in tool.process(self.base, self.delivery, FACE, self.out)[0]["reasons"]], ["unreadable"])
 
+    def test_the_outline_is_the_one_used_by_the_overlays(self):
+        """ART-OPT-003 的設定檔使用遊戲畫布的座標，這裡使用原圖座標。兩邊必須是同一個範圍。"""
+        path = tool.ROOT / "tools/art/expression_sets.json"
+        if not path.exists():
+            self.skipTest("未驗證：還沒有 ART-OPT-003 的設定檔")
+        for record in json.loads(path.read_text(encoding="utf-8"))["sets"]:
+            for body, source in record["bodies"].items():
+                character = body.split("_")[1]
+                offset = [round(size * ratio) - at for size, ratio, at in zip(tool.CANVAS, tool.FOOT, source["foot"])]
+                self.assertEqual([(x - offset[0], y - offset[1]) for x, y in record["face"]], list(tool.OUTLINES[character]), body)
+
     def test_the_outline_stays_inside_the_box_used_for_alignment(self):
         for character, points in tool.OUTLINES.items():
             left, top, right, bottom = tool.FACES[character]

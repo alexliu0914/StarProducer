@@ -129,6 +129,32 @@ func finish(session: GameSession) -> void:
 		rest_one_week(session)
 
 
+## 只供測試升級流程的舊格式，從未發布：目前格式的前一版，現金的欄位叫做 money。
+const OLDER_SCHEMA: int = SaveMigrations.CURRENT_SCHEMA - 1
+
+
+## 把一局遊戲寫成測試用的舊格式。
+func older_bytes(session: GameSession) -> PackedByteArray:
+	var body: Dictionary = SaveCodec.encode(session, 1000, "0.0.1")
+	body["money"] = body["cash"]
+	body.erase("cash")
+	return SaveEnvelope.pack(OLDER_SCHEMA, body)
+
+
+## 升級測試用舊格式的步驟。
+static func upgrade_older(body: Dictionary) -> Dictionary:
+	if not body.has("money"):
+		return {}
+	body["cash"] = body["money"]
+	body.erase("money")
+	return body
+
+
+## 認得測試用舊格式的存檔槽。正式的升級步驟目前沒有任何一步。
+func older_store(files: SaveFiles = SaveFiles.new()) -> SaveStore:
+	return SaveStore.new(directory, files, SaveMigrations.new({OLDER_SCHEMA: upgrade_older}))
+
+
 ## 換成第 7 版以前的公式會有的結果：每堂 12 點，疲勞達 50 時 6 點，沒有能力階段、天賦與零頭。用來核對舊存檔。
 func as_legacy(session: GameSession) -> GameSession:
 	var artist: ArtistState = session.state.artist

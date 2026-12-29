@@ -47,6 +47,8 @@ func _read(bytes: PackedByteArray, supported_schema: int) -> void:
 		return
 	var json: JSON = JSON.new()
 	if json.parse("{" + rest.get_string_from_utf8()) != OK or not json.data is Dictionary:
+		# 校驗碼正確，代表檔案就是這樣寫入的，不是寫到一半或位元損壞。
+		status = LoadResult.Status.REJECTED
 		error = "JSON 內容不正確"
 		return
 	body = json.data

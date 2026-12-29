@@ -1,5 +1,5 @@
 # ART-OPT-002 到 004 計畫與進度
-2026-12-28。[PR #18](https://github.com/alexliu0914/StarProducer/pull/18) 已合併，六項問題已由專案擁有者決定。三項各自使用獨立的 PR，都等待審查。
+2026-12-29。[PR #18](https://github.com/alexliu0914/StarProducer/pull/18) 已合併，六項問題與後續三項決策都已由專案擁有者決定。各項使用獨立的 PR，都等待審查。美術製作暫停中，不影響這些工作。
 
 標示：MEASURED 為實際量得，ESTIMATED 為估算，NOT VERIFIED 為尚未驗證。
 ## 已核准的決策
@@ -9,11 +9,13 @@
 |表情|方案 B：基礎立繪加局部臉部覆蓋圖，優先無損|
 |頭部|正式立繪固定頭部位置、髮型輪廓、肩膀、身體、服裝與道具。低頭的設計稿保留作為情緒參考與特殊劇情 CG|
 |正式表情|九種：`neutral`、`smile`、`happy`、`confident`、`determined`、`tired`、`disappointed`、`troubled`、`surprised`，互不替代|
-|補稿|`smile`、`troubled`、`determined` 由 ChatGPT 美術端補上四位共 12 格|
-|唐心妍|正式立繪朝左，核准的朝右設計稿保留|
+|無損強度|由 100 改為 99 已核准。PR #20 維持 100，加入第一批正式覆蓋圖時另開變更|
+|`neutral` 覆蓋圖|每套服裝都使用。每套規劃九張，包含 `neutral`。一張都沒有時顯示原始立繪|
+|設計稿|四位的九種表情都已核准。不等於正式覆蓋圖已交付|
+|方向|唐心妍與周以辰的正式立繪朝畫面左側，核准的朝右設計稿保留|
 |基礎立繪|一律為 `neutral`，周以辰也不微笑。缺少表情時顯示 `neutral`|
 |容量|背景 900 KiB、立繪 600 KiB、覆蓋圖 80 KiB、頭像匯入 512×512。`city_map` 的 WARNING 保留|
-|參考稿|六格表情與五階段造型只供設計，不裁切、不直接套用|
+|參考稿|表情設計稿與五階段造型只供設計，不裁切、不直接套用|
 |實機|PENDING DEVICE VALIDATION|
 ## 進度
 |項目|內容|狀態|
@@ -21,7 +23,7 @@
 |002|正式壓縮設定、設定檢查、前後 APK|PR #20，待審查|
 |003|覆蓋圖工具、顯示原型與驗收方式|PR #21，待審查|
 |004 規格與研究|[交付規格](CHARACTER_DELIVERY.md)、[自動對齊](EXPRESSION_ALIGNMENT.md)|本 PR，待審查|
-|004 整批驗收工具|串接 003 的檢查與自動對齊|等 003 審查通過|
+|004B|整批驗收工具，串接 003 的檢查與自動對齊|已核准，在隔離的工作區開發。#21 與 #23 合併後才建立獨立的 PR|
 |正式整合|修改 `CharacterView`、`ArtLibrary` 與美術清單|未核准|
 ## 九種表情的相容性
 ### 現況
@@ -37,21 +39,23 @@
 |`tired`|疲憊|0|已核准，低頭|新增|`neutral`|
 |`disappointed`|失落|0|已核准，部分低頭|新增，不等同 `troubled`|`neutral`|
 |`surprised`|驚訝|69|已核准|相同|`neutral`|
-|`troubled`|為難|49|**沒有**|相同|`neutral`|
-|`determined`|堅定|61|**沒有**|相同|`neutral`|
-|`smile`|微笑（既有）|222|**沒有**|保留既有 ID|`neutral`|
+|`troubled`|為難|49|已核准|相同|`neutral`|
+|`determined`|堅定|61|已核准|相同|`neutral`|
+|`smile`|微笑（既有）|222|已核准|保留既有 ID|`neutral`|
 ### 做法
 * 只增加合法值，不改名、不刪除，也不批次改寫劇本。既有劇本與存檔不需要任何轉換。
 * 回退規則寫在資料表，不寫在程式裡。目前每一種都直接回到 `neutral`，等於現在的行為，玩家看到的畫面不變。日後要設定替代關係時只改資料。
 * 需要同步的位置：`Story.EXPRESSIONS`、`tools/build_story_script.py` 的中文名稱、`docs/DIALOGUE_SYSTEM.md`、美術清單。劇本真的用到新表情時才改第一項，避免與 P1.3G-1 同時修改 `story.gd`。
 ## 接下來的工作
-### 004 的整批驗收工具
-`tools/art/accept_delivery.py <批次目錄>`，讀取交付規格的每一項條件，輸出 Markdown、JSON 與對照圖。不修改交付檔案，也不寫入 `assets/`。
+### ART-OPT-004B 整批驗收工具
+`tools/art/accept_delivery.py <批次目錄>`，讀取交付規格的每一項條件，輸出 Markdown、JSON 與對照圖，包含缺圖、重複素材與人工審核狀態。不修改交付檔案，也不寫入 `assets/`。
 1. 檢查檔名、格式、位元深度、尺寸、校驗碼，以及是否誤用參考稿。
 2. 檢查基礎立繪的定位、留白與 Alpha。
 3. 對齊並只合成臉部，結果另外輸出。
 4. 以 003 的檢查產生覆蓋圖。兩邊的臉部輪廓改為共用 `expression_sets.json`，目前各存一份，座標系不同但範圍相同。
 5. 確認批次目錄有 `.gdignore`，而且校驗碼已加入 `art_budget.json` 的底稿清單。
+### 無損強度改為 99
+加入第一批正式覆蓋圖時另開變更，同步 `project.godot`、`art_budget.json`、檢查工具、測試與技術文件。要驗證的項目見 ART-OPT-003 的 EXPRESSION_OVERLAY「已決定」。
 ### 正式整合
 需要另外核准，內容如下：
 * `CharacterView` 以著色器一次畫完立繪與覆蓋圖。換場時遊戲會淡化人物，分兩次畫會使臉變濃。
