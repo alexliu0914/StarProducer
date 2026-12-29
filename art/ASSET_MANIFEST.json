@@ -963,7 +963,7 @@
         1536
       ],
       "status": "APPROVED",
-      "technical_status": "PENDING_VALIDATION"
+      "technical_status": "FOOT_Y_OUT_OF_RANGE"
     },
     {
       "name": "zhou-neutral-v1.png",
@@ -1019,6 +1019,20 @@
         887
       ],
       "status": "APPROVED"
+    },
+    {
+      "name": "tang-neutral-v4.png",
+      "path": "art/source/characters/tang-neutral-v4.png",
+      "size": 1153915,
+      "sha256": "0c1c8c47f9310c8f1eec272f96b88775ecd209c39ad0f26becdb36bc09de9aec",
+      "sha": "c10b94fe5295508311cdcbfe0f1de89debb2cc7b",
+      "mode": "RGBA",
+      "dimensions": [
+        1024,
+        1536
+      ],
+      "status": "REVIEW",
+      "technical_status": "PENDING_VALIDATION"
     }
   ]
 }
