@@ -28,10 +28,10 @@
    * ~~SAVE-002 讀取另一局後會覆寫自動槽與備份，沒有警告。~~ 已實作，待審查。
    * FIX-002 `low_processor_mode`。手機上的效果為 PENDING DEVICE VALIDATION。
 5. 存檔基準整理。
-   * ~~SAVE-003 第 1 到 9 版退役，第 10 版為最低支援的版本。~~ 已實作，待審查。
-   * SAVE-004 由 `save_codec.gd` 拆出帳本稽核，純重構。
+   * ~~SAVE-003 第 1 到 9 版退役，第 10 版為最低支援的版本。~~ 已合併（PR #27）。
+   * ~~SAVE-004 由 `save_codec.gd` 拆出帳本稽核，純重構。~~ 已實作，待審查。
    * SAVE-005 存檔第 11 版：開局條件寫入存檔，並處理不符合新規則的行程。
-6. P1.4-PRE 前置修正：`terms_of()`、`decided_option()`、`StoryPlayer.options()`、`StoryPlayer.step` 與 `StoryPlayer.scene` 五條路徑全部隔離，`GameSession.choose()` 改為依 ID 查找正式選項並重新確認條件，並加入主亂數不在初始狀態的存檔測試。已核准、未實作。範圍與測試見 [P1.4-PLAN](docs/P1.4-PLAN.md) 的「開始前必須完成」。可以與第 5 項同時進行。
+6. P1.4-PRE 前置修正：`terms_of()`、`decided_option()`、`StoryPlayer.options()`、`StoryPlayer.step` 與 `StoryPlayer.scene` 五條路徑全部隔離，`GameSession.choose()` 改為依 ID 查找正式選項並重新確認條件，並加入主亂數不在初始狀態的存檔測試。已實作，待審查。範圍與測試見 [P1.4-PLAN](docs/P1.4-PLAN.md) 的「開始前必須完成」。可以與第 5 項同時進行。
 7. P1.4 每週行程介面、預覽與週報，正式規格見 [P1.4-PLAN](docs/P1.4-PLAN.md)。
    * 畫面透過 `GameSession` 查詢目前操作的藝人，不在畫面中假設只有一位。
    * 完成後統一進行延後的 Android 與 Windows 實機驗收，清單見 [TESTING](docs/TESTING.md) 的「延後的實機驗收」。
@@ -60,7 +60,7 @@
 * 長期存檔：每次存檔都重新編碼並驗證整本帳本，整局的工作量隨週數的平方成長。首月 4 週不受影響，延長週數之前處理。
 * 切換畫面時在主執行緒同步解碼大圖，沒有快取。頭像目前載入全身立繪。手機上的影響為 PENDING DEVICE VALIDATION。
 * `world.json` 沒有驗證器，`src/services/world.gd` 依賴畫面層的 `UiTokens`。
-* `GameSession.terms_of`、`decided_option`、`StoryPlayer.options`、`step` 與 `scene` 仍然能取得正式資料，`GameSession.choose` 直接執行傳入選項的效果，列為 P1.4 開始前的必要處理事項。
+* `Catalog`、`Story` 的公開內容與 `Story.scene_for()` 仍是正式物件，可以被直接修改。P1.4-PRE 只隔離五條查詢路徑，這裡只記錄，沒有排定處理。
 ## 待企劃確認
 * 正式套件名稱。目前為 `com.starproducer.game`，上架後不能更改。
 ## 待專案擁有者操作

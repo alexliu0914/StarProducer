@@ -107,6 +107,22 @@ class Condition extends RefCounted:
 	## 為 false 時條件反轉。
 	var expected: bool = true
 
+	func copy() -> Condition:
+		var other: Condition = Condition.new()
+		other.type = type
+		other.target = target
+		other.mark = mark
+		other.option = option
+		other.approach = approach
+		other.then = then
+		other.axis = axis
+		other.fact = fact
+		other.at_least = at_least
+		other.move = move
+		other.talks = talks
+		other.expected = expected
+		return other
+
 
 class Effect extends RefCounted:
 	var type: EffectType
@@ -115,6 +131,16 @@ class Effect extends RefCounted:
 	var ability: String
 	var approach: String
 	var fact: String
+
+	func copy() -> Effect:
+		var other: Effect = Effect.new()
+		other.type = type
+		other.artist = artist
+		other.mark = mark
+		other.ability = ability
+		other.approach = approach
+		other.fact = fact
+		return other
 
 
 class Option extends RefCounted:
@@ -125,6 +151,16 @@ class Option extends RefCounted:
 	var next: String
 	var exit: String
 	var effects: Array[Effect] = []
+
+	func copy() -> Option:
+		var other: Option = Option.new()
+		other.id = id
+		other.label = label
+		other.next = next
+		other.exit = exit
+		other.when = Story._copy_conditions(when)
+		other.effects = Story._copy_effects(effects)
+		return other
 
 
 class Step extends RefCounted:
@@ -150,6 +186,25 @@ class Step extends RefCounted:
 	## 談判桌上的對話。這時讓關係變好不會重新開價，見 GameSession.open_talks。
 	var is_at_table: bool
 
+	func copy() -> Step:
+		var other: Step = Step.new()
+		other.id = id
+		other.speaker = speaker
+		other.expression = expression
+		other.text = text
+		other.once = once
+		other.next = next
+		other.exit = exit
+		other.guest_name = guest_name
+		other.is_offstage = is_offstage
+		other.is_final = is_final
+		other.is_at_table = is_at_table
+		other.when = Story._copy_conditions(when)
+		other.effects = Story._copy_effects(effects)
+		for option: Option in options:
+			other.options.append(option.copy())
+		return other
+
 
 class Scene extends RefCounted:
 	var id: String
@@ -166,6 +221,21 @@ class Scene extends RefCounted:
 	## 場景中有任何影響關係或情報的效果。重看時完整重演當時的路線，見 StoryPlayer。
 	var is_remembered: bool
 
+	## 包含全部節點，只需要 ID 或地點時使用 StoryPlayer 的 scene_id 與 place。
+	func copy() -> Scene:
+		var other: Scene = Scene.new()
+		other.id = id
+		other.artist = artist
+		other.action = action
+		other.next_scene = next_scene
+		other.is_daily = is_daily
+		other.place = place
+		other.is_remembered = is_remembered
+		other.when = Story._copy_conditions(when)
+		for step: Step in steps:
+			other.steps.append(step.copy())
+		return other
+
 
 ## 新人筆記的「目前印象」，依序使用第一個符合條件的。
 class Impression extends RefCounted:
@@ -181,6 +251,9 @@ var scenes: Dictionary[String, Scene] = {}
 var impressions: Array[Impression] = []
 ## 談判桌上，對方目前的態度。依序使用第一個符合條件的。
 var stances: Array[Impression] = []
+
+## 節點 ID 在整份劇情中不重複。
+var _steps: Dictionary[String, Step] = {}
 
 
 static func from_data(data: Dictionary) -> Story:
@@ -208,6 +281,7 @@ static func from_data(data: Dictionary) -> Story:
 		for step: Step in scene.steps:
 			step.is_final = scene.is_remembered
 			step.is_at_table = scene.action in TABLE_ACTIONS
+			story._steps[step.id] = step
 		story.scenes[scene.id] = scene
 	story.impressions = _remarks(data.get("impressions", []))
 	story.stances = _remarks(data.get("stances", []))
@@ -223,6 +297,21 @@ static func _remarks(records: Array) -> Array[Impression]:
 		impression.text = record["text"]
 		result.append(impression)
 	return result
+
+
+## 正式的節點，沒有時為 null。只供規則使用，畫面由 StoryPlayer 取得副本。
+func find_step(step_id: String) -> Step:
+	return _steps.get(step_id)
+
+
+## 影響關係的節點先前已決定的正式選項。還沒決定，或該選項已從劇情移除時為 null。
+## 只供規則使用，外部由 GameSession.decided_option 取得副本。
+static func decided_in(step: Step, progress: StoryProgress) -> Option:
+	if step.is_final:
+		for option: Option in step.options:
+			if progress.choices.get(step.id, "") == option.id:
+				return option
+	return null
 
 
 ## 先接續還沒看完的段落，否則為依資料順序第一個符合條件的場景。沒有時回傳 null。
@@ -271,7 +360,7 @@ func _was_finished(session: GameSession, scene: Scene) -> bool:
 			return false
 		next = step.next
 		if not step.options.is_empty():
-			var decided: Option = session.decided_option(step)
+			var decided: Option = decided_in(step, progress)
 			if decided == null:
 				return false
 			next = decided.next
@@ -326,6 +415,20 @@ static func _first_remark(remarks: Array[Impression], session: GameSession, arti
 		if remark.artist == artist_id and session.meets(remark.when):
 			return remark.text
 	return ""
+
+
+static func _copy_conditions(conditions: Array[Condition]) -> Array[Condition]:
+	var result: Array[Condition] = []
+	for condition: Condition in conditions:
+		result.append(condition.copy())
+	return result
+
+
+static func _copy_effects(effects: Array[Effect]) -> Array[Effect]:
+	var result: Array[Effect] = []
+	for effect: Effect in effects:
+		result.append(effect.copy())
+	return result
 
 
 static func _leaves_memory(step: Step) -> bool:

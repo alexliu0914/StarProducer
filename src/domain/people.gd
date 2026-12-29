@@ -31,6 +31,12 @@ class Band extends RefCounted:
 	var score: int
 	var company_share: int
 
+	func copy() -> Band:
+		var other: Band = Band.new()
+		other.score = score
+		other.company_share = company_share
+		return other
+
 
 ## 對一種做法的反應。同一種做法可以有多種反應，使用第一個符合的。
 class Reaction extends RefCounted:
@@ -59,6 +65,18 @@ class TalkStyle extends RefCounted:
 	## 要求超出上限這麼多時，視為離譜。
 	var greedy_over: int
 
+	func copy() -> TalkStyle:
+		var other: TalkStyle = TalkStyle.new()
+		other.gaps = gaps.duplicate()
+		other.open_axis = open_axis
+		other.open_until = open_until
+		other.meet_step = meet_step
+		other.meet_step_planned = meet_step_planned
+		other.plan_step = plan_step
+		other.vague_strain = vague_strain
+		other.greedy_over = greedy_over
+		return other
+
 
 ## 一套合約條款：分成門檻與每位新人談這套條款的個性。
 ## 每一輪談判與每份合約都記住自己使用的條款，因此新增條款不會改變以前談過的任何內容。
@@ -67,6 +85,15 @@ class Terms extends RefCounted:
 	## 依 score 由高到低。
 	var bands: Array[Band] = []
 	var styles: Dictionary[String, TalkStyle] = {}
+
+	func copy() -> Terms:
+		var other: Terms = Terms.new()
+		other.id = id
+		for band: Band in bands:
+			other.bands.append(band.copy())
+		for artist: String in styles:
+			other.styles[artist] = styles[artist].copy()
+		return other
 
 	## 這套條款可以選擇的公司分成，由高到低。
 	func shares() -> Array[int]:

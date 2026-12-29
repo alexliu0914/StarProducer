@@ -49,7 +49,7 @@ func _check_stages(stages: Array) -> void:
 	var steps: Array[Vector2i] = []
 	for stage: Dictionary in stages:
 		steps.append(Vector2i(int(stage["from"]), int(stage["percent"])))
-	_check(stages.size() <= SaveCodec.MAX_CROSSED + 1, "stages：最多 %d 個階段，否則存檔記不下一堂課跨過的階段" % (SaveCodec.MAX_CROSSED + 1))
+	_check(stages.size() <= LedgerAudit.MAX_CROSSED + 1, "stages：最多 %d 個階段，否則存檔記不下一堂課跨過的階段" % (LedgerAudit.MAX_CROSSED + 1))
 	_check(AbilityRules.common_multiple(steps) > 0, "stages：效率的公倍數太大，成長計算可能超出範圍")
 	_check(not stages.is_empty() and stages[0] is Dictionary and stages[0].get("from") == 0, "stages：必須從 0 開始")
 
