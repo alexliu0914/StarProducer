@@ -294,14 +294,24 @@ class Verdict(unittest.TestCase):
             "A 畫質": lambda d: d["A"]["mu"].update(psnr=39.9), "A 透明度": lambda d: d["A"]["yuan"].update(alpha=1),
             "A 反例失效": lambda d: d.update(A_broken=d["A"]), "檢查": lambda d: d["checks"]["mu-smile"].update(problems=["silhouette"]),
             "無損的 B": lambda d: d["display"][plain]["B"].update({"smile-white": [3, 0]}),
+            "逐色版跳動": lambda d: d["display"][plain]["C"].update({"smile-white": [0, 0, 2.1, 0]}), "逐色版偏移": lambda d: d["display"][plain]["C"].update({"smile-white": [0, 0, 0, 1.9]}),
             "分兩次繪製的反例失效": lambda d: d["display"][q95]["fade"]["50"].update(twice=0),
             "B": lambda d: d["display"][q95]["B"].update({"smile-white": [5, 0]}), "變暗": lambda d: d["display"][q95].update(dim=9),
-            "跳動": lambda d: d["display"][q95]["C"].update({"smile-white": [2.1, 0]}), "偏移": lambda d: d["display"][q95]["C"].update({"smile-white": [0, 1.9]}),
+            "跳動": lambda d: d["display"][q95]["C"].update({"smile-white": [2.1, 0, 0, 0]}), "偏移": lambda d: d["display"][q95]["C"].update({"smile-white": [0, 1.9, 0, 0]}),
             "切換": lambda d: d["display"][q95]["switch"].update({"smile-patch": [0, 0, 3]}), "切換反例失效": flicker,
-        } | {f"反例 {name}": lambda d, name=name: [value["broken"].update({name: {"B": 0, "jump": 0, "offset": 0}}) for value in d["display"].values()] for name in overlay_acceptance.CAUGHT_BY}
+        } | {f"反例 {name}": lambda d, name=name: [value["broken"].update({name: {"B": 0, "jump": 0, "offset": 0, "channel_jump": 0, "channel_offset": 0}}) for value in d["display"].values()] for name in overlay_acceptance.CAUGHT_BY}
         for label, change in cases.items():
             with self.subTest(label):
                 self.assertTrue(overlay_acceptance.verdict(broken(change)))
+
+
+class Channels(unittest.TestCase):
+    def test_opposite_colour_changes_do_not_cancel(self):
+        """反例：紅升綠降。平均後是 0，逐色版量才看得到。"""
+        change = np.zeros((160, 160, 3))
+        change[16:144, 16:144] = overlay_acceptance.CHROMA
+        jump, offset, channel_jump, channel_offset = overlay_acceptance.all_edge_scores(change, np.ones((160, 160), bool), 1.0)
+        self.assertEqual((jump, offset, channel_jump, channel_offset), (0, 0, 6, 6))
 
 
 class Sharing(unittest.TestCase):
