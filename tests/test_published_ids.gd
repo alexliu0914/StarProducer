@@ -14,6 +14,17 @@ const HOW: String = "已發布的 ID 不可移除、改名或改變屬性，見 
 ## 清單建立之後才消失的 ID 屬於破壞性修改，不是歷史。
 const GONE_BEFORE_LISTING: Array[String] = ["mu_audition_ask/cover", "mu_dream_ask/keep", "mu_talk_ask/own_song"]
 
+## 同一份樣本讀過、而清單建立之前就已經不在資料中的節點。同樣不可增加。
+const NODES_GONE_BEFORE_LISTING: Array[String] = [
+	"mu_audition_ask", "mu_audition_cover", "mu_audition_cover_turn", "mu_audition_result",
+	"mu_dream_ask", "mu_dream_keep", "mu_dream_offer", "mu_dream_refuse",
+	"mu_dream_wish", "mu_meet_chorus", "mu_meet_crowd", "mu_meet_last",
+	"mu_meet_name", "mu_observe_own", "mu_review_cover", "mu_review_nervous",
+	"mu_review_potential", "mu_review_score", "mu_review_thanks", "mu_talk_age",
+	"mu_talk_ask", "mu_talk_closed", "mu_talk_notice", "mu_talk_own",
+	"yuan_meet_audience", "yuan_meet_bow", "yuan_meet_name", "yuan_meet_notice",
+]
+
 var published: Dictionary = _json(LIST)
 var current: Dictionary = current_ids()
 
@@ -177,7 +188,13 @@ func test_every_id_used_by_the_frozen_saves_is_listed() -> void:
 			_use_contract(record["talks"], used)
 		for node: String in body["story"]["choices"]:
 			used["story_choices"]["%s/%s" % [node, body["story"]["choices"][node]]] = true
+		for node: String in body["story"]["read"].keys() + body["story"]["skipped"] + body["story"]["choices"].keys():
+			used["story_nodes"][node] = true
 	check_eq(samples, 95, "凍結樣本的數量")
+	var all_nodes: Dictionary[String, bool] = {}
+	for scene: Dictionary in _json("res://data/story.json")["scenes"]:
+		for node: Dictionary in scene["nodes"]:
+			all_nodes[node["id"]] = true
 	var problems: PackedStringArray = []
 	for kind: String in used:
 		for id: String in used[kind]:
@@ -192,6 +209,10 @@ func test_every_id_used_by_the_frozen_saves_is_listed() -> void:
 				found = listed.get(id) == used[kind][id]
 			elif kind == "actions":
 				found = id in listed or published["courses"].has(id)
+			elif kind == "story_nodes":
+				# 清單只收改名會改變結果的節點。樣本讀過的其餘節點只要還在資料中就不算問題；
+				# 兩邊都找不到的，就是被移除或改名了。
+				found = id in listed or all_nodes.has(id)
 			elif kind == "contract_terms":
 				found = listed.has(id.get_slice("/", 0)) and (not id.contains("/") or float(id.get_slice("/", 1)) in listed[id.get_slice("/", 0)])
 			else:
@@ -199,10 +220,18 @@ func test_every_id_used_by_the_frozen_saves_is_listed() -> void:
 			if not found:
 				problems.append("%s 的 %s" % [kind, id])
 	var gone: PackedStringArray = []
+	for id: String in NODES_GONE_BEFORE_LISTING:
+		gone.append("story_nodes 的 %s" % id)
 	for id: String in GONE_BEFORE_LISTING:
 		gone.append("story_choices 的 %s" % id)
-	check_eq(problems, gone, "凍結樣本用到、清單卻沒有的 ID，只能是清單建立前就消失的那三個")
-	for kind: String in ["artists", "actions", "courses", "contract_terms", "aptitudes", "traits", "approaches", "facts", "story_choices"]:
+	problems.sort()
+	gone.sort()
+	check_eq(problems, gone, "凍結樣本用到、清單與資料卻都沒有的 ID，只能是清單建立前就消失的那些")
+	var covered: int = 0
+	for id: String in published["story_nodes"]:
+		covered += int(used["story_nodes"].has(id))
+	check(covered >= 160, "樣本讀過清單中大部分的節點，這項檢查不是空的：%d 個" % covered)
+	for kind: String in ["artists", "actions", "courses", "contract_terms", "aptitudes", "traits", "approaches", "facts", "story_nodes", "story_choices"]:
 		check(not used[kind].is_empty(), "樣本確實用到 %s，這項檢查不是空的" % kind)
 
 
