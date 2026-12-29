@@ -990,8 +990,22 @@
         1024,
         1536
       ],
-      "status": "REVIEW",
-      "technical_status": "PENDING_VALIDATION"
+      "status": "REJECTED",
+      "technical_status": "ON_HOLD",
+      "reason": "五官比例與驚訝表情不自然"
+    },
+    {
+      "name": "mu-surprised-study-v2.png",
+      "path": "art/source/expressions/mu-surprised-study-v2.png",
+      "size": 2205409,
+      "sha256": "b6e2b387c9e28a789b3eb10f93589b009ce2df5efb1cadff377c680b7a61a493",
+      "sha": "92b9f6e0c0b32eec89b25e0f6cbd93e3611de1c7",
+      "mode": "RGB",
+      "dimensions": [
+        1774,
+        887
+      ],
+      "status": "REVIEW"
     }
   ]
 }
