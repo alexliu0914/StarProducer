@@ -31,6 +31,8 @@ func _text_with_schema(schema: int, body: Dictionary) -> String:
 func test_save_and_load_every_situation() -> void:
 	var samples: Dictionary[String, GameSession] = sample_sessions()
 	for label: String in samples:
+		# 各局面的開局現金不同。換了規則之後，上一份存檔會受到保護而不能覆寫，因此每次使用空的槽。
+		store.delete(ONE)
 		var saved: SaveResult = store.save(ONE, samples[label])
 		check_eq(saved.status, SAVED, "%s：%s" % [label, saved.detail])
 		var loaded: LoadResult = store.load_slot(ONE, samples[label].catalog)

@@ -54,6 +54,27 @@ func inspect(slot: SaveStore.Slot) -> LoadResult:
 	return _store.load_slot(slot, catalog)
 
 
+## 主檔受保護時，槽內較舊而可以讀取的備份。沒有時 session 為 null。不影響目前遊戲。
+func inspect_backup(slot: SaveStore.Slot) -> LoadResult:
+	return _store.load_backup(slot, catalog)
+
+
+## 玩家明確選擇讀取較舊的備份。槽仍然受保護，之後不能寫入這個槽，直到玩家封存或刪除。
+func load_backup(slot: SaveStore.Slot) -> LoadResult:
+	var result: LoadResult = inspect_backup(slot)
+	if result.session:
+		_use(result.session)
+	return result
+
+
+## 把槽內的檔案原樣封存後清出這個槽。封存沒有完成時槽內完全不變；封存完成而清除失敗時，結果會指出，再執行一次即可。
+func archive_save(slot: SaveStore.Slot) -> SaveStore.ArchiveResult:
+	var result: SaveStore.ArchiveResult = _store.archive(slot)
+	if result.outcome == SaveStore.ArchiveResult.Outcome.CLEARED and slot == SaveStore.Slot.EXPLORE:
+		_is_in_exploration_slot = false
+	return result
+
+
 func delete_save(slot: SaveStore.Slot) -> Error:
 	if slot == SaveStore.Slot.EXPLORE:
 		_is_in_exploration_slot = false
