@@ -262,6 +262,31 @@ def check_expression(base: np.ndarray, full: np.ndarray, area: list[int], face: 
     return check
 
 
+def check_delivered(base: np.ndarray, patches: dict[str, np.ndarray], area: list[int], face: np.ndarray) -> list[Problem]:
+    """一組已產生的覆蓋圖是否完整。base 是無損的基礎立繪，patches 以表情 ID 為鍵。
+
+    一張都沒有是正常的，遊戲會顯示原始立繪。只要有其他表情，就必須有正確的 neutral，否則切換時皮膚會閃動。
+    """
+    problems = []
+    if patches and NEUTRAL not in patches:
+        problems.append(Problem("neutral-missing", "有其他表情的覆蓋圖，但沒有 neutral"))
+    crop = base[region(area)]
+    weight = patch_masks(crop[..., 3])[1]
+    for name, patch in patches.items():
+        if name not in EXPRESSIONS:
+            problems.append(Problem("unknown-expression", f"{name} 不是定義的表情"))
+        elif patch.shape != crop.shape:
+            problems.append(Problem("size", f"{name} 必須是 {area[2]}×{area[3]} 的 RGBA"))
+        elif (patch[..., 3] != weight).any():
+            problems.append(Problem("mask", f"{name} 的遮罩與基礎立繪算出的不同"))
+        else:
+            # neutral 整張都是立繪，其他表情只有臉部輪廓以內可以不同。
+            fixed = (weight > 0) if name == NEUTRAL else (weight > 0) & ~face[region(area)]
+            if (patch[fixed][:, :3] != crop[fixed][:, :3]).any():
+                problems.append(Problem("neutral-differs" if name == NEUTRAL else "outside-change", f"{name} 在{'覆蓋範圍' if name == NEUTRAL else '臉部輪廓以外'}與基礎立繪不同"))
+    return problems
+
+
 def check_sharing(owner: np.ndarray, other: np.ndarray, area: list[int]) -> Check:
     """同一組覆蓋圖能不能用在另一套服裝。作用範圍內的臉與輪廓必須相同，領口、耳麥或髮型不同就不行。"""
     check = Check()

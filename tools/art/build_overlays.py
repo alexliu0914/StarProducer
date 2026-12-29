@@ -3,7 +3,9 @@
 
 來源目錄放 <表情 ID>.png，尺寸與格式和基礎立繪的原圖相同。只讀取原圖，結果一律寫到另外的目錄。
 每張圖的結果是 patch（可用）、full-figure（輪廓改變，只能用整張立繪）或 rejected（退件）。有任何一張不可用就回傳 1。
+普通表情不可用時，其他表情也不輸出，因為缺少 neutral 的一組不能使用。
 用法：python3 tools/art/build_overlays.py mu_default --source 交付目錄 --output build/art/overlays/mu_default
+      python3 tools/art/build_overlays.py mu_default --verify 已產生的目錄
 """
 from __future__ import annotations
 
@@ -16,6 +18,7 @@ import numpy as np
 from PIL import Image, UnidentifiedImageError
 
 import overlays
+from asset_formats import BrokenAsset, read_image
 from overlays import EXPRESSIONS, NEUTRAL, ROOT, Check, InvalidSets, Problem
 
 PROTECTED = ("art_sources", "assets")
@@ -83,6 +86,10 @@ def build(record: dict, owner: str, source: pathlib.Path, output: pathlib.Path) 
         report["expressions"][name] = {"outcome": result, "values": check.values, "problems": [vars(item) for item in check.problems]}
         if result == "patch":
             Image.fromarray(overlays.build_patch(base, full, area, face)).save(output / f"patch_{name}.webp", "WEBP", lossless=True, quality=80, method=6, exact=True)
+    report["neutral_complete"] = report["expressions"][NEUTRAL]["outcome"] == "patch"
+    if not report["neutral_complete"]:
+        for unusable in output.glob("patch_*.webp"):
+            unusable.unlink()
     (output / "report.json").write_text(json.dumps(report, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     (output / "report.md").write_text(render(report), encoding="utf-8")
     return report
@@ -98,22 +105,56 @@ def render(report: dict) -> str:
                      f"{value('uncovered_pixels', '—')}|{value('clearance', '—')}|")
     problems = [f"* {name}：{problem['message']}" for name, item in report["expressions"].items() for problem in item["problems"]]
     problems += [f"* 不可與 {body} 共用：{problem['message']}" for body, item in report["sharing"].items() for problem in item["problems"]]
+    problems += [] if report["neutral_complete"] else ["* 普通表情不可用，因此沒有輸出任何覆蓋圖"]
     problems += [f"* 不認識的檔案 {name}" for name in report["unknown_files"]]
     return "\n".join(lines + ["", "## 問題", ""] + (problems or ["沒有。"])) + "\n"
+
+
+def verify(record: dict, owner: str, folder: pathlib.Path) -> list[Problem]:
+    """檢查已產生的一組覆蓋圖，包含每一套共用的服裝。"""
+    patches, problems = {}, []
+    for path in sorted(folder.glob("patch_*.webp")):
+        name = path.stem.removeprefix("patch_")
+        try:
+            data = path.read_bytes()
+            if read_image(data).lossy:
+                problems.append(Problem("lossy", f"{name} 是有損壓縮"))
+            with Image.open(path) as image:
+                patches[name] = np.asarray(image.convert("RGBA"))
+        except (BrokenAsset, UnidentifiedImageError, Image.DecompressionBombError, OSError, SyntaxError, ValueError) as error:
+            problems.append(Problem("unreadable", f"{name} 無法解碼：{error}"))
+    entry = record["bodies"][owner]
+    with Image.open(ROOT / entry["reference"]) as image:
+        base = overlays.to_canvas(image, entry["foot"])
+    problems += overlays.check_delivered(base, patches, record["patch"], overlays.face_mask(record["face"], base.shape[:2]))
+    for body, other in record["bodies"].items():
+        if body != owner and patches:
+            with Image.open(ROOT / other["reference"]) as image:
+                problems += overlays.check_sharing(base, overlays.to_canvas(image, other["foot"]), record["patch"]).problems
+    return problems
 
 
 def main(arguments: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="產生表情覆蓋圖")
     parser.add_argument("set")
-    parser.add_argument("--source", type=pathlib.Path, required=True)
-    parser.add_argument("--output", type=pathlib.Path, required=True)
+    parser.add_argument("--source", type=pathlib.Path)
+    parser.add_argument("--output", type=pathlib.Path)
+    parser.add_argument("--verify", type=pathlib.Path, help="只檢查已產生的覆蓋圖，不能與 --source、--output 同時使用")
     parser.add_argument("--body", help="表情圖依據的服裝，預設為這一組的第一套")
     options = parser.parse_args(arguments)
+    folder = options.verify or options.source
+    if bool(options.verify) == bool(options.source and options.output) or options.verify and (options.source or options.output):
+        parser.error("請指定 --source 與 --output，或只指定 --verify")
     try:
         record = next((item for item in overlays.load_sets()["sets"] if item["id"] == options.set), None)
-        if record is None or not options.source.is_dir() or options.body and options.body not in record["bodies"]:
-            raise InvalidSets(f"沒有 {options.set} 這一組、{options.body or '預設'} 這套服裝，或來源目錄不存在")
-        report = build(record, options.body or next(iter(record["bodies"])), options.source, options.output)
+        if record is None or not folder.is_dir() or options.body and options.body not in record["bodies"]:
+            raise InvalidSets(f"沒有 {options.set} 這一組、{options.body or '預設'} 這套服裝，或目錄不存在")
+        owner = options.body or next(iter(record["bodies"]))
+        if options.verify:
+            problems = verify(record, owner, options.verify)
+            print("\n".join(problem.message for problem in problems) or "完整")
+            return 1 if problems else 0
+        report = build(record, owner, options.source, options.output)
     except InvalidSets as error:
         print(f"無法產生：{error}", file=sys.stderr)
         return 2

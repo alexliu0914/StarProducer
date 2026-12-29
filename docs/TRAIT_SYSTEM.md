@@ -91,4 +91,4 @@ P1.3F-3 實作。每位人物有五項：2 個固定的核心天賦、2 個隨�
 2. 提高 `generation`，更新指紋與 `test_frozen_pool_matches_generation_one` 的說明。`SaveMigrations` 中凍結的名單不可修改。
 3. 執行 `tools/build_trait_doc.gd` 與 `tools/simulate_traits.gd`。
 ## 驗證
-`test_traits.gd`、`test_trait_screens.gd`、`test_save_codec.gd`、`test_save_migration.gd`。
+`test_traits.gd`、`test_trait_screens.gd`、`test_save_codec.gd`、`test_save_samples.gd`。

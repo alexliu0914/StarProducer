@@ -372,7 +372,43 @@ class Tool(support.FolderCase):
         self.deliver(neutral=expression(5))
         found = build_overlays.build(self.record, "first", self.source, self.output)["expressions"]["neutral"]
         self.assertEqual((found["outcome"], [item["code"] for item in found["problems"]]), ("rejected", ["neutral-differs"]))
-        self.assertFalse((self.output / "patch_neutral.webp").exists())
+        self.assertEqual(list(self.output.glob("*.webp")), [], "缺少 neutral 的一組不能使用，其他表情也不輸出")
+
+    def test_a_finished_set_is_checked_as_a_whole(self):
+        def codes_of():
+            return [problem.code for problem in build_overlays.verify(self.record, "first", self.output)]
+
+        self.output.mkdir()
+        self.assertEqual(codes_of(), [], "一張覆蓋圖都沒有時，顯示原始立繪")
+        self.deliver(smile=expression())
+        build_overlays.build(self.record, "first", self.source, self.output)
+        self.assertEqual(codes_of(), [])
+        neutral, smile = (self.output / f"patch_{name}.webp" for name in ("neutral", "smile"))
+        good, pixels = neutral.read_bytes(), np.asarray(Image.open(neutral)).copy()
+        neutral.unlink()
+        self.assertEqual(codes_of(), ["neutral-missing"])
+        neutral.write_bytes(smile.read_bytes())
+        self.assertEqual(codes_of(), ["neutral-differs"])
+        Image.fromarray(pixels).save(neutral, "WEBP", quality=80)
+        self.assertIn("lossy", codes_of())
+        neutral.write_bytes(good[:40])
+        self.assertIn("unreadable", codes_of())
+        neutral.write_bytes(good)
+        for code, change in {"mask": np.s_[5:9, 5:9, 3], "outside-change": np.s_[14:18, 60:64, 0]}.items():
+            broken = np.asarray(Image.open(self.output / "patch_smile.webp")).copy()
+            broken[change] = broken[change] // 2 + 1
+            Image.fromarray(broken).save(smile, "WEBP", lossless=True, exact=True)
+            with self.subTest(code):
+                self.assertEqual(codes_of(), [code])
+            build_overlays.build(self.record, "first", self.source, self.output)
+
+    def test_a_finished_set_cannot_be_used_by_a_different_outfit(self):
+        self.deliver(smile=expression())
+        build_overlays.build(self.record, "first", self.source, self.output)
+        headset = self.clothes()
+        headset[120:126, 60:110, :3] = 10
+        Image.fromarray(headset).save(self.folder / "other.png")
+        self.assertIn("face-differs", [problem.code for problem in build_overlays.verify(self.record, "first", self.output)])
 
     def test_each_outfit_keeps_its_own_size(self):
         wide = np.zeros((SIZE, SIZE + 20, 4), np.uint8)
@@ -417,6 +453,12 @@ class Tool(support.FolderCase):
             self.assertEqual(build_overlays.main(arguments), 1)
             self.assertEqual(build_overlays.main(["nothing", *arguments[1:]]), 2)
             self.assertEqual(build_overlays.main([*arguments, "--body", "nobody"]), 2)
+            self.assertEqual(build_overlays.main(["test", "--verify", str(self.output)]), 0)
+            (self.output / "patch_neutral.webp").unlink()
+            self.assertEqual(build_overlays.main(["test", "--verify", str(self.output)]), 1)
+            for wrong in ([*arguments, "--verify", str(self.output)], ["test"], arguments[:3]):
+                with self.assertRaises(SystemExit):
+                    build_overlays.main(wrong)
 
 
 if __name__ == "__main__":

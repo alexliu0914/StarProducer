@@ -24,6 +24,10 @@ const TEMPORARY: String = ".tmp"
 const PREVIOUS: String = ".old"
 ## 最近一次被換下的損壞檔，只供診斷。
 const DAMAGED: String = ".damaged"
+## 封存副本的檔名前段，後面接內容的指紋。玩家清出受保護的槽時建立，之後不再改動，刪除存檔槽時也不移除。
+const KEPT: String = ".kept."
+## 同一份內容最多嘗試幾個封存檔名。只有前面的名稱都被內容不同的檔案占用時才會用到下一個。
+const KEPT_NAMES: int = 16
 
 ## 讀檔順序，也是可能含有進度的所有檔案。
 const SOURCES: Dictionary[String, LoadResult.Source] = {
@@ -38,7 +42,12 @@ const PROTECTED: Array[LoadResult.Status] = [
 	LoadResult.Status.NEWER_SCHEMA,
 	LoadResult.Status.INCOMPATIBLE_CATALOG,
 	LoadResult.Status.MIGRATION_FAILED,
+	LoadResult.Status.RETIRED_SCHEMA,
+	LoadResult.Status.REJECTED,
 ]
+## 內容已經確定這個版本不會使用的檔案。主檔可以使用時，它們先封存再讓出備份的位置，不擋住之後的存檔。
+## 其餘受保護的檔案可能只是暫時讀不到，或要等遊戲更新，留在原處。
+const SET_ASIDE: Array[LoadResult.Status] = [LoadResult.Status.REJECTED, LoadResult.Status.RETIRED_SCHEMA]
 
 ## 記住的已驗證檔案數。五個槽各有正式檔與備份，其餘為替換中的檔案。
 const VERIFIED_LIMIT: int = 20
@@ -97,6 +106,11 @@ func save(slot: Slot, session: GameSession) -> SaveResult:
 	var statuses: Dictionary[String, LoadResult.Status] = {}
 	for suffix: String in SOURCES:
 		var existing: LoadResult = _examine(path(slot, suffix), session.catalog, true)
+		# 主檔可以使用時，規則讀不出來或版本太舊的備份先封存再讓出位置，不可直接丟棄。主檔不能用時整個槽受保護。
+		if existing.status in SET_ASIDE and suffix != MAIN and statuses[MAIN] == LoadResult.Status.LOADED:
+			if _set_aside(path(slot, suffix)) != OK:
+				return SaveResult.new(SaveResult.Status.IO_ERROR, "無法封存受保護的備份")
+			existing.status = LoadResult.Status.EMPTY
 		if existing.status in PROTECTED:
 			return SaveResult.new(SaveResult.Status.PROTECTED, "；".join(existing.errors))
 		statuses[suffix] = existing.status
@@ -137,13 +151,95 @@ func _keep_original(slot: Slot, suffix: String, existing: LoadResult) -> Error:
 	return error if error != OK or _files.read(archive).bytes == original.bytes else ERR_FILE_CORRUPT
 
 
-## 遊戲自動清除存檔槽之前使用。玩家沒有要求刪除，因此舊格式的原檔必須先保留，保留不下來就不清除。
+## 遊戲自動清除存檔槽之前使用。玩家沒有要求刪除，因此舊格式的原檔與受保護的檔案必須先保留，保留不下來就不清除。
 func clear(slot: Slot, catalog: Catalog) -> Error:
 	for suffix: String in SOURCES:
-		var error: Error = _keep_original(slot, suffix, _examine(path(slot, suffix), catalog, true))
+		var existing: LoadResult = _examine(path(slot, suffix), catalog, true)
+		var error: Error = _keep(path(slot, suffix)) if existing.status in PROTECTED else _keep_original(slot, suffix, existing)
 		if error != OK:
 			return error
 	return delete(slot)
+
+
+## 玩家要求清出受保護的槽。槽內每個檔案先各自封存，全部確認無誤後才清除，因此任何一步失敗或中斷，原檔或封存副本至少有一份完整。
+## 結果分成三種，見 ArchiveResult.Outcome。清除途中失敗時，已經移除的檔案都有完整的封存副本，再執行一次即可完成。
+func archive(slot: Slot) -> ArchiveResult:
+	var result: ArchiveResult = ArchiveResult.new()
+	for suffix: String in [MAIN, TEMPORARY, BACKUP, PREVIOUS, DAMAGED]:
+		if not _files.exists(path(slot, suffix)):
+			continue
+		result.error = _keep(path(slot, suffix), result.files)
+		if result.error != OK:
+			result.outcome = ArchiveResult.Outcome.NOT_KEPT
+			result.files.clear()
+			return result
+	result.error = delete(slot)
+	if result.error != OK:
+		result.outcome = ArchiveResult.Outcome.KEPT_NOT_CLEARED
+	return result
+
+
+## 只看備份，供玩家在主檔受保護時明確選擇較舊的進度。不修改任何檔案，槽仍然受保護。
+func load_backup(slot: Slot, catalog: Catalog) -> LoadResult:
+	for suffix: String in [BACKUP, PREVIOUS]:
+		var result: LoadResult = _examine(path(slot, suffix), catalog)
+		if result.status == LoadResult.Status.LOADED:
+			result.status = LoadResult.Status.RECOVERED
+			result.source = LoadResult.Source.BACKUP
+			return result
+	return LoadResult.failed(LoadResult.Status.EMPTY, "沒有可用的備份")
+
+
+class ArchiveResult extends RefCounted:
+	enum Outcome {
+		CLEARED, ## 每個檔案都已封存，原槽也已清出
+		KEPT_NOT_CLEARED, ## 每個檔案都已封存並確認，但原槽還有檔案移除不了。再執行一次即可
+		NOT_KEPT, ## 封存沒有完成。原槽完全不變
+	}
+
+	var outcome: Outcome = Outcome.CLEARED
+	var error: Error = OK
+	## 已確認的封存副本檔名。
+	var files: PackedStringArray = []
+
+
+## 封存後移出槽內。封存不成功就不移除。
+func _set_aside(file: String) -> Error:
+	var error: Error = _keep(file)
+	return error if error != OK else _files.remove(file)
+
+
+## 把檔案原樣另存一份，並重新讀取，確認沒有錯誤而且逐位元組相同。成功時把副本的檔名加入 names。
+##
+## 檔名含完整內容的指紋，因此相同的內容只保存一份。**既有的檔案一律不移除、不覆寫**：
+## 讀不到時可能只是暫時的，直接回報失敗；內容不同時可能是上次沒寫完的副本，也可能是別的東西，改用下一個名稱。
+func _keep(file: String, names: PackedStringArray = []) -> Error:
+	var original: SaveFiles.FileContent = _files.read(file)
+	if original.error != OK:
+		return original.error
+	var base: String = file + KEPT + _sha256(original.bytes)
+	for attempt: int in KEPT_NAMES:
+		var kept: String = base if attempt == 0 else "%s.%d" % [base, attempt]
+		if _files.exists(kept):
+			var existing: SaveFiles.FileContent = _files.read(kept)
+			if existing.error != OK:
+				return existing.error
+			if existing.bytes != original.bytes:
+				continue
+		else:
+			var error: Error = _files.write(kept, original.bytes)
+			var written: SaveFiles.FileContent = _files.read(kept)
+			if error == OK and written.error != OK:
+				error = written.error
+			if error == OK and written.bytes != original.bytes:
+				error = ERR_FILE_CORRUPT
+			if error != OK:
+				# 這個名稱剛才還不存在，留下的只會是這一次沒寫好的副本。移除不掉也無妨，下次會改用另一個名稱。
+				_remove_if_exists(kept)
+				return error
+		names.append(kept.get_file())
+		return OK
+	return ERR_ALREADY_EXISTS
 
 
 ## 刪除整個存檔槽。由舊到新刪除，中斷時不會冒出更早的進度。
@@ -190,15 +286,19 @@ func _parse(bytes: PackedByteArray, catalog: Catalog, name: String) -> LoadResul
 	var body: Dictionary = envelope.body
 	var is_old: bool = envelope.schema < SaveMigrations.CURRENT_SCHEMA
 	if is_old:
+		# 版本低於支援的範圍時不解讀內容。它不是損壞，也不是升級失敗。
+		if not _migrations.can_upgrade(envelope.schema):
+			return LoadResult.failed(LoadResult.Status.RETIRED_SCHEMA,
+				"%s：第 %d 版的存檔已經不再支援，目前的格式是第 %d 版" % [name, envelope.schema, SaveMigrations.CURRENT_SCHEMA])
 		body = _migrations.upgrade(body, envelope.schema)
 		if body.is_empty():
 			return LoadResult.failed(LoadResult.Status.MIGRATION_FAILED, "%s：無法從格式 %d 升級" % [name, envelope.schema])
 	var result: LoadResult = SaveCodec.decode(body, catalog)
 	for index: int in result.errors.size():
 		result.errors[index] = "%s：%s" % [name, result.errors[index]]
-	# 校驗碼正確但升級後不合法，較可能是遷移程式有錯，因此保護原檔。
-	if is_old and result.status == LoadResult.Status.DAMAGED:
-		result.status = LoadResult.Status.MIGRATION_FAILED
+	# 校驗碼正確但內容不合法，不是檔案損壞：舊格式較可能是遷移程式有錯，目前的格式較可能是規則或資料改動。兩者都保護原檔。
+	if result.status == LoadResult.Status.DAMAGED:
+		result.status = LoadResult.Status.MIGRATION_FAILED if is_old else LoadResult.Status.REJECTED
 	result.schema = envelope.schema
 	# 舊格式的檔案不記住，存檔時才知道要先保留原檔。
 	if result.status == LoadResult.Status.LOADED and not is_old:

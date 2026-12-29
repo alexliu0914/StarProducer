@@ -31,6 +31,8 @@ func _text_with_schema(schema: int, body: Dictionary) -> String:
 func test_save_and_load_every_situation() -> void:
 	var samples: Dictionary[String, GameSession] = sample_sessions()
 	for label: String in samples:
+		# 各局面的開局現金不同。換了規則之後，上一份存檔會受到保護而不能覆寫，因此每次使用空的槽。
+		store.delete(ONE)
 		var saved: SaveResult = store.save(ONE, samples[label])
 		check_eq(saved.status, SAVED, "%s：%s" % [label, saved.detail])
 		var loaded: LoadResult = store.load_slot(ONE, samples[label].catalog)
@@ -158,40 +160,32 @@ func test_incompatible_catalog_is_protected() -> void:
 	check_eq(read_bytes(store.path(ONE)), before, "原檔不變")
 
 
-## 這個舊版格式只用來測試遷移流程，從未發布。
+## 升級的流程以測試專用的舊格式驗證，見 SaveTestCase.older_bytes。正式的升級步驟目前沒有任何一步。
 func test_migrates_an_older_schema_in_memory() -> void:
-	var fixture: PackedByteArray = read_bytes("res://tests/fixtures/saves/schema_0_test_only.json")
-	var steps: Dictionary[int, Callable] = SaveMigrations.released_steps()
-	steps[0] = _migrate_test_schema_0
-	store = SaveStore.new(directory, SaveFiles.new(), SaveMigrations.new(steps))
+	var expected: GameSession = session_at(2)
+	var fixture: PackedByteArray = older_bytes(expected)
+	store = older_store()
 	write_bytes(store.path(ONE), fixture)
 	var result: LoadResult = store.load_slot(ONE, catalog())
 	check_eq(result.errors, PackedStringArray(), "遷移")
 	check_eq(result.status, LOADED, "遷移後可讀")
-	check_eq(result.session.state.cash if result.session else 0, 60000, "money 改名為 cash")
+	check_eq(result.schema, OLDER_SCHEMA, "記得原本的格式")
+	check_same(result.session, expected, "money 改名為 cash，其餘不變")
 	check_eq(read_bytes(store.path(ONE)), fixture, "讀檔不改原檔")
 	check_eq(store.save(ONE, result.session).status, SAVED, "之後以新版存檔")
+	check(read_bytes(store.path(ONE)).get_string_from_utf8().begins_with("{\"schema\":%d," % SaveMigrations.CURRENT_SCHEMA), "以目前版本寫入")
 	check_eq(read_bytes(store.path(ONE, SaveStore.BACKUP)), fixture, "舊版檔案成為備份")
-
-
-func _migrate_test_schema_0(body: Dictionary) -> Dictionary:
-	body["cash"] = body["money"]
-	body.erase("money")
-	return body
+	check_same(store.load_slot(ONE, catalog()).session, expected, "再次讀取")
 
 
 func test_failed_migration_leaves_everything_untouched() -> void:
-	var fixture: PackedByteArray = read_bytes("res://tests/fixtures/saves/schema_0_test_only.json")
-	var broken: Dictionary[String, Dictionary] = {
-		"沒有對應步驟": {},
-		"步驟回報失敗": {0: func(_body: Dictionary) -> Dictionary: return {}},
-		"遷移結果不合法": {0: func(body: Dictionary) -> Dictionary: return body},
+	var fixture: PackedByteArray = older_bytes(session_at(2))
+	var broken: Dictionary[String, Callable] = {
+		"步驟回報失敗": func(_body: Dictionary) -> Dictionary: return {},
+		"遷移結果不合法": func(body: Dictionary) -> Dictionary: return body,
 	}
 	for label: String in broken:
-		var steps: Dictionary[int, Callable] = {}
-		steps.assign(SaveMigrations.released_steps())
-		steps.merge(broken[label])
-		store = SaveStore.new(directory, SaveFiles.new(), SaveMigrations.new(steps))
+		store = SaveStore.new(directory, SaveFiles.new(), SaveMigrations.new({OLDER_SCHEMA: broken[label]}))
 		write_bytes(store.path(ONE), fixture)
 		write_bytes(store.path(ONE, SaveStore.BACKUP), _bytes_at(2))
 		var result: LoadResult = store.load_slot(ONE, catalog())
@@ -199,6 +193,67 @@ func test_failed_migration_leaves_everything_untouched() -> void:
 		check(result.session == null, "%s：不回退到其他進度" % label)
 		check_eq(store.save(ONE, session_at(3)).status, SaveResult.Status.PROTECTED, "%s：拒絕覆寫" % label)
 		check_eq(read_bytes(store.path(ONE)), fixture, "%s：原檔不變" % label)
+	# 沒有對應的步驟不是升級失敗：這個版本已經不再支援。
+	store = SaveStore.new(directory)
+	write_bytes(store.path(ONE), fixture)
+	check_eq(store.load_slot(ONE, catalog()).status, LoadResult.Status.RETIRED_SCHEMA, "沒有對應步驟")
+	check_eq(store.save(ONE, session_at(3)).status, SaveResult.Status.PROTECTED, "沒有對應步驟：拒絕覆寫")
+	check_eq(read_bytes(store.path(ONE)), fixture, "沒有對應步驟：原檔不變")
+
+
+## 舊格式的原檔在第一次存檔前另外保留，連續存檔與刪除存檔槽都不會讓它消失。
+func test_the_original_old_file_is_kept_forever() -> void:
+	var original: PackedByteArray = older_bytes(Baseline.new_game(catalog(), 42))
+	store = older_store()
+	write_bytes(store.path(ONE), original)
+	var session: GameSession = store.load_slot(ONE, catalog()).session
+	check_eq(DirAccess.get_files_at(directory).size(), 1, "只讀取時不產生任何檔案")
+	for repeat: int in 3:
+		session.end_day()
+		check_eq(store.save(ONE, session).status, SAVED, "第 %d 次存檔" % (repeat + 1))
+	check(read_bytes(store.path(ONE, SaveStore.BACKUP)) != original, "備份已經換成新的進度")
+	store.delete(ONE)
+	var kept: PackedStringArray = DirAccess.get_files_at(directory)
+	check_eq(kept.size(), 1, "只留下一份原檔 %s" % ", ".join(kept))
+	check(kept[0].contains(".v%d." % OLDER_SCHEMA) and read_bytes(directory.path_join(kept[0])) == original, "內容與原檔完全相同")
+	check_eq(store.load_slot(ONE, catalog()).status, LoadResult.Status.EMPTY, "保留的原檔不會被當成目前進度")
+
+
+## 讀取舊的探索存檔後直接簽約，中途沒有任何探索存檔。自動清除探索槽時，原檔仍要保留。
+func test_signing_right_after_upgrading_keeps_the_original() -> void:
+	var exploring: GameSession = Baseline.new_game(catalog(), 42)
+	Scout.agree(exploring, "mu", 60)
+	var original: PackedByteArray = older_bytes(exploring)
+	store = older_store()
+	write_bytes(store.path(EXPLORE), original)
+	var service: GameService = GameService.new(catalog(), store)
+	check_eq(service.load_game(EXPLORE).status, LOADED, "讀取舊格式的探索")
+	check_eq(service.session.sign_artist("mu", 60), GameSession.Outcome.OK, "直接簽約")
+	check_eq(service.inspect(EXPLORE).status, LoadResult.Status.EMPTY, "探索槽已清除")
+	check(service.inspect(AUTO).session.is_signed("mu"), "進度在自動槽")
+	check(Array(DirAccess.get_files_at(directory)).any(func(file: String) -> bool: return file.begins_with("explore.json.v") and read_bytes(directory.path_join(file)) == original), "原檔仍在")
+
+
+## 原檔保留不下來時不可寫入，舊檔維持原樣。
+func test_nothing_is_written_when_the_original_cannot_be_kept() -> void:
+	var original: PackedByteArray = older_bytes(Baseline.new_game(catalog(), 42))
+	write_bytes(store.path(ONE), original)
+	var session: GameSession = older_store().load_slot(ONE, catalog()).session
+	var kept: Callable = func() -> bool:
+		return Array(DirAccess.get_files_at(directory)).any(func(file: String) -> bool: return file.contains(".v%d." % OLDER_SCHEMA) and read_bytes(directory.path_join(file)) == original)
+	for mode: FaultyFiles.Mode in [FaultyFiles.Mode.ERROR, FaultyFiles.Mode.CRASH, FaultyFiles.Mode.TORN_CRASH, FaultyFiles.Mode.SILENT]:
+		for fail_at: int in range(1, 30):
+			write_bytes(store.path(ONE), original)
+			var status: SaveResult.Status = older_store(FaultyFiles.new(mode, fail_at)).save(ONE, session).status
+			var archived: bool = kept.call()
+			check(archived or read_bytes(store.path(ONE)) == original or read_bytes(store.path(ONE, SaveStore.BACKUP)) == original, "模式 %d 第 %d 次操作失敗後原檔仍在" % [mode, fail_at])
+			check(archived or status != SAVED, "模式 %d 第 %d 次：沒有保留原檔就不可回報成功" % [mode, fail_at])
+			# 斷電可能留下寫到一半的原檔，下一次正常存檔必須把它補完整。
+			if read_bytes(store.path(ONE)) == original:
+				check_eq(older_store().save(ONE, session).status, SAVED, "模式 %d 第 %d 次之後重試" % [mode, fail_at])
+				check(kept.call(), "模式 %d 第 %d 次之後，原檔完整保留" % [mode, fail_at])
+			for file: String in DirAccess.get_files_at(directory):
+				DirAccess.remove_absolute(directory.path_join(file))
 
 
 func test_migrations_run_in_order_from_any_version() -> void:
@@ -219,9 +274,9 @@ func test_migrations_run_in_order_from_any_version() -> void:
 	check_eq(original, {"trail": ""}, "不修改輸入")
 
 
-## 正式的第 1 版存檔樣本。此測試失敗代表玩家的舊存檔會讀不到。
-func test_reads_the_recorded_schema_1_file() -> void:
-	write_bytes(store.path(ONE), read_bytes("res://tests/fixtures/saves/schema_1.json"))
+## 由第 1 版的正式樣本升級而成的第 10 版存檔：舊公式的帳本與當時的遊戲逐欄相同。
+func test_reads_progress_that_began_in_schema_1() -> void:
+	write_bytes(store.path(ONE), read_bytes("res://tests/fixtures/saves/schema_10_from_1.json"))
 	var result: LoadResult = store.load_slot(ONE, catalog())
 	check_eq(result.errors, PackedStringArray(), "讀取")
 	var expected: GameSession = as_legacy(session_at(2))
@@ -229,7 +284,7 @@ func test_reads_the_recorded_schema_1_file() -> void:
 	expected.state.candidates["mu"].add(CandidateState.Mark.OBSERVED)
 	expected.state.candidates["mu"].revealed["sing"] = true
 	expected.state.candidates["yuan"].add(CandidateState.Mark.MET)
-	# 升級到第 6 版補上的內容由 test_save_migration.gd 檢查，這裡只比較其餘部分。
+	# 當時補上的潛力照存檔的內容，這裡只比較其餘部分。
 	for id: String in expected.state.candidates:
 		expected.state.candidates[id].potential = result.session.state.candidates[id].potential
 	for ability: String in ["dance", "charm", "speech", "create"]:
@@ -244,7 +299,7 @@ func test_reads_the_recorded_schema_1_file() -> void:
 	# 升級到第 4 版：合約維持公司 40%，沒有談判紀錄。
 	for candidate: CandidateState in expected.state.candidates.values():
 		candidate.talks = ContractTalks.new()
-	# 升級到第 7 版補上的天賦由 test_save_migration.gd 檢查。
+	# 當時補上的天賦照存檔的內容。
 	for id: String in expected.state.candidates:
 		expected.state.candidates[id].traits = result.session.state.candidates[id].traits
 		expected.state.candidates[id].known_traits = result.session.state.candidates[id].known_traits.duplicate()
