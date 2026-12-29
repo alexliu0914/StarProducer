@@ -113,6 +113,43 @@ Godot 的 JSON 解析器把所有數字讀成浮點數，超過 9007199254740991
 * 第 1 到 9 版的存檔不再升級，也不解讀內容。讀取時辨識為 `RETIRED_SCHEMA`，受到保護，見 [SAVE_SYSTEM](SAVE_SYSTEM.md) 的「受保護的存檔」。
 * 升級後已經存成第 10 版的進度仍然是合法的第 10 版存檔。它們帶有新遊戲不會產生的內容，本文件的欄位說明與「讀檔時的核對」都仍然適用：`formula` 為 `legacy` 或 `staged` 的帳本、舊條款的合約與談判、沒有談判紀錄的 40% 合約，以及 `generation` 為 0 的潛力與天賦。
 * 下一次改變格式必須提供由第 10 版升級的步驟。
+## 讀檔時依賴目前資料的項目
+2026-12-29 由 SAVE-004 盤點，對照 `save_codec.gd` 與 `ledger_audit.gd` 的每一處。**只是盤點，行為沒有改變。** 供 SAVE-005 決定哪些要改為使用存檔自己保存的值。
+
+「目前的資料」指 `data/` 載入的 `Catalog`。調整左欄的資料，就可能讓原本合法的存檔變成受保護（`REJECTED`）。
+### 歷史帳本（`LedgerAudit`）
+|檢查|依賴的目前資料|調整資料的後果|帳本自己是否保存|
+|---|---|---|---|
+|探索階段的現金必須是開局現金；推算由開局現金開始|`opening.json` 的 `cash`|所有存檔的現金都對不上|否。SAVE-005 評估寫入 `starting_cash`|
+|還沒到最後一週就連續負債超過寬限，不應有之後的帳本|`rules.debt_grace_weeks`|放寬後不受影響；縮短後，曾經靠寬限撐過的存檔對不上|否|
+|`planned_id`、`action_id` 必須是存在的行程|`actions` 與 `courses.json` 的 ID|移除或改名一個行程，用過它的存檔都對不上|保存了 ID，沒有保存它是不是課程|
+|`stat` 必須等於 `action_id` 訓練的能力；因門檻、上限或每週堂數停課的 `planned_id` 必須是課程|課程對應的能力（`Catalog.ability_of`）|改變一門課訓練的能力，上過它的存檔都對不上|`stat` 保存了結果，可以改為只核對前後一致|
+|每週 21 格加一筆租金|程式常數 `WeekPlan.SLOT_COUNT`，不是資料|—|—|
+|六項能力的名稱、能力上限 1000、零頭的單位|程式常數 `Abilities.IDS`、`Abilities.MAXIMUM`、`AbilityRules.POINT`|—|—|
+|成長以帳本記錄的 `gain`、`stage`、`effect`、`condition`、`crossed` 重算|**不依賴資料。** 使用 `AbilityRules.train` 的演算法|調整課程的成長、階段效率、天賦倍率或疲勞倍率都不影響既有的紀錄。改變 `train` 的演算法則會影響，需要新的 `formula`|是|
+|個人上限|存檔的 `potential.caps`|不受 `abilities.json` 的範圍影響|是|
+
+帳本**沒有核對**、因此不依賴資料的項目：每一筆的 `income`、`expense` 是否等於該行程目前的收入與費用，租金的金額，`artist_income` 與分成是否相符，被迫休息的原因是疲勞、沒錢還是門檻，以及被迫休息那一格原本排的是什麼。只核對現金逐筆連續。因此調整打工收入、課程費用、租金與門檻都不影響既有的存檔；代價是手動修改而且自洽的存檔無法分辨，這一點 [SAVE_SYSTEM](SAVE_SYSTEM.md) 的「已知限制」已經說明。
+### 其餘內容（`SaveCodec`）
+|檢查|依賴的目前資料|調整資料的後果|
+|---|---|---|
+|內容版本必須相同|`opening.json` 的 `version`|提高就讓所有存檔成為 `INCOMPATIBLE_CATALOG`，沒有升級路徑|
+|`week` 不超過最後一週；已結束的存檔必須在最後一週或已破產|`rules.final_week`|縮短：週次超過的存檔對不上。延長：已正常結束的存檔對不上。SAVE-005 評估寫入 `final_week`|
+|已破產的存檔不可停在排程階段|`rules.debt_grace_weeks`|同帳本|
+|尚未結算的行程必須通過 `GameSession.check_plan`|行程的每週次數上限（`weekly_limit`）、`event_only`、課程是否開放|調低上限或關閉課程，排了它的存檔對不上。處理方式見 [P1-DELIVERY-PLAN](P1-DELIVERY-PLAN.md) 的「不符合新規則的行程」|
+|行程的每一格必須是存在的行程|`actions` 與 `courses.json` 的 ID|同帳本|
+|`scouting` 必須剛好包含所有人物；`roster` 的人必須存在|`opening.json` 的 `artists`|新增或移除固定人物，所有存檔都對不上。依決策必須提高 `schema`|
+|合約與談判的條款必須發布過；分成必須是該條款可以選的|`people.json` 的 `contract_terms`|移除條款或縮小分成範圍，用過它的存檔對不上|
+|潛力與天賦的產生版本不高於目前的版本|`abilities.json`、`traits.json` 的 `generation`|只會提高，不受影響|
+|資質與每一項天賦必須存在，天賦的種類必須相符|`abilities.json` 的 `aptitudes`，`traits.json`|移除資質或天賦、改變天賦的種類，擁有它的存檔對不上|
+|關係的六項數值名稱與範圍|程式常數 `People.AXES`、`People.AXIS_MAX`|—|
+
+刻意不依賴資料的：潛力的數值不與 `abilities.json` 的範圍比較；天賦不與人物的核心天賦比較，也不檢查互斥；關係事件的做法、情報與約定不檢查是否仍存在；劇情的節點不檢查是否仍存在。
+### 給 SAVE-005 的建議
+1. 影響最大的三項是 `cash`、`final_week` 與 `version`：前兩項一改就讓全部或大部分存檔受保護，第三項沒有升級路徑。
+2. `debt_grace_weeks` 與 `cash`、`final_week` 性質相同，原本的評估清單沒有列入，建議一併評估。`rent` 目前不被核對，寫入存檔沒有作用，除非同時決定要核對租金。
+3. 行程 ID、課程對應的能力、條款、資質與天賦屬於「已發布的 ID 不可移除或改義」，以驗證器的測試保護比寫入存檔合適。
+4. 不建議在 SAVE-005 開始核對目前沒有核對的金額。那會讓調整經濟數值影響既有的存檔，與 [P1-DELIVERY-PLAN](P1-DELIVERY-PLAN.md) 的「數值平衡」方向相反。
 ## 擴充方式
 任何欄位的新增、移除或改義都要：
 1. 把 `SaveMigrations.CURRENT_SCHEMA` 加 1，並在 `SaveMigrations.released_steps()` 加入「前一版 → 新版」的步驟。

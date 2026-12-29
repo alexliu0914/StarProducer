@@ -5,6 +5,8 @@ extends RefCounted
 ## 檔頭 {"schema":數字, 永久不變。新版遊戲改動其他任何部分，舊版仍能認出「這是新版存檔」。
 
 const HEADER_LENGTH: int = 128
+## JSON 數字能精確表示的最大整數。存檔的整數都不超過它。
+const MAX_INT: int = 9007199254740991
 
 var status: LoadResult.Status = LoadResult.Status.DAMAGED
 var error: String

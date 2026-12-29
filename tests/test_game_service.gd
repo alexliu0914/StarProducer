@@ -169,7 +169,7 @@ func test_a_choice_is_saved_immediately() -> void:
 	service.start_new_game(42)
 	_play(service, "mu", Story.MEET)
 	var story: Story = Stories.classic()
-	var player: StoryPlayer = StoryPlayer.new(story, service.session, story.scene_for(service.session, "mu", Story.TALK))
+	var player: StoryPlayer = Stories.respond(story, service.session, "mu", Story.TALK)
 	player.skip()
 	player.choose("crowd")
 	var stored: GameSession = store.load_slot(EXPLORE, catalog()).session
@@ -185,7 +185,7 @@ func test_every_exploration_autosave_is_complete() -> void:
 	nodes[1]["when"] = [{"type": "visits", "artist": "mu", "at_least": 2}]
 	var service: GameService = _service()
 	service.start_new_game(42)
-	var player: StoryPlayer = StoryPlayer.new(null, service.session, Story.from_data(data).scenes["mu_first"])
+	var player: StoryPlayer = Stories.play(Story.from_data(data), service.session, "mu_first")
 	check_eq(service.session.state.story.skipped.keys(), [nodes[1]["id"]], "已決定略過下一句")
 	check_same(store.load_slot(EXPLORE, catalog()).session, service.session, "存檔包含略過的紀錄")
 	check_eq(player.step.id, nodes[0]["id"], "還停在第一句")
@@ -197,10 +197,9 @@ func test_autosaves_match_the_game_after_every_action() -> void:
 	for node: Dictionary in data["scenes"][0]["nodes"]:
 		if node["id"] in ["mu_first_song1", "mu_first_song2", "mu_first_part1"]:
 			node["when"] = [{"type": "visits", "artist": "mu", "at_least": 2}]
-	var scene: Story.Scene = Story.from_data(data).scenes["mu_first"]
 	var service: GameService = _service()
 	service.start_new_game(42)
-	var player: StoryPlayer = StoryPlayer.new(null, service.session, scene)
+	var player: StoryPlayer = Stories.play(Story.from_data(data), service.session, "mu_first")
 	for pick: String in ["song", "part"]:
 		player.skip()
 		var before: int = _autosaves.size()
@@ -314,7 +313,7 @@ func test_a_choice_that_failed_to_save_is_retried() -> void:
 	service.start_new_game(42)
 	_play(service, "mu", Story.MEET)
 	var story: Story = Stories.classic()
-	var player: StoryPlayer = StoryPlayer.new(story, service.session, story.scene_for(service.session, "mu", Story.TALK))
+	var player: StoryPlayer = Stories.respond(story, service.session, "mu", Story.TALK)
 	player.skip()
 	service.flush_exploration()
 	files.broken = true
@@ -360,7 +359,7 @@ func test_changing_only_a_choice_is_still_unsaved() -> void:
 		_play(service, "mu", action)
 	for option: int in [0, 1, 0]:
 		files.broken = option == 0 and not service.session.state.story.choices.get("mu_audition_ask", "").is_empty() and service.is_exploration_saved()
-		var player: StoryPlayer = StoryPlayer.new(story, service.session, story.scene_for(service.session, "mu", Story.AUDITION))
+		var player: StoryPlayer = Stories.respond(story, service.session, "mu", Story.AUDITION)
 		player.skip()
 		player.choose(player.step.options[option].id)
 		player.skip()
