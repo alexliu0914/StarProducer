@@ -29,7 +29,7 @@ static func routes(story: Story, start: Callable, artist_id: String, action: Str
 		var picks: Array = pending.pop_back()
 		var route: Route = Route.new()
 		route.session = start.call()
-		var player: StoryPlayer = StoryPlayer.new(story, route.session, story.scene_for(route.session, artist_id, action))
+		var player: StoryPlayer = Stories.respond(story, route.session, artist_id, action)
 		var complete: bool = true
 		while player.step:
 			route.seen.append(player.step.id)

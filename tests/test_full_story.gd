@@ -392,16 +392,17 @@ func test_signing_drops_an_unfinished_chapter() -> void:
 
 ## 最多走 limit 句。回傳是否走完。
 func _walk_until(session: GameSession, scene: Story.Scene, rng: SeededRng, limit: int) -> bool:
-	var player: StoryPlayer = StoryPlayer.new(_content.story, session, scene)
+	var player: StoryPlayer = Stories.play(_content.story, session, scene.id)
 	for count: int in limit:
 		if player.step == null:
 			return true
 		if player.is_waiting_for_choice():
-			player.choose(player.options()[rng.roll(0, player.options().size() - 1)].id)
+			var options: Array[Story.Option] = player.options()
+			player.choose(options[rng.roll(0, options.size() - 1)].id)
 		else:
 			player.advance()
 	# 已經看到最後一句時也算看完。
-	return player.step == null or (player.step.next == Story.END and player.step.options.is_empty() and player.scene.next_scene.is_empty())
+	return player.step == null or (player.step.next == Story.END and player.step.options.is_empty() and _content.story.scenes[player.scene_id()].next_scene.is_empty())
 
 
 ## 道歉時說得出真正得罪對方的那句話，而且無論得罪幾次，都有機會說抱歉或被清楚告知。

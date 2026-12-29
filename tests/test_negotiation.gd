@@ -434,13 +434,9 @@ func test_good_answers_at_the_table_do_not_reset_the_talks() -> void:
 		var session: GameSession = _session(70)
 		session.open_talks("mu")
 		_propose(session, 55)
-		var step: Story.Step = Story.Step.new()
-		step.id = "good_news"
-		step.is_at_table = is_at_table
-		step.effects.append(_act("listen"))
 		for axis: String in People.AXES:
 			session.state.candidates["mu"].relationship.start[axis] += -8 if axis == People.WARINESS else 8
-		session.read_step(step)
+		_read(session, "good_news", _act("listen"), is_at_table)
 		check_eq(session.share_ceiling("mu"), 75, "上限提高")
 		session.open_talks("mu")
 		check_eq([_talks(session).rounds(), session.counters_left("mu")], [1, 2] if is_at_table else [2, 3], "在談判桌上 %s" % is_at_table)
@@ -464,12 +460,15 @@ func test_real_talk_at_the_table_does_not_reset_the_talks() -> void:
 		check_eq([journey.talks().rounds(), session.counters_left(id)], [1, 2], "%s 沒有重新開價，次數也沒有回復" % id)
 
 
-func _act(approach: String) -> Story.Effect:
-	var effect: Story.Effect = Story.Effect.new()
-	effect.type = Story.EffectType.ACT
-	effect.artist = "mu"
-	effect.approach = approach
-	return effect
+func _act(approach: String, id: String = "mu") -> Dictionary:
+	return {"type": "act", "artist": id, "approach": approach}
+
+
+## 注入只有一句話的測試劇情並讀完它。談判桌上的對話由場景的行動決定。
+func _read(session: GameSession, node: String, effect: Dictionary, is_at_table: bool = false) -> void:
+	var story: Story = Stories.unchecked([Stories.node(node, {"effects": [effect]})], effect["artist"], Story.CONCERN if is_at_table else Story.TALK)
+	Stories.play(story, session, "test_scene")
+	check(session.state.story.read.has(node), "讀過 %s" % node)
 
 
 ## 談到一半說錯話，已經同意的條件也會收回。嚴重時不願意簽約，但仍有修復的方法。
@@ -479,10 +478,7 @@ func test_hurting_them_lowers_the_offer() -> void:
 	_explain(session)
 	_propose(session, 60)
 	_propose(session, 70)
-	var step: Story.Step = Story.Step.new()
-	step.id = "bad_news"
-	step.effects.append(_act("company_first"))
-	session.read_step(step)
+	_read(session, "bad_news", _act("company_first"))
 	check_eq([session.share_ceiling("mu"), _last(session), _talks(session).offer()], [65, ContractTalks.Kind.LOWERED, 60], "收回到比現在的上限再低一點，不會說出上限")
 	check_eq([session.sign_artist("mu", 70), session.counters_left("mu")], [GameSession.Outcome.INVALID_SHARE, 1], "不能再以原本的條件簽約，次數不變")
 	_set_ceiling(session, "mu", 0)
@@ -530,12 +526,8 @@ func test_random_play_never_breaks_the_rules() -> void:
 				2:
 					session.end_day()
 				3:
-					var step_data: Story.Step = Story.Step.new()
-					step_data.id = "step_%d" % step
-					step_data.effects.append(_act(["listen", "company_first", "care", "push_sign"][rng.roll(0, 3)]))
-					step_data.effects[0].artist = id
-					step_data.is_at_table = rng.roll(0, 1) == 1
-					session.read_step(step_data)
+					var effect: Dictionary = _act(["listen", "company_first", "care", "push_sign"][rng.roll(0, 3)], id)
+					_read(session, "step_%d" % step, effect, rng.roll(0, 1) == 1)
 				_:
 					var share: int = rng.roll(4, 19) * 5
 					var outcome: GameSession.Outcome = _propose(session, share, id)

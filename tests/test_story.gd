@@ -223,7 +223,7 @@ func test_skipping_records_the_same_progress_as_reading() -> void:
 	var skipped: GameSession = _session()
 	for action: String in [Story.MEET, Story.OBSERVE, Story.TALK, Story.AUDITION]:
 		Scout.play(_story, read, "yuan", action)
-		var player: StoryPlayer = StoryPlayer.new(_story, skipped, _story.scene_for(skipped, "yuan", action))
+		var player: StoryPlayer = Stories.respond(_story, skipped, "yuan", action)
 		while player.step:
 			player.skip()
 			if player.is_waiting_for_choice():
@@ -237,7 +237,7 @@ func test_skipping_records_the_same_progress_as_reading() -> void:
 func test_skipping_never_answers_for_the_player() -> void:
 	var session: GameSession = _session()
 	Scout.play(_story, session, "mu", Story.MEET)
-	var player: StoryPlayer = StoryPlayer.new(_story, session, _story.scene_for(session, "mu", Story.TALK))
+	var player: StoryPlayer = Stories.respond(_story, session, "mu", Story.TALK)
 	player.skip()
 	check_eq(player.step.id, "mu_talk_ask", "停在選項")
 	player.advance()
@@ -251,7 +251,7 @@ func test_skipping_never_answers_for_the_player() -> void:
 func test_leaving_midway_can_be_resumed() -> void:
 	var session: GameSession = _session()
 	Scout.play(_story, session, "mu", Story.MEET)
-	var player: StoryPlayer = StoryPlayer.new(_story, session, _story.scene_for(session, "mu", Story.TALK))
+	var player: StoryPlayer = Stories.respond(_story, session, "mu", Story.TALK)
 	player.skip()
 	player.choose("crowd")
 	player.skip()
@@ -318,7 +318,7 @@ func test_ordinary_choices_can_be_made_again() -> void:
 	var session: GameSession = _session()
 	Scout.audition(_story, session, "mu")
 	Scout.play(_story, session, "mu", Story.INVITE, ["later"])
-	var player: StoryPlayer = StoryPlayer.new(_story, session, _story.scene_for(session, "mu", Story.INVITE))
+	var player: StoryPlayer = Stories.respond(_story, session, "mu", Story.INVITE)
 	player.skip()
 	check(player.is_waiting_for_choice(), "再次邀請時重新詢問")
 	player.choose("contract")
@@ -353,7 +353,7 @@ func test_a_remembered_pitch_can_lead_into_a_contract_question() -> void:
 	var session: GameSession = _session()
 	Scout.audition(story, session, "mu")
 	Scout.play(story, session, "mu", Story.INVITE, ["later"])
-	var player: StoryPlayer = StoryPlayer.new(story, session, story.scene_for(session, "mu", Story.INVITE))
+	var player: StoryPlayer = Stories.respond(story, session, "mu", Story.INVITE)
 	player.skip()
 	player.choose("contract")
 	check_eq(player.exit, "contract", "考慮過後仍可簽約")
