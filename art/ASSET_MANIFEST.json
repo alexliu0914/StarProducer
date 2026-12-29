@@ -964,6 +964,20 @@
       ],
       "status": "APPROVED",
       "technical_status": "PENDING_VALIDATION"
+    },
+    {
+      "name": "zhou-neutral-v1.png",
+      "path": "art/source/characters/zhou-neutral-v1.png",
+      "size": 1725370,
+      "sha256": "950c23f891fc55fff02eb2d03dfdccca59cbec2ca225211f27843ee0df1cb534",
+      "sha": "ac5e60006eada7fe349da3354a84b9e3b115f8bf",
+      "mode": "RGBA",
+      "dimensions": [
+        1024,
+        1536
+      ],
+      "status": "REVIEW",
+      "technical_status": "PENDING_VALIDATION"
     }
   ]
 }
