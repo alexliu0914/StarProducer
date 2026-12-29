@@ -948,6 +948,20 @@
         1024,
         1536
       ],
+      "status": "APPROVED",
+      "technical_status": "HEIGHT_OUT_OF_RANGE"
+    },
+    {
+      "name": "tang-neutral-v3.png",
+      "path": "art/source/characters/tang-neutral-v3.png",
+      "size": 1153917,
+      "sha256": "3d792149c5560363e67dd37933de7826ee28062b886d8e93669f814da0ccdf0b",
+      "sha": "7e5982076494951d45d8cc61c2410ee6cd9fcecd",
+      "mode": "RGBA",
+      "dimensions": [
+        1024,
+        1536
+      ],
       "status": "REVIEW"
     }
   ]
