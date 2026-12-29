@@ -203,7 +203,7 @@ MUTATIONS = [
     (SERVICE, "return hash([game.state.prep_day, game.state.story.read.keys(), game.state.story.choices,", "return hash([game.state.prep_day, game.state.story.read.keys(),"),
     (SERVICE, "\tif slot == SaveStore.Slot.EXPLORE:\n\t\t_is_in_exploration_slot = false\n", ""),
     (SERVICE, "\tif next.state.phase != GameState.Phase.SCOUTING:\n\t\treturn false\n", ""),
-    (SAVES, "if slot != SaveStore.Slot.EXPLORE and context.service.would_replace_exploration(found.session):", "if false:"),
+    (SAVES, "if slot != SaveStore.Slot.EXPLORE and context.service.would_replace_exploration(next):", "if false:"),
     (SERVICE, "\tif result.status == SaveResult.Status.SAVED:\n\t\tif exploring:", "\tif true:\n\t\tif exploring:"),
     (SERVICE, "\t\t_store.clear(SaveStore.Slot.EXPLORE, catalog)\n", "\t\tpass\n"),
     (SERVICE, "\tsession = null\n\t_is_in_exploration_slot = false\n", "\tsession = null\n"),
