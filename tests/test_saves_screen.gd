@@ -271,6 +271,30 @@ func test_newer_save_is_protected_until_deleted() -> void:
 	check(_kept_files().is_empty(), "刪除不留下封存檔")
 
 
+func test_retired_save_is_explained_and_can_only_be_archived() -> void:
+	var shell: AppShell = await _open("14-saves")
+	var original: PackedByteArray = FileAccess.get_file_as_bytes("res://tests/fixtures/saves/retired/schema_4.json")
+	var file: FileAccess = FileAccess.open(_gallery.store.path(THREE), FileAccess.WRITE)
+	file.store_buffer(original)
+	file.close()
+	shell.screen.refresh()
+	check_eq(_text(shell, THREE), "不再支援的舊版存檔 版本太舊，這個版本已經無法讀取。原檔沒有更動。", "說明版本太舊")
+	check(not _text(shell, THREE).contains("損壞") and not _text(shell, THREE).contains("升級"), "不說成損壞，也不暗示可以升級")
+	_ticket(shell, THREE).pressed.emit()
+	check_eq(shell.screen.get_node("%NoticeTitle").text, "封存後清出欄位？", "不提供覆寫")
+	check(shell.screen.get_node("%NoticeBody").text.contains("版本太舊"), "確認視窗也說明原因")
+	_press(shell, "NoticeCloseButton")
+	check(FileAccess.get_file_as_bytes(_gallery.store.path(THREE)) == original, "取消後原檔不變")
+	_press(shell, "LoadTab")
+	check(not _ticket(shell, THREE).disabled, "讀取分頁也能處理它")
+	_ticket(shell, THREE).pressed.emit()
+	check_eq(shell.screen.get_node("%NoticeTitle").text, "封存後清出欄位？", "沒有可讀的備份時提供封存，不是讀取")
+	_press(shell, "NoticeConfirmButton")
+	check_eq(shell.screen.get_node("%NoticeTitle").text, "已封存", "封存")
+	var kept: PackedStringArray = _kept_files()
+	check(kept.size() == 1 and FileAccess.get_file_as_bytes(_gallery.store.path(THREE).get_base_dir().path_join(kept[0])) == original, "副本與原檔逐位元相同")
+
+
 func test_rejected_save_is_explained_and_not_called_damaged() -> void:
 	var shell: AppShell = await _open("14-saves")
 	_write_rejected(THREE, ONE)

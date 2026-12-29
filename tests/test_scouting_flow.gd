@@ -830,10 +830,10 @@ func test_saving_and_loading_at_every_stage() -> void:
 		check_eq(shell.current_route(), Routes.DIALOGUE if stage.is_empty() else Routes.LOCATION, "%s：已遇見就不重播" % [stage])
 
 
-## 讀取第 1 版的已簽約存檔，直接看到簽約後的工作室。
-func test_schema_1_save_opens_the_signed_studio() -> void:
+## 讀取由第 1 版開始的已簽約進度，直接看到簽約後的工作室。
+func test_progress_that_began_in_schema_1_opens_the_signed_studio() -> void:
 	var shell: AppShell = await _open()
-	var bytes: PackedByteArray = FileAccess.get_file_as_bytes("res://tests/fixtures/saves/schema_1_planning.json")
+	var bytes: PackedByteArray = FileAccess.get_file_as_bytes("res://tests/fixtures/saves/schema_10_from_1_planning.json")
 	var file: FileAccess = FileAccess.open(_gallery.store.path(THREE), FileAccess.WRITE)
 	file.store_buffer(bytes)
 	file.close()

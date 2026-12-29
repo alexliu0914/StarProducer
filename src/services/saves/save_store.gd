@@ -42,8 +42,12 @@ const PROTECTED: Array[LoadResult.Status] = [
 	LoadResult.Status.NEWER_SCHEMA,
 	LoadResult.Status.INCOMPATIBLE_CATALOG,
 	LoadResult.Status.MIGRATION_FAILED,
+	LoadResult.Status.RETIRED_SCHEMA,
 	LoadResult.Status.REJECTED,
 ]
+## 內容已經確定這個版本不會使用的檔案。主檔可以使用時，它們先封存再讓出備份的位置，不擋住之後的存檔。
+## 其餘受保護的檔案可能只是暫時讀不到，或要等遊戲更新，留在原處。
+const SET_ASIDE: Array[LoadResult.Status] = [LoadResult.Status.REJECTED, LoadResult.Status.RETIRED_SCHEMA]
 
 ## 記住的已驗證檔案數。五個槽各有正式檔與備份，其餘為替換中的檔案。
 const VERIFIED_LIMIT: int = 20
@@ -102,8 +106,8 @@ func save(slot: Slot, session: GameSession) -> SaveResult:
 	var statuses: Dictionary[String, LoadResult.Status] = {}
 	for suffix: String in SOURCES:
 		var existing: LoadResult = _examine(path(slot, suffix), session.catalog, true)
-		# 主檔可以使用時，規則讀不出來的備份先封存再讓出位置，不可直接丟棄。主檔不能用時整個槽受保護。
-		if existing.status == LoadResult.Status.REJECTED and suffix != MAIN and statuses[MAIN] == LoadResult.Status.LOADED:
+		# 主檔可以使用時，規則讀不出來或版本太舊的備份先封存再讓出位置，不可直接丟棄。主檔不能用時整個槽受保護。
+		if existing.status in SET_ASIDE and suffix != MAIN and statuses[MAIN] == LoadResult.Status.LOADED:
 			if _set_aside(path(slot, suffix)) != OK:
 				return SaveResult.new(SaveResult.Status.IO_ERROR, "無法封存受保護的備份")
 			existing.status = LoadResult.Status.EMPTY
@@ -282,6 +286,10 @@ func _parse(bytes: PackedByteArray, catalog: Catalog, name: String) -> LoadResul
 	var body: Dictionary = envelope.body
 	var is_old: bool = envelope.schema < SaveMigrations.CURRENT_SCHEMA
 	if is_old:
+		# 版本低於支援的範圍時不解讀內容。它不是損壞，也不是升級失敗。
+		if not _migrations.can_upgrade(envelope.schema):
+			return LoadResult.failed(LoadResult.Status.RETIRED_SCHEMA,
+				"%s：第 %d 版的存檔已經不再支援，目前的格式是第 %d 版" % [name, envelope.schema, SaveMigrations.CURRENT_SCHEMA])
 		body = _migrations.upgrade(body, envelope.schema)
 		if body.is_empty():
 			return LoadResult.failed(LoadResult.Status.MIGRATION_FAILED, "%s：無法從格式 %d 升級" % [name, envelope.schema])

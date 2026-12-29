@@ -10,7 +10,8 @@ enum Status {
 	UNREADABLE, ## 檔案存在但系統無法讀取，例如暫時被其他程式鎖住。稍後再試
 	NEWER_SCHEMA, ## 由較新版本的遊戲建立
 	INCOMPATIBLE_CATALOG, ## 遊戲內容版本不同
-	MIGRATION_FAILED, ## 舊格式無法升級
+	MIGRATION_FAILED, ## 仍然支援的舊格式，但升級失敗
+	RETIRED_SCHEMA, ## 格式太舊，已經不再支援。不解讀內容，保護原檔
 	REJECTED, ## 檔案完整（校驗碼正確），但內容不符合目前的規則。可能是規則或資料改動造成，因此保護原檔
 }
 
