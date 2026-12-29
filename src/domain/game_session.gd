@@ -40,6 +40,16 @@ var catalog: Catalog
 var state: GameState
 var rng: SeededRng
 
+## 以下是正式劇情與目前播放到哪裡，不寫入存檔，也不可交給外部。外部取得的都是副本。
+var _story: Story
+var _is_story_closed: bool = false
+var _scene: Story.Scene
+var _step: Story.Step
+## 目前的節點已經顯示。為 false 時剛走到，還沒決定要顯示或略過。
+var _is_shown: bool = false
+var _exit: String = ""
+var _playback: int = 0
+
 
 func _init(game_catalog: Catalog, game_state: GameState, game_rng: SeededRng) -> void:
 	catalog = game_catalog
@@ -118,7 +128,7 @@ func open_talks(artist_id: String) -> Outcome:
 		var terms: People.Terms = catalog.people.current()
 		if talks.terms != terms.id:
 			if talks.is_started():
-				talks.basis = _same_level(terms_of(artist_id), terms, talks.basis)
+				talks.basis = _same_level(_terms_of(artist_id), terms, talks.basis)
 			talks.terms = terms.id
 		# 重新開價不會比已經同意過的條件差。
 		var offer: int = mini(maxi(talks.offer(), ContractRules.opening(catalog.people, terms, artist_id, state.candidates[artist_id].relationship)), RelationshipRules.share_ceiling(terms, contract_score(artist_id)))
@@ -153,11 +163,11 @@ func propose(artist_id: String, share: int, turn: int) -> Outcome:
 		return Outcome.TALKS_CLOSED
 	if turn != talks.moves.size():
 		return Outcome.STALE_TALKS
-	if not ContractRules.is_share(terms_of(artist_id), share) or share == talks.offer():
+	if not ContractRules.is_share(_terms_of(artist_id), share) or share == talks.offer():
 		return Outcome.INVALID_SHARE
 	if share > talks.offer() and counters_left(artist_id) == 0:
 		return Outcome.NO_COUNTERS
-	var move: ContractTalks.Move = ContractRules.respond(terms_of(artist_id).styles[artist_id], catalog.people.patience, talks, share_ceiling(artist_id), share, has_explained_plan(artist_id), state.prep_day)
+	var move: ContractTalks.Move = ContractRules.respond(_terms_of(artist_id).styles[artist_id], catalog.people.patience, talks, share_ceiling(artist_id), share, has_explained_plan(artist_id), state.prep_day)
 	if move.kind == ContractTalks.Kind.BROKE:
 		# 傷了感情之後，願意保留的條件也可能變低，重新接觸時再決定。
 		RelationshipRules.act(catalog.people, artist_id, state.candidates[artist_id].relationship, People.OVERREACH, "talks@%d" % talks.moves.size())
@@ -183,8 +193,13 @@ func is_negotiating(artist_id: String) -> bool:
 	return state.phase == GameState.Phase.SCOUTING and talks.is_open() and talks.moves[-1].kind != ContractTalks.Kind.OPENED and not is_refused(artist_id)
 
 
-## 這位新人目前談判使用的條款。還沒談過時為新的條款。
+## 這位新人目前談判使用的條款。還沒談過時為新的條款。內容是副本，修改它不影響正式條款。
 func terms_of(artist_id: String) -> People.Terms:
+	return _terms_of(artist_id).copy()
+
+
+## 正式的條款。規則會頻繁使用，因此不複製，也不可交給外部。
+func _terms_of(artist_id: String) -> People.Terms:
 	return catalog.people.terms_of(state.candidates[artist_id].talks)
 
 
@@ -215,7 +230,7 @@ func _review_offer(artist_id: String, is_at_table: bool) -> void:
 	var talks: ContractTalks = state.candidates[artist_id].talks
 	var ceiling: int = share_ceiling(artist_id)
 	if ceiling != People.REFUSED and talks.offer() > ceiling:
-		_add_move(artist_id, ContractTalks.Kind.LOWERED, ContractRules.lowered(terms_of(artist_id), ceiling))
+		_add_move(artist_id, ContractTalks.Kind.LOWERED, ContractRules.lowered(_terms_of(artist_id), ceiling))
 	if is_at_table:
 		talks.basis = maxi(talks.basis, ceiling)
 
@@ -334,7 +349,7 @@ func contract_score(artist_id: String) -> int:
 
 ## 這位新人目前願意接受的公司分成上限，People.REFUSED 代表暫時拒絕。不可顯示給玩家。
 func share_ceiling(artist_id: String) -> int:
-	return RelationshipRules.share_ceiling(terms_of(artist_id), contract_score(artist_id))
+	return RelationshipRules.share_ceiling(_terms_of(artist_id), contract_score(artist_id))
 
 
 ## 全部成立才算符合。沒有條件時一律符合。
@@ -342,39 +357,203 @@ func meets(conditions: Array[Story.Condition]) -> bool:
 	return conditions.all(func(condition: Story.Condition) -> bool: return _holds(condition) == condition.expected)
 
 
-## 記錄已讀。效果只在第一次讀到時執行，因此重看劇情不會重複獲得任何東西。
+## 交給這一局使用的正式劇情，在建立或讀取遊戲時由 GameService 指定。播放到一半的場景隨即失效。
+## 沒有劇情的 GameSession 只用來檢查規則，一律拒絕已讀、略過與選擇。
+func use_story(story: Story) -> void:
+	_stop_scene()
+	_story = story
+	_is_story_closed = false
+
+
+## 關閉這一局時呼叫。之後不能再播放劇情，因此還開著的舊畫面不能改變任何內容，只能查詢已經顯示的節點。
+func close_story() -> void:
+	_stop_scene()
+	_is_story_closed = true
+
+
+func _stop_scene() -> void:
+	_playback += 1
+	_scene = null
+	_step = null
+
+
+## 從場景的起點開始播放，先前播放到一半的場景隨即失效。回傳這次播放的編號，見 is_playing。
+## 目前的節點只能由這裡開始，再依正式節點前進，因此沒有辦法直接指定。不寫入存檔。
+func start_scene(scene_id: String) -> int:
+	_stop_scene()
+	_scene = _story.scenes.get(scene_id) if _story and not _is_story_closed else null
+	_step = _scene.steps[0] if _scene else null
+	_is_shown = false
+	_exit = ""
+	return _playback
+
+
+## 這次播放還有效：沒有開始另一個場景，這一局也還沒關閉。
+func is_playing(playback: int) -> bool:
+	return playback == _playback
+
+
+## 目前的節點，可能還沒讀到。場景結束後為空字串。
+func current_step_id() -> String:
+	return _step.id if _step else ""
+
+
+## 任何一個節點。內容是副本。沒有時為 null。
+func step_copy(step_id: String) -> Story.Step:
+	var step: Story.Step = _official_step(step_id)
+	return step.copy() if step else null
+
+
+func current_scene_id() -> String:
+	return _scene.id if _scene else ""
+
+
+## 目前場景發生的地點，見 Story.Scene.place。
+func current_place() -> String:
+	return _scene.place if _scene else ""
+
+
+## 場景結束後要去的畫面，見 Story.EXITS。
+func scene_exit() -> String:
+	return _exit
+
+
+## 任何一個場景。內容是包含全部節點的副本，只需要 ID 或地點時不要使用。沒有時為 null。
+func scene_copy(scene_id: String) -> Story.Scene:
+	return _story.scenes[scene_id].copy() if _story and _story.scenes.has(scene_id) else null
+
+
+## 玩家正停在這個節點，而且還沒決定。重看已經決定的關係選擇時不再詢問。
+func is_waiting_for_choice(step_id: String) -> bool:
+	return _is_at(step_id) and not _step.options.is_empty() and Story.decided_in(_step, state.story) == null
+
+
+## 玩家停在這個節點時可以選的選項，不含條件不符的。內容是副本。
+func options_at(step_id: String) -> Array[Story.Option]:
+	var result: Array[Story.Option] = []
+	if _is_at(step_id):
+		for option: Story.Option in _step.options:
+			if meets(option.when):
+				result.append(option.copy())
+	return result
+
+
+## 記錄已讀，只接受依規則剛走到、而且不該略過的節點。效果只在第一次讀到時執行，因此重看劇情不會重複獲得任何東西。
 ## 回傳是否有值得保存的進展。explored 由 StoryPlayer 在玩家的整個動作處理完後發出，自動存檔才不會只存到一半。
-func read_step(step: Story.Step) -> bool:
-	if state.story.read.has(step.id):
+func read_step(step_id: String) -> bool:
+	if not _is_arriving(step_id) or _is_passed_over(_step):
 		return false
-	state.story.read[step.id] = state.prep_day
-	_apply(step.effects, step.id, step.is_at_table)
-	return not step.effects.is_empty()
+	_is_shown = true
+	var is_new: bool = not state.story.read.has(step_id)
+	if is_new:
+		state.story.read[step_id] = state.prep_day
+		_apply(_step.effects, step_id, _step.is_at_table)
+	if _step.options.is_empty():
+		_decide_following()
+	return is_new and not _step.effects.is_empty()
 
 
-## 記住這個節點當時被略過，之後條件成立也不補播。
-func skip_step(step: Story.Step) -> void:
-	state.story.skipped[step.id] = true
-
-
-## 記錄選擇。重複選擇時以最近一次為準，效果都可以安全地重複執行。
-## 影響關係的選擇只有第一次算數，否則重看劇情就能改寫說過的話。
-## 回傳值與 read_step 相同。
-func choose(step: Story.Step, option: Story.Option) -> bool:
-	if decided_option(step):
+## 略過剛走到的節點，直接前往它的下一個。依規則不該略過時不做任何事，並回傳 false。
+func skip_step(step_id: String) -> bool:
+	if not _is_arriving(step_id) or not _is_passed_over(_step):
 		return false
-	state.story.choices[step.id] = option.id
-	_apply(option.effects, step.id, step.is_at_table)
+	_remember_skip(_step)
+	_move_on(_step.next, _step.exit)
 	return true
 
 
-## 影響關係的節點先前已決定的選項。還沒決定，或該選項已從劇情移除時為 null。
-func decided_option(step: Story.Step) -> Story.Option:
-	if step.is_final:
-		for option: Story.Option in step.options:
-			if state.story.choices.get(step.id, "") == option.id:
-				return option
+## 看完目前的節點，前往下一個。等待選擇時不能離開，必須使用 choose。回傳是否離開。
+func leave_step(step_id: String) -> bool:
+	if not _is_at(step_id) or is_waiting_for_choice(step_id):
+		return false
+	var decided: Story.Option = Story.decided_in(_step, state.story)
+	if decided:
+		_move_on(decided.next, decided.exit)
+	else:
+		_move_on(_step.next, _step.exit)
+	return true
+
+
+## 選擇目前節點的一個選項，然後前往它的下一個節點。只接受 ID：節點必須是玩家正在等待選擇的那一個，
+## 選項由正式劇情重新查找，條件此刻也要成立。任何一項不符時什麼都不改變，並回傳 false。
+## 影響關係的選擇只有第一次算數，否則重看劇情就能改寫說過的話。其他選擇重看時可以改變，以最近一次為準。
+func choose(step_id: String, option_id: String) -> bool:
+	if not is_waiting_for_choice(step_id):
+		return false
+	for option: Story.Option in _step.options:
+		if option.id == option_id and meets(option.when):
+			state.story.choices[step_id] = option_id
+			_apply(option.effects, step_id, _step.is_at_table)
+			_move_on(option.next, option.exit)
+			return true
+	return false
+
+
+## 影響關係的節點先前已決定的選項。內容是副本。還沒決定，或該選項已從劇情移除時為 null。
+func decided_option(step_id: String) -> Story.Option:
+	var step: Story.Step = _official_step(step_id)
+	var decided: Story.Option = Story.decided_in(step, state.story) if step else null
+	return decided.copy() if decided else null
+
+
+func _official_step(step_id: String) -> Story.Step:
+	return _story.find_step(step_id) if _story else null
+
+
+## 這個節點正顯示在玩家面前。
+func _is_at(step_id: String) -> bool:
+	return _step != null and _is_shown and _step.id == step_id
+
+
+## 依規則剛走到這個節點，還沒決定要顯示或略過。
+func _is_arriving(step_id: String) -> bool:
+	return _step != null and not _is_shown and _step.id == step_id
+
+
+## 前往正式節點指定的下一處：其他畫面、同一場景的節點，或接續的場景。都沒有時場景結束。
+func _move_on(next: String, next_exit: String) -> void:
+	_is_shown = false
+	_step = null
+	if next_exit:
+		_exit = next_exit
+		return
+	_step = _find_in_scene(next)
+	if _step == null and _scene.next_scene:
+		_scene = _story.scenes[_scene.next_scene]
+		_step = _scene.steps[0]
+
+
+## 場景結束或前往其他畫面時為 null。
+func _find_in_scene(step_id: String) -> Story.Step:
+	for step: Story.Step in _scene.steps:
+		if step.id == step_id:
+			return step
 	return null
+
+
+## 會留下記憶的場景只發生一次，之後都照當時的樣子重演：讀過的照播，當時略過的仍然略過。
+## 否則離開再重來時，條件或選擇的改變會讓玩家把每條路線的效果都拿一遍。
+func _is_passed_over(step: Story.Step) -> bool:
+	var was_read: bool = state.story.read.has(step.id)
+	if step.once and was_read:
+		return true
+	if _scene.is_remembered and (was_read or state.story.skipped.has(step.id)):
+		return not was_read
+	return not meets(step.when)
+
+
+## 顯示一句時，就決定後面接著要略過哪些。玩家在這裡離開再回來，不會因為情況改變而多看到另一種說法。
+func _decide_following() -> void:
+	var following: Story.Step = _find_in_scene(_step.next)
+	while _scene.is_remembered and following and not state.story.read.has(following.id) and _is_passed_over(following):
+		_remember_skip(following)
+		following = _find_in_scene(following.next)
+
+
+## 記住這個節點當時被略過，之後條件成立也不補播。
+func _remember_skip(step: Story.Step) -> void:
+	if _scene.is_remembered and not state.story.read.has(step.id):
+		state.story.skipped[step.id] = true
 
 
 func _holds(condition: Story.Condition) -> bool:
@@ -446,7 +625,7 @@ func _is_in_talks(condition: Story.Condition) -> bool:
 		Story.TalksState.FINAL:
 			return talks.is_open() and counters_left(condition.target) == 0
 		Story.TalksState.STRAINED:
-			return talks.is_open() and ContractRules.strain(terms_of(condition.target).styles[condition.target], talks) > 0
+			return talks.is_open() and ContractRules.strain(_terms_of(condition.target).styles[condition.target], talks) > 0
 		Story.TalksState.BROKEN_BEFORE:
 			return talks.moves.any(func(move: ContractTalks.Move) -> bool: return move.kind == ContractTalks.Kind.BROKE)
 		Story.TalksState.PLAN_EXPLAINED:

@@ -7,8 +7,8 @@
 |---|---|
 |`src/services/story_validator.gd`|啟動時檢查劇情資料，任何錯誤都不載入|
 |`src/domain/story.gd`|型別化的場景、節點、條件與效果|
-|`src/domain/story_player.gd`|決定下一個節點，記錄已讀與選擇|
-|`src/domain/game_session.gd`|判斷條件、執行效果。劇情只能透過這裡改變遊戲|
+|`src/domain/story_player.gd`|把玩家的一個動作走完：前進、選擇或快轉。對外的節點、場景與選項都是副本|
+|`src/domain/game_session.gd`|持有正式劇情與目前的節點，決定下一個節點，判斷條件、執行效果。劇情只能透過這裡改變遊戲，而且只接受 ID|
 |`src/ui/screens/dialogue_screen.gd`|顯示文字、立繪與選項，不判斷流程|
 ## 場景
 ```json

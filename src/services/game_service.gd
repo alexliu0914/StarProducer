@@ -6,6 +6,8 @@ extends RefCounted
 signal autosaved(result: SaveResult)
 
 var catalog: Catalog
+## 開局或讀檔時交給遊戲的正式劇情。沒有時遊戲不能播放劇情，只供不需要劇情的工具與測試使用。
+var story: Story
 ## 開局或讀檔成功前，以及結束遊戲後為 null。
 var session: GameSession
 
@@ -16,8 +18,9 @@ var _is_in_exploration_slot: bool = false
 var _saved_progress: int = 0
 
 
-func _init(game_catalog: Catalog, store: SaveStore = SaveStore.new()) -> void:
+func _init(game_catalog: Catalog, store: SaveStore = SaveStore.new(), game_story: Story = null) -> void:
 	catalog = game_catalog
+	story = game_story
 	_store = store
 
 
@@ -30,6 +33,8 @@ func close_game() -> void:
 	if session:
 		session.progressed.disconnect(autosave)
 		session.explored.disconnect(_on_explored)
+		# 還開著的舊畫面不能再改變任何內容。
+		session.close_story()
 	session = null
 	_is_in_exploration_slot = false
 
@@ -203,6 +208,7 @@ func _on_explored() -> void:
 func _use(next: GameSession) -> void:
 	close_game()
 	session = next
+	session.use_story(story)
 	_saved_progress = _progress_of(session)
 	session.progressed.connect(autosave)
 	session.explored.connect(_on_explored)

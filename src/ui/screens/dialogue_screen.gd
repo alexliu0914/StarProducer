@@ -29,7 +29,6 @@ func _setup() -> void:
 	if params["action"] in TALKS_ACTIONS:
 		(%Character as CharacterView).anchor = TALKS_ANCHOR
 	var session: GameSession = context.service.session
-	var story: Story = context.content.story
 	%AdvanceButton.pressed.connect(advance)
 	%SkipButton.pressed.connect(_skip)
 	%HistoryButton.pressed.connect(func() -> void: modal.show_history(context.history))
@@ -44,7 +43,7 @@ func _setup() -> void:
 		"rival": context.world.rival,
 		"other": session.catalog.artists[session.other_artist(artist_id)].name,
 	}
-	_player = StoryPlayer.new(story, session, story.scene_for(session, artist_id, params["action"]))
+	_player = StoryPlayer.new(session, context.content.story.scene_for(session, artist_id, params["action"]).id)
 	# 換場途中不能再換頁，因此沒有任何台詞的場景等玩家點一下才離開。
 	if _player.step:
 		_show_step()
@@ -55,15 +54,13 @@ func advance() -> void:
 		return
 	if _typing and _typing.is_running():
 		_finish_typing()
-	elif not _player.is_waiting_for_choice():
-		_player.advance()
+	elif not _player.is_waiting_for_choice() and (_player.advance() or _player.step == null):
 		_show_step()
 
 
 ## 快轉讀過的台詞，停在第一句沒讀過的，或需要選擇的地方。
 func _skip() -> void:
-	while _player.step and _was_read and not _player.is_waiting_for_choice():
-		_player.advance()
+	while _was_read and _player.advance():
 		_note_step()
 	_settle_until = Time.get_ticks_msec() + SETTLE_MSEC
 	_present_step()
@@ -117,7 +114,7 @@ func _present_step() -> void:
 	%Character.visible = not step.is_offstage
 	%NameTag.modulate.a = 0.0 if step.speaker == Story.NARRATOR else 1.0
 	%NameLabel.text = _speaker_name(step)
-	_show_place(_background_of(_player.scene))
+	_show_place(_background_of(_player.place()))
 	_show_reveal(step)
 	_offer()
 	_say(_text_of(step))
@@ -133,10 +130,10 @@ func _show_place(background: String) -> void:
 
 
 ## 場景指定的地點，沒有指定時為新人平常所在的地方。簽約後在工作室。
-func _background_of(scene: Story.Scene) -> String:
-	if scene.place and scene.place != Story.STUDIO:
-		return context.world.locations[scene.place].background
-	if scene.place == Story.STUDIO or context.service.session.is_signed(artist_id):
+func _background_of(place: String) -> String:
+	if place and place != Story.STUDIO:
+		return context.world.locations[place].background
+	if place == Story.STUDIO or context.service.session.is_signed(artist_id):
 		return context.world.prologue_background
 	return context.world.location_of(artist_id).background
 
@@ -228,12 +225,18 @@ func _pick(option_id: String) -> void:
 
 
 func _choose(option_id: String) -> void:
+	var label: String = ""
 	for option: Story.Option in _player.options():
 		if option.id == option_id:
-			context.history.add("你選擇", option.label)
+			label = option.label
 	_settle_until = 0
-	_player.choose(option_id)
-	_show_step()
+	if _player.choose(option_id):
+		context.history.add("你選擇", label)
+		_show_step()
+	else:
+		# 選項顯示之後條件改變了。停在同一句，重新列出現在可以選的。
+		_offer()
+		_open_choices()
 
 
 func _leave() -> void:
