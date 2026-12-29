@@ -7,10 +7,10 @@
   "missing": 1
  },
  "decisions": {
-  "pass": 130,
-  "review": 3,
-  "reject": 32,
-  "waiting": 14
+  "pass": 151,
+  "review": 4,
+  "reject": 8,
+  "waiting": 16
  },
  "result": "rejected",
  "recomposition_worst": {
@@ -109,9 +109,8 @@
    "body": "zhou/growth2",
    "picture": "tired",
    "fault": "unchanged",
-   "decision": "reject",
+   "decision": "review",
    "codes": [
-    "duplicate-picture",
     "face-unchanged"
    ]
   },
@@ -148,30 +147,5 @@
    ]
   }
  ],
- "unexpected": [
-  "mu/default smile ：預期 pass，實際 reject",
-  "mu/default confident ：預期 pass，實際 reject",
-  "mu/default determined ：預期 pass，實際 reject",
-  "mu/growth2 confident ：預期 pass，實際 reject",
-  "mu/growth2 determined ：預期 pass，實際 reject",
-  "mu/growth3 confident ：預期 pass，實際 reject",
-  "mu/growth3 determined ：預期 pass，實際 reject",
-  "mu/growth4 confident ：預期 pass，實際 reject",
-  "mu/growth4 determined ：預期 pass，實際 reject",
-  "mu/growth5 confident ：預期 pass，實際 reject",
-  "mu/growth5 determined ：預期 pass，實際 reject",
-  "yuan/default smile ：預期 pass，實際 reject",
-  "tang/default confident ：預期 pass，實際 reject",
-  "tang/default determined ：預期 pass，實際 reject",
-  "tang/growth2 confident ：預期 pass，實際 reject",
-  "tang/growth2 determined ：預期 pass，實際 reject",
-  "tang/growth3 confident ：預期 pass，實際 reject",
-  "tang/growth3 determined ：預期 pass，實際 reject",
-  "tang/growth4 confident ：預期 pass，實際 reject",
-  "tang/growth4 determined ：預期 pass，實際 reject",
-  "tang/growth5 confident ：預期 waiting，實際 reject",
-  "tang/growth5 determined ：預期 waiting，實際 reject",
-  "zhou/growth2 smile ：預期 pass，實際 reject",
-  "zhou/growth2 tired unchanged：預期 review，實際 reject"
- ]
+ "unexpected": []
 }

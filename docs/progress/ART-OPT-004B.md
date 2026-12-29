@@ -14,7 +14,7 @@ python3 tools/art/assess_base.py zhou/default 立繪.png --output build/art/base
 ### 測試結果
 |項目|狀態|證據|
 |---|---|---|
-|遊戲測試 606 項、工具測試 195 項、金鑰測試 18 項|PASS|本機 `tools/verify.sh`|
+|遊戲測試 606 項、工具測試 197 項、金鑰測試 18 項|PASS|本機 `tools/verify.sh`|
 |唐心妍 V4、周以辰 V1 的基礎立繪|PASS，人工審核 PENDING|正式工具獨立量測|
 |唐心妍的表情製作|**NOT_READY**|遠側的五官蓋不滿|
 |周以辰的表情製作|READY，眼鏡必須固定|八種模擬表情通過|

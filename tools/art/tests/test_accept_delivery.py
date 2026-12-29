@@ -20,6 +20,7 @@ try:
 
     import accept_delivery
     import align_expression
+    import delivery_rehearsal
     import delivery_checks as checks
     import overlays
 except ImportError:
@@ -240,21 +241,40 @@ class Bases(unittest.TestCase):
         with Image.open(APPROVED["yuan"]) as image:
             image.load()
         lossy = io.BytesIO()
-        image.save(lossy, "WEBP", quality=90)
+        image.save(lossy, "WEBP", quality=85)
         premultiplied = image.convert("RGBa").convert("RGBA")
         self.assertGreater(int((np.asarray(premultiplied) != np.asarray(image)).any(axis=-1).sum()), 100_000)
-        for label, saved in {"原檔": image, "預乘透明度": premultiplied, "有損壓縮": Image.open(lossy).convert("RGBA")}.items():
+        for label, saved, limit in (("原檔", image, 0), ("預乘透明度", premultiplied, checks.SAME_PICTURE), ("有損壓縮", Image.open(lossy).convert("RGBA"), checks.SIMILAR_PICTURE)):
+            item = checks.Item("x.png", "zhou/default", "reference", label, picture=checks.thumbnail(np.asarray(saved)))
             with self.subTest(label):
-                self.assertTrue(checks.same_picture(checks.thumbnail(np.asarray(saved)), checks.known_pictures()[path]))
+                self.assertLessEqual(checks.difference(item.picture, checks.known_pictures()[path]), limit)
+                checks.check_same_pictures([item], checks.known_pictures())
+                self.assertEqual(codes(item), ["draft"])
 
-    def test_different_expressions_are_different_pictures(self):
-        """容差不可大到把正常的表情當成同一張。取差異最小的一種。"""
-        with Image.open(APPROVED["mu"]) as image:
-            base = np.asarray(image)
-        pictures = [checks.thumbnail(pixels) for pixels in (base, *(align_expression.expression_of(base, "mu", name) for name in ("confident", "down", "tired")))]
-        for index, first in enumerate(pictures):
-            for second in pictures[index + 1:]:
-                self.assertFalse(checks.same_picture(first, second))
+    def test_every_rehearsed_expression_is_a_different_picture(self):
+        """容差不可把正常的表情當成同一張。曾因格子太大，誤退演練中的「自信」與「堅定」。"""
+        for body in ("mu/default", "yuan/default"):
+            pictures = {name: checks.Item(f"{name}.png", body, name, name, picture=checks.thumbnail(delivery_rehearsal.expression_of(body, name))) for name in overlays.EXPRESSIONS[1:]}
+            checks.check_same_pictures(list(pictures.values()), checks.known_pictures())
+            for name, item in pictures.items():
+                with self.subTest(body=body, name=name):
+                    self.assertEqual(codes(item), [])
+
+    def test_similar_pictures_are_left_to_a_person(self):
+        pixels = figure()
+        near = pixels.copy()
+        near[200:208, 500:508, :3] = np.clip(near[200:208, 500:508, :3].astype(int) + 5, 0, 255)
+        one, two = (checks.Item(f"{name}.png", "mu/default", name, name, picture=checks.thumbnail(picture)) for name, picture in (("smile", pixels), ("happy", near)))
+        self.assertTrue(checks.SAME_PICTURE < checks.difference(one.picture, two.picture) <= checks.SIMILAR_PICTURE)
+        checks.check_same_pictures([one, two], {})
+        self.assertEqual((codes(one), one.decision), (["similar-picture"], checks.REVIEW))
+
+    def test_the_recorded_rehearsal_matches_expectations(self):
+        """演練太久，不在 CI 執行。提交的結果只要有一項不符，或與文件的數字不同，就不能通過。"""
+        result = json.loads((checks.ROOT / "docs/images/art-opt-004b/rehearsal-results.json").read_text(encoding="utf-8"))
+        self.assertEqual(result["unexpected"], [])
+        count = result["decisions"]
+        self.assertIn(f"符合 {count['pass']}、需人工確認 {count['review']}、退件 {count['reject']}、無法檢查 {count['waiting']}，", (checks.ROOT / "docs/DELIVERY_ACCEPTANCE.md").read_text(encoding="utf-8"))
 
     def test_the_picture_list_belongs_to_the_archive_list(self):
         self.assertLessEqual(set(checks.known_pictures()), set(checks.known_drafts().values()) | {f"art_sources/p13b/characters/{name}/reference.png" for name in APPROVED})

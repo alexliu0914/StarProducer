@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import base64
+import functools
 import hashlib
 import json
 import os
@@ -43,10 +44,11 @@ REACH = 20
 SAME_FACE = align_expression.UNCHANGED
 # 縮小顯示時，覆蓋圖與先合成再縮小的最大差。與 overlay_acceptance.py 的無損門檻相同。
 RECOMPOSITION = 2
-# 兩張縮圖的最大差不超過這個色階就是同一張圖。同一張圖重新存檔，包含預乘透明度與有損壓縮，最多差 3.5；
-# 不同的表情最少差 6.3，平移 1 像素為 15.8。
-SAME_PICTURE = 4.5
-THUMBNAIL = 16
+# 縮圖每格 8×8 像素，以最大的色階差比對。重新存檔的同一張圖：預乘透明度最多差 1，有損壓縮（WebP 品質 85）最多差 6.6。
+# 全規模演練中，同一套服裝的不同表情最少差 12.9。格子放大到 16×16 時兩者會重疊，不能使用。
+THUMBNAIL = 8
+SAME_PICTURE = 2
+SIMILAR_PICTURE = 9
 
 PASS, REVIEW, REJECT, WAITING = "pass", "review", "reject", "waiting"
 
@@ -213,7 +215,7 @@ def read_png(path: pathlib.Path, item: Item) -> np.ndarray | None:
 
 
 def thumbnail(pixels: np.ndarray) -> str:
-    """畫面的縮圖，每格 16×16 像素的平均，合成到灰底並保留透明度。
+    """畫面的縮圖，每格 8×8 像素的平均，合成到灰底並保留透明度。
 
     重新存檔會改變校驗碼，有些繪圖軟體還會讓每個像素差 1 階，因此比對畫面時要有容差，不能用雜湊。
     """
@@ -225,9 +227,14 @@ def thumbnail(pixels: np.ndarray) -> str:
     return base64.b64encode(zlib.compress(np.rint(cells).astype(np.uint8).tobytes(), 9)).decode("ascii")
 
 
-def same_picture(first: str, second: str) -> bool:
-    one, two = (np.frombuffer(zlib.decompress(base64.b64decode(text)), np.uint8).astype(int) for text in (first, second))
-    return one.size == two.size and int(np.abs(one - two).max()) <= SAME_PICTURE
+def difference(first: str, second: str) -> int:
+    """兩張縮圖的最大色階差。"""
+    return int(np.abs(decoded(first) - decoded(second)).max())
+
+
+@functools.lru_cache(maxsize=512)
+def decoded(text: str) -> np.ndarray:
+    return np.frombuffer(zlib.decompress(base64.b64decode(text)), np.uint8).astype(np.int16)
 
 
 def known_pictures() -> dict[str, str]:
@@ -236,16 +243,21 @@ def known_pictures() -> dict[str, str]:
 
 
 def check_same_pictures(items: list[Item], known: dict[str, str]) -> None:
-    """重新存檔的設計稿、退件稿、其他藝人的圖或重複交付，校驗碼不同但畫面相同。"""
+    """重新存檔的設計稿、退件稿、其他藝人的圖或重複交付，校驗碼不同但畫面相同。
+
+    與底稿相近就退件。同一批的兩張圖只有相同才退件，相近時由人確認，避免誤退差異很小的表情。
+    """
     seen: list[Item] = []
     for item in (item for item in items if item.picture):
         for path, picture in known.items():
-            if same_picture(item.picture, picture) and not is_formal_source(item, path) and "draft" not in [note.code for note in item.notes]:
+            if difference(item.picture, picture) <= SIMILAR_PICTURE and not is_formal_source(item, path) and "draft" not in [note.code for note in item.notes]:
                 item.add(REJECT, "draft", f"畫面與 {path} 相同，不可當成這張圖的正式素材")
-        for other in seen:
-            if same_picture(item.picture, other.picture) and item.sha256 != other.sha256:
+        for other in (other for other in seen if other.sha256 != item.sha256):
+            gap = difference(item.picture, other.picture)
+            if gap <= SIMILAR_PICTURE:
+                level, code, text = (REJECT, "duplicate-picture", "相同") if gap <= SAME_PICTURE else (REVIEW, "similar-picture", "幾乎相同，請確認不是同一張圖重新存檔")
                 for one, two in ((item, other), (other, item)):
-                    one.add(REJECT, "duplicate-picture", f"畫面與 {two.path} 相同")
+                    one.add(level, code, f"畫面與 {two.path} {text}")
         seen.append(item)
 
 
