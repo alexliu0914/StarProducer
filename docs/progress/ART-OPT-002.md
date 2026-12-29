@@ -25,4 +25,4 @@ python3 tools/art/experiments/release_compare.py 基準專案目錄 . build/art/
 ### 限制與下一步
 * 頭像尚未交付。512×512 能否達到 50 KiB 的目標還不知道，交付後再決定壓縮方式。
 * 字型精簡暫緩。
-* 專案擁有者於 2026-12-29 核准把無損強度由 100 改為 99，但不在這個 PR。加入第一批正式覆蓋圖時另開變更，範圍見 [EXPRESSION_OVERLAY](../EXPRESSION_OVERLAY.md)（ART-OPT-003）的「已決定」。
+* 專案擁有者於 2026-12-29 核准把無損強度由 100 改為 99，但不在這個 PR。加入第一批正式覆蓋圖時另開變更，範圍見 ART-OPT-003（PR #21）的 EXPRESSION_OVERLAY「已決定」。
