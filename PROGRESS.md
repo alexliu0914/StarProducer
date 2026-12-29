@@ -3,52 +3,52 @@
 ## 目前狀態，2026-12-28
 |項目|狀態|
 |---|---|
-|main|`1a7a39bc5ffb1e107d88090ef04cc142c3156da6`，SAVE-001（PR #25）與 SAVE-002（PR #26）已合併，存檔第 10 版，最低支援第 10 版（SAVE-003 待審查）|
+|main|`34c4966377f41d4e1718db2b3de2dfa08893404b`，SAVE-001 到 SAVE-003（PR #25、#26、#27）已合併，存檔第 10 版，最低支援第 10 版|
 |可以玩的範圍|開場、探索、談判與簽約。每週排程、徵選與事件還沒有畫面|
 |規則已完成、沒有畫面|排程、預覽、週報、六類課程、每週堂數、疲勞、租金、負債與破產|
 |沒有實作|徵選結算、事件與 `choice` 階段、對手成長、粉絲、作品、結局畫面|
 |開發方向|2026-12-28 重新排定：先完成單人的養成循環，多藝人與演藝圈在 P1.6 之後重新評估|
 |Android 與 Windows 實機|15 項維持 **DEFERRED**，見 [TESTING](docs/TESTING.md)。專案擁有者目前沒有時間實機測試，其餘未實機確認的項目為 PENDING DEVICE VALIDATION|
-## 最近一次更新：SAVE-003 第 1 到 9 版存檔退役，2026-12-29，待審查
-由 main `1a7a39b` 建立。**存檔格式仍是第 10 版，沒有升級。第 10 版的讀寫與合法性檢查沒有改變：`save_codec.gd`、`save_envelope.gd` 沒有修改。沒有修改遊戲規則、數值與素材。**
+## 最近一次更新：SAVE-004 帳本稽核獨立，2026-12-29，待審查
+由 main `34c4966` 建立。**純重構：存檔格式、讀寫結果、接受與拒絕的判定、錯誤訊息都沒有改變。** 沒有修改遊戲規則、數值、資料與素材，沒有新增存檔欄位。
 ### 完成範圍
-* `save_migrations.gd` 由 356 行減為 42 行：九個升級步驟與它們的固定資料移除，保留逐步升級的流程與加入下一步的位置。
-* 第 1 到 9 版的存檔辨識為 `RETIRED_SCHEMA`（不再支援的舊版）：不升級、不解讀內容、不當成損壞，並受到 SAVE-001 的保護。主檔可以使用時，舊版的備份先封存再讓出位置。
-* 第 10 版的凍結樣本 95 份，以指紋清單保護：32 份取自 PR #22，63 份由第 1 到 9 版的正式樣本以退役前的程式升級而成，保住舊公式帳本、舊條款合約、補上的潛力與超額行程這些仍然合法的內容。
-* 第 1 到 9 版各保留一份真實存檔，用來確認每個版本都被辨識並受到保護。
-* `test_save_migration.gd` 的 43 項測試逐項分類後移除，去向見 [SAVE-003-TESTS](docs/progress/SAVE-003-TESTS.md)。升級的流程改用測試專用的舊格式繼續驗證。
-* 升級規則的說明由 SAVE_FORMAT 移到 [SAVE-UPGRADES-1-9](docs/progress/SAVE-UPGRADES-1-9.md)。
+* 歷史帳本的讀取與稽核由 `save_codec.gd` 原樣移到新的 `ledger_audit.gd`（`LedgerAudit`）：七個函式、帳本專用的常數與「目前讀到最新的公式」的狀態。`SaveCodec` 以 `LedgerAudit.read()` 呼叫。
+* `save_codec.gd` 由 726 行減為 518 行，`ledger_audit.gd` 285 行。兩者合計多 77 行：新模組的說明、入口，以及六個與 `SaveCodec` 相同的小型輔助函式。
+* 新增 `tools/characterize_saves.sh`，記錄讀檔對大量輸入的每一項判定，用來比較修改前後。用法見 [TESTING](docs/TESTING.md)。
+* 讀檔時依賴目前資料的項目完整盤點，寫入 [SAVE_FORMAT](docs/SAVE_FORMAT.md)，供 SAVE-005 使用。
 ### 重現指令
 ```bash
 tools/verify.sh
-tools/test_save_kill.sh
-tools/check_mutations.py save_store
+tools/characterize_saves.sh /tmp/after.txt   # 與修改前的輸出比較
+tools/characterize_saves.sh --time
 ```
 ### 測試結果
 |項目|狀態|證據|
 |---|---|---|
-|修改前的基準|—|601 項測試；第 10 版樣本的測試在移除升級步驟之前先通過|
-|修正前|RED|退役的測試 12 項中 8 項失敗：第 1 到 9 版仍然被升級並載入，或被判為升級失敗；存檔後原檔被改名為 `.vN`|
-|修正後|GREEN|`test_save_retirement.gd` 12 項、`test_save_samples.gd` 14 項全部通過|
-|`tools/verify.sh`|PASS|本機 Linux，588 項測試（修改前 601 項）與 18 項金鑰測試。`tools/test_save_kill.sh` 強制終止 48 次通過|
-|SAVE-001、SAVE-002 的回歸|沒有退化|`test_save_protection.gd` 27 項、`test_game_service.gd` 40 項、`test_saves_screen.gd` 46 項|
-|變異檢查|見 PR|`save_store`、`save_migrations`|
+|修改前後的行為|相同|修改前（main `34c4966`）與修改後各記錄 108,913 項判定，兩份輸出逐位元組相同，SHA-256 `0c2275a68efb8bd242b20a25c26a04478255891264786631ceb6377c08b40c86`|
+|判定的內容|—|104 份樣本：95 份 `LOADED`、9 份 `RETIRED_SCHEMA`，含解碼後的狀態、再次編碼的位元組、亂數與接著玩到結束的結果。逐欄改壞 108,809 項：95,720 項 `REJECTED`、13,059 項 `LOADED`、30 項 `INCOMPATIBLE_CATALOG`|
+|比對工具有效|已確認|在副本刻意改壞三處（疲勞不連續不檢查、現金不扣費用、截斷帳本的錯誤訊息），同一份樣本的 12,022 項判定分別有 231、10,403、8,552 項不同|
+|`tools/verify.sh`|PASS|本機 Linux，588 項測試與 18 項金鑰測試，數量與修改前相同|
+|讀取時間|沒有退化|95 份樣本解碼並驗證：修改前中位數 199.7、201.8、201.0 毫秒，修改後 200.1、199.2、200.1 毫秒。520 週的讀檔：修改前 527.9、528.6、529.9 毫秒，修改後 511.0、517.4、521.6 毫秒|
+|變異檢查|見 PR|`save_codec`、`ledger_audit`、`save_envelope`|
 |實機|未執行|PENDING DEVICE VALIDATION|
+
+這是純重構，沒有先失敗的測試。等價的證據是上面的前後比對，預期的那一份由修改前的程式產生。
 ### 畫面位置
-存讀檔畫面的票根：「不再支援的舊版存檔　版本太舊，這個版本已經無法讀取。原檔沒有更動。」沒有新增畫面與截圖。
+沒有畫面的改變。
 ### 限制
-* 由舊版升級而成的 63 份樣本是在 2026-12-29 以退役前的程式產生的，不是當時的遊戲直接寫出的第 10 版檔案。產生之後才移除升級步驟，產生方式記錄在 `tests/fixtures/saves/README.md`。
-* 舊版的存檔只能封存或刪除，遊戲內沒有還原封存副本的畫面，見 [BACKLOG](BACKLOG.md)。
-* `SaveStore._keep_original` 保留給下一次升級使用，目前不會執行，仍有 BACKLOG 記錄的差異。
-* PR #22 維持原狀，其餘 23 份樣本與預期結果沒有移入。
+* `LedgerAudit` 與 `SaveCodec` 各有一份相同的六個輔助函式（約 30 行）。它們各自記錄自己的第一個錯誤，合併需要改動 `SaveCodec` 的一百多處呼叫，這次不做。
+* 沒有修改檔案的寫入流程，因此沒有重跑強制終止測試。
+* 盤點時看到的既有情況，**沒有修正**：帳本不核對每一筆的收入、費用、租金金額與 `artist_income`，被迫休息的原因與原本排的行程也可以互換。這只影響手動修改而且自洽的存檔，[SAVE_SYSTEM](docs/SAVE_SYSTEM.md) 的「已知限制」已經說明。是否要核對由 SAVE-005 決定，建議見 SAVE_FORMAT。
+* 比對工具約需 3.5 分鐘，不在 `tools/verify.sh` 內。
 ## 下一步
-依 [P1-DELIVERY-PLAN](docs/P1-DELIVERY-PLAN.md) 的「後續的 PR」。SAVE-003 審查並合併後：
-1. SAVE-004 帳本稽核獨立，純重構，以 95 份凍結樣本逐位元比對
+依 [P1-DELIVERY-PLAN](docs/P1-DELIVERY-PLAN.md) 的「後續的 PR」。SAVE-004 審查並合併後：
+1. SAVE-005 存檔第 11 版：依 SAVE_FORMAT 的盤點逐項決定，並處理不符合新規則的行程
 2. FIX-001 測試與 CI 的可信度
 3. FIX-002 待機不重繪
-4. P1.4-PRE 前置修正。主亂數離開初始狀態的樣本與測試已由 SAVE-003 移入
+4. P1.4-PRE 前置修正，另一個工作階段進行中（PR #28）
 
-第 2 到 4 項彼此沒有依賴，可以同時進行。
+第 2、3 項與其他項目沒有依賴。
 ## 已知的問題
 2026-12-28 全專案審查發現，尚未修正。編號對應 P1-DELIVERY-PLAN 的 PR。
 
