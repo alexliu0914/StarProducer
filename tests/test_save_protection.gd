@@ -230,20 +230,26 @@ func test_readable_main_keeps_a_protected_backup_before_saving() -> void:
 
 func test_protected_backup_that_cannot_be_kept_blocks_the_save() -> void:
 	var content: Catalog = catalog(70000)
-	for fail_at: int in range(1, 30):
-		_arrange({"": _bytes_of(session_at(2, content)), SaveStore.BACKUP: _sample("signed_mu")})
-		var files: FaultyFiles = FaultyFiles.new(FaultyFiles.Mode.CRASH, fail_at)
-		var result: SaveResult = SaveStore.new(directory, files).save(ONE, session_at(3, content))
-		if not files.was_triggered():
-			check(fail_at > 6, "確實在封存途中注入過錯誤")
-			return
-		check(result.status != SAVED, "第 %d 步中斷：不回報成功" % fail_at)
-		var found: LoadResult = store.load_slot(ONE, content)
-		# 新檔已經完整寫入時，讀到的是新進度，與一般存檔中斷的結果相同。
-		check(found.session != null and found.session.state.week in [2, 3], "第 %d 步中斷：讀得到原本或新的進度" % fail_at)
-		check(read_bytes(store.path(ONE, SaveStore.BACKUP)) == _sample("signed_mu") or _kept(SaveStore.BACKUP).has(_sample("signed_mu")),
-			"第 %d 步中斷：備份仍在原位或已完整封存" % fail_at)
-	check(false, "沒有走到不出錯的那一次")
+	var backup: PackedByteArray = _sample("signed_mu")
+	# ERROR 只讓一步失敗、之後照常：封存寫不進去時，接下來的移除若照做，備份就沒了。CRASH 則是從那一步起全部中斷。
+	for mode: FaultyFiles.Mode in [FaultyFiles.Mode.ERROR, FaultyFiles.Mode.SILENT, FaultyFiles.Mode.CRASH]:
+		var reached_the_end: bool = false
+		for fail_at: int in range(1, 40):
+			_arrange({"": _bytes_of(session_at(2, content)), SaveStore.BACKUP: backup})
+			var files: FaultyFiles = FaultyFiles.new(mode, fail_at)
+			var result: SaveResult = SaveStore.new(directory, files).save(ONE, session_at(3, content))
+			if not files.was_triggered():
+				check(fail_at > 6, "確實在封存途中注入過錯誤")
+				reached_the_end = true
+				break
+			var label: String = "%s 第 %d 步" % [FaultyFiles.Mode.find_key(mode), fail_at]
+			check(read_bytes(store.path(ONE, SaveStore.BACKUP)) == backup or _kept(SaveStore.BACKUP).has(backup), "%s：備份仍在原位或已完整封存" % label)
+			var found: LoadResult = store.load_slot(ONE, content)
+			# 新檔已經完整寫入時，讀到的是新進度，與一般存檔中斷的結果相同。
+			check(found.session != null and found.session.state.week in [2, 3], "%s：讀得到原本或新的進度" % label)
+			if result.status == SAVED:
+				check_eq(found.session.state.week if found.session else 0, 3, "%s：回報成功時新進度確實寫入" % label)
+		check(reached_the_end, "%s：走到不出錯的那一次" % FaultyFiles.Mode.find_key(mode))
 
 
 func test_archive_keeps_exact_copies_then_clears_the_slot() -> void:
