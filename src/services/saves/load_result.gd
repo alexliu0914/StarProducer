@@ -11,6 +11,7 @@ enum Status {
 	NEWER_SCHEMA, ## 由較新版本的遊戲建立
 	INCOMPATIBLE_CATALOG, ## 遊戲內容版本不同
 	MIGRATION_FAILED, ## 舊格式無法升級
+	REJECTED, ## 檔案完整（校驗碼正確），但內容不符合目前的規則。可能是規則或資料改動造成，因此保護原檔
 }
 
 enum Source {

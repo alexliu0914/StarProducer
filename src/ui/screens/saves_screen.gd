@@ -27,7 +27,7 @@ const RECOVERY_TEXTS: Dictionary[LoadResult.Source, Array] = {
 }
 const SAVE_PROBLEMS: Dictionary[SaveResult.Status, String] = {
 	SaveResult.Status.NO_GAME: "目前沒有進行中的遊戲。",
-	SaveResult.Status.PROTECTED: "這個欄位裡有目前讀不出來的存檔。為了不毀掉它，請換一個欄位，或先刪除。",
+	SaveResult.Status.PROTECTED: "這個欄位裡有目前讀不出來的存檔。為了不毀掉它，請換一個欄位，或先封存。",
 	SaveResult.Status.INVALID_STATE: "目前的遊戲狀態無法存檔，原有存檔沒有改變。",
 	SaveResult.Status.IO_ERROR: "寫入失敗，可能是空間不足。原有存檔沒有改變。",
 }
@@ -76,7 +76,7 @@ func refresh() -> void:
 			Mode.SAVE:
 				_tickets[slot].disabled = slot in AUTOMATIC
 			Mode.LOAD:
-				_tickets[slot].disabled = result.session == null
+				_tickets[slot].disabled = result.session == null and not _is_protected(slot)
 			Mode.DELETE:
 				_tickets[slot].disabled = result.status == LoadResult.Status.EMPTY
 	for ticket: SaveTicket in _tickets.values():
@@ -85,7 +85,15 @@ func refresh() -> void:
 			break
 
 
+## 槽內有可能有效、只是這個版本讀不出來的存檔。暫時無法讀取的不算，稍後再試即可。
+func _is_protected(slot: SaveStore.Slot) -> bool:
+	return _results[slot].status in SaveStore.PROTECTED and _results[slot].status != LoadResult.Status.UNREADABLE
+
+
 func _pick(slot: SaveStore.Slot) -> void:
+	if mode != Mode.DELETE and _is_protected(slot):
+		_ask_about_protected(slot)
+		return
 	match mode:
 		Mode.SAVE:
 			match _results[slot].status:
@@ -99,6 +107,35 @@ func _pick(slot: SaveStore.Slot) -> void:
 			_ask_to_load(slot)
 		Mode.DELETE:
 			modal.confirm("刪除存檔？", "「%s」和它的備份都會刪除，遊戲中無法復原。" % SLOT_NAMES[slot], "刪除", _delete.bind(slot), "取消", true)
+
+
+## 受保護的存檔不能載入，也不會被覆寫。有較舊的備份時先問要不要讀取，否則問要不要封存後清出欄位。
+func _ask_about_protected(slot: SaveStore.Slot) -> void:
+	var reason: String = "「%s」%s" % [SLOT_NAMES[slot], SaveTicket.STATUS_TEXTS[_results[slot].status][1]]
+	var backup: LoadResult = context.service.inspect_backup(slot)
+	if mode == Mode.LOAD and backup.session:
+		modal.confirm("讀取較舊的備份？", "%s\n找到%s的備份。讀取後這個欄位仍然受保護，新的進度要存到其他欄位。" % [reason, TopBar.date_text(backup.session.state)],
+			"讀取備份", _load_backup.bind(slot))
+	else:
+		modal.confirm("封存後清出欄位？", "%s\n原檔會原樣另存一份，確認無誤後才清出這個欄位。" % reason, "封存", _archive.bind(slot))
+
+
+func _load_backup(slot: SaveStore.Slot) -> void:
+	if context.service.load_backup(slot).session == null:
+		refresh()
+		modal.notice("無法讀取", "備份已經無法使用。")
+		return
+	context.history.clear()
+	restart_at(Routes.OFFICE)
+
+
+func _archive(slot: SaveStore.Slot) -> void:
+	var result: SaveStore.ArchiveResult = context.service.archive_save(slot)
+	refresh()
+	if result.error == OK:
+		modal.notice("已封存", "原檔另存為：\n%s" % "\n".join(result.files))
+	else:
+		modal.notice("沒有封存", "無法另存原檔，可能是空間不足。這個欄位沒有任何改變。")
 
 
 func _save(slot: SaveStore.Slot) -> void:

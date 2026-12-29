@@ -3,53 +3,60 @@
 ## 目前狀態，2026-12-28
 |項目|狀態|
 |---|---|
-|main|`73287848673a8f043e40c83056006501420c0acd`，P1.3F-4 與 ART-OPT-001 已合併，存檔第 10 版|
+|main|`0adb326dd26e081305a3ae5cb427434f22396c62`，P1.3F-4、ART-OPT-001 與規劃修訂（PR #24）已合併，存檔第 10 版|
 |可以玩的範圍|開場、探索、談判與簽約。每週排程、徵選與事件還沒有畫面|
 |規則已完成、沒有畫面|排程、預覽、週報、六類課程、每週堂數、疲勞、租金、負債與破產|
 |沒有實作|徵選結算、事件與 `choice` 階段、對手成長、粉絲、作品、結局畫面|
 |開發方向|2026-12-28 重新排定：先完成單人的養成循環，多藝人與演藝圈在 P1.6 之後重新評估|
 |Android 與 Windows 實機|15 項維持 **DEFERRED**，見 [TESTING](docs/TESTING.md)。專案擁有者目前沒有時間實機測試，其餘未實機確認的項目為 PENDING DEVICE VALIDATION|
-## 最近一次更新：開發順序與規劃文件修訂，2026-12-28，待審查
-只修改規劃與流程文件。**沒有修改 `src`、`data`、素材、測試、`project.godot` 與 CI 設定，沒有移除任何升級程式或測試，也沒有修改數值。**
+## 最近一次更新：SAVE-001 存檔保護，2026-12-28，待審查
+由 main `0adb326` 建立。**沒有改變存檔格式與版本、遊戲規則、數值與素材，沒有移除第 1 到 9 版。**
+### 根本原因
+`SaveStore._parse` 只把舊格式的解碼失敗改為受保護的 `MIGRATION_FAILED`。目前格式的存檔在校驗碼正確、但內容不符合目前規則時，維持 `DAMAGED`，與位元損壞無法區分。於是讀檔自動改用較舊的備份，下一次存檔把原檔移到畫面讀不到的 `.damaged`，再下一次連備份也被擠掉。調整一個數值就會觸發。
 ### 完成範圍
-* 新增 [P1-DELIVERY-PLAN](docs/P1-DELIVERY-PLAN.md)：九項決策與被取代的內容、工作順序、12 個後續 PR、PR #22 的成果移轉清單、存檔原則與 SAVE-001 的驗收條件、首月規模、數值平衡方向、美術規格與五種驗收。
-* [P1.4-PLAN](docs/P1.4-PLAN.md) 新增「中斷恢復」：四種中斷情況、安全保存點、恢復的邊界與對存檔格式的影響。
-* [04-Roadmap](docs/04-Roadmap.md)、[P1.3G-PLAN](docs/P1.3G-PLAN.md)、[P1.3G-1-PLAN](docs/P1.3G-1-PLAN.md)、[P1.4-PLAN](docs/P1.4-PLAN.md)、[MULTI_ARTIST_SYSTEM](docs/MULTI_ARTIST_SYSTEM.md)、[INDUSTRY_WORLD](docs/INDUSTRY_WORLD.md)、[SAVE_SYSTEM](docs/SAVE_SYSTEM.md)、[SAVE_FORMAT](docs/SAVE_FORMAT.md)、[TESTING](docs/TESTING.md)、[BACKLOG](BACKLOG.md) 依新順序修訂。被取代的內容保留並標示，沒有刪除。
-* 本檔原本的 932 行移到 [docs/progress/2026-12.md](docs/progress/2026-12.md)，只修正連結路徑。
-* `CLAUDE.md` 的閱讀規則改為先讀本檔與 P1-DELIVERY-PLAN。
+* 新增讀檔狀態 `REJECTED`：校驗碼正確但解碼失敗。它受到保護，不可載入，也不會被移動、改名或覆寫。校驗碼正確但不是 JSON 的檔案也歸入這一類。
+* 主檔與備份的四種組合各有明確的結果，見 [SAVE_SYSTEM](docs/SAVE_SYSTEM.md) 的「受保護的存檔」。主檔受保護時不自動改用備份，玩家可以明確選擇。
+* 封存後清除：槽內每個檔案原樣另存並重讀比對，全部確認後才清除原槽。
+* 遊戲自動清除探索槽時，受保護的檔案先封存。先前會直接刪除。
+* 存讀檔畫面：受保護的槽顯示原因，點選後提供讀取較舊的備份或封存，不再提供一定會失敗的覆寫。
+* 由 PR #22 取用 13 份第 10 版原始樣本，預期結果在測試中重新指定。
 ### 重現指令
 ```bash
 tools/verify.sh
+tools/check_mutations.py save_store
 ```
 ### 測試結果
 |項目|狀態|證據|
 |---|---|---|
-|`tools/verify.sh`|PASS|本機 Linux，532 項測試與 18 項金鑰測試，文件修訂之後執行|
-|文件的相對連結|PASS|以腳本檢查本次修改的文件，沒有失效的連結|
-|殘留的舊順序與凍結規則|已檢查|只出現在標示為歷史或已被取代的段落|
+|修正前|RED|新測試 13 項中 8 項失敗：改動資料後狀態為 `DAMAGED`、存檔回傳 `SAVED`、原檔被移到 `.damaged`、主檔受保護時改用備份|
+|修正後|GREEN|`test_save_protection.gd` 21 項、`test_saves_screen.gd` 24 項、`test_save_store.gd` 19 項全部通過|
+|`tools/verify.sh`|PASS|本機 Linux，結果見 PR|
+|變異檢查|見 PR|`save_store`、`save_envelope`、`saves_screen`、`game_service` 四個檔案|
+|既有的存讀檔與備份復原|沒有退化|`test_save_store.gd` 與 `tools/test_save_kill.sh` 的結果見 PR|
 |實機|未執行|PENDING DEVICE VALIDATION|
+
+驗收表逐項的結果見 PR 說明。既有測試有兩處配合新行為修改，沒有減少檢查：`test_save_store.gd` 的全局面測試改為每次使用空的槽（原本在同一個槽混用不同的開局現金），`test_saves_screen.gd` 的新版存檔測試改為確認不提供覆寫。
 ### 畫面位置
-沒有新的畫面。
+存讀檔畫面的票根與提示視窗，沒有新增畫面與截圖。
 ### 限制
-* 全部是規劃，後續的 PR 都還沒有開始。
-* PR #22（P1.3G-1a 對照基準）決定不照原案合併，成果的移轉清單見 P1-DELIVERY-PLAN 的「PR #22 的成果移轉」。本次只盤點，沒有移轉任何測試，PR #22 與來源分支保持原狀。
-* SAVE-005 需要的「讀檔時依賴目前資料的項目」盤點尚未進行。
-* P1.4 的中斷恢復目前判斷不需要新增存檔欄位。若畫面設計需要保存新的內容，必須併入 SAVE-005 或另外升版。
-* 512×512 的頭像、`low_processor_mode` 與圖片載入在手機上的效果都沒有量測。
+* 封存副本存在 `user://saves/`，遊戲內沒有瀏覽或還原封存副本的畫面。
+* 讀取較舊的備份後，該槽仍受保護，自動槽受保護時每次自動存檔都會提醒，直到玩家封存或刪除。
+* 開局現金、`final_week` 等數值改動後，舊存檔是受保護而不是可以讀取。讓它們可以讀取屬於 SAVE-005。
+* 手機上的檔案行為沒有驗證：PENDING DEVICE VALIDATION。
+* PR #22 維持原狀。SAVE-005 需要的「讀檔時依賴目前資料的項目」盤點尚未進行。
 ## 下一步
-依 [P1-DELIVERY-PLAN](docs/P1-DELIVERY-PLAN.md) 的「後續的 PR」。第一批可以同時開始、彼此沒有依賴：
-1. FIX-001 測試與 CI 的可信度
-2. SAVE-001 存檔保護
+依 [P1-DELIVERY-PLAN](docs/P1-DELIVERY-PLAN.md) 的「後續的 PR」。SAVE-001 審查並合併後：
+1. SAVE-002 跨進度覆寫警告，與 SAVE-001 修改相同的檔案，必須接在其後
+2. FIX-001 測試與 CI 的可信度
 3. FIX-002 待機不重繪
 4. P1.4-PRE 前置修正
 
-SAVE-002 接在 SAVE-001 之後，SAVE-003 再接在其後。SAVE-001 的驗收條件見 P1-DELIVERY-PLAN 的「SAVE-001 的驗收條件」。
+第 2 到 4 項彼此沒有依賴，可以同時進行。SAVE-003 接在 SAVE-002 之後。
 ## 已知的問題
 2026-12-28 全專案審查發現，尚未修正。編號對應 P1-DELIVERY-PLAN 的 PR。
 
 |問題|位置|處理|
 |---|---|---|
-|規則或數值改動後，有效的存檔被判為損壞並在下一次存檔被移走|`save_store.gd` 的 `_parse`|SAVE-001|
 |讀取另一局後覆寫自動槽與備份，沒有警告|`game_service.gd`|SAVE-002|
 |簽約後在背景被關閉，排程草稿與簽約後的劇情進度不保存|`game_service.gd` 的 `flush_exploration`|P1.4|
 |設定與已讀紀錄直接覆寫原檔，寫入失敗仍回報成功|`settings_store.gd`、`read_log.gd`|P1.4|
