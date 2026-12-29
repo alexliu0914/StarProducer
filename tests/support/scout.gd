@@ -44,7 +44,7 @@ static func deal(session: GameSession, artist_id: String) -> GameSession.Outcome
 ## picks 依序為每個選項節點的選擇，用完後選第一個。回傳讀過的節點 ID。
 static func play(story: Story, session: GameSession, artist_id: String, action: String, picks: Array = []) -> Array[String]:
 	var seen: Array[String] = []
-	var player: StoryPlayer = StoryPlayer.new(story, session, story.scene_for(session, artist_id, action))
+	var player: StoryPlayer = Stories.respond(story, session, artist_id, action)
 	while player.step:
 		seen.append(player.step.id)
 		if player.is_waiting_for_choice():

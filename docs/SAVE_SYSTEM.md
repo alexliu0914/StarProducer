@@ -6,7 +6,8 @@
 |---|---|
 |`src/services/game_service.gd`|畫面唯一需要的入口。持有目前遊戲，負責開局、存讀檔與自動存檔|
 |`saves/save_store.gd`|五個槽的讀寫、備份、替換與恢復|
-|`saves/save_codec.gd`|遊戲狀態與存檔內容互轉，並檢查內容是否合法|
+|`saves/save_codec.gd`|遊戲狀態與存檔內容互轉，並檢查結構、欄位、探索、合約、行程與階段是否合法|
+|`saves/ledger_audit.gd`|讀取歷史帳本，由開局逐筆推算，確認與存檔記錄的現金、能力、疲勞、零頭與負債一致。由 `SaveCodec` 呼叫|
 |`saves/save_envelope.gd`|檔頭、校驗碼與 JSON|
 |`saves/save_migrations.gd`|舊格式逐版升級的流程。目前沒有任何步驟，第 10 版是最低支援的版本|
 |`saves/save_files.gd`|檔案操作，測試可替換以注入錯誤|
