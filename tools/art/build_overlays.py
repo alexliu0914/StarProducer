@@ -142,6 +142,15 @@ def verify(record: dict, owner: str, folder: pathlib.Path) -> list[Problem]:
     return problems
 
 
+def describe(record: dict, folder: pathlib.Path) -> str:
+    """檢查通過時的說明。只交付一部分表情也算完整，因此列出還缺哪些，以及設定是否已登記。"""
+    found = [name for name in EXPRESSIONS if (folder / f"patch_{name}.webp").is_file()]
+    if not found:
+        return "沒有覆蓋圖，會顯示原始立繪"
+    missing = "、".join(name for name in EXPRESSIONS if name not in found) or "沒有"
+    return f"完整。包含 {'、'.join(found)}。還沒有：{missing}。{'' if record['patches'] else 'expression_sets.json 還沒有登記這些覆蓋圖。'}"
+
+
 def main(arguments: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="產生表情覆蓋圖")
     parser.add_argument("set")
@@ -160,7 +169,7 @@ def main(arguments: list[str] | None = None) -> int:
         owner = options.body or next(iter(record["bodies"]))
         if options.verify:
             problems = verify(record, owner, options.verify)
-            print("\n".join(problem.message for problem in problems) or ("完整" if any(options.verify.iterdir()) else "沒有覆蓋圖，會顯示原始立繪"))
+            print("\n".join(problem.message for problem in problems) or describe(record, options.verify))
             return 1 if problems else 0
         report = build(record, owner, options.source, options.output)
     except InvalidSets as error:

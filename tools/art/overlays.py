@@ -212,9 +212,11 @@ def patch_masks(alpha: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 def build_patch(base: np.ndarray, full: np.ndarray, area: list[int], face: np.ndarray | None = None) -> np.ndarray:
     """臉部輪廓以內取自完整表情圖，以外一律沿用立繪，Alpha 是遮罩。省略 face 只用來製造反例。"""
     crop = full[region(area)]
+    weight = patch_masks(base[region(area)][..., 3])[1]
     if face is not None:
-        crop = np.where(face[region(area)][..., None], crop, base[region(area)])
-    return np.dstack([crop[..., :3], patch_masks(base[region(area)][..., 3])[1]])
+        # 遮罩為 0 的地方也用立繪。畫面上看不到，但縮小顯示時會混進旁邊的像素。
+        crop = np.where((face[region(area)] & (weight > 0))[..., None], crop, base[region(area)])
+    return np.dstack([crop[..., :3], weight])
 
 
 def compose(base: np.ndarray, patch: np.ndarray, area: list[int]) -> np.ndarray:
@@ -282,9 +284,16 @@ def check_delivered(base: np.ndarray, patches: dict[str, np.ndarray], area: list
         else:
             # neutral 整張都是立繪，其他表情只有臉部輪廓以內可以不同。
             # 遮罩為 0 的顏色也要相同：縮小顯示時 mipmap 會把它混進羽化帶，看得出色差。
-            fixed = np.ones(weight.shape, bool) if name == NEUTRAL else ~face[region(area)]
+            fixed = np.ones(weight.shape, bool) if name == NEUTRAL else ~face[region(area)] | (weight == 0)
             if (patch[fixed][:, :3] != crop[fixed][:, :3]).any():
                 problems.append(Problem("neutral-differs" if name == NEUTRAL else "outside-change", f"{name} 在{'覆蓋範圍' if name == NEUTRAL else '臉部輪廓以外'}與基礎立繪不同"))
+            # 與產生時相同的條件：沒有完全蓋住的地方不可有明顯的改變。
+            drift = np.abs(patch[..., :3].astype(int) - crop[..., :3]).max(axis=-1)
+            if (drift[~fixed & (weight < 255)] > CHANGED).any():
+                problems.append(Problem("show-through", f"{name} 有改變但沒有完全蓋住的像素"))
+            ring = drift[(weight > 0) & (weight < 255)]
+            if ring.size and (ring.mean() > LIMITS["ring_mean"] or np.percentile(ring, 99) > LIMITS["ring_p99"]):
+                problems.append(Problem("ring-colour", f"{name} 的羽化帶與基礎立繪有色差"))
     return problems
 
 
@@ -294,7 +303,8 @@ def check_sharing(owner: np.ndarray, other: np.ndarray, area: list[int]) -> Chec
     first, second = owner[region(area)], other[region(area)]
     check.limit("alpha", np.abs(first[..., 3].astype(int) - second[..., 3].astype(int)).max(), "silhouette", "作用範圍內的輪廓不同")
     used = patch_masks(first[..., 3])[1] > 0
-    check.limit("shared_pixels", int(((difference(first, second) > 0) & used).sum()), "face-differs", "作用範圍內不同的像素，例如耳環或耳麥")
+    # 遮罩為 0 的邊緣也要比較，縮小顯示時會混進旁邊的像素。
+    check.limit("shared_pixels", int((difference(first, second) > 0).sum()), "face-differs", "覆蓋範圍內不同的像素，例如耳環或耳麥")
     drift = np.abs(first[used][:, :3].astype(int) - second[used][:, :3].astype(int)).max(axis=1) if used.any() else np.zeros(1)
     check.limit("ring_mean", drift.mean(), "face-differs", "作用範圍內的平均色差")
     check.limit("ring_p99", np.percentile(drift, 99), "face-differs", "作用範圍內 99% 像素的色差")
