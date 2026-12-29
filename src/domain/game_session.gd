@@ -689,28 +689,205 @@ func check_plan(plan: WeekPlan) -> Outcome:
 		return Outcome.WRONG_PHASE
 	if plan.week != state.week:
 		return Outcome.STALE_WEEK
+	if not _has_valid_slots(plan):
+		return Outcome.SLOT_OUT_OF_RANGE
+	var problems: Array[PlanProblem] = plan_problems(plan)
+	return Outcome.OK if problems.is_empty() else problems[0].reason
+
+
+## 行程中每一個不符合排程限制的格子與原因，依格子先後。能不能結算由 check_plan 決定，兩者使用同一組規則。
+## 週次不符或格子超出範圍時整份行程都不能使用，不屬於任何一格的問題，因此為空，原因由 check_plan 取得。
+## 同一項能力超過每週堂數的課可以結算，不在這裡，見 weekly_lessons。
+func plan_problems(plan: WeekPlan) -> Array[PlanProblem]:
+	var result: Array[PlanProblem] = []
+	if plan.week != state.week or not _has_valid_slots(plan):
+		return result
 	var counts: Dictionary[String, int] = {}
-	for slot: int in plan.slots:
-		if not WeekPlan.has_slot(slot):
-			return Outcome.SLOT_OUT_OF_RANGE
-		var action: Catalog.Action = catalog.actions.get(plan.slots[slot])
-		if action == null:
-			return Outcome.UNKNOWN_ACTION
-		if action.event_only:
-			return Outcome.EVENT_ONLY
-		if action.course and not action.course.is_open:
-			return Outcome.NOT_OPEN
-		counts[action.id] = counts.get(action.id, 0) + 1
-		if action.weekly_limit > 0 and counts[action.id] > action.weekly_limit:
-			return Outcome.WEEKLY_LIMIT
+	for slot: int in WeekPlan.SLOT_COUNT:
+		var action_id: String = plan.action_at(slot)
+		counts[action_id] = counts.get(action_id, 0) + 1
+		var reason: Outcome = _check_action(catalog.actions.get(action_id), counts[action_id])
+		if reason != Outcome.OK:
+			var problem: PlanProblem = PlanProblem.new()
+			problem.slot = slot
+			problem.action_id = action_id
+			problem.reason = reason
+			result.append(problem)
+	return result
+
+
+## count 為這週到這一格為止，同一個行程排了幾格。
+func _check_action(action: Catalog.Action, count: int) -> Outcome:
+	if action == null:
+		return Outcome.UNKNOWN_ACTION
+	if action.event_only:
+		return Outcome.EVENT_ONLY
+	if action.course and not action.course.is_open:
+		return Outcome.NOT_OPEN
+	if action.weekly_limit > 0 and count > action.weekly_limit:
+		return Outcome.WEEKLY_LIMIT
 	return Outcome.OK
+
+
+func _has_valid_slots(plan: WeekPlan) -> bool:
+	return plan.slots.keys().all(WeekPlan.has_slot)
 
 
 ## 試算一週，不改變正式狀態。計畫不合法時回傳 null，原因由 check_plan 取得。
 func preview(plan: WeekPlan) -> WeekReport:
-	if check_plan(plan) != Outcome.OK:
-		return null
-	return WeekReport.from_ledger(WeekRules.settle(catalog, state, plan).ledger, plan.week)
+	var expected: WeekOutlook = outlook(plan)
+	return expected.report if expected else null
+
+
+## 試算一週之後公司的處境，包含負債與破產。不改變正式狀態。計畫不合法時回傳 null。
+func outlook(plan: WeekPlan) -> WeekOutlook:
+	return _outlook_of(WeekRules.settle(catalog, state, plan)) if check_plan(plan) == Outcome.OK else null
+
+
+## 目前這一週結算後的處境，供週報與遊戲結束時使用。這週還沒結算時回傳 null。
+func settled_outlook() -> WeekOutlook:
+	return _outlook_of(state) if state.ledger.has(state.week) else null
+
+
+## settled 為剛結算完的狀態。
+func _outlook_of(settled: GameState) -> WeekOutlook:
+	var result: WeekOutlook = WeekOutlook.new()
+	result.report = WeekReport.from_ledger(settled.ledger, settled.week)
+	result.debt_weeks = settled.debt_weeks
+	result.is_bankrupt = _is_bankrupt(settled)
+	result.is_final = _is_final(settled)
+	return result
+
+
+## 目前操作的藝人。簽約前為空字串。日後可以切換藝人時，只需要更換這裡的來源。
+func active_artist_id() -> String:
+	return state.artist.id if state.artist else ""
+
+
+## 目前操作的藝人現在的疲勞。簽約前為 0。
+func active_fatigue() -> int:
+	return state.artist.fatigue if state.artist else 0
+
+
+## 目前這週的行程。內容是副本，修改它不影響正式行程，要修改使用 set_slot。不在排程階段時為這一週的空行程。
+func current_plan() -> WeekPlan:
+	return state.plan.copy() if state.phase == GameState.Phase.PLANNING else WeekPlan.new(state.week)
+
+
+## 這週排了哪些活動，各幾格，加總一定是 21。課程合併為 Catalog.Action.COURSE 並排在最前，休息包含空格並排在最後。沒有的不列出。
+func plan_counts(plan: WeekPlan) -> Dictionary[String, int]:
+	var found: Dictionary[String, int] = {}
+	for slot: int in WeekPlan.SLOT_COUNT:
+		var id: String = plan.action_at(slot)
+		var action: Catalog.Action = catalog.actions.get(id)
+		var kind: String = Catalog.Action.COURSE if action and action.course else id
+		found[kind] = found.get(kind, 0) + 1
+	# 依資料的順序列出，已經不存在的行程接在後面。
+	var others: Array = (catalog.actions.keys() + found.keys()).filter(func(id: String) -> bool: return id != Catalog.REST)
+	var counts: Dictionary[String, int] = {}
+	for kind: String in [Catalog.Action.COURSE] + others + [Catalog.REST]:
+		if found.has(kind):
+			counts[kind] = found[kind]
+	return counts
+
+
+## 照 plan 執行到 slot 之前，這一格可以選哪些非課程活動，以及各自的結果。只列出玩家可以自行安排的，課程見 courses_at。
+## 不改變正式狀態。計畫不合法或沒有這一格時為空。
+func activities_at(plan: WeekPlan, slot: int) -> Array[ActivityOffer]:
+	var offers: Array[ActivityOffer] = []
+	if check_plan(plan) != Outcome.OK or not WeekPlan.has_slot(slot):
+		return offers
+	var before: GameState = state.copy()
+	before.plan = plan.copy()
+	var earlier: Array[LedgerEntry] = WeekRules.run_slots(catalog, before, slot)
+	for action: Catalog.Action in catalog.actions.values():
+		if action.course or action.event_only or not action.is_offered:
+			continue
+		var changed: WeekPlan = plan.copy()
+		changed.slots[slot] = action.id
+		var offer: ActivityOffer = ActivityOffer.new()
+		offer.id = action.id
+		offer.name = action.name
+		offer.cost = action.cost
+		offer.outcome = check_plan(changed)
+		offer.weekly_limit = action.weekly_limit
+		offer.used = range(WeekPlan.SLOT_COUNT).filter(func(other: int) -> bool: return other != slot and plan.action_at(other) == action.id).size()
+		if offer.can_plan():
+			var entry: LedgerEntry = WeekRules.run_slot(catalog, before.copy(), slot, action.id, earlier)
+			offer.reason = entry.reason
+			offer.income = entry.income
+			offer.fatigue_before = entry.fatigue_before
+			offer.fatigue_after = entry.fatigue_after
+		offers.append(offer)
+	return offers
+
+
+## 這一格為什麼改成休息。report 可以是預覽或週報，兩者的說明相同。照常執行或沒有這一格時為空字串。
+func explain_interruption(report: WeekReport, slot: int) -> String:
+	for entry: LedgerEntry in report.interrupted:
+		if entry.slot == slot:
+			var action: Catalog.Action = catalog.actions[entry.planned_id]
+			return LedgerWords.interruption(entry.reason, action.cost, action.course, _ability_before(report, slot, catalog.ability_of(action.id)), catalog.courses.weekly_limit)
+	return ""
+
+
+## 執行這一格之前的能力。改成休息的課不記錄能力，因此由同一週稍早的課、之前的帳本與初始能力依序找出最近一次的數值。
+func _ability_before(report: WeekReport, slot: int, ability: String) -> int:
+	if ability.is_empty():
+		return 0
+	for index: int in range(slot - 1, -1, -1):
+		if report.entries[index].stat == ability:
+			return report.entries[index].ability_after
+	for week: int in range(report.week - 1, 0, -1):
+		for index: int in range(WeekPlan.SLOT_COUNT - 1, -1, -1):
+			var entry: LedgerEntry = state.ledger[week][index]
+			if entry.stat == ability:
+				return entry.ability_after
+	return state.candidates[state.artist.id].potential.start[ability]
+
+
+## 這週上過課的能力各自成長了多少，包含等級與新解鎖的課程。report 可以是預覽或週報。依 Abilities.IDS 的順序。
+func growth_of(report: WeekReport) -> Array[AbilityGrowth]:
+	var result: Array[AbilityGrowth] = []
+	for ability: String in Abilities.IDS:
+		var lessons: Array[LedgerEntry] = report.entries.filter(func(entry: LedgerEntry) -> bool: return entry.stat == ability)
+		if lessons.is_empty():
+			continue
+		var growth: AbilityGrowth = AbilityGrowth.new()
+		growth.ability = ability
+		growth.before = lessons[0].ability_before
+		growth.after = lessons[-1].ability_after
+		growth.grade_before = AbilityRules.grade_of(catalog.abilities, growth.before)
+		growth.grade_after = AbilityRules.grade_of(catalog.abilities, growth.after)
+		for course: Courses.Course in catalog.courses.all:
+			if course.ability == ability and course.is_open and growth.before < course.requires and course.requires <= growth.after:
+				growth.unlocked.append(course.copy())
+		result.append(growth)
+	return result
+
+
+## 這一週在訓練中發現的天賦。內容是副本。存檔沒有記錄是哪一週發現的，因此由帳本重新推算。
+## 日後調整天賦資料後，舊週次的結果可能與當時不同，但一定不會包含玩家還不知道的天賦。
+func discoveries(week: int) -> Array[Traits.Trait]:
+	var result: Array[Traits.Trait] = []
+	if state.artist == null or not state.ledger.has(week):
+		return result
+	var actual: CandidateState = state.candidates[state.artist.id]
+	var learner: CandidateState = actual.copy()
+	learner.trait_progress.clear()
+	learner.known_traits.clear()
+	for page: int in range(1, week + 1):
+		var earlier: Array[LedgerEntry] = []
+		var known: Array[String] = learner.known_traits.keys()
+		for entry: LedgerEntry in state.ledger[page]:
+			if entry.stat:
+				TraitRules.learn(catalog.traits, learner, TraitRules.lesson(earlier, entry.stat, entry.ability_before, entry.fatigue_before >= catalog.tired_fatigue))
+			earlier.append(entry)
+		if page == week:
+			for id: String in learner.known_traits:
+				if not id in known and actual.known_traits.has(id):
+					result.append(catalog.traits.all[id].copy())
+	return result
 
 
 ## 照 plan 執行到 slot 之前，這一格可以選哪些課程，以及各自的結果。同一週較早的課程讓能力達到門檻時，也會反映在這裡。
@@ -773,7 +950,7 @@ func report(week: int) -> WeekReport:
 func close_report() -> Outcome:
 	if state.phase != GameState.Phase.REPORT:
 		return Outcome.WRONG_PHASE
-	if is_bankrupt() or state.week >= catalog.final_week:
+	if _is_final(state):
 		state.phase = GameState.Phase.FINISHED
 	else:
 		state.week += 1
@@ -784,4 +961,13 @@ func close_report() -> Outcome:
 
 
 func is_bankrupt() -> bool:
-	return state.debt_weeks > catalog.debt_grace_weeks
+	return _is_bankrupt(state)
+
+
+## 破產與遊戲結束的唯一判斷，預告與實際結果都使用這裡。
+func _is_bankrupt(settled: GameState) -> bool:
+	return settled.debt_weeks > catalog.debt_grace_weeks
+
+
+func _is_final(settled: GameState) -> bool:
+	return _is_bankrupt(settled) or settled.week >= catalog.final_week

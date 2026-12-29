@@ -717,7 +717,7 @@ func test_failed_confirmation_keeps_the_game_the_history_and_the_exploration_sta
 	var before: Dictionary = _encoded(playing)
 	shell.context.history.add("", "讀檔失敗時這一句要留著")
 	var screens: Array = shell._history.duplicate(true)
-	var was_saved: bool = service.is_exploration_saved()
+	var was_saved: bool = service.is_progress_saved()
 	var files: Dictionary = _all_files()
 	for failure: String in ["改變", "讀不到"]:
 		var picky: PickyFiles = _ask_to_load_with_picky_files(shell, ONE)
@@ -731,7 +731,7 @@ func test_failed_confirmation_keeps_the_game_the_history_and_the_exploration_sta
 		check(_encoded(service.session) == before, "%s：目前遊戲的內容不變" % failure)
 		check_eq(shell._history, screens, "%s：畫面歷史不變" % failure)
 		check_eq(shell.context.history.lines.size(), 1, "%s：對話紀錄沒有被清掉" % failure)
-		check_eq(service.is_exploration_saved(), was_saved, "%s：探索欄位的狀態不變" % failure)
+		check_eq(service.is_progress_saved(), was_saved, "%s：探索欄位的狀態不變" % failure)
 		check(service.is_exploring(), "%s：仍在探索" % failure)
 		check_eq(shell.current_route(), Routes.SAVES, "%s：留在原畫面" % failure)
 		check(_all_files() == files, "%s：沒有檔案被改動" % failure)

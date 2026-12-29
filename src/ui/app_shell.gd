@@ -7,9 +7,11 @@ var screen: GameScreen
 
 ## 還沒告知玩家的自動存檔失敗。
 var _save_problem: SaveResult = null
-## 探索時每個選擇都會存檔。同一局的同一個問題提醒過後，成功前不再重複打斷。
+## 探索時每個選擇、排程時每次換頁都可能存檔。同一局在同一個階段的同一個問題提醒過後，成功前不再重複打斷。
 var _warned_session: GameSession = null
 var _warned_status: SaveResult.Status
+## 提醒當時的週次與階段。結算或進入下一週後仍然失敗時，要再提醒一次。
+var _warned_stage: Array = []
 
 ## 由舊到新的畫面，最後一筆為目前畫面。每筆含 route 與 params。
 var _history: Array[Dictionary] = []
@@ -36,10 +38,10 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## 手機切到背景或關閉視窗時，把還沒寫入的探索進度存下來。
+## 手機切到背景或關閉視窗時，把還沒寫入的進度存下來。必須在通知中寫完，之後可能不會再有下一個畫格。
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST] and context and context.service:
-		context.service.flush_exploration()
+		context.service.flush_progress()
 
 
 func current_route() -> StringName:
@@ -78,6 +80,9 @@ func back() -> void:
 
 
 func _change_screen(kind: Motion.Kind) -> void:
+	# 簽約後的劇情與排程草稿沒有自己的存檔時機，因此離開任何畫面都是保存點。探索在每次進展時就會寫入。
+	if context.service and not context.service.is_exploring():
+		context.service.flush_progress()
 	_changing = true
 	var old: GameScreen = screen
 	old.accepts_back = false
@@ -113,10 +118,12 @@ func _on_autosaved(result: SaveResult) -> void:
 		_warned_session = null
 		_save_problem = null
 		return
-	if context.service.is_exploring() and _warned_session == playing and _warned_status == result.status:
+	var stage: Array = [playing.state.week, playing.state.phase] if playing else []
+	if _warned_session == playing and _warned_status == result.status and _warned_stage == stage:
 		return
 	_warned_session = playing
 	_warned_status = result.status
+	_warned_stage = stage
 	_save_problem = result
 	_report_save_problem.call_deferred()
 

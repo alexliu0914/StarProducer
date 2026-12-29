@@ -156,8 +156,8 @@ func test_exploration_is_saved_without_touching_the_formal_autosave() -> void:
 	check_eq(store.load_slot(EXPLORE, catalog()).status, LoadResult.Status.EMPTY, "還沒有進展時不寫入")
 	for action: String in [Story.MEET, Story.TALK, Story.AUDITION]:
 		_play(service, "yuan", action)
-		service.flush_exploration()
-		check(service.is_exploration_saved(), "%s 後已保存" % action)
+		service.flush_progress()
+		check(service.is_progress_saved(), "%s 後已保存" % action)
 		check_same(store.load_slot(EXPLORE, catalog()).session, service.session, "%s 後" % action)
 	check_eq(read_bytes(store.path(AUTO)), formal, "上一局的自動存檔不變")
 	check(not FileAccess.file_exists(store.path(AUTO, SaveStore.BACKUP)), "也沒有把它擠成備份")
@@ -270,12 +270,12 @@ func test_loaded_exploration_continues_in_the_same_slot() -> void:
 	service.start_new_game(42)
 	_play(service, "mu", Story.MEET)
 	service = _restart(EXPLORE)
-	check(service.is_exploring() and service.is_exploration_saved(), "讀回探索進度")
+	check(service.is_exploring() and service.is_progress_saved(), "讀回探索進度")
 	var count: int = _autosaves.size()
-	service.flush_exploration()
+	service.flush_progress()
 	check_eq(_autosaves.size(), count, "沒有新進展時不重複寫入")
 	_play(service, "mu", Story.TALK)
-	service.flush_exploration()
+	service.flush_progress()
 	check_same(store.load_slot(EXPLORE, catalog()).session, service.session, "接著寫入同一個槽")
 	Scout.deal(service.session, "yuan")
 	_play(service, "mu", Story.AUDITION)
@@ -288,20 +288,20 @@ func test_a_new_game_is_not_reported_as_saved() -> void:
 	service.start_new_game(1)
 	_play(service, "mu", Story.MEET)
 	service.start_new_game(2)
-	check(not service.is_exploration_saved(), "上一局的保存狀態不可帶到新的一局")
+	check(not service.is_progress_saved(), "上一局的保存狀態不可帶到新的一局")
 
 
 func test_deleting_the_exploration_save_is_not_reported_as_saved() -> void:
 	var service: GameService = _service()
 	service.start_new_game(42)
 	_play(service, "mu", Story.MEET)
-	check(service.is_exploration_saved(), "已保存")
+	check(service.is_progress_saved(), "已保存")
 	service.delete_save(EXPLORE)
-	check(not service.is_exploration_saved(), "刪除後不可再說已保存")
-	service.flush_exploration()
+	check(not service.is_progress_saved(), "刪除後不可再說已保存")
+	service.flush_progress()
 	check_eq(store.load_slot(EXPLORE, catalog()).status, LoadResult.Status.EMPTY, "離開時不會把玩家刪掉的存檔寫回來")
 	_play(service, "mu", Story.OBSERVE)
-	check(service.is_exploration_saved(), "有新進展時重新開始保存")
+	check(service.is_progress_saved(), "有新進展時重新開始保存")
 
 
 ## 停在選項時先寫入一次，選擇後的寫入失敗。只數讀過幾句會誤以為已經保存。
@@ -315,13 +315,13 @@ func test_a_choice_that_failed_to_save_is_retried() -> void:
 	var story: Story = Stories.classic()
 	var player: StoryPlayer = Stories.respond(story, service.session, "mu", Story.TALK)
 	player.skip()
-	service.flush_exploration()
+	service.flush_progress()
 	files.broken = true
 	player.choose(player.step.options[0].id)
-	check(not service.is_exploration_saved(), "選擇還沒寫入")
+	check(not service.is_progress_saved(), "選擇還沒寫入")
 	files.broken = false
-	service.flush_exploration()
-	check(service.is_exploration_saved(), "恢復後補存")
+	service.flush_progress()
+	check(service.is_progress_saved(), "恢復後補存")
 	check_eq(store.load_slot(EXPLORE, catalog()).session.state.story.choices, service.session.state.story.choices, "選擇已寫入")
 
 
@@ -342,8 +342,8 @@ func test_ending_a_day_saves_before_and_after() -> void:
 	files.broken = true
 	service.end_day()
 	files.broken = false
-	check(service.has_unsaved_exploration(), "只有日期不同，也還沒寫入")
-	service.flush_exploration()
+	check(service.has_unsaved_progress(), "只有日期不同，也還沒寫入")
+	service.flush_progress()
 	check_eq(store.load_slot(EXPLORE, catalog()).session.state.prep_day, 3, "補存")
 
 
@@ -358,16 +358,16 @@ func test_changing_only_a_choice_is_still_unsaved() -> void:
 	for action: String in [Story.MEET, Story.TALK, Story.AUDITION]:
 		_play(service, "mu", action)
 	for option: int in [0, 1, 0]:
-		files.broken = option == 0 and not service.session.state.story.choices.get("mu_audition_ask", "").is_empty() and service.is_exploration_saved()
+		files.broken = option == 0 and not service.session.state.story.choices.get("mu_audition_ask", "").is_empty() and service.is_progress_saved()
 		var player: StoryPlayer = Stories.respond(story, service.session, "mu", Story.AUDITION)
 		player.skip()
 		player.choose(player.step.options[option].id)
 		player.skip()
 		files.broken = false
 		if option == 1:
-			service.flush_exploration()
-	check(service.has_unsaved_exploration(), "只有選擇不同，也還沒寫入")
-	service.flush_exploration()
+			service.flush_progress()
+	check(service.has_unsaved_progress(), "只有選擇不同，也還沒寫入")
+	service.flush_progress()
 	check_eq(store.load_slot(EXPLORE, catalog()).session.state.story.choices, service.session.state.story.choices, "補存後選擇一致")
 
 
@@ -419,7 +419,7 @@ func test_only_an_included_exploration_counts_as_the_same_progress() -> void:
 	for label: String in ["再訪較多", "日期較晚"]:
 		check(not service.would_replace_exploration(others[label]), "%s的進度已包含目前的內容" % label)
 	service.session.visit("mu")
-	service.flush_exploration()
+	service.flush_progress()
 	check(service.would_replace_exploration(others["相同"]), "探索槽多了一次拜訪")
 	service.session.end_day()
 	check(service.would_replace_exploration(others["再訪較多"]), "探索槽已經到下一天")
@@ -441,8 +441,8 @@ func test_starting_over_counts_as_progress() -> void:
 	effect.type = Story.EffectType.START_OVER
 	effect.artist = "mu"
 	service.session._apply([effect], "node")
-	check(service.has_unsaved_exploration(), "還沒寫入")
-	service.flush_exploration()
+	check(service.has_unsaved_progress(), "還沒寫入")
+	service.flush_progress()
 	var earlier: GameSession = store.load_slot(ONE, catalog()).session
 	check(service.would_replace_exploration(earlier), "較早的手動存檔沒有這次進展，要先提醒")
 	service.load_game(ONE)
@@ -459,7 +459,7 @@ func test_each_negotiation_step_is_saved_at_once() -> void:
 	service.save_game(ONE)
 	var talks: ContractTalks = service.session.state.candidates["mu"].talks
 	service.session.propose("mu", 45, talks.moves.size())
-	check(service.is_exploration_saved(), "提案後已自動存檔")
+	check(service.is_progress_saved(), "提案後已自動存檔")
 	var stored: GameSession = store.load_slot(EXPLORE, catalog()).session
 	check_eq([stored.state.candidates["mu"].talks.offer(), stored.counters_left("mu")], [45, 2], "讀回來仍是用掉之後的次數")
 	check(service.would_replace_exploration(store.load_slot(ONE, catalog()).session), "較早的手動存檔沒有這次提案，要先提醒")
@@ -699,11 +699,11 @@ func test_confirmed_load_tracks_the_exploration_slot() -> void:
 	store.save(EXPLORE, Baseline.new_game(catalog(), 3))
 	store.save(ONE, Baseline.new_game(catalog(), 3))
 	check_eq(service.load_confirmed(EXPLORE, service.inspect(EXPLORE).session).outcome, CONFIRMED, "由探索槽讀取")
-	check(service.is_exploration_saved(), "探索槽就是這一局")
+	check(service.is_progress_saved(), "探索槽就是這一局")
 	check_eq(service.load_confirmed(ONE, service.inspect(ONE).session).outcome, CONFIRMED, "由手動槽讀取")
-	check(not service.is_exploration_saved(), "不是由探索槽讀取的")
+	check(not service.is_progress_saved(), "不是由探索槽讀取的")
 	check_eq(service.load_confirmed(EXPLORE, _game(1, "mu", 2)).outcome, CHANGED, "沒有套用")
-	check(not service.is_exploration_saved(), "沒有套用時探索槽的狀態不變")
+	check(not service.is_progress_saved(), "沒有套用時探索槽的狀態不變")
 
 
 func test_confirmed_backup_load_applies_only_what_was_shown() -> void:

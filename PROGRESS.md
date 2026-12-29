@@ -75,12 +75,11 @@ tools/characterize_saves.sh --time
 
 |問題|位置|處理|
 |---|---|---|
-|簽約後在背景被關閉，排程草稿與簽約後的劇情進度不保存|`game_service.gd` 的 `flush_exploration`|P1.4|
-|設定與已讀紀錄直接覆寫原檔，寫入失敗仍回報成功|`settings_store.gd`、`read_log.gd`|P1.4|
+|設定與已讀紀錄直接覆寫原檔，寫入失敗仍回報成功|`settings_store.gd`、`read_log.gd`|另開獨立 PR，與排程沒有依賴|
 |直接執行 `tests/run_tests.gd` 時，測試中途出錯仍顯示通過。`verify.sh` 與 CI 不受影響|`tests/run_tests.gd`|FIX-001|
 |CI 的文件篩選漏掉 `TRAIT_CATALOG` 與 `COURSE_*`；main 上被取消的執行可能讓合併未經驗證；缺少簽章金鑰時建置仍成功|`.github/workflows/`、`tools/debug_keystore.sh`|FIX-001|
 |第一次匯入素材失敗時，輸出被丟棄而且錯誤被忽略，之後才以找不到字型檔中斷，看不到真正的原因。2026-12-29 官方建置發生一次，重跑後通過|`tools/common.sh` 的 `import_project`|FIX-001|
-|標題畫面的版本文字寫死為「P1.3E 開發版」|`title_screen.gd`|P1.4|
+|標題畫面的版本文字寫死為「P1.3E 開發版」|`title_screen.gd`|同上|
 ## 進行中的美術工作
 獨立的工作線，不受開發順序變更影響。ART-OPT-002、003、004（PR #20、#21、#23）已合併，ART-OPT-004B 待審查，各自的紀錄在 [docs/progress](docs/progress/) 的同名檔案。
 * **壓縮**：人物與背景 Lossy 0.95，原始檔無損並禁止二次有損，字型精簡暫緩。WebP 無損強度目前為 100，加入第一批正式覆蓋圖時另開變更改為 99。

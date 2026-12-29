@@ -11,6 +11,12 @@ var income: int
 var action_cost: int
 var rent: int
 var ability_gains: Dictionary[String, int] = {}
+## 這週開始、最高與結束時的疲勞。結束時的疲勞原樣帶到下一週。
+var fatigue_start: int
+var fatigue_peak: int
+var fatigue_end: int
+## 因為疲勞而成長減少的課。
+var slowed: Array[LedgerEntry] = []
 ## 被迫改成休息的格子，原因在每一筆的 reason。
 var interrupted: Array[LedgerEntry] = []
 
@@ -26,12 +32,21 @@ static func from_ledger(ledger: Dictionary[int, Array], report_week: int) -> Wee
 	var first: LedgerEntry = report.entries[0]
 	report.cash_start = first.cash_after - first.income + first.expense
 	report.cash_end = report.entries[-1].cash_after
+	report.fatigue_start = first.fatigue_before
+	report.fatigue_peak = maxi(report.fatigue_peak, first.fatigue_before)
 	return report
 
 
 func _add(entry: LedgerEntry) -> void:
 	entries.append(entry)
 	income += entry.income
+	# 租金不屬於任何一格，它的疲勞固定是 0，不可當成週末的疲勞。
+	if entry.slot != LedgerEntry.NO_SLOT:
+		fatigue_peak = maxi(fatigue_peak, entry.fatigue_after)
+		fatigue_end = entry.fatigue_after
+	# 舊公式的帳本沒有記錄疲勞倍率，為 0。
+	if entry.condition > 0 and entry.condition < 100:
+		slowed.append(entry)
 	match entry.reason:
 		LedgerEntry.Reason.RENT:
 			rent += entry.expense

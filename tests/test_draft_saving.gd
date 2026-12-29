@@ -1,0 +1,197 @@
+extends SaveTestCase
+## 簽約之後的保存與中斷恢復：排程草稿、簽約後的劇情、寫入失敗後補存，以及同一週不同草稿的提醒。
+
+const REPLACES: GameService.AutosaveRisk.Kind = GameService.AutosaveRisk.Kind.REPLACES
+const NONE: GameService.AutosaveRisk.Kind = GameService.AutosaveRisk.Kind.NONE
+
+var _content: ContentLoader = ContentLoader.load_all()
+var _results: Array[SaveResult] = []
+
+
+class BreakableFiles extends SaveFiles:
+	var is_broken: bool = false
+
+	func write(path: String, bytes: PackedByteArray) -> Error:
+		return ERR_FILE_CANT_WRITE if is_broken else super(path, bytes)
+
+
+func _service() -> GameService:
+	var service: GameService = GameService.new(catalog(), store, _content.story)
+	service.autosaved.connect(func(result: SaveResult) -> void: _results.append(result))
+	return service
+
+
+## 剛簽約，已經寫入自動槽。
+func _signed() -> GameService:
+	var service: GameService = _service()
+	service.start_new_game(42)
+	Scout.sign(service.session, "mu", 60)
+	_results.clear()
+	return service
+
+
+## 只留下磁碟上的檔案，等同重新啟動。
+func _restarted() -> GameSession:
+	return SaveStore.new(directory).load_slot(AUTO, catalog()).session
+
+
+func test_a_draft_survives_leaving_the_game() -> void:
+	var service: GameService = _signed()
+	fill_week(service.session)
+	check_eq(_results.size(), 0, "排程時不逐格寫入")
+	check(service.has_unsaved_progress() and not service.is_progress_saved(), "還沒保存")
+	service.flush_progress()
+	check_eq(_results.map(func(result: SaveResult) -> SaveResult.Status: return result.status), [SaveResult.Status.SAVED], "寫入一次")
+	check(not service.has_unsaved_progress() and service.is_progress_saved(), "已保存")
+	check_same(_restarted(), service.session, "重新啟動後的草稿相同")
+	service.flush_progress()
+	check_eq(_results.size(), 1, "沒有新的變動時不重複寫入")
+
+
+## 排入的順序不同但內容相同，不算變動。改回原本的樣子也不算。
+func test_only_the_content_of_the_draft_counts() -> void:
+	var service: GameService = _signed()
+	service.session.set_slot(0, "shift")
+	service.session.set_slot(5, "vocal")
+	service.flush_progress()
+	for slot: int in [0, 5]:
+		service.session.set_slot(slot, "rest")
+	check(service.has_unsaved_progress(), "清空之後不同")
+	service.session.set_slot(5, "vocal")
+	service.session.set_slot(0, "shift")
+	check(not service.has_unsaved_progress(), "以另一種順序排回相同的內容")
+	service.session.set_slot(5, "drama")
+	check(service.has_unsaved_progress(), "只有一格的活動不同")
+
+
+func test_story_after_signing_is_saved_and_can_continue() -> void:
+	var service: GameService = _signed()
+	var story: Story = _content.story
+	var player: StoryPlayer = StoryPlayer.new(service.session, story.scene_for(service.session, "mu", Story.SIGNED).id)
+	check(service.has_unsaved_progress(), "讀過的句子還沒寫入")
+	service.flush_progress()
+	var loaded: GameSession = _restarted()
+	check_same(loaded, service.session, "看到一半的進度")
+	check(loaded.is_signed("mu") and story.can_replay_signing(loaded), "已簽約，而且可以重看")
+	while player.step:
+		player.advance()
+	service.flush_progress()
+	check(not story.can_replay_signing(_restarted()), "看完之後不再提供")
+
+
+## 讀檔之後還沒有任何變動，就不可寫入，否則會無故取代自動槽裡的另一局。
+func test_loading_without_playing_never_writes() -> void:
+	store.save(AUTO, session_at(3))
+	store.save(ONE, new_session(catalog(), "yuan"))
+	var formal: PackedByteArray = read_bytes(store.path(AUTO))
+	var service: GameService = _service()
+	service.load_game(ONE)
+	service.flush_progress()
+	check_eq([_results.size(), read_bytes(store.path(AUTO)) == formal], [0, true], "自動槽的另一局不變")
+	check(service.is_progress_kept() and not service.is_progress_saved(), "手動欄位裡有相同的一份，但自動槽不是這一局")
+	service.session.set_slot(0, "shift")
+	service.flush_progress()
+	check_same(_restarted(), service.session, "有變動之後才寫入")
+	var resumed: GameService = _service()
+	resumed.load_game(AUTO)
+	check(resumed.is_progress_saved(), "由自動槽讀回時就是這一局")
+	resumed.delete_save(AUTO)
+	check(not resumed.is_progress_saved() and not resumed.is_progress_kept(), "刪除後不可再說已保存")
+
+
+## 任何一個保存點失敗，下一個保存點都會補上，而且上一份進度仍然可以讀取。
+func test_a_failed_save_is_retried_at_the_next_point() -> void:
+	for stage: String in ["草稿", "結算", "關閉週報", "跨到下一週並結算"]:
+		tear_down()
+		var files: BreakableFiles = BreakableFiles.new()
+		store = SaveStore.new(directory, files)
+		var service: GameService = _signed()
+		var last: Dictionary = dump_session(service.session)
+		files.is_broken = true
+		fill_week(service.session)
+		service.flush_progress()
+		if stage != "草稿":
+			service.session.commit_week(service.session.current_plan())
+		if stage in ["關閉週報", "跨到下一週並結算"]:
+			service.session.close_report()
+		if stage == "跨到下一週並結算":
+			service.session.commit_week(service.session.current_plan())
+		check(not _results.is_empty() and _results.all(func(result: SaveResult) -> bool: return result.status == SaveResult.Status.IO_ERROR), "%s：都沒有寫入" % stage)
+		check(service.has_unsaved_progress() and not service.is_progress_saved(), "%s：不可說已保存" % stage)
+		check(dump_session(_restarted()) == last, "%s：上一份進度仍然可以讀取" % stage)
+		files.is_broken = false
+		service.flush_progress()
+		check_eq(_results[-1].status, SaveResult.Status.SAVED, "%s：下一個保存點補存" % stage)
+		check_same(_restarted(), service.session, "%s：補存之後相同" % stage)
+		check(service.is_progress_saved(), "%s：已保存" % stage)
+
+
+## 週初保存成功之後，整週的寫入都失敗。下一週的空行程與這一週的空行程看起來一樣，不可誤判為已保存。
+func test_an_empty_draft_next_week_is_not_mistaken_for_the_saved_one() -> void:
+	var files: BreakableFiles = BreakableFiles.new()
+	store = SaveStore.new(directory, files)
+	var service: GameService = _signed()
+	files.is_broken = true
+	service.session.commit_week(service.session.current_plan())
+	service.session.close_report()
+	files.is_broken = false
+	check(service.has_unsaved_progress(), "第 2 週還沒保存")
+	service.flush_progress()
+	check_eq(_restarted().state.week, 2, "補存的是第 2 週")
+
+
+## 結算後在任何一步中斷，重新啟動只會是「還沒結算」或「週報」，再玩下去也不會重複扣款或成長。
+func test_every_interruption_leaves_one_of_two_states() -> void:
+	for mode: FaultyFiles.Mode in [FaultyFiles.Mode.CRASH, FaultyFiles.Mode.TORN_CRASH]:
+		for fail_at: int in range(1, 30):
+			tear_down()
+			store = SaveStore.new(directory)
+			var service: GameService = _signed()
+			fill_week(service.session)
+			service.flush_progress()
+			var draft: Dictionary = dump_session(service.session)
+			var files: FaultyFiles = FaultyFiles.new(mode, fail_at)
+			store = SaveStore.new(directory, files)
+			var playing: GameService = _service()
+			# 讀檔也會用到檔案，因此以讀回的內容在另一個服務中結算。
+			files.fail_at = 1 << 30
+			playing.load_game(AUTO)
+			files.fail_at = files.operations + fail_at
+			playing.session.commit_week(playing.session.current_plan())
+			var settled: Dictionary = dump_session(playing.session)
+			var loaded: GameSession = _restarted()
+			var found: Dictionary = dump_session(loaded)
+			check(found == draft or found == settled, "第 %d 步中斷：不是兩者之一" % fail_at)
+			if found == draft:
+				loaded.commit_week(loaded.current_plan())
+			check_eq(loaded.commit_week(loaded.state.plan), GameSession.Outcome.WRONG_PHASE, "不能再結算一次")
+			check(dump_session(loaded) == settled, "第 %d 步中斷：接著玩的結果相同，沒有重複扣款或成長" % fail_at)
+			if not files.was_triggered():
+				return
+
+
+func _draft(week: int, slots: Dictionary) -> GameSession:
+	var session: GameSession = session_at(week)
+	for slot: int in slots:
+		session.set_slot(slot, slots[slot])
+	return session
+
+
+func test_another_draft_of_the_same_week_is_pointed_out() -> void:
+	store.save(AUTO, _draft(2, {0: "shift", 1: "vocal"}))
+	var risk: GameService.AutosaveRisk = _service().autosave_risk(_draft(2, {0: "drama"}))
+	check_eq([risk.kind, risk.is_only_draft, risk.is_same_seed], [REPLACES, true, true], "只差排到一半的行程")
+	check(risk.stored != null, "指出會被取代的進度")
+	check_eq(_service().autosave_risk(_draft(2, {})).kind, REPLACES, "讀取的是空白行程，自動槽裡排好的會不見")
+	check_eq(_service().autosave_risk(_draft(2, {1: "vocal", 0: "shift"})).kind, NONE, "內容相同，排入的順序不同")
+	check_eq(_service().autosave_risk(_draft(3, {})).kind, NONE, "同一局較晚的週次")
+	var settled: GameSession = _draft(2, {0: "drama"})
+	settled.commit_week(settled.current_plan())
+	check_eq(_service().autosave_risk(settled).kind, NONE, "這一週已經結算，草稿不再有用")
+	var earlier: GameService.AutosaveRisk = _service().autosave_risk(_draft(1, {}))
+	check_eq([earlier.kind, earlier.is_only_draft], [REPLACES, false], "較早的週次是另一種提醒")
+
+
+func test_an_empty_draft_is_nothing_to_lose() -> void:
+	store.save(AUTO, _draft(2, {}))
+	check_eq(_service().autosave_risk(_draft(2, {0: "drama"})).kind, NONE, "自動槽還沒排任何活動")
