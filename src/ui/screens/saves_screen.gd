@@ -126,15 +126,7 @@ func _ask_about_protected(slot: SaveStore.Slot) -> void:
 
 
 func _load_backup(slot: SaveStore.Slot) -> void:
-	var now: LoadResult = context.service.inspect_backup(slot)
-	if now.session == null:
-		refresh()
-		modal.notice("無法讀取", "備份已經無法使用。")
-	elif _is_changed(_shown_backup, now.session):
-		return
-	elif context.service.load_backup(slot).session:
-		context.history.clear()
-		restart_at(Routes.OFFICE)
+	_finish_loading(context.service.load_confirmed_backup(slot, _shown_backup), "備份已經無法使用。")
 
 
 func _archive(slot: SaveStore.Slot) -> void:
@@ -197,26 +189,23 @@ func _loss_of_loading(slot: SaveStore.Slot, next: GameSession) -> String:
 
 
 func _load(slot: SaveStore.Slot) -> void:
-	var shown: GameSession = _results[slot].session
-	var now: LoadResult = context.service.inspect(slot)
-	if now.session == null:
-		refresh()
-		modal.notice("無法讀取", SaveTicket.STATUS_TEXTS[now.status][0])
-	elif _is_changed(shown, now.session):
-		return
-	elif context.service.load_game(slot).session:
-		context.history.clear()
-		restart_at(Routes.OFFICE)
+	var loaded: GameService.ConfirmedLoad = context.service.load_confirmed(slot, _results[slot].session)
+	_finish_loading(loaded, SaveTicket.STATUS_TEXTS.get(loaded.found.status, [""])[0])
 
 
-## 確認視窗開著的時候，存檔可能已經換成另一份進度，例如進入背景時的自動存檔。玩家同意的是原本看到的那一份，
-## 因此不讀取，更新畫面並請玩家重新選擇。目前遊戲不變。
-func _is_changed(shown: GameSession, now: GameSession) -> bool:
-	if shown and GameService.is_same_save(shown, now):
-		return false
-	refresh()
-	modal.notice("存檔已經改變", "這個欄位的內容和剛才看到的不一樣了。畫面已經更新，請重新選擇。")
-	return true
+## 重新讀取、比對與套用都由 GameService 一次完成，畫面只依結果顯示。沒有套用時目前遊戲不變。
+func _finish_loading(loaded: GameService.ConfirmedLoad, unreadable: String) -> void:
+	match loaded.outcome:
+		GameService.ConfirmedLoad.Outcome.LOADED:
+			context.history.clear()
+			restart_at(Routes.OFFICE)
+		GameService.ConfirmedLoad.Outcome.CHANGED:
+			# 確認視窗開著的時候，存檔可能已經換成另一份進度，例如進入背景時的自動存檔。玩家同意的是原本看到的那一份。
+			refresh()
+			modal.notice("存檔已經改變", "這個欄位的內容和剛才看到的不一樣了。畫面已經更新，請重新選擇。")
+		GameService.ConfirmedLoad.Outcome.UNREADABLE:
+			refresh()
+			modal.notice("無法讀取", unreadable)
 
 
 func _delete(slot: SaveStore.Slot) -> void:

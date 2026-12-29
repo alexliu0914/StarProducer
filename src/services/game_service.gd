@@ -40,7 +40,8 @@ func save_game(slot: SaveStore.Slot) -> SaveResult:
 	return _store.save(slot, session)
 
 
-## 讀檔成功才替換目前遊戲，否則目前遊戲完全不變。
+## 讀檔成功才替換目前遊戲，否則目前遊戲完全不變。沒有先讓玩家確認內容，供啟動流程與工具使用；
+## 存讀檔畫面使用 load_confirmed。
 func load_game(slot: SaveStore.Slot) -> LoadResult:
 	var result: LoadResult = inspect(slot)
 	if result.session:
@@ -59,11 +60,43 @@ func inspect_backup(slot: SaveStore.Slot) -> LoadResult:
 	return _store.load_backup(slot, catalog)
 
 
-## 玩家明確選擇讀取較舊的備份。槽仍然受保護，之後不能寫入這個槽，直到玩家封存或刪除。
-func load_backup(slot: SaveStore.Slot) -> LoadResult:
-	var result: LoadResult = inspect_backup(slot)
-	if result.session:
-		_use(result.session)
+## 玩家在確認視窗同意讀取之後呼叫。shown 是視窗描述的那一份進度，只用來比對，不會被套用。
+##
+## 重新讀取一次，確認讀得到、而且與 shown 完全相同，然後直接套用這一次讀到的內容。
+## 比對與套用用的是同一份，中間不再讀取，因此不會套用玩家沒看過的內容，也不必解碼兩次。
+## 沒有套用時目前遊戲完全不變。
+func load_confirmed(slot: SaveStore.Slot, shown: GameSession) -> ConfirmedLoad:
+	return _adopt(inspect(slot), shown, slot == SaveStore.Slot.EXPLORE)
+
+
+## 同上，讀取的是受保護的槽裡較舊的備份。槽仍然受保護，之後不能寫入，直到玩家封存或刪除。
+func load_confirmed_backup(slot: SaveStore.Slot, shown: GameSession) -> ConfirmedLoad:
+	return _adopt(inspect_backup(slot), shown, false)
+
+
+class ConfirmedLoad extends RefCounted:
+	enum Outcome {
+		LOADED, ## 已經套用
+		CHANGED, ## 讀得到，但不是玩家確認的那一份。沒有套用
+		UNREADABLE, ## 現在讀不到。沒有套用，原因在 found
+	}
+
+	var outcome: Outcome
+	## 這一次讀取的結果，供畫面說明原因。
+	var found: LoadResult
+
+
+func _adopt(found: LoadResult, shown: GameSession, is_from_exploration_slot: bool) -> ConfirmedLoad:
+	var result: ConfirmedLoad = ConfirmedLoad.new()
+	result.found = found
+	if found.session == null:
+		result.outcome = ConfirmedLoad.Outcome.UNREADABLE
+	elif shown == null or not is_same_save(shown, found.session):
+		result.outcome = ConfirmedLoad.Outcome.CHANGED
+	else:
+		result.outcome = ConfirmedLoad.Outcome.LOADED
+		_use(found.session)
+		_is_in_exploration_slot = is_from_exploration_slot
 	return result
 
 

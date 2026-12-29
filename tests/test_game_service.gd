@@ -664,3 +664,65 @@ func test_same_save_compares_the_whole_content() -> void:
 	var draft: GameSession = _game(1, "mu", 2)
 	draft.set_slot(0, "shift")
 	check(not GameService.is_same_save(_game(1, "mu", 2), draft), "行程不同")
+
+
+## 以下為 SAVE-002 審查 ISSUE-001：確認後的讀取由服務層一次完成。
+
+const CONFIRMED: GameService.ConfirmedLoad.Outcome = GameService.ConfirmedLoad.Outcome.LOADED
+const CHANGED: GameService.ConfirmedLoad.Outcome = GameService.ConfirmedLoad.Outcome.CHANGED
+const UNREADABLE: GameService.ConfirmedLoad.Outcome = GameService.ConfirmedLoad.Outcome.UNREADABLE
+
+
+func test_confirmed_load_applies_only_what_was_shown() -> void:
+	var service: GameService = _service()
+	service.start_new_game(5)
+	var playing: GameSession = service.session
+	store.save(ONE, _game(1, "mu", 2))
+	var shown: GameSession = service.inspect(ONE).session
+	check_eq(service.load_confirmed(ONE, _game(1, "mu", 3)).outcome, CHANGED, "與玩家看到的不同")
+	check(service.session == playing, "沒有套用")
+	check_eq(service.load_confirmed(ONE, null).outcome, CHANGED, "沒有確認過任何內容就不套用")
+	check(service.session == playing, "沒有套用")
+	check_eq(service.load_confirmed(TWO, shown).outcome, UNREADABLE, "空的槽")
+	check_eq(service.load_confirmed(TWO, shown).found.status, LoadResult.Status.EMPTY, "附上讀取的結果")
+	check(service.session == playing, "沒有套用")
+	var loaded: GameService.ConfirmedLoad = service.load_confirmed(ONE, shown)
+	check_eq(loaded.outcome, CONFIRMED, "相同就套用")
+	check(service.session == loaded.found.session, "套用的就是這一次讀到並比對過的那一份")
+	check(service.session != shown, "不是畫面傳進來的那個物件")
+	check_same(service.session, shown, "內容與玩家確認的相同")
+	service.session.commit_week(service.session.state.plan)
+	check_eq(_autosaves.size(), 1, "套用之後自動存檔接在新的這一局")
+
+
+func test_confirmed_load_tracks_the_exploration_slot() -> void:
+	var service: GameService = _service()
+	store.save(EXPLORE, Baseline.new_game(catalog(), 3))
+	store.save(ONE, Baseline.new_game(catalog(), 3))
+	check_eq(service.load_confirmed(EXPLORE, service.inspect(EXPLORE).session).outcome, CONFIRMED, "由探索槽讀取")
+	check(service.is_exploration_saved(), "探索槽就是這一局")
+	check_eq(service.load_confirmed(ONE, service.inspect(ONE).session).outcome, CONFIRMED, "由手動槽讀取")
+	check(not service.is_exploration_saved(), "不是由探索槽讀取的")
+	check_eq(service.load_confirmed(EXPLORE, _game(1, "mu", 2)).outcome, CHANGED, "沒有套用")
+	check(not service.is_exploration_saved(), "沒有套用時探索槽的狀態不變")
+
+
+func test_confirmed_backup_load_applies_only_what_was_shown() -> void:
+	var content: Catalog = catalog(70000)
+	var service: GameService = _service(content)
+	store.save(ONE, session_at(2, content))
+	store.save(ONE, session_at(3, content))
+	# 主檔換成這個版本讀不出來的內容，備份是第 2 週。
+	store.save(TWO, session_at(3))
+	write_bytes(store.path(ONE), read_bytes(store.path(TWO)))
+	check_eq(service.inspect(ONE).status, LoadResult.Status.REJECTED, "主檔受保護")
+	var shown: GameSession = service.inspect_backup(ONE).session
+	check_eq(shown.state.week if shown else 0, 2, "備份的進度")
+	check_eq(service.load_confirmed_backup(ONE, session_at(3, content)).outcome, CHANGED, "與玩家看到的不同")
+	check(service.session == null, "沒有套用")
+	var loaded: GameService.ConfirmedLoad = service.load_confirmed_backup(ONE, shown)
+	check_eq(loaded.outcome, CONFIRMED, "相同就套用")
+	check(service.session == loaded.found.session, "套用的就是比對過的那一份")
+	check_eq(service.save_game(ONE).status, SaveResult.Status.PROTECTED, "槽仍然受保護")
+	DirAccess.remove_absolute(store.path(ONE, SaveStore.BACKUP))
+	check_eq(service.load_confirmed_backup(ONE, shown).outcome, UNREADABLE, "備份不見了")
