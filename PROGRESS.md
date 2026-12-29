@@ -28,8 +28,8 @@ tools/check_mutations.py game_service
 |項目|狀態|證據|
 |---|---|---|
 |修正前|RED|服務層 7 項、畫面 6 項失敗：讀取另一局、同一局較早的進度與受保護的自動槽都沒有任何提醒；存檔在確認前改變仍然被讀取|
-|修正後|GREEN|`test_game_service.gd` 35 項、`test_saves_screen.gd` 39 項全部通過|
-|`tools/verify.sh`|PASS|本機 Linux，590 項測試與 18 項金鑰測試|
+|修正後|GREEN|`test_game_service.gd` 37 項、`test_saves_screen.gd` 39 項全部通過|
+|`tools/verify.sh`|PASS|本機 Linux，592 項測試與 18 項金鑰測試|
 |變異檢查|見 PR|`game_service`、`saves_screen`、`modal_host`|
 |SAVE-001 的保護與封存|沒有退化|`test_save_protection.gd` 27 項，包含在 `tools/verify.sh`|
 |既有測試的調整|3 項|`test_scouting_flow.gd` 有三項測試在自動欄位留有另一份進度時讀檔，原本沒有確認視窗。改為先確認視窗有說明自動欄位，再讀取，其餘檢查不變|

@@ -584,6 +584,39 @@ func test_same_opening_played_differently_would_replace_the_autosave() -> void:
 	check_eq(_risk(rested).kind, REPLACES, "週次較晚，但前幾週的經過不同")
 
 
+## 兩位都談到同樣的地步之後才分開：探索與談判的經過完全相同，只有簽約不同。
+func _both_agreed(seed_value: int) -> GameSession:
+	var session: GameSession = Baseline.new_game(catalog(), seed_value)
+	Scout.agree(session, "mu", 60)
+	Scout.agree(session, "yuan", 60)
+	return session
+
+
+func test_same_history_but_another_artist_signed_would_replace_the_autosave() -> void:
+	var stored: GameSession = _both_agreed(1)
+	check_eq(stored.sign_artist("mu", 60), GameSession.Outcome.OK, "簽下江沐禾")
+	var other: GameSession = _both_agreed(1)
+	check_eq(other.sign_artist("yuan", 60), GameSession.Outcome.OK, "簽下許知遠")
+	store.save(AUTO, stored)
+	var risk: GameService.AutosaveRisk = _risk(other)
+	check_eq(risk.kind, REPLACES, "探索經過相同，簽下的人不同")
+	check(risk.is_same_seed, "種子相同")
+	var same: GameSession = _both_agreed(1)
+	same.sign_artist("mu", 60)
+	check_eq(_risk(same).kind, NONE, "簽下同一位就是同一份進度")
+
+
+func test_same_history_but_signed_on_another_day_would_replace_the_autosave() -> void:
+	var stored: GameSession = _both_agreed(1)
+	check_eq(stored.sign_artist("mu", 60), GameSession.Outcome.OK, "當天簽約")
+	var later_day: GameSession = _both_agreed(1)
+	later_day.end_day()
+	check_eq(later_day.sign_artist("mu", 60), GameSession.Outcome.OK, "隔天才簽約")
+	check(later_day.state.artist.contract.signed_day != stored.state.artist.contract.signed_day, "簽約日不同")
+	store.save(AUTO, stored)
+	check_eq(_risk(later_day).kind, REPLACES, "同一位、同樣的分成，但合約不是同一份")
+
+
 func test_protected_autosave_slot_is_blocked_not_replaced() -> void:
 	var content: Catalog = catalog(70000)
 	store.save(AUTO, _game(1, "mu", 3))
