@@ -1005,7 +1005,20 @@
         1774,
         887
       ],
-      "status": "REVIEW"
+      "status": "SUPERSEDED"
+    },
+    {
+      "name": "mu-surprised-study-v3.png",
+      "path": "art/source/expressions/mu-surprised-study-v3.png",
+      "size": 2243009,
+      "sha256": "a7599a1a12213ba14b9f36eb250d99694190e744d20d2bb74e0ba36fe57acf66",
+      "sha": "ed00d0eae6023122426f42a5f077c76993bbcdf4",
+      "mode": "RGB",
+      "dimensions": [
+        1774,
+        887
+      ],
+      "status": "APPROVED"
     }
   ]
 }

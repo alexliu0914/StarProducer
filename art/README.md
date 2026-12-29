@@ -1,6 +1,6 @@
 # 星途製作人｜美術底稿備份
 
-2026-12-29 共 77 張 PNG。7 張已核准原圖沿用 [P1.3B](../art_sources/p13b/)，54 張草稿依用途收在 [source](source/)。這個分支只供備份與美術比對，請勿合併至遊戲分支。
+2026-12-29 共 78 張 PNG。7 張已核准原圖沿用 [P1.3B](../art_sources/p13b/)，54 張草稿依用途收在 [source](source/)。這個分支只供備份與美術比對，請勿合併至遊戲分支。
 
 [素材清單](ASSET_MANIFEST.json) 記錄原名、路徑、尺寸、色彩模式、位元組數、SHA-256、Git blob SHA 與審核狀態。從儲存庫根目錄執行 `sha256sum -c art/SHA256SUMS` 核對全部圖片。
 
@@ -84,4 +84,5 @@ DRAFT 是尚未確認核准紀錄的草稿，送審改為 REVIEW，核准後改�
 - [唐心妍普通表情單人基礎立繪 V3](../art/source/characters/tang-neutral-v3.png) · APPROVED（外觀已核准，待技術驗收）
 - [周以辰普通表情單人基礎立繪 V1](../art/source/characters/zhou-neutral-v1.png) · APPROVED（外觀已核准，待技術驗收）
 - [江沐禾驚訝表情全身試產 V1](../art/source/expressions/mu-surprised-v1.png) · REJECTED（五官比例與表情不自然，停止驗收）
-- [江沐禾普通與驚訝對照 V2](../art/source/expressions/mu-surprised-study-v2.png) · REVIEW（表情方向參考）
+- [江沐禾普通與驚訝對照 V2](../art/source/expressions/mu-surprised-study-v2.png) · SUPERSEDED（表情方向參考）
+- [江沐禾普通與驚訝對照 V3](../art/source/expressions/mu-surprised-study-v3.png) · APPROVED（表情方向參考）
