@@ -417,6 +417,337 @@ func test_loading_a_backup_also_warns_about_the_exploration_slot() -> void:
 	check(body.contains("「探索」欄位裡還有另一份進度"), "說明探索槽會被取代")
 
 
+## 以下為 SAVE-002：讀取另一份進度前，說明自動欄位裡的哪一份進度會被取代。
+
+func _catalog() -> Catalog:
+	return ContentLoader.load_catalog().catalog
+
+
+## 簽約並推進到指定週次的一局，存入指定的槽。
+func _save_game(slot: SaveStore.Slot, seed_value: int, artist_id: String, week: int) -> void:
+	var session: GameSession = GameSession.new_game(_catalog(), seed_value)
+	Scout.sign(session, artist_id)
+	while session.state.week < week:
+		session.commit_week(session.state.plan)
+		session.close_report()
+	_gallery.store.save(slot, session)
+
+
+func _all_files() -> Dictionary:
+	var files: Dictionary = {}
+	var directory: String = _gallery.store.path(THREE).get_base_dir()
+	for file: String in DirAccess.get_files_at(directory):
+		files[file] = FileAccess.get_file_as_bytes(directory.path_join(file))
+	return files
+
+
+func _body(shell: AppShell) -> String:
+	return shell.screen.get_node("%NoticeBody").text
+
+
+func test_loading_another_game_names_the_autosave_that_would_be_replaced() -> void:
+	var shell: AppShell = await _open("14-saves")
+	_save_game(THREE, 7, "yuan", 3)
+	_press(shell, "LoadTab")
+	var playing: GameSession = shell.context.service.session
+	var files: Dictionary = _all_files()
+	_ticket(shell, THREE).pressed.emit()
+	check_eq(shell.screen.get_node("%NoticeTitle").text, "讀取這份存檔？", "先確認")
+	check(_body(shell).contains("「自動」欄位裡是另一局遊戲"), "說明是另一局：%s" % _body(shell))
+	check(_body(shell).contains("第 2 週") and _body(shell).contains("江沐禾"), "指出會失去哪一份進度")
+	_press(shell, "NoticeCloseButton")
+	check(shell.context.service.session == playing, "取消後目前遊戲不變")
+	check(_all_files() == files, "取消後所有檔案不變")
+	check_eq(shell.current_route(), Routes.SAVES, "取消後留在原畫面")
+	_ticket(shell, THREE).pressed.emit()
+	_press(shell, "NoticeConfirmButton")
+	check_eq(shell.current_route(), Routes.OFFICE, "確認後讀取")
+	check_eq(shell.context.service.session.state.artist.id, "yuan", "讀到選擇的那一局")
+	check(_all_files() == files, "讀取本身不改動任何檔案")
+
+
+func test_loading_with_an_empty_autosave_slot_does_not_mention_it() -> void:
+	var shell: AppShell = await _open("14-saves")
+	_gallery.store.delete(AUTO)
+	_press(shell, "LoadTab")
+	_ticket(shell, ONE).pressed.emit()
+	check(not _body(shell).contains("「自動」"), "自動欄位是空的，不提醒：%s" % _body(shell))
+
+
+func test_loading_a_later_point_of_the_autosaved_game_does_not_warn_about_it() -> void:
+	var shell: AppShell = await _open("14-saves")
+	var later: GameSession = _gallery.store.load_slot(AUTO, _catalog()).session
+	later.commit_week(later.state.plan)
+	later.close_report()
+	_gallery.store.save(THREE, later)
+	_press(shell, "LoadTab")
+	_ticket(shell, THREE).pressed.emit()
+	check(not _body(shell).contains("「自動」"), "同一局較晚的進度不需要提醒：%s" % _body(shell))
+	_press(shell, "NoticeCloseButton")
+	_ticket(shell, AUTO).pressed.emit()
+	check(not _body(shell).contains("「自動」"), "讀取自動欄位本身不需要提醒")
+
+
+func test_loading_an_earlier_point_of_the_autosaved_game_warns_about_rolling_back() -> void:
+	var shell: AppShell = await _open("14-saves")
+	var earlier: PackedByteArray = FileAccess.get_file_as_bytes(_gallery.store.path(AUTO))
+	var later: GameSession = _gallery.store.load_slot(AUTO, _catalog()).session
+	later.commit_week(later.state.plan)
+	later.close_report()
+	_gallery.store.save(AUTO, later)
+	var file: FileAccess = FileAccess.open(_gallery.store.path(THREE), FileAccess.WRITE)
+	file.store_buffer(earlier)
+	file.close()
+	_press(shell, "LoadTab")
+	_ticket(shell, THREE).pressed.emit()
+	check(_body(shell).contains("「自動」欄位裡的進度") and _body(shell).contains("第 3 週"), "指出較晚的進度：%s" % _body(shell))
+	check(not _body(shell).contains("另一局遊戲"), "不說成另一局")
+
+
+func test_loading_while_the_autosave_slot_is_protected_says_autosave_cannot_write() -> void:
+	var shell: AppShell = await _open("14-saves")
+	var protected_bytes: PackedByteArray = _write_rejected(AUTO, AUTO)
+	_press(shell, "LoadTab")
+	_ticket(shell, ONE).pressed.emit()
+	check(_body(shell).contains("「自動」欄位目前受保護"), "說明自動存檔寫不進去：%s" % _body(shell))
+	check(not _body(shell).contains("會被取代"), "受保護的檔案不會被取代")
+	_press(shell, "NoticeConfirmButton")
+	check_eq(shell.context.service.autosave().status, SaveResult.Status.PROTECTED, "自動存檔仍然被擋下")
+	check(FileAccess.get_file_as_bytes(_gallery.store.path(AUTO)) == protected_bytes, "受保護的原檔不變")
+
+
+func test_loading_a_backup_also_names_the_autosave_that_would_be_replaced() -> void:
+	var shell: AppShell = await _open("14-saves")
+	_save_game(THREE, 7, "yuan", 3)
+	var backup: PackedByteArray = FileAccess.get_file_as_bytes(_gallery.store.path(THREE))
+	_write_rejected(THREE, ONE)
+	var file: FileAccess = FileAccess.open(_gallery.store.path(THREE, SaveStore.BACKUP), FileAccess.WRITE)
+	file.store_buffer(backup)
+	file.close()
+	_press(shell, "LoadTab")
+	_ticket(shell, THREE).pressed.emit()
+	check_eq(shell.screen.get_node("%NoticeTitle").text, "讀取較舊的備份？", "由玩家決定")
+	check(_body(shell).contains("「自動」欄位裡是另一局遊戲"), "備份也經過相同的判斷：%s" % _body(shell))
+
+
+func test_backup_of_the_protected_autosave_slot_is_not_explained_twice() -> void:
+	var shell: AppShell = await _open("14-saves")
+	var backup: PackedByteArray = FileAccess.get_file_as_bytes(_gallery.store.path(AUTO))
+	_write_rejected(AUTO, AUTO)
+	var file: FileAccess = FileAccess.open(_gallery.store.path(AUTO, SaveStore.BACKUP), FileAccess.WRITE)
+	file.store_buffer(backup)
+	file.close()
+	_press(shell, "LoadTab")
+	_ticket(shell, AUTO).pressed.emit()
+	check(_body(shell).contains("讀取後這個欄位仍然受保護"), "已經說明這個欄位受保護")
+	check(not _body(shell).contains("「自動」欄位目前受保護"), "不重複說明：%s" % _body(shell))
+
+
+func test_backup_that_changed_after_the_confirmation_appeared_is_not_loaded() -> void:
+	var shell: AppShell = await _open("14-saves")
+	_save_game(THREE, 7, "yuan", 3)
+	var backup: PackedByteArray = FileAccess.get_file_as_bytes(_gallery.store.path(THREE))
+	_write_rejected(THREE, ONE)
+	var file: FileAccess = FileAccess.open(_gallery.store.path(THREE, SaveStore.BACKUP), FileAccess.WRITE)
+	file.store_buffer(backup)
+	file.close()
+	_press(shell, "LoadTab")
+	var playing: GameSession = shell.context.service.session
+	_ticket(shell, THREE).pressed.emit()
+	file = FileAccess.open(_gallery.store.path(THREE, SaveStore.BACKUP), FileAccess.WRITE)
+	file.store_buffer(FileAccess.get_file_as_bytes(_gallery.store.path(AUTO)))
+	file.close()
+	_press(shell, "NoticeConfirmButton")
+	check_eq(shell.screen.get_node("%NoticeTitle").text, "存檔已經改變", "不讀取玩家沒看過的備份")
+	check(shell.context.service.session == playing, "目前遊戲不變")
+
+
+func test_every_loss_is_explained_in_one_confirmation() -> void:
+	var shell: AppShell = await _open("14-saves")
+	# 探索欄位是目前這一局，要讀取的是另一局還沒簽約的進度。
+	_gallery.store.save(THREE, GameSession.new_game(_catalog(), 7))
+	_press(shell, "LoadTab")
+	_ticket(shell, THREE).pressed.emit()
+	var body: String = _body(shell)
+	check(body.contains("目前還沒存檔的進度會消失"), "目前的進度")
+	check(body.contains("「探索」欄位裡還有另一份進度"), "探索欄位")
+	check(body.contains("「自動」欄位裡是另一局遊戲"), "自動欄位")
+	_press(shell, "NoticeConfirmButton")
+	check_eq(shell.current_route(), Routes.OFFICE, "一次確認就讀取")
+	check(not shell.screen.modal.is_open(), "沒有第二個確認")
+
+
+func test_save_that_changed_after_the_confirmation_appeared_is_not_loaded() -> void:
+	var shell: AppShell = await _open("14-saves")
+	_press(shell, "LoadTab")
+	var playing: GameSession = shell.context.service.session
+	_ticket(shell, ONE).pressed.emit()
+	# 確認視窗開著的時候，這個欄位換成了另一份進度。
+	_save_game(ONE, 7, "mu", 2)
+	_press(shell, "NoticeConfirmButton")
+	check_eq(shell.screen.get_node("%NoticeTitle").text, "存檔已經改變", "不讀取玩家沒看過的進度")
+	check(shell.context.service.session == playing, "目前遊戲不變")
+	check_eq(shell.current_route(), Routes.SAVES, "留在原畫面")
+	check(_text(shell, ONE).contains("江沐禾"), "畫面更新為現在的內容")
+
+
+func test_save_that_became_unreadable_after_the_confirmation_appeared_keeps_the_game() -> void:
+	var shell: AppShell = await _open("14-saves")
+	_press(shell, "LoadTab")
+	var playing: GameSession = shell.context.service.session
+	_ticket(shell, ONE).pressed.emit()
+	_gallery.store.delete(ONE)
+	_press(shell, "NoticeConfirmButton")
+	check_eq(shell.screen.get_node("%NoticeTitle").text, "無法讀取", "說明讀不到")
+	check(shell.context.service.session == playing, "目前遊戲不變")
+	check_eq(shell.current_route(), Routes.SAVES, "留在原畫面")
+
+
+## 以下為審查 ISSUE-001：確認之後只讀取一次，套用的就是比對過的那一份。
+
+## 開啟確認視窗，並換上會記錄讀取的檔案操作。回傳它。
+func _ask_to_load_with_picky_files(shell: AppShell, slot: SaveStore.Slot) -> PickyFiles:
+	_press(shell, "LoadTab")
+	_ticket(shell, slot).pressed.emit()
+	var files: PickyFiles = PickyFiles.new()
+	_gallery.store._files = files
+	return files
+
+
+func _encoded(session: GameSession) -> Dictionary:
+	return SaveCodec.encode(session, 0, "")
+
+
+func test_confirmed_load_reads_the_save_once_and_uses_what_it_compared() -> void:
+	var shell: AppShell = await _open("14-saves")
+	var shown: Dictionary = _encoded(_gallery.store.load_slot(ONE, _catalog()).session)
+	var files: PickyFiles = _ask_to_load_with_picky_files(shell, ONE)
+	_press(shell, "NoticeConfirmButton")
+	check_eq(files.reads.count(SaveStore.FILE_NAMES[ONE]), 1, "確認之後目標存檔只讀取一次：%s" % [files.reads])
+	check_eq(shell.current_route(), Routes.OFFICE, "讀取")
+	check(_encoded(shell.context.service.session) == shown, "套用的就是玩家確認的內容")
+
+
+func test_save_replaced_right_after_it_was_compared_is_never_applied() -> void:
+	var shell: AppShell = await _open("14-saves")
+	var shown: Dictionary = _encoded(_gallery.store.load_slot(ONE, _catalog()).session)
+	_save_game(THREE, 7, "mu", 2)
+	var other: PackedByteArray = FileAccess.get_file_as_bytes(_gallery.store.path(THREE))
+	var files: PickyFiles = _ask_to_load_with_picky_files(shell, ONE)
+	# 比對用的那一次讀取之後，檔案立刻被換成另一局。
+	files.replaced_after_read[SaveStore.FILE_NAMES[ONE]] = other
+	_press(shell, "NoticeConfirmButton")
+	check(shell.context.service.session != null and _encoded(shell.context.service.session) == shown, "套用的是比對過的那一份，不是之後換上的內容")
+	check_eq(shell.context.service.session.state.artist.id, "yuan", "仍然是玩家確認的那一局")
+
+
+func test_save_that_fails_right_after_it_was_compared_does_not_fail_silently() -> void:
+	var shell: AppShell = await _open("14-saves")
+	var shown: Dictionary = _encoded(_gallery.store.load_slot(ONE, _catalog()).session)
+	var files: PickyFiles = _ask_to_load_with_picky_files(shell, ONE)
+	files.unreadable_after_read.append(SaveStore.FILE_NAMES[ONE])
+	_press(shell, "NoticeConfirmButton")
+	# 只讀取一次時，比對過的那一份已經在手上，之後檔案出事也不影響。
+	check_eq(shell.current_route(), Routes.OFFICE, "已經比對過的內容照常讀取，不會停在沒有任何提示的畫面")
+	check(_encoded(shell.context.service.session) == shown, "套用的就是比對過的內容")
+
+
+func test_confirmed_backup_load_reads_the_backup_once_and_uses_what_it_compared() -> void:
+	var shell: AppShell = await _open("14-saves")
+	_save_game(THREE, 7, "yuan", 3)
+	var backup: PackedByteArray = FileAccess.get_file_as_bytes(_gallery.store.path(THREE))
+	var shown: Dictionary = _encoded(_gallery.store.load_slot(THREE, _catalog()).session)
+	_write_rejected(THREE, ONE)
+	var file: FileAccess = FileAccess.open(_gallery.store.path(THREE, SaveStore.BACKUP), FileAccess.WRITE)
+	file.store_buffer(backup)
+	file.close()
+	var files: PickyFiles = _ask_to_load_with_picky_files(shell, THREE)
+	files.replaced_after_read[SaveStore.FILE_NAMES[THREE] + SaveStore.BACKUP] = FileAccess.get_file_as_bytes(_gallery.store.path(AUTO))
+	_press(shell, "NoticeConfirmButton")
+	check_eq(files.reads.count(SaveStore.FILE_NAMES[THREE] + SaveStore.BACKUP), 1, "確認之後備份只讀取一次：%s" % [files.reads])
+	check_eq(shell.current_route(), Routes.OFFICE, "讀取")
+	check(_encoded(shell.context.service.session) == shown, "套用的是比對過的備份，不是之後換上的內容")
+
+
+func test_backup_that_became_unreadable_after_the_confirmation_appeared_keeps_the_game() -> void:
+	var shell: AppShell = await _open("14-saves")
+	_save_game(THREE, 7, "yuan", 3)
+	var backup: PackedByteArray = FileAccess.get_file_as_bytes(_gallery.store.path(THREE))
+	_write_rejected(THREE, ONE)
+	var file: FileAccess = FileAccess.open(_gallery.store.path(THREE, SaveStore.BACKUP), FileAccess.WRITE)
+	file.store_buffer(backup)
+	file.close()
+	var playing: GameSession = shell.context.service.session
+	var files: PickyFiles = _ask_to_load_with_picky_files(shell, THREE)
+	files.unreadable.append(SaveStore.FILE_NAMES[THREE] + SaveStore.BACKUP)
+	_press(shell, "NoticeConfirmButton")
+	check_eq(shell.screen.get_node("%NoticeTitle").text, "無法讀取", "說明讀不到")
+	check(shell.context.service.session == playing, "目前遊戲不變")
+	check_eq(shell.current_route(), Routes.SAVES, "留在原畫面")
+
+
+func test_failed_confirmation_keeps_the_game_the_history_and_the_exploration_state() -> void:
+	var shell: AppShell = await _open("14-saves")
+	var service: GameService = shell.context.service
+	var playing: GameSession = service.session
+	var before: Dictionary = _encoded(playing)
+	shell.context.history.add("", "讀檔失敗時這一句要留著")
+	var screens: Array = shell._history.duplicate(true)
+	var was_saved: bool = service.is_exploration_saved()
+	var files: Dictionary = _all_files()
+	for failure: String in ["改變", "讀不到"]:
+		var picky: PickyFiles = _ask_to_load_with_picky_files(shell, ONE)
+		if failure == "改變":
+			_save_game(ONE, 7, "mu", 2)
+			files = _all_files()
+		else:
+			picky.unreadable.append(SaveStore.FILE_NAMES[ONE])
+		_press(shell, "NoticeConfirmButton")
+		check(service.session == playing, "%s：目前遊戲是同一個物件" % failure)
+		check(_encoded(service.session) == before, "%s：目前遊戲的內容不變" % failure)
+		check_eq(shell._history, screens, "%s：畫面歷史不變" % failure)
+		check_eq(shell.context.history.lines.size(), 1, "%s：對話紀錄沒有被清掉" % failure)
+		check_eq(service.is_exploration_saved(), was_saved, "%s：探索欄位的狀態不變" % failure)
+		check(service.is_exploring(), "%s：仍在探索" % failure)
+		check_eq(shell.current_route(), Routes.SAVES, "%s：留在原畫面" % failure)
+		check(_all_files() == files, "%s：沒有檔案被改動" % failure)
+		_press(shell, "NoticeCloseButton")
+		_gallery.store._files = SaveFiles.new()
+		shell.screen.refresh()
+
+
+func test_repeated_taps_load_once_and_ask_once() -> void:
+	var shell: AppShell = await _open("14-saves")
+	_press(shell, "LoadTab")
+	_ticket(shell, ONE).pressed.emit()
+	_ticket(shell, ONE).pressed.emit()
+	check(shell.screen.modal.is_open(), "只有一個確認")
+	var confirm: Button = shell.screen.get_node("%NoticeConfirmButton")
+	confirm.pressed.emit()
+	if is_instance_valid(confirm):
+		confirm.pressed.emit()
+	check_eq(shell.current_route(), Routes.OFFICE, "讀取一次")
+	check_eq(shell.context.service.session.state.week, 3, "讀到的進度")
+	check(not shell.screen.modal.is_open(), "沒有殘留的視窗")
+
+
+func test_back_key_cancels_the_load_and_changes_nothing() -> void:
+	var shell: AppShell = await _open("14-saves")
+	_press(shell, "LoadTab")
+	var playing: GameSession = shell.context.service.session
+	var files: Dictionary = _all_files()
+	_ticket(shell, ONE).pressed.emit()
+	var back: InputEventAction = InputEventAction.new()
+	back.action = "ui_cancel"
+	back.pressed = true
+	_viewport.push_input(back)
+	await tree.process_frame
+	check(not shell.screen.modal.is_open(), "返回鍵關閉確認")
+	check(shell.context.service.session == playing, "目前遊戲不變")
+	check(_all_files() == files, "所有檔案不變")
+	check_eq(shell.current_route(), Routes.SAVES, "留在原畫面")
+
+
 func test_deleting_needs_confirmation() -> void:
 	var shell: AppShell = await _open("14-saves")
 	_press(shell, "DeleteTab")

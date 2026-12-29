@@ -754,6 +754,12 @@ func test_declining_the_retry_lets_the_player_continue() -> void:
 
 
 ## 每個階段存檔、回標題再讀回，都接續原本的進度。
+## 讀取的進度會在之後取代自動欄位裡的另一份進度，確認視窗說明之後才讀取。
+func _accept_autosave_warning(shell: AppShell) -> void:
+	check(shell.screen.get_node("%NoticeBody").text.contains("「自動」欄位裡"), "說明自動欄位會被取代：%s" % shell.screen.get_node("%NoticeBody").text)
+	_press(shell, "NoticeConfirmButton")
+
+
 func test_saving_and_loading_at_every_stage() -> void:
 	var shell: AppShell = await _open()
 	var stages: Array[Array] = [[], [Story.MEET], [Story.MEET, Story.OBSERVE], [Story.MEET, Story.OBSERVE, Story.TALK],
@@ -774,6 +780,8 @@ func test_saving_and_loading_at_every_stage() -> void:
 		check(shell.context.state() == null, "回到標題後遊戲已結束")
 		_press(shell, "LoadButton")
 		(shell.screen.get_node("%%Tickets/Ticket%d" % THREE) as Button).pressed.emit()
+		# 自動欄位裡是預先放入的另一份進度。這裡的簽約不經過自動存檔，因此每個階段都會取代它。
+		_accept_autosave_warning(shell)
 		check_eq(shell.current_route(), Routes.OFFICE, "%s：讀檔後回到工作室" % [stage])
 		check_eq(SaveCodec.encode(_session(shell), 0, ""), expected, "%s：進度完全相同" % [stage])
 		_travel(shell, "mu")
@@ -789,6 +797,7 @@ func test_schema_1_save_opens_the_signed_studio() -> void:
 	file.close()
 	_press(shell, "LoadButton")
 	(shell.screen.get_node("%%Tickets/Ticket%d" % THREE) as Button).pressed.emit()
+	_accept_autosave_warning(shell)
 	check_eq(shell.current_route(), Routes.OFFICE, "讀檔")
 	var office: String = _texts(shell.screen)
 	for expected: String in ["許知遠", "第 3 週", "62,000 元", "江沐禾"]:
@@ -821,6 +830,7 @@ func test_exploration_survives_a_sudden_exit() -> void:
 	var ticket: SaveTicket = shell.screen.get_node("%%Tickets/Ticket%d" % EXPLORE)
 	check(ticket.get_node("%DetailLabel").text.contains("見過 1 位"), "票根顯示探索進度")
 	ticket.pressed.emit()
+	_accept_autosave_warning(shell)
 	check_eq(shell.current_route(), Routes.OFFICE, "讀回探索")
 	check_eq(_session(shell).state.story.choices, expected.state.story.choices, "選擇還在")
 	check(_session(shell).knows("mu", CandidateState.Mark.MET), "相遇還在")
