@@ -29,8 +29,8 @@
    * FIX-002 `low_processor_mode`。手機上的效果為 PENDING DEVICE VALIDATION。
 5. 存檔基準整理。
    * ~~SAVE-003 第 1 到 9 版退役，第 10 版為最低支援的版本。~~ 已合併（PR #27）。
-   * ~~SAVE-004 由 `save_codec.gd` 拆出帳本稽核，純重構。~~ 已實作，待審查。
-   * SAVE-005 存檔第 11 版：開局條件寫入存檔，並處理不符合新規則的行程。
+   * ~~SAVE-004 由 `save_codec.gd` 拆出帳本稽核，純重構。~~ 已合併（PR #29）。
+   * SAVE-005 存檔第 11 版：開局條件寫入存檔，並處理不符合新規則的行程。設計提案見 [SAVE-005-PLAN](docs/SAVE-005-PLAN.md)，待核准，尚未實作。
 6. P1.4-PRE 前置修正：`terms_of()`、`decided_option()`、`StoryPlayer.options()`、`StoryPlayer.step` 與 `StoryPlayer.scene` 五條路徑全部隔離，`GameSession.choose()` 改為依 ID 查找正式選項並重新確認條件，並加入主亂數不在初始狀態的存檔測試。已實作，待審查。範圍與測試見 [P1.4-PLAN](docs/P1.4-PLAN.md) 的「開始前必須完成」。可以與第 5 項同時進行。
 7. P1.4 每週行程介面、預覽與週報，正式規格見 [P1.4-PLAN](docs/P1.4-PLAN.md)。
    * 畫面透過 `GameSession` 查詢目前操作的藝人，不在畫面中假設只有一位。
