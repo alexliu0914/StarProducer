@@ -77,7 +77,7 @@ MEASURED。[Actions 52291075964](https://github.com/alexliu0914/StarProducer/act
 判斷方式：尋找 `res://` 路徑與 uid、清單 ID 是否出現在程式或資料，以及 `char_%s_%s_body` 這類格式字串能否組出該 ID。
 ## 底稿是否進入 APK
 MEASURED，結果為沒有。APK 內的圖片已改名為雜湊檔名，只看檔名不能判斷，因此逐項核對：
-1. 每個檔案的 SHA-256 與底稿的校驗碼比對，清單在 `tools/art/source_archive.sha256`。量測基準時為 61 張，之後隨備份分支更新，目前為 `f02bad2` 的 73 張，重新核對的結果相同。
+1. 每個檔案的 SHA-256 與底稿的校驗碼比對，清單在 `tools/art/source_archive.sha256`。量測基準時為 61 張，之後隨備份分支更新，目前為 `e4a5742` 的 77 張，重新核對的結果相同。
 2. 每張匯入的圖片由套件內的 `.import` 對應表追溯到原始路徑，必須位於 `assets/`、匯入成貼圖，且不可與草稿同名。Godot 的 Image 匯入器會保留整張原圖，因此列為錯誤。
 3. `assets.sparsepck` 的檔案目錄與 ZIP 內容雙向核對路徑、大小與 MD5。
 4. 巢狀的 PCK 或 ZIP 會展開檢查。加密或無法讀取的套件一律視為錯誤。
