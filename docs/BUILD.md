@@ -27,7 +27,7 @@
 
 * 基準無法取得或建置時標示 `BASELINE UNAVAILABLE`。
 * Debug 與 Release、CPU 架構或 Godot 版本不同時標示 `NOT COMPARABLE`，不計算差異。
-* 容量超標是 WARNING。原始底稿混入、圖片來源不明或套件無法檢查是 ERROR，流程會失敗。
+* 容量超標是 WARNING。原始底稿混入、圖片來源不明、匯入設定不符、原始檔已是有損或套件無法檢查是 ERROR，流程會失敗。
 
 目標記在 `tools/art/art_budget.json`，背景見 [ART_SIZE_BASELINE](ART_SIZE_BASELINE.md)。
 ## Android 需求
