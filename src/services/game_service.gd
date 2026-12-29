@@ -67,10 +67,10 @@ func load_backup(slot: SaveStore.Slot) -> LoadResult:
 	return result
 
 
-## 把槽內的檔案原樣封存後清出這個槽。失敗時槽內完全不變。
+## 把槽內的檔案原樣封存後清出這個槽。封存沒有完成時槽內完全不變；封存完成而清除失敗時，結果會指出，再執行一次即可。
 func archive_save(slot: SaveStore.Slot) -> SaveStore.ArchiveResult:
 	var result: SaveStore.ArchiveResult = _store.archive(slot)
-	if result.error == OK and slot == SaveStore.Slot.EXPLORE:
+	if result.outcome == SaveStore.ArchiveResult.Outcome.CLEARED and slot == SaveStore.Slot.EXPLORE:
 		_is_in_exploration_slot = false
 	return result
 

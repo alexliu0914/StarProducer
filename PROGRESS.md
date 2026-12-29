@@ -16,7 +16,8 @@
 ### 完成範圍
 * 新增讀檔狀態 `REJECTED`：校驗碼正確但解碼失敗。它受到保護，不可載入，也不會被移動、改名或覆寫。校驗碼正確但不是 JSON 的檔案也歸入這一類。
 * 主檔與備份的四種組合各有明確的結果，見 [SAVE_SYSTEM](docs/SAVE_SYSTEM.md) 的「受保護的存檔」。主檔受保護時不自動改用備份，玩家可以明確選擇。
-* 封存後清除：槽內每個檔案原樣另存並重讀比對，全部確認後才清除原槽。
+* 封存後清除：槽內每個檔案原樣另存並重讀比對，全部確認後才清除原槽。結果分成沒有封存、已封存但還沒清出、已封存並清出三種，畫面分別說明。
+* 既有的封存檔一律不移除、不覆寫：內容相同就沿用，讀不到就回報失敗，內容不同就改用下一個名稱。
 * 遊戲自動清除探索槽時，受保護的檔案先封存。先前會直接刪除。
 * 存讀檔畫面：受保護的槽顯示原因，點選後提供讀取較舊的備份或封存，不再提供一定會失敗的覆寫。
 * 由 PR #22 取用 13 份第 10 版原始樣本，預期結果在測試中重新指定。
@@ -29,7 +30,8 @@ tools/check_mutations.py save_store
 |項目|狀態|證據|
 |---|---|---|
 |修正前|RED|新測試 13 項中 8 項失敗：改動資料後狀態為 `DAMAGED`、存檔回傳 `SAVED`、原檔被移到 `.damaged`、主檔受保護時改用備份|
-|修正後|GREEN|`test_save_protection.gd` 21 項、`test_saves_screen.gd` 23 項、`test_save_store.gd` 19 項全部通過|
+|修正後|GREEN|`test_save_protection.gd` 27 項、`test_saves_screen.gd` 25 項、`test_save_store.gd` 19 項全部通過|
+|審查 ISSUE-001、ISSUE-002|RED 後 GREEN|修正前 8 項失敗：既有的副本讀不到或內容不同時被移除並重寫、重讀回報錯誤仍清除原槽、清除失敗時畫面顯示「沒有封存，沒有任何改變」。修正後全部通過|
 |`tools/verify.sh`|PASS|本機 Linux，結果見 PR|
 |變異檢查|見 PR|`save_store`、`save_envelope`、`saves_screen`、`game_service` 四個檔案|
 |既有的存讀檔與備份復原|沒有退化|`test_save_store.gd` 與 `tools/test_save_kill.sh` 的結果見 PR|
@@ -39,7 +41,7 @@ tools/check_mutations.py save_store
 ### 畫面位置
 存讀檔畫面的票根與提示視窗，沒有新增畫面與截圖。
 ### 限制
-* 封存副本存在 `user://saves/`，遊戲內沒有瀏覽或還原封存副本的畫面。
+* 封存副本存在 `user://saves/`，遊戲內沒有瀏覽或還原封存副本的畫面，沒寫完的副本也不會自動清理。已列入 [BACKLOG](BACKLOG.md)。
 * 讀取較舊的備份後，該槽仍受保護，自動槽受保護時每次自動存檔都會提醒，直到玩家封存或刪除。
 * 開局現金、`final_week` 等數值改動後，舊存檔是受保護而不是可以讀取。讓它們可以讀取屬於 SAVE-005。
 * 手機上的檔案行為沒有驗證：PENDING DEVICE VALIDATION。

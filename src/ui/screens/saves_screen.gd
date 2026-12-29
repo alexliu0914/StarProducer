@@ -134,10 +134,13 @@ func _load_backup(slot: SaveStore.Slot) -> void:
 func _archive(slot: SaveStore.Slot) -> void:
 	var result: SaveStore.ArchiveResult = context.service.archive_save(slot)
 	refresh()
-	if result.error == OK:
-		modal.notice("已封存", "原檔另存為：\n%s" % "\n".join(result.files))
-	else:
-		modal.notice("沒有封存", "無法另存原檔，可能是空間不足。這個欄位沒有任何改變。")
+	match result.outcome:
+		SaveStore.ArchiveResult.Outcome.CLEARED:
+			modal.notice("已封存", "原檔另存為：\n%s" % "\n".join(result.files))
+		SaveStore.ArchiveResult.Outcome.KEPT_NOT_CLEARED:
+			modal.notice("已封存，欄位還沒清出", "原檔已經完整另存為：\n%s\n但這個欄位還有檔案移除不了，可能正被使用。請稍後再封存一次。" % "\n".join(result.files))
+		SaveStore.ArchiveResult.Outcome.NOT_KEPT:
+			modal.notice("沒有封存", "無法另存原檔，可能是空間不足或檔案暫時讀不到。這個欄位沒有任何改變。")
 
 
 func _save(slot: SaveStore.Slot) -> void:

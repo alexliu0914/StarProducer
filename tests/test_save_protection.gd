@@ -346,6 +346,107 @@ func _only(kept: Array[PackedByteArray], bytes: PackedByteArray) -> bool:
 	return kept.size() == 1 and kept[0] == bytes
 
 
+## 以下為審查 ISSUE-001：既有的封存副本不可因為讀不到或內容不同而被移除或覆寫。
+
+func _sha256(bytes: PackedByteArray) -> String:
+	var hashing: HashingContext = HashingContext.new()
+	hashing.start(HashingContext.HASH_SHA256)
+	hashing.update(bytes)
+	return hashing.finish().hex_encode()
+
+
+## 內容為 bytes 的檔案，第一個會使用的封存檔名。
+func _kept_name(bytes: PackedByteArray, suffix: String = "") -> String:
+	return SaveStore.FILE_NAMES[ONE] + suffix + SaveStore.KEPT + _sha256(bytes)
+
+
+func test_unreadable_archived_copy_is_never_removed_or_rewritten() -> void:
+	var original: PackedByteArray = _sample("planning_mu")
+	_arrange({"": original})
+	write_bytes(directory.path_join(_kept_name(original)), original)
+	var files: PickyFiles = PickyFiles.new()
+	files.unreadable.append(_kept_name(original))
+	var result: SaveStore.ArchiveResult = SaveStore.new(directory, files).archive(ONE)
+	check(result.error != OK, "讀不到既有的副本時安全失敗")
+	check(not _kept_name(original) in files.removed, "沒有移除既有的副本")
+	check(not _kept_name(original) in files.written, "沒有覆寫既有的副本")
+	check(read_bytes(directory.path_join(_kept_name(original))) == original, "既有的副本完整保留")
+	check(read_bytes(store.path(ONE)) == original, "原始槽完整保留")
+	check_eq(store.archive(ONE).error, OK, "之後讀得到時可以完成")
+	check(_only(_kept(""), original), "相同內容仍然只有一份")
+
+
+func test_archived_copy_with_different_content_is_kept_and_another_name_is_used() -> void:
+	var original: PackedByteArray = _sample("planning_mu")
+	var other: PackedByteArray = _sample("finished_mu")
+	_arrange({"": original})
+	write_bytes(directory.path_join(_kept_name(original)), other)
+	var files: PickyFiles = PickyFiles.new()
+	var result: SaveStore.ArchiveResult = SaveStore.new(directory, files).archive(ONE)
+	check_eq(result.error, OK, "改用另一個名稱")
+	check(not _kept_name(original) in files.removed and not _kept_name(original) in files.written, "同名而內容不同的檔案沒有被碰過")
+	check(read_bytes(directory.path_join(_kept_name(original))) == other, "它的內容不變")
+	check(_kept("").has(original), "原檔有完整的副本")
+	check_eq(result.files.size(), 1, "回報一份副本")
+	if result.files.size() == 1:
+		check(result.files[0] != _kept_name(original), "回報的是實際使用的名稱")
+		check(read_bytes(directory.path_join(result.files[0])) == original, "回報的檔案就是完整的副本")
+
+
+func test_unfinished_copy_from_an_interrupted_archive_does_not_block_the_next_one() -> void:
+	var original: PackedByteArray = _sample("planning_mu")
+	var torn: PackedByteArray = original.slice(0, original.size() / 2)
+	_arrange({"": original})
+	write_bytes(directory.path_join(_kept_name(original)), torn)
+	for round: int in 2:
+		check_eq(store.archive(ONE).error, OK, "第 %d 次封存" % (round + 1))
+		check(read_bytes(directory.path_join(_kept_name(original))) == torn, "沒寫完的副本原樣保留")
+		check_eq(_kept("").count(original), 1, "完整的副本只有一份，重複封存不會越來越多")
+		write_bytes(store.path(ONE), original)
+
+
+func test_new_copy_must_read_back_without_error() -> void:
+	var original: PackedByteArray = _sample("planning_mu")
+	_arrange({"": original})
+	var files: PickyFiles = PickyFiles.new()
+	# 重讀回報錯誤，內容卻正確。只比對內容就會當成成功，然後清除原始槽。
+	files.read_errors.append(_kept_name(original))
+	var result: SaveStore.ArchiveResult = SaveStore.new(directory, files).archive(ONE)
+	check(result.error != OK, "重讀有錯誤就不算封存成功")
+	check(read_bytes(store.path(ONE)) == original, "原始槽完整保留")
+
+
+## 以下為審查 ISSUE-002：封存完成但清除失敗時，必須與「沒有封存」分開。
+
+func test_archive_reports_when_copies_are_safe_but_the_slot_is_not_cleared() -> void:
+	var slot_files: Dictionary[String, PackedByteArray] = {"": _sample("planning_mu"), SaveStore.BACKUP: _sample("signed_mu"), SaveStore.DAMAGED: GARBAGE.to_utf8_buffer()}
+	# 清除的順序是備份、損壞檔、主檔。
+	for stuck: String in [SaveStore.BACKUP, SaveStore.DAMAGED, ""]:
+		_arrange(slot_files)
+		var files: PickyFiles = PickyFiles.new()
+		files.unremovable.append(SaveStore.FILE_NAMES[ONE] + stuck)
+		var result: SaveStore.ArchiveResult = SaveStore.new(directory, files).archive(ONE)
+		var label: String = "「%s」移除失敗" % stuck
+		check_eq(result.outcome, SaveStore.ArchiveResult.Outcome.KEPT_NOT_CLEARED, "%s：封存完成、清除未完成" % label)
+		check_eq(result.files.size(), 3, "%s：回報三份副本" % label)
+		for suffix: String in slot_files:
+			check(_kept(suffix).has(slot_files[suffix]), "%s：「%s」有完整的副本" % [label, suffix])
+		check(read_bytes(store.path(ONE, stuck)) == slot_files[stuck], "%s：移除不了的檔案原樣留著" % label)
+		var again: SaveStore.ArchiveResult = store.archive(ONE)
+		check_eq(again.outcome, SaveStore.ArchiveResult.Outcome.CLEARED, "%s：再試一次可以完成" % label)
+		check_eq(store.load_slot(ONE, catalog()).status, LoadResult.Status.EMPTY, "%s：完成後原槽清空" % label)
+		for suffix: String in slot_files:
+			check_eq(_kept(suffix).count(slot_files[suffix]), 1, "%s：重試不會多出副本" % label)
+
+
+func test_archive_outcome_tells_not_kept_from_cleared() -> void:
+	_arrange({"": _sample("planning_mu")})
+	var files: PickyFiles = PickyFiles.new()
+	files.read_errors.append(_kept_name(_sample("planning_mu")))
+	check_eq(SaveStore.new(directory, files).archive(ONE).outcome, SaveStore.ArchiveResult.Outcome.NOT_KEPT, "封存沒有完成")
+	check_eq(store.archive(ONE).outcome, SaveStore.ArchiveResult.Outcome.CLEARED, "封存並清除")
+
+
 ## 某個檔案的封存副本內容。
 func _kept(suffix: String, slot: SaveStore.Slot = ONE) -> Array[PackedByteArray]:
 	var result: Array[PackedByteArray] = []

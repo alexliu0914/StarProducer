@@ -26,6 +26,8 @@ const PREVIOUS: String = ".old"
 const DAMAGED: String = ".damaged"
 ## 封存副本的檔名前段，後面接內容的指紋。玩家清出受保護的槽時建立，之後不再改動，刪除存檔槽時也不移除。
 const KEPT: String = ".kept."
+## 同一份內容最多嘗試幾個封存檔名。只有前面的名稱都被內容不同的檔案占用時才會用到下一個。
+const KEPT_NAMES: int = 16
 
 ## 讀檔順序，也是可能含有進度的所有檔案。
 const SOURCES: Dictionary[String, LoadResult.Source] = {
@@ -156,7 +158,7 @@ func clear(slot: Slot, catalog: Catalog) -> Error:
 
 
 ## 玩家要求清出受保護的槽。槽內每個檔案先各自封存，全部確認無誤後才清除，因此任何一步失敗或中斷，原檔或封存副本至少有一份完整。
-## 封存途中失敗時槽內的檔案完全不變。清除途中失敗時，已經移除的檔案都有完整的封存副本，再執行一次即可完成。
+## 結果分成三種，見 ArchiveResult.Outcome。清除途中失敗時，已經移除的檔案都有完整的封存副本，再執行一次即可完成。
 func archive(slot: Slot) -> ArchiveResult:
 	var result: ArchiveResult = ArchiveResult.new()
 	for suffix: String in [MAIN, TEMPORARY, BACKUP, PREVIOUS, DAMAGED]:
@@ -164,8 +166,12 @@ func archive(slot: Slot) -> ArchiveResult:
 			continue
 		result.error = _keep(path(slot, suffix), result.files)
 		if result.error != OK:
+			result.outcome = ArchiveResult.Outcome.NOT_KEPT
+			result.files.clear()
 			return result
 	result.error = delete(slot)
+	if result.error != OK:
+		result.outcome = ArchiveResult.Outcome.KEPT_NOT_CLEARED
 	return result
 
 
@@ -181,7 +187,15 @@ func load_backup(slot: Slot, catalog: Catalog) -> LoadResult:
 
 
 class ArchiveResult extends RefCounted:
+	enum Outcome {
+		CLEARED, ## 每個檔案都已封存，原槽也已清出
+		KEPT_NOT_CLEARED, ## 每個檔案都已封存並確認，但原槽還有檔案移除不了。再執行一次即可
+		NOT_KEPT, ## 封存沒有完成。原槽完全不變
+	}
+
+	var outcome: Outcome = Outcome.CLEARED
 	var error: Error = OK
+	## 已確認的封存副本檔名。
 	var files: PackedStringArray = []
 
 
@@ -191,26 +205,37 @@ func _set_aside(file: String) -> Error:
 	return error if error != OK else _files.remove(file)
 
 
-## 把檔案原樣另存一份，並重新讀取確認逐位元相同。檔名含完整內容的指紋，因此相同內容只有一份，也不會覆蓋另一份封存檔。
-## 同名的檔案內容不同時，它的內容與檔名的指紋不符，只可能是上次沒寫完的副本，換掉它不會失去任何封存檔。
-## 成功時把副本的檔名加入 names。
+## 把檔案原樣另存一份，並重新讀取，確認沒有錯誤而且逐位元組相同。成功時把副本的檔名加入 names。
+##
+## 檔名含完整內容的指紋，因此相同的內容只保存一份。**既有的檔案一律不移除、不覆寫**：
+## 讀不到時可能只是暫時的，直接回報失敗；內容不同時可能是上次沒寫完的副本，也可能是別的東西，改用下一個名稱。
 func _keep(file: String, names: PackedStringArray = []) -> Error:
 	var original: SaveFiles.FileContent = _files.read(file)
 	if original.error != OK:
 		return original.error
-	var kept: String = file + KEPT + _sha256(original.bytes)
-	if not _files.exists(kept) or _files.read(kept).bytes != original.bytes:
-		var error: Error = _remove_if_exists(kept)
-		if error == OK:
-			error = _files.write(kept, original.bytes)
-		if error == OK and _files.read(kept).bytes != original.bytes:
-			error = ERR_FILE_CORRUPT
-		if error != OK:
-			# 盡量不留下沒寫完的副本。移除不掉也無妨，下次會換掉它。
-			_remove_if_exists(kept)
-			return error
-	names.append(kept.get_file())
-	return OK
+	var base: String = file + KEPT + _sha256(original.bytes)
+	for attempt: int in KEPT_NAMES:
+		var kept: String = base if attempt == 0 else "%s.%d" % [base, attempt]
+		if _files.exists(kept):
+			var existing: SaveFiles.FileContent = _files.read(kept)
+			if existing.error != OK:
+				return existing.error
+			if existing.bytes != original.bytes:
+				continue
+		else:
+			var error: Error = _files.write(kept, original.bytes)
+			var written: SaveFiles.FileContent = _files.read(kept)
+			if error == OK and written.error != OK:
+				error = written.error
+			if error == OK and written.bytes != original.bytes:
+				error = ERR_FILE_CORRUPT
+			if error != OK:
+				# 這個名稱剛才還不存在，留下的只會是這一次沒寫好的副本。移除不掉也無妨，下次會改用另一個名稱。
+				_remove_if_exists(kept)
+				return error
+		names.append(kept.get_file())
+		return OK
+	return ERR_ALREADY_EXISTS
 
 
 ## 刪除整個存檔槽。由舊到新刪除，中斷時不會冒出更早的進度。

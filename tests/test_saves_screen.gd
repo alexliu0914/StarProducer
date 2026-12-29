@@ -22,6 +22,10 @@ func _open(screen_name: String) -> AppShell:
 
 func tear_down() -> void:
 	if _gallery:
+		# 封存副本不會隨存檔槽刪除，測試自己清掉，才不會留到下一項。
+		var directory: String = _gallery.store.path(THREE).get_base_dir()
+		for file: String in _kept_files():
+			DirAccess.remove_absolute(directory.path_join(file))
 		_gallery.clean()
 		_viewport.queue_free()
 
@@ -244,7 +248,8 @@ func _write_rejected(slot: SaveStore.Slot, from: SaveStore.Slot, suffix: String 
 
 func _kept_files() -> PackedStringArray:
 	var kept: PackedStringArray = []
-	for file: String in DirAccess.get_files_at(_gallery.store.path(THREE).get_base_dir()):
+	var directory: String = _gallery.store.path(THREE).get_base_dir()
+	for file: String in DirAccess.get_files_at(directory) if DirAccess.dir_exists_absolute(directory) else PackedStringArray():
 		if file.contains(SaveStore.KEPT):
 			kept.append(file)
 	return kept
@@ -293,6 +298,48 @@ func test_protected_slot_is_archived_before_it_is_cleared() -> void:
 	check(_text(shell, THREE).begins_with("空白欄位"), "欄位清空")
 	_ticket(shell, THREE).pressed.emit()
 	check_eq(shell.screen.get_node("%NoticeTitle").text, "存好了", "清出後可以使用")
+
+
+func test_archive_that_cannot_clear_the_slot_says_the_copies_are_safe() -> void:
+	var shell: AppShell = await _open("14-saves")
+	var original: PackedByteArray = _write_rejected(THREE, ONE)
+	var files: PickyFiles = PickyFiles.new()
+	files.unremovable.append(SaveStore.FILE_NAMES[THREE])
+	_gallery.store._files = files
+	shell.screen.refresh()
+	_ticket(shell, THREE).pressed.emit()
+	_press(shell, "NoticeConfirmButton")
+	check_eq(shell.screen.get_node("%NoticeTitle").text, "已封存，欄位還沒清出", "說明封存已經成功")
+	var body: String = shell.screen.get_node("%NoticeBody").text
+	check(not body.contains("沒有任何改變") and not body.contains("無法另存"), "不說成沒有封存")
+	var kept: PackedStringArray = _kept_files()
+	check_eq(kept.size(), 1, "一份封存副本")
+	if kept.size() == 1:
+		check(body.contains(kept[0]), "告知副本的檔名")
+		check(FileAccess.get_file_as_bytes(_gallery.store.path(THREE).get_base_dir().path_join(kept[0])) == original, "副本完整")
+	_press(shell, "NoticeCloseButton")
+	check(_text(shell, THREE).begins_with("受保護的存檔"), "欄位仍然顯示受保護")
+	files.unremovable.clear()
+	_ticket(shell, THREE).pressed.emit()
+	_press(shell, "NoticeConfirmButton")
+	check_eq(shell.screen.get_node("%NoticeTitle").text, "已封存", "再試一次可以完成")
+	check_eq(_kept_files().size(), 1, "不會多出副本")
+
+
+func test_archive_that_cannot_copy_says_nothing_changed() -> void:
+	var shell: AppShell = await _open("14-saves")
+	var original: PackedByteArray = _write_rejected(THREE, ONE)
+	var files: PickyFiles = PickyFiles.new()
+	_gallery.store._files = files
+	shell.screen.refresh()
+	# 畫面已經知道這個槽受保護，之後才讀不到。
+	files.unreadable.append(SaveStore.FILE_NAMES[THREE])
+	_ticket(shell, THREE).pressed.emit()
+	_press(shell, "NoticeConfirmButton")
+	check_eq(shell.screen.get_node("%NoticeTitle").text, "沒有封存", "封存沒有完成")
+	check(shell.screen.get_node("%NoticeBody").text.contains("沒有任何改變"), "欄位沒有改變")
+	check(FileAccess.get_file_as_bytes(_gallery.store.path(THREE)) == original, "原檔確實沒有改變")
+	check(_kept_files().is_empty(), "沒有留下副本")
 
 
 func test_older_backup_of_a_protected_slot_is_only_loaded_when_chosen() -> void:
