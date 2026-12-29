@@ -978,6 +978,20 @@
       ],
       "status": "APPROVED",
       "technical_status": "PENDING_VALIDATION"
+    },
+    {
+      "name": "mu-surprised-v1.png",
+      "path": "art/source/expressions/mu-surprised-v1.png",
+      "size": 1902617,
+      "sha256": "3f5788dfe2eb29b2b2c50160dd8a89a0c34f2c9be9de20b77a47572e5c65b07e",
+      "sha": "3b2a0d729283027f1c9d0176852aa17719003303",
+      "mode": "RGBA",
+      "dimensions": [
+        1024,
+        1536
+      ],
+      "status": "REVIEW",
+      "technical_status": "PENDING_VALIDATION"
     }
   ]
 }
