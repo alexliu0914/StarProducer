@@ -1,12 +1,12 @@
 extends SaveTestCase
 ## 合約條款的版本：舊存檔進行中的談判維持舊條款，談完那一輪才改用新的，而且不能藉此一再取得反提案次數。
-## 樣本由已交付試玩的第 4 版程式寫出。
+## 樣本由已交付試玩的第 4、5 版程式寫出，再以退役前的程式升級成第 10 版，見 tests/fixtures/saves/README.md。
 
 const OK: GameSession.Outcome = GameSession.Outcome.OK
 
 
 func _load(sample: String) -> GameSession:
-	write_bytes(store.path(ONE), read_bytes("res://tests/fixtures/saves/%s.json" % sample))
+	write_bytes(store.path(ONE), read_bytes("res://tests/fixtures/saves/%s.json" % sample.replace("schema_", "schema_10_from_")))
 	var result: LoadResult = store.load_slot(ONE, catalog())
 	check_eq(result.status, LoadResult.Status.LOADED, "%s：%s" % [sample, "；".join(result.errors)])
 	return result.session
