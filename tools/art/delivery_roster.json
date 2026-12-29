@@ -12,6 +12,5 @@
   {"id": "growth3", "label": "第三階段"},
   {"id": "growth4", "label": "第四階段"},
   {"id": "growth5", "label": "第五階段"}
- ],
- "exceptions": []
+ ]
 }

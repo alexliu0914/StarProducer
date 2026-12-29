@@ -130,7 +130,8 @@
    "codes": [
     "base-replaced",
     "foot-bottom",
-    "head-top"
+    "head-top",
+    "height"
    ]
   },
   {
@@ -140,7 +141,8 @@
    "decision": "reject",
    "codes": [
     "base-replaced",
-    "foot-bottom"
+    "foot-bottom",
+    "height"
    ]
   }
  ],

@@ -28,6 +28,8 @@ REFERENCE = "reference"
 SIZE = (1024, 1536)
 # 基礎立繪的定位，單位為原圖像素，見交付規格的「人物定位」。
 HEAD_TOP, FOOT_BOTTOM, FOOT_CENTER = (6, 25), (1525, 1531), (440, 580)
+# 人物高度，鞋底 y 減頭頂 y，目標 1510。全部藝人相同，沒有例外。遊戲中的身高差異另外處理。
+HEIGHT = (1500, 1525)
 MARGIN, SIDE = 4, 560
 NOISE_SHARE = 0.02
 # 離人物超過這個距離仍有內容，就是背景殘留或另一個物件。
@@ -79,16 +81,10 @@ def load_roster(path: pathlib.Path = ROSTER) -> dict:
     try:
         roster = json.loads(path.read_text(encoding="utf-8"))
         ids = [[record["id"] for record in roster[name]] for name in ("characters", "outfits")]
-        exceptions = roster["exceptions"]
     except (OSError, UnicodeDecodeError, json.JSONDecodeError, KeyError, TypeError) as error:
         raise InvalidBatch(f"無法讀取名冊：{error}") from error
-    if any(not names or len(names) != len(set(names)) for names in ids) or roster.get("schema") != 1:
+    if any(not names or len(names) != len(set(names)) for names in ids) or set(roster) != {"schema", "characters", "outfits"} or roster["schema"] != 1:
         raise InvalidBatch("名冊的版本不符，或 ID 空白、重複")
-    for item in exceptions:
-        if set(item) != {"body", "code", "reason"} or not item["reason"] or item["body"] not in {f"{character}/{outfit}" for character in ids[0] for outfit in ids[1]}:
-            raise InvalidBatch(f"例外必須有 body、code 與 reason：{item}")
-        if item["code"] not in ("head-top", "foot-bottom", "foot-center", "side"):
-            raise InvalidBatch(f"只有定位可以登記例外：{item['code']}")
     return roster
 
 
@@ -254,23 +250,21 @@ def measure_base(pixels: np.ndarray) -> dict:
     rows, columns = np.flatnonzero((shape & body).any(axis=1)), np.flatnonzero((shape & body).any(axis=0))
     feet_rows = np.flatnonzero(solid.any(axis=1))
     feet = np.flatnonzero(solid[max(0, feet_rows[-1] - 60):feet_rows[-1] + 1].any(axis=0))
-    return {"empty": False, "left": int(columns[0]), "right": int(columns[-1]), "top": int(rows[0]), "bottom": int(rows[-1]),
+    return {"empty": False, "left": int(columns[0]), "right": int(columns[-1]), "top": int(rows[0]), "bottom": int(rows[-1]), "height": int(rows[-1] - rows[0]),
             "foot_center": round((int(feet[0]) + int(feet[-1])) / 2, 1), "transparent_share": round(float((alpha == 0).mean()), 4),
             "noise_share": round(float(((alpha > 0) & (alpha < ALPHA_FLOOR)).mean()), 4), "stray_pixels": int((shape & ~near).sum())}
 
 
-def check_base(item: Item, pixels: np.ndarray, exceptions: dict[str, str]) -> None:
-    """exceptions 是這套服裝登記過的例外，鍵為問題代碼。只有定位可以有例外，而且會留在報告中。"""
+def check_base(item: Item, pixels: np.ndarray) -> None:
+    """所有藝人與服裝使用相同的規格，不接受例外。"""
     values = item.values = measure_base(pixels)
     if values["empty"]:
         item.add(REJECT, "empty-picture", "沒有不透明的內容")
         return
 
-    def place(code: str, wrong: bool, message: str) -> None:
-        if wrong and code in exceptions:
-            item.add("info", code, f"{message}。已登記例外：{exceptions[code]}")
-        elif wrong:
-            item.add(REJECT, code, message)
+    def place(code: str, value: float, limits: tuple[int, int], label: str) -> None:
+        if not limits[0] <= value <= limits[1]:
+            item.add(REJECT, code, f"{label}為 {value}，應為 {limits[0]}～{limits[1]}")
 
     if values["transparent_share"] < 0.05:
         item.add(REJECT, "background", "沒有去背")
@@ -280,10 +274,12 @@ def check_base(item: Item, pixels: np.ndarray, exceptions: dict[str, str]) -> No
         item.add(REJECT, "noise", f"空白處的雜訊占 {values['noise_share']:.1%}，上限 {NOISE_SHARE:.0%}")
     if values["stray_pixels"]:
         item.add(REVIEW, "stray", f"離人物 {REACH} 像素以外有 {values['stray_pixels']} 個像素的內容")
-    place("head-top", not HEAD_TOP[0] <= values["top"] <= HEAD_TOP[1], f"頭頂在 y={values['top']}，應為 {HEAD_TOP[0]}～{HEAD_TOP[1]}")
-    place("foot-bottom", not FOOT_BOTTOM[0] <= values["bottom"] <= FOOT_BOTTOM[1], f"鞋底在 y={values['bottom']}，應為 {FOOT_BOTTOM[0]}～{FOOT_BOTTOM[1]}")
-    place("foot-center", not FOOT_CENTER[0] <= values["foot_center"] <= FOOT_CENTER[1], f"雙腳中點在 x={values['foot_center']}，應為 {FOOT_CENTER[0]}～{FOOT_CENTER[1]}")
-    place("side", max(values["foot_center"] - values["left"], values["right"] - values["foot_center"]) > SIDE, f"左右超出雙腳中點 {SIDE} 像素，放進遊戲畫布時會被切掉")
+    place("head-top", values["top"], HEAD_TOP, "頭頂的 y ")
+    place("foot-bottom", values["bottom"], FOOT_BOTTOM, "鞋底的 y ")
+    place("height", values["height"], HEIGHT, "人物高度")
+    place("foot-center", values["foot_center"], FOOT_CENTER, "雙腳中點的 x ")
+    if max(values["foot_center"] - values["left"], values["right"] - values["foot_center"]) > SIDE:
+        item.add(REJECT, "side", f"左右超出雙腳中點 {SIDE} 像素，放進遊戲畫布時會被切掉")
     item.add("info", "look", "神情、長相與方向必須由人確認")
 
 

@@ -63,12 +63,13 @@ class Roster(support.FolderCase):
         self.assertEqual(coverage["table"]["mu/default"]["neutral"], "existing")
         self.assertEqual({len(row) for row in coverage["table"].values()}, {9})
 
-    def test_only_placement_can_have_exceptions_and_they_need_a_reason(self):
+    def test_the_roster_must_be_complete_and_unique(self):
         good = json.loads(checks.ROSTER.read_text(encoding="utf-8"))
-        for change in ({"body": "tang/growth5", "code": "silhouette", "reason": "x"}, {"body": "tang/growth5", "code": "head-top", "reason": ""}, {"body": "nobody/default", "code": "side", "reason": "x"}):
+        for change in ({"characters": []}, {"outfits": good["outfits"] * 2}, {"schema": 2}):
             with self.subTest(change), self.assertRaises(checks.InvalidBatch):
-                checks.load_roster(self.write("名冊.json", json.dumps(good | {"exceptions": [change]})))
-        checks.load_roster(self.write("名冊.json", json.dumps(good | {"exceptions": [{"body": "tang/growth5", "code": "head-top", "reason": "盤髮"}]})))
+                checks.load_roster(self.write("名冊.json", json.dumps(good | change)))
+        with self.assertRaises(checks.InvalidBatch):
+            checks.load_roster(self.write("名冊.json", json.dumps(good | {"exceptions": []})))
 
     def test_the_alignment_uses_the_same_area_as_the_study(self):
         """對齊的門檻是以這兩個矩形驗證的。由覆蓋範圍推算的結果必須相同。"""
@@ -163,9 +164,9 @@ class Files(support.FolderCase):
 
 
 class Bases(unittest.TestCase):
-    def check(self, pixels, exceptions=None):
+    def check(self, pixels):
         item = checks.Item("x.png", "tang/growth5", "reference")
-        checks.check_base(item, pixels, exceptions or {})
+        checks.check_base(item, pixels)
         return item
 
     def test_the_approved_figures_pass_their_own_rules(self):
@@ -217,12 +218,17 @@ class Bases(unittest.TestCase):
         noisy[0, 0] = (9, 9, 9, 5)
         self.assertEqual(checks.picture_digest(noisy), checks.picture_digest(figure()))
 
-    def test_a_registered_exception_stays_visible(self):
-        pixels = figure()
-        pixels[:100] = 0
-        item = self.check(pixels, {"head-top": "盤髮"})
-        self.assertEqual((item.decision, codes(item)), ("pass", ["head-top", "look"]))
-        self.assertIn("盤髮", item.notes[0].message)
+    def test_every_artist_has_the_same_height(self):
+        """目標 1510，合格 1500～1525。唐心妍 V2 為 1350，因此退件。"""
+        def standing(top, bottom):
+            pixels = np.zeros_like(figure())
+            pixels[top:bottom + 1, 300:700] = (120, 90, 80, 254)
+            return self.check(pixels)
+
+        for top, bottom, expected in ((18, 1528, []), (25, 1525, []), (6, 1531, []), (26, 1525, ["head-top", "height"]), (101, 1451, ["head-top", "foot-bottom", "height"])):
+            with self.subTest(height=bottom - top):
+                item = standing(top, bottom)
+                self.assertEqual((item.values["height"], codes(item, "reject")), (bottom - top, expected))
 
 
 class Reviews(support.FolderCase):

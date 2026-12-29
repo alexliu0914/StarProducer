@@ -185,7 +185,7 @@ def save(image: Image.Image, path: pathlib.Path, simulated: bool) -> None:
     image.save(path, quality=90)
 
 
-def process_body(name: str, items: list[Item], batch: pathlib.Path, output: pathlib.Path, body: checks.Body | None, exceptions: dict[str, str], simulated: bool) -> tuple[list[Item], dict]:
+def process_body(name: str, items: list[Item], batch: pathlib.Path, output: pathlib.Path, body: checks.Body | None, simulated: bool) -> tuple[list[Item], dict]:
     """檢查一套服裝的全部圖片，並產生覆蓋圖。每一套互不影響，因此可以平行執行。"""
     summary = {"registered": body is not None, "patches": [], "problems": []}
     pictures = output / "images" / name
@@ -202,7 +202,7 @@ def process_body(name: str, items: list[Item], batch: pathlib.Path, output: path
             item.context = context if item is replaced else ""
             if pixels is not None:
                 picture = item.values
-                checks.check_base(item, pixels, exceptions)
+                checks.check_base(item, pixels)
                 item.values |= picture
                 picture_base(pixels, pictures / "reference.jpg", simulated)
             if item is replaced:
@@ -252,8 +252,7 @@ def run(batch: pathlib.Path, output: pathlib.Path, *, roster: dict | None = None
     groups: dict[str, list[Item]] = {}
     for item in items:
         groups.setdefault(item.body, []).append(item)
-    exceptions = {name: {entry["code"]: entry["reason"] for entry in roster["exceptions"] if entry["body"] == name} for name in groups}
-    tasks = [(name, group, batch, output, bodies.get(checks.body_id(name)), exceptions[name], simulated) for name, group in groups.items()]
+    tasks = [(name, group, batch, output, bodies.get(checks.body_id(name)), simulated) for name, group in groups.items()]
     summaries, checked = {}, []
     workers = workers or min(4, os.cpu_count() or 1)
     if workers == 1 or len(tasks) < 2:
@@ -272,7 +271,7 @@ def run(batch: pathlib.Path, output: pathlib.Path, *, roster: dict | None = None
     remove_rejected(output / OVERLAYS[simulated], checked, states, summaries)
     report = {"schema": 1, "report": "delivery", "batch": batch.name, "simulated": simulated, "note": information.get("note", ""),
               "notes": [vars(note) for note in notes], "items": [item.report() | {"state": states[item.path], "review": merged[item.path]} for item in checked],
-              "bodies": summaries, "coverage": checks.coverage(roster, sets, checked, states), "exceptions": roster["exceptions"],
+              "bodies": summaries, "coverage": checks.coverage(roster, sets, checked, states),
               "summary": {name: sum(state == name for state in states.values()) for name in ("accepted", "pending", "rejected", "simulated")}}
     report["result"] = result_of(report)
     # 全部產生之後才開始寫入，中途失敗時不會留下互相矛盾的報告。
@@ -348,8 +347,6 @@ def render(report: dict, roster: dict, pictures: set[str]) -> str:
         lines.append(f"<p>{text(str(report['note']))}</p>")
     if report["notes"]:
         lines += ["<h2>整批的問題</h2><ul>", *[f"<li class=\"{text(note['level'])}\">{text(note['message'])}</li>" for note in report["notes"]], "</ul>"]
-    if report["exceptions"]:
-        lines += ["<h2>已登記的定位例外</h2><ul>", *[f"<li>{text(item['body'])}：{text(item['code'])}，{text(item['reason'])}</li>" for item in report["exceptions"]], "</ul>"]
     table = report["coverage"]
     lines += [f"<h2>缺圖</h2><p>{table['total']} 格中缺 {table['missing']} 格。</p>", '<div class="wide"><table><tr><th>服裝</th>', *[f"<th>{text(name)}</th>" for name in overlays.EXPRESSIONS], "</tr>"]
     for body, row in table["table"].items():
