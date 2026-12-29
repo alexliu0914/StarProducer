@@ -86,7 +86,7 @@ class Alignment(unittest.TestCase):
             self.assertTrue(left <= area[0] and top <= area[1] and left + width >= area[0] + area[2] and top + height >= area[1] + area[3])
 
     def test_the_face_patch_is_on_the_grid(self):
-        self.assertEqual(layering.align(layering.PATCH), layering.PATCH)
+        self.assertEqual(tuple(layering.align(layering.PATCH)), layering.PATCH)
 
     def test_seams_are_measured(self):
         truth = np.full((90, 90, 3), 100, np.uint8)

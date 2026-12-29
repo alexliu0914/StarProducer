@@ -74,6 +74,7 @@ jobs:
         if: steps.scope.outputs.linux == 'true'
         env:
           ART_REQUIRE_PILLOW: "1"
+          ART_REQUIRE_GODOT: "1"
         run: |
           python3 -m venv "$RUNNER_TEMP/art"
           "$RUNNER_TEMP/art/bin/pip" install --quiet --require-hashes --only-binary :all: -r tools/art/requirements.txt

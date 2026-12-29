@@ -196,6 +196,21 @@ func test_characters_keep_every_approved_pixel() -> void:
 		check(visible[0] == visible[1], "%s 的顏色與原圖相同" % character)
 
 
+## 人物以有損壓縮匯入。輪廓必須和原始檔逐像素相同，臉部的誤差也不可超過核准時的範圍。
+func test_compressed_characters_keep_their_outline_and_face() -> void:
+	var library: ArtLibrary = ArtLibrary.new()
+	for character: String in ["mu", "yuan"]:
+		var asset: ArtAsset = library.assets[ArtLibrary.body_id(character, "default")]
+		var source: Image = Image.load_from_file(ProjectSettings.globalize_path(asset.file))
+		source.convert(Image.FORMAT_RGBA8)
+		var shown: Image = _pixels(library, asset.id)
+		check_eq(shown.get_size(), source.get_size(), "%s 尺寸不變" % character)
+		check(_alpha(shown) == _alpha(source), "%s 的透明度逐像素相同" % character)
+		var face: Rect2i = Rect2i(asset.face.position * asset.size, asset.face.size * asset.size)
+		var quality: Dictionary = _on_gray(source, face).compute_image_metrics(_on_gray(shown, face), false)
+		check(quality["peak_snr"] >= 40.0, "%s 臉部 PSNR %.1f dB" % [character, quality["peak_snr"]])
+
+
 func test_portrait_uses_the_delivered_file_or_crops_the_body() -> void:
 	var view: PortraitView = PortraitView.new()
 	view.setup(ArtLibrary.new(FIXTURE_ROOT), "mu")
@@ -302,6 +317,23 @@ func test_theme_file_matches_the_design_tokens() -> void:
 				var found: StyleBoxFlat = actual.get_stylebox(item, type) as StyleBoxFlat
 				check(found != null and found.bg_color.is_equal_approx(wanted.bg_color) and found.skew.is_equal_approx(wanted.skew),
 					"%s 的 %s，請重新執行 tools/build_theme.gd" % [type, item])
+
+
+## 完全透明的像素仍帶有顏色，玩家看不到，因此先合成到底色再比較。
+func _on_gray(image: Image, area: Rect2i) -> Image:
+	var canvas: Image = Image.create_empty(area.size.x, area.size.y, false, Image.FORMAT_RGBA8)
+	canvas.fill(Color(0.5, 0.5, 0.5))
+	canvas.blend_rect(image, area, Vector2i.ZERO)
+	return canvas
+
+
+func _alpha(image: Image) -> PackedByteArray:
+	var alpha: PackedByteArray = []
+	var data: PackedByteArray = image.get_data()
+	alpha.resize(data.size() / 4)
+	for index: int in alpha.size():
+		alpha[index] = data[index * 4 + 3]
+	return alpha
 
 
 func _pixels(library: ArtLibrary, id: String) -> Image:

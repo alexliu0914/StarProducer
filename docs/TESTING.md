@@ -11,7 +11,7 @@ tools/verify.sh
 |資料驗證|`data/opening.json`、`data/abilities.json`、`data/courses.json`、`data/people.json`、`data/traits.json` 與 `data/story.json` 通過，重複 ID 的樣本必須被拒|
 |美術需求文件|`docs/ASSET_MANIFEST.md` 與 `data/art_manifest.json` 一致|
 |測試|`tests/test_*.gd` 全數通過，刻意失敗的樣本必須回傳非零|
-|美術容量工具|`tools/art/tests/` 的工具測試，並檢查遊戲素材的容量與底稿隔離。容量超標只警告，底稿混入或圖片損壞才算失敗|
+|美術容量工具|`tools/art/tests/` 的工具測試，並檢查遊戲素材的容量與底稿隔離。容量超標只警告，底稿混入、圖片損壞、匯入設定不符或二次有損才算失敗|
 |測試金鑰|`tools/test_debug_keystore.sh`，18 種情境。需要 JDK，CI 缺少時視為失敗，本機缺少時標示未驗證|
 
 每個測試檔案各自一個程序，使用獨立的 `user://`，同時執行的數量不超過處理器核心數。每個檔案的上限是 300 秒，超過就算失敗並列出名稱。超過 2 秒的測試會標出時間。
@@ -44,6 +44,8 @@ tools/art/size_report.sh pck origin/main          # 與 main 比較遊戲內容�
 |`test_audit_assets.py`|空目錄、中文與空白路徑、重複、損壞、引用判斷、不修改專案|
 |`test_generate_art_report.py`|容量增減、基準不存在、建置條件不同、輸出一致、惡意檔名|
 |`test_compare_image_quality.py`|PSNR 與 SSIM 的定義、Alpha 差異、空白不影響分數|
+|`test_overlays.py`|九種表情的設定、差異範圍、輪廓、臉部以外的改變、羽化帶色差、五官穿透、服裝共用、產生工具不覆寫原圖|
+|`test_expression_prototype.py`|在獨立的 Godot 專案執行回退與服裝規則。沒有 Godot 時略過，Linux CI 不允許略過|
 |`test_layering.py`、`test_memory_model.py`|表情圖層的重組、對齊、穿透與接縫，估算模型|
 |`test_align_expression.py`|對齊、色偏修正與局部合成，必須退件的反例，立繪與交付圖不被覆寫，結果可重現|
 ## 存檔的額外檢查

@@ -1,0 +1,167 @@
+{
+ "assets/art/backgrounds/city_map.webp": {
+  "source_unchanged": true,
+  "before": {
+   "bytes": 1061920,
+   "psnr": 33.345141,
+   "ssim": 0.994084,
+   "dark_psnr": 36.596313,
+   "alpha": null
+  },
+  "after": {
+   "bytes": 1039794,
+   "psnr": 33.382711,
+   "ssim": 0.994718,
+   "dark_psnr": 36.661071,
+   "alpha": null
+  }
+ },
+ "assets/art/backgrounds/office.webp": {
+  "source_unchanged": true,
+  "before": {
+   "bytes": 865374,
+   "psnr": 37.371662,
+   "ssim": 0.991248,
+   "dark_psnr": 39.169379,
+   "alpha": null
+  },
+  "after": {
+   "bytes": 844952,
+   "psnr": 37.462323,
+   "ssim": 0.992416,
+   "dark_psnr": 39.295129,
+   "alpha": null
+  }
+ },
+ "assets/art/backgrounds/riverside.webp": {
+  "source_unchanged": true,
+  "before": {
+   "bytes": 876680,
+   "psnr": 35.915049,
+   "ssim": 0.992347,
+   "dark_psnr": 38.571324,
+   "alpha": null
+  },
+  "after": {
+   "bytes": 861186,
+   "psnr": 35.978598,
+   "ssim": 0.993307,
+   "dark_psnr": 38.673285,
+   "alpha": null
+  }
+ },
+ "assets/art/backgrounds/theatre.webp": {
+  "source_unchanged": true,
+  "before": {
+   "bytes": 568872,
+   "psnr": 40.617822,
+   "ssim": 0.986499,
+   "dark_psnr": 41.996891,
+   "alpha": null
+  },
+  "after": {
+   "bytes": 534564,
+   "psnr": 40.780757,
+   "ssim": 0.988063,
+   "dark_psnr": 42.189247,
+   "alpha": null
+  }
+ },
+ "assets/art/backgrounds/title.webp": {
+  "source_unchanged": true,
+  "before": {
+   "bytes": 699016,
+   "psnr": 38.659624,
+   "ssim": 0.991042,
+   "dark_psnr": 41.481356,
+   "alpha": null
+  },
+  "after": {
+   "bytes": 676084,
+   "psnr": 38.754214,
+   "ssim": 0.992155,
+   "dark_psnr": 41.623176,
+   "alpha": null
+  }
+ },
+ "assets/art/characters/mu/default/body.webp": {
+  "source_unchanged": true,
+  "before": {
+   "bytes": 1054346,
+   "psnr": 71.949768,
+   "ssim": 0.999999,
+   "dark_psnr": "inf",
+   "alpha": {
+    "max_difference": 0,
+    "changed_pixels": 0,
+    "edge_pixels": 16822
+   },
+   "face": {
+    "psnr": "inf",
+    "ssim": 1.0,
+    "max_difference": 0
+   }
+  },
+  "after": {
+   "bytes": 384520,
+   "psnr": 39.293286,
+   "ssim": 0.992105,
+   "dark_psnr": 38.290251,
+   "alpha": {
+    "max_difference": 0,
+    "changed_pixels": 0,
+    "edge_pixels": 16822
+   },
+   "face": {
+    "psnr": 41.091829,
+    "ssim": 0.99087,
+    "max_difference": 22
+   }
+  },
+  "alpha_before_after": {
+   "max_difference": 0,
+   "changed_pixels": 0,
+   "edge_pixels": 16822
+  }
+ },
+ "assets/art/characters/yuan/default/body.webp": {
+  "source_unchanged": true,
+  "before": {
+   "bytes": 782132,
+   "psnr": 76.205891,
+   "ssim": 1.0,
+   "dark_psnr": "inf",
+   "alpha": {
+    "max_difference": 0,
+    "changed_pixels": 0,
+    "edge_pixels": 9529
+   },
+   "face": {
+    "psnr": 85.069479,
+    "ssim": 1.0,
+    "max_difference": 1
+   }
+  },
+  "after": {
+   "bytes": 223874,
+   "psnr": 43.181387,
+   "ssim": 0.981997,
+   "dark_psnr": 43.688122,
+   "alpha": {
+    "max_difference": 0,
+    "changed_pixels": 0,
+    "edge_pixels": 9529
+   },
+   "face": {
+    "psnr": 41.340083,
+    "ssim": 0.990837,
+    "max_difference": 20
+   }
+  },
+  "alpha_before_after": {
+   "max_difference": 0,
+   "changed_pixels": 0,
+   "edge_pixels": 9529
+  }
+ }
+}

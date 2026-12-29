@@ -7,7 +7,7 @@ import unittest
 import support
 import analyze_apk
 import check_art_budget
-from check_art_budget import BUDGET, InvalidBudget, check_audit, check_package, load_budget, source_checksums
+from check_art_budget import BUDGET, InvalidBudget, check_audit, check_package, load_budget, mismatches, source_checksums
 from packages import read_package
 
 SOURCE = support.png(6, 6)
@@ -25,7 +25,7 @@ def codes(findings, level="ERROR"):
 class Budget(support.FolderCase):
     def test_the_project_budget_is_valid(self):
         budget = load_budget()
-        self.assertEqual(len(source_checksums(budget)), 77)
+        self.assertEqual(len(source_checksums(budget)), 78)
 
     def test_rejects_invalid_settings(self):
         good = json.loads(BUDGET.read_text(encoding="utf-8"))
@@ -40,6 +40,8 @@ class Budget(support.FolderCase):
             "未知欄位": broken(lambda b: b.update(extra=1)), "缺少欄位": broken(lambda b: b.pop("isolation")),
             "負的容量": broken(lambda b: b["kinds"][0].update(max_kib=-1)), "零": broken(lambda b: b["kinds"][0].update(max_kib=0)),
             "布林值": broken(lambda b: b["kinds"][0].update(max_kib=True)), "文字容量": broken(lambda b: b["kinds"][0].update(max_kib="500")),
+            "匯入設定是文字": broken(lambda b: b["kinds"][0]["import"].update({"compress/mode": "lossy"})),
+            "缺少專案設定": broken(lambda b: b.pop("project_settings")),
             "尺寸只有一個數": broken(lambda b: b["kinds"][0].update(max_size=[100])), "沒有路徑": broken(lambda b: b["kinds"][0].update(paths=[])),
             "重複的種類": broken(lambda b: b["kinds"].append(b["kinds"][0])), "沒有種類": broken(lambda b: b.update(kinds=[])),
             "階段不存在": broken(lambda b: b["package"].update(stage="none")), "容量沒有遞增": broken(lambda b: b["package"].update(warning_mib=50)),
@@ -98,11 +100,11 @@ class PackageRules(unittest.TestCase):
 
 class ArchivedDrafts(unittest.TestCase):
     def test_every_archived_draft_is_known(self):
-        """美術分支 e4a5742 的 77 張底稿。以下是 2026-12-29 新增的。"""
+        """美術分支 cdc1a73 的 78 張底稿。以下是 2026-12-29 新增的。"""
         lines = (support.TOOLS / "source_archive.sha256").read_text(encoding="utf-8").splitlines()
-        self.assertEqual((len(lines), len({line.split("  ")[0] for line in lines})), (77, 77))
+        self.assertEqual((len(lines), len({line.split("  ")[0] for line in lines})), (78, 78))
         for name in ("expressions/dialogue-four-v2.png", "expressions/dialogue-four-v3.png", "characters/tang-neutral-v2.png",
-                     "characters/tang-neutral-v3.png", "characters/zhou-neutral-v1.png", "expressions/mu-surprised-v1.png", "expressions/mu-surprised-study-v2.png"):
+                     "characters/tang-neutral-v3.png", "characters/zhou-neutral-v1.png", "expressions/mu-surprised-v1.png", "expressions/mu-surprised-study-v2.png", "expressions/mu-surprised-study-v3.png"):
             digest = next(line.split("  ")[0] for line in lines if line.endswith(f"art/source/{name}"))
             asset = {"path": "assets/art/x.webp", "type": "image", "sha256": digest, "error": "x", "usage": "manifest"}
             with self.subTest(name):
@@ -112,24 +114,36 @@ class ArchivedDrafts(unittest.TestCase):
 class AuditRules(unittest.TestCase):
     def check(self, **changes):
         asset = {"path": "assets/art/backgrounds/office.webp", "type": "image", "sha256": "0" * 64, "bytes": 2000 * 1024, "imported_bytes": 400 * 1024,
-                 "width": 1672, "height": 941, "lossy_source": False, "usage": "manifest"} | changes
-        return check_audit({"assets": [asset], "duplicates": []}, load_budget(), SOURCES)
+                 "width": 1672, "height": 941, "lossy_source": False, "import_mismatches": [], "usage": "manifest"} | changes
+        return check_audit({"assets": [asset], "duplicates": [], "project_mismatches": []}, load_budget(), SOURCES)
 
     def test_uses_the_imported_size(self):
         self.assertEqual(self.check(), [])
-        self.assertEqual(codes(self.check(imported_bytes=501 * 1024), "WARNING"), ["over-budget"])
+        self.assertEqual(codes(self.check(imported_bytes=901 * 1024), "WARNING"), ["over-budget"])
         self.assertIn("尚未匯入", self.check(imported_bytes=None)[0].message)
 
     def test_quality_and_ownership_problems(self):
         self.assertEqual(codes(self.check(width=3344), "WARNING"), ["over-resolution"])
         self.assertEqual(self.check(width=3344, imported_size=[1672, 941]), [])
-        duplicated = check_audit({"assets": [], "duplicates": [["assets/a.png", "assets/b.png"]]}, load_budget(), SOURCES)
-        self.assertEqual(codes(duplicated, "WARNING"), ["duplicate"])
-        self.assertEqual(codes(self.check(lossy_source=True), "WARNING"), ["lossy-source"])
+        duplicated = check_audit({"assets": [], "duplicates": [["assets/a.png", "assets/b.png"]], "project_mismatches": ["x"]}, load_budget(), SOURCES)
+        self.assertEqual((codes(duplicated, "WARNING"), codes(duplicated)), (["duplicate"], ["project-settings"]))
+        self.assertEqual(codes(self.check(lossy_source=True)), ["lossy-source"])
+        self.assertEqual(codes(self.check(path="assets/other/x.webp", lossy_source=True)), ["lossy-source"], "沒有登記的種類也不可二次有損")
+        self.assertEqual(codes(self.check(import_mismatches=["compress/mode 應為 1，目前為 0"])), ["import-settings"])
         self.assertEqual(codes(self.check(path="assets/other/x.webp"), "WARNING"), ["unknown-kind"])
         self.assertEqual(codes(self.check(usage="unreferenced"), "INFO"), ["maybe-unused"])
         self.assertEqual(codes(self.check(sha256=next(iter(SOURCES)))), ["source-in-game"])
         self.assertEqual(codes(self.check(error="PNG 被截斷")), ["broken-asset"])
+
+
+class Mismatches(unittest.TestCase):
+    def test_compares_values_the_way_godot_writes_them(self):
+        expected = {"mode": 1, "quality": 0.95, "border": True}
+        self.assertEqual(mismatches(expected, {"mode": "1", "quality": "0.95", "border": "true", "other": "9"}), [])
+        self.assertEqual(mismatches({"factor": 100.0}, {"factor": "100"}), [])
+        for actual in ({"mode": "0", "quality": "0.95", "border": "true"}, {"mode": "1", "quality": "0.7", "border": "true"},
+                       {"mode": "1", "quality": "0.95", "border": "false"}, {"mode": "1", "quality": "0.95"}):
+            self.assertEqual(len(mismatches(expected, actual)), 1)
 
 
 class CommandLine(support.FolderCase):
