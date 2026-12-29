@@ -1,4 +1,6 @@
 # 角色表情分層技術驗證
+**後續的工具、座標與驗收方式以 [EXPRESSION_OVERLAY](EXPRESSION_OVERLAY.md) 為準。** 本頁是選擇方案時的比較。
+
 2026-12-28，Godot 4.7.2 Compatibility Renderer。原型在 `build/art/layering/` 的獨立專案執行，**沒有修改遊戲的角色顯示系統**。
 
 **標示**：MEASURED 為實際量得，ESTIMATED 為模型估算，SIMULATED 為模擬測試，NOT VERIFIED 為尚未驗證。

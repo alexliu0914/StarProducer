@@ -1,0 +1,25 @@
+{
+ "schema": 1,
+ "canvas": [1136, 1704],
+ "expressions": [
+  {"id": "neutral", "label": "普通", "fallback": null},
+  {"id": "smile", "label": "微笑", "fallback": "neutral"},
+  {"id": "happy", "label": "開心", "fallback": "neutral"},
+  {"id": "confident", "label": "自信", "fallback": "neutral"},
+  {"id": "determined", "label": "堅定", "fallback": "neutral"},
+  {"id": "tired", "label": "疲憊", "fallback": "neutral"},
+  {"id": "disappointed", "label": "失落", "fallback": "neutral"},
+  {"id": "troubled", "label": "為難", "fallback": "neutral"},
+  {"id": "surprised", "label": "驚訝", "fallback": "neutral"}
+ ],
+ "sets": [
+  {"id": "mu_default", "patch": [528, 160, 192, 192],
+   "face": [[566, 228], [574, 208], [598, 206], [612, 198], [632, 194], [654, 196], [664, 212], [672, 238], [675, 260], [674, 280], [664, 300], [648, 314], [628, 320], [608, 317], [594, 305], [583, 290], [574, 272], [568, 252]],
+   "patches": [], "full": {},
+   "bodies": {"char_mu_default_body": {"reference": "art_sources/p13b/characters/mu/reference.png", "foot": [453, 1529]}}},
+  {"id": "yuan_default", "patch": [528, 160, 192, 192],
+   "face": [[568, 240], [576, 220], [604, 218], [622, 208], [644, 202], [660, 208], [668, 228], [674, 250], [674, 280], [668, 304], [654, 322], [638, 332], [622, 334], [606, 328], [592, 316], [582, 300], [575, 282], [570, 262]],
+   "patches": [], "full": {},
+   "bodies": {"char_yuan_default_body": {"reference": "art_sources/p13b/characters/yuan/reference.png", "foot": [447, 1525]}}}
+ ]
+}
