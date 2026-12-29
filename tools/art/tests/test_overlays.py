@@ -320,6 +320,9 @@ class Sharing(unittest.TestCase):
         pale = other.copy()
         pale[120:126, 142:148, :3] += 12
         self.assertEqual(codes(overlays.check_sharing(body(), pale, AREA)), {"face-differs"}, "與膚色或髮色相近的配件")
+        edge = other.copy()
+        edge[60:160, 48, :3] = 255
+        self.assertEqual(codes(overlays.check_sharing(body(), edge, AREA)), {"face-differs"}, "遮罩為 0 的邊緣，縮小顯示時仍會混進來")
         updo = other.copy()
         updo[48:60, :, 3] = 0
         self.assertIn("silhouette", codes(overlays.check_sharing(body(), updo, AREA)))
@@ -408,6 +411,25 @@ class Tool(support.FolderCase):
             with self.subTest(code):
                 self.assertEqual(codes_of(), [code])
             build_overlays.build(self.record, "first", self.source, self.output)
+
+    def test_a_face_that_touches_the_outline_is_checked_like_the_build(self):
+        """與許知遠的下巴相同：輪廓內有些像素蓋不滿，甚至完全不蓋。"""
+        self.record["face"] = [[84, 84], [136, 84], [136, 216], [84, 216]]
+        self.record["patch"] = [48, 48, 128, 176]
+        del self.record["bodies"]["second"]
+        self.deliver(smile=expression())
+        build_overlays.build(self.record, "first", self.source, self.output)
+        path = self.output / "patch_smile.webp"
+        good = np.asarray(Image.open(path)).copy()
+        inside = overlays.face_mask(self.record["face"], (SIZE, SIZE))[overlays.region(self.record["patch"])]
+        self.assertEqual(build_overlays.verify(self.record, "first", self.output), [])
+        for code, weak in (("outside-change", inside & (good[..., 3] == 0)), ("show-through", inside & (good[..., 3] > 0) & (good[..., 3] < 255))):
+            self.assertGreater(int(weak.sum()), 0)
+            broken = good.copy()
+            broken[weak, :3] = 255 - broken[weak, :3]
+            Image.fromarray(broken).save(path, "WEBP", lossless=True, exact=True)
+            with self.subTest(code):
+                self.assertIn(code, [problem.code for problem in build_overlays.verify(self.record, "first", self.output)])
 
     def test_files_that_would_be_skipped_are_problems(self):
         """副檔名或大小寫不同、多一層目錄時，若只看 patch_*.webp 就會誤判為完整。"""
