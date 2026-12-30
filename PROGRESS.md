@@ -59,7 +59,7 @@ tools/compare_characterizations.py 修改前.txt 修改後.txt
 |95 份第 10 版樣本|PASS|全部升級；`frame` 為 60000、4、1；其餘內容與編碼的位元組不變；狀態、結束的結果與亂數等於升級前的紀錄|
 |`tools/verify.sh`|PASS|本機 Linux，650 項測試（比 main 多 22 項）與 18 項金鑰測試|
 |`tools/test_save_kill.sh`|PASS|本機 Linux，正式的第 10 版升級流程。一般存檔 48 次；升級途中 48 次，原檔 0 份遺失，2 次落在寫入副本的途中|
-|變異檢查|執行中|七個受影響的模組，提交時尚未跑完，結果補在 PR 說明與下一次更新|
+|變異檢查|PASS，1 項無法判定|七個受影響的模組共 311 項：`game_frame` 8、`save_migrations` 10、`ledger_audit` 48、`save_codec` 73、`game_state` 3、`game_service` 44、`game_session` 125。`save_migrations` 2 項與 `save_codec` 1 項原本沒被抓到，已補測試或移除多餘程式後確認會被抓到。`game_session` 有 1 項與本次無關的劇情選項改動讓測試逾時，工具列為無法判定|
 |實機|未執行|PENDING DEVICE VALIDATION|
 ### 限制
 * 在合法範圍內、而且 `frame` 與帳本一起修改的第 11 版內容無法分辨，與既有的限制相同（校驗碼只防意外損壞）。
