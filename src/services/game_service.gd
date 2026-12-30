@@ -267,7 +267,9 @@ static func _seed_of(game: GameSession) -> String:
 
 ## 同一局遊戲，而且 earlier 讀過的內容、做過的選擇、日期與相處的每一件事 later 都有。
 static func _includes(later: GameSession, earlier: GameSession) -> bool:
+	# 前提不同就是不同的一局，即使種子與探索的經過相同。
 	return later.rng.to_save()["seed"] == earlier.rng.to_save()["seed"] \
+		and later.state.frame.equals(earlier.state.frame) \
 		and later.state.prep_day >= earlier.state.prep_day \
 		and later.state.story.read.has_all(earlier.state.story.read.keys()) \
 		and earlier.state.story.choices.keys().all(func(node: String) -> bool:

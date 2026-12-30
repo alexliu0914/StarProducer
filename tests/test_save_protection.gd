@@ -74,16 +74,7 @@ func _with_shift_limit(limit: int) -> Catalog:
 
 
 func _with_third_person() -> Catalog:
-	var content: Catalog = catalog()
-	var third: Catalog.Artist = Catalog.Artist.new()
-	third.id = "third"
-	third.name = "第三位"
-	third.age = 20
-	third.template = content.artists["mu"].template
-	third.core_traits = content.artists["mu"].core_traits.duplicate()
-	content.artists["third"] = third
-	content.people.persons["third"] = content.people.persons["mu"]
-	return content
+	return other_rules()
 
 
 ## 受保護：不是損壞、不可載入、存檔被拒絕，而且槽內的檔案完全不變。
@@ -117,7 +108,9 @@ func test_frozen_samples_are_written_back_unchanged() -> void:
 			continue
 		var original: Dictionary = SaveEnvelope.unpack(_sample(sample), 10).body
 		var again: Dictionary = JSON.parse_string(JSON.stringify(SaveCodec.encode(loaded.session, loaded.saved_at, loaded.game_version)))
-		check(again == original, "%s：讀取後再寫出的內容相同" % sample)
+		check_eq(again.get("frame"), {"starting_cash": 60000.0, "final_week": 4.0, "debt_grace_weeks": 1.0}, "%s：升級時補上第 10 版的前提" % sample)
+		again.erase("frame")
+		check(again == original, "%s：讀取後再寫出，除了新增的 frame 以外內容相同" % sample)
 
 
 func test_lower_shift_limit_protects_a_plan_that_exceeds_it() -> void:
@@ -136,25 +129,37 @@ func test_changed_shift_limit_still_loads_a_plan_within_it() -> void:
 	check_same(result.session, session, "內容相同")
 
 
-func test_changed_starting_cash_is_protected() -> void:
+## 第 11 版起，開局現金、最後一週與負債寬限屬於每一局自己的前提。資料改變後，既有的存檔照原本的前提讀取。
+func test_changed_starting_cash_no_longer_affects_existing_saves() -> void:
 	for sample: String in ["scouting", "planning_mu", "finished_mu"]:
 		_arrange({"": _sample(sample)})
-		_check_protected(catalog(70000), "開局現金改變，%s" % sample)
+		var result: LoadResult = store.load_slot(ONE, catalog(70000))
+		check_eq(result.status, LOADED, "開局現金改變，%s：%s" % [sample, "；".join(result.errors)])
+		check_eq(result.session.state.frame.starting_cash if result.session else 0, 60000, "%s 維持原本的開局現金" % sample)
 
 
-func test_changed_final_week_is_protected_when_the_save_no_longer_fits() -> void:
+func test_changed_final_week_no_longer_affects_existing_saves() -> void:
 	_arrange({"": _sample("finished_mu")})
-	_check_protected(catalog(60000, 52), "延長週數，已結束的存檔")
-	_arrange({"": _bytes_of(session_at(3))})
-	_check_protected(catalog(60000, 2), "縮短週數，週次超過")
+	var finished: LoadResult = store.load_slot(ONE, catalog(60000, 52))
+	check_eq(finished.status, LOADED, "延長週數，已結束的存檔：%s" % "；".join(finished.errors))
+	check_eq(finished.session.state.phase if finished.session else -1, GameState.Phase.FINISHED, "仍然是結束")
+	var third_week: GameSession = session_at(3)
+	_arrange({"": _bytes_of(third_week)})
+	var shorter: LoadResult = store.load_slot(ONE, catalog(60000, 2))
+	check_eq(shorter.status, LOADED, "縮短週數，週次超過新的期限：%s" % "；".join(shorter.errors))
+	check_same(shorter.session, third_week, "內容相同")
 
 
-func test_longer_final_week_still_loads_a_save_in_progress() -> void:
+func test_longer_final_week_does_not_extend_a_save_in_progress() -> void:
 	var session: GameSession = session_at(2)
 	_arrange({"": _bytes_of(session)})
 	var result: LoadResult = store.load_slot(ONE, catalog(60000, 52))
-	check_eq(result.status, LOADED, "仍在範圍內的存檔正常讀取")
-	check_eq(result.session.state.week if result.session else 0, 2, "週次")
+	check_eq(result.status, LOADED, "正常讀取")
+	check_eq(result.session.state.frame.final_week if result.session else 0, 4, "這一局仍然是四週")
+	while result.session.state.phase != GameState.Phase.FINISHED and result.session.state.week < 10:
+		result.session.commit_week(result.session.state.plan)
+		result.session.close_report()
+	check_eq(result.session.state.week, 4, "在第 4 週結束，不會悄悄延長")
 
 
 func test_third_fixed_person_without_a_new_schema_is_protected() -> void:
@@ -190,7 +195,7 @@ func test_bad_checksum_still_falls_back_to_the_backup() -> void:
 
 
 func test_protected_main_does_not_fall_back_to_a_readable_backup() -> void:
-	var content: Catalog = catalog(70000)
+	var content: Catalog = other_rules()
 	var readable: PackedByteArray = _bytes_of(session_at(2, content))
 	_arrange({"": _sample("planning_mu"), SaveStore.BACKUP: readable})
 	_check_protected(content, "主檔受保護、備份可讀")
@@ -198,11 +203,11 @@ func test_protected_main_does_not_fall_back_to_a_readable_backup() -> void:
 
 func test_bad_main_with_protected_backup_is_protected() -> void:
 	_arrange({"": GARBAGE.to_utf8_buffer(), SaveStore.BACKUP: _sample("planning_mu")})
-	_check_protected(catalog(70000), "主檔校驗碼不符、備份受保護")
+	_check_protected(other_rules(), "主檔校驗碼不符、備份受保護")
 
 
 func test_protected_files_survive_every_later_save() -> void:
-	var service: GameService = GameService.new(catalog(70000), store)
+	var service: GameService = GameService.new(other_rules(), store)
 	_arrange({"": _sample("planning_mu"), SaveStore.BACKUP: _sample("signed_mu")}, AUTO)
 	var before: Dictionary[String, PackedByteArray] = _snapshot()
 	service.start_new_game(7)
@@ -219,9 +224,11 @@ func test_protected_files_survive_every_later_save() -> void:
 
 
 func test_readable_main_keeps_a_protected_backup_before_saving() -> void:
-	var content: Catalog = catalog(70000)
-	var backup: PackedByteArray = _sample("signed_mu")
+	var content: Catalog = other_rules()
+	# 目前格式、但這套規則讀不出來的備份。
+	var backup: PackedByteArray = _bytes_of(session_at(1))
 	_arrange({"": _bytes_of(session_at(2, content)), SaveStore.BACKUP: backup})
+	check_eq(SaveStore.new(directory).load_backup(ONE, content).status, LoadResult.Status.EMPTY, "備份讀不出來")
 	check_eq(store.load_slot(ONE, content).status, LOADED, "主檔正常讀取")
 	check_eq(store.save(ONE, session_at(3, content)).status, SAVED, "可以存檔")
 	check_eq(store.load_slot(ONE, content).session.state.week, 3, "新進度")
@@ -229,8 +236,8 @@ func test_readable_main_keeps_a_protected_backup_before_saving() -> void:
 
 
 func test_protected_backup_that_cannot_be_kept_blocks_the_save() -> void:
-	var content: Catalog = catalog(70000)
-	var backup: PackedByteArray = _sample("signed_mu")
+	var content: Catalog = other_rules()
+	var backup: PackedByteArray = _bytes_of(session_at(1))
 	# ERROR 只讓一步失敗、之後照常：封存寫不進去時，接下來的移除若照做，備份就沒了。CRASH 則是從那一步起全部中斷。
 	for mode: FaultyFiles.Mode in [FaultyFiles.Mode.ERROR, FaultyFiles.Mode.SILENT, FaultyFiles.Mode.CRASH]:
 		var reached_the_end: bool = false
@@ -260,7 +267,7 @@ func test_archive_keeps_exact_copies_then_clears_the_slot() -> void:
 	check_eq(result.files.size(), 2, "每個檔案各一份")
 	for suffix: String in files:
 		check(_only(_kept(suffix), files[suffix]), "「%s」的副本逐位元相同" % suffix)
-	check_eq(store.load_slot(ONE, catalog(70000)).status, LoadResult.Status.EMPTY, "原槽清空")
+	check_eq(store.load_slot(ONE, other_rules()).status, LoadResult.Status.EMPTY, "原槽清空")
 	check_eq(store.save(ONE, new_session()).status, SAVED, "可以再使用")
 	check_eq(store.delete(ONE), OK, "刪除存檔槽")
 	check_eq(_kept("").size(), 1, "刪除存檔槽不移除封存副本")
@@ -317,7 +324,7 @@ func test_archive_interrupted_at_any_step_loses_nothing() -> void:
 
 
 func test_backup_of_a_protected_slot_loads_only_on_request() -> void:
-	var content: Catalog = catalog(70000)
+	var content: Catalog = other_rules()
 	var readable: PackedByteArray = _bytes_of(session_at(2, content))
 	_arrange({"": _sample("planning_mu"), SaveStore.BACKUP: readable})
 	var before: Dictionary[String, PackedByteArray] = _snapshot()
@@ -331,7 +338,7 @@ func test_backup_of_a_protected_slot_loads_only_on_request() -> void:
 
 
 func test_automatic_clearing_keeps_protected_files() -> void:
-	var content: Catalog = catalog(70000)
+	var content: Catalog = other_rules()
 	var protected_backup: PackedByteArray = _sample("scouting")
 	_arrange({"": _bytes_of(Baseline.new_game(content, 42)), SaveStore.BACKUP: protected_backup}, EXPLORE)
 	check_eq(store.clear(EXPLORE, content), OK, "遊戲自動清除探索槽")

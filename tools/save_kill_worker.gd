@@ -1,6 +1,6 @@
 extends SceneTree
 ## 由 tools/test_save_kill.sh 執行。write 不斷推進並存檔直到被終止，check 核對留下的檔案。
-## upgrade 不斷放入舊格式的存檔並以目前的格式存檔，check_upgrade 核對每一份舊檔都還有逐位元組相同的副本。
+## upgrade 不斷放入第 10 版的存檔並以目前的格式存檔，check_upgrade 核對每一份舊檔都還有逐位元組相同的副本。
 
 const SLOT: SaveStore.Slot = SaveStore.Slot.AUTO
 const ACKNOWLEDGED: String = "user://acknowledged.txt"
@@ -8,8 +8,8 @@ const ACKNOWLEDGED: String = "user://acknowledged.txt"
 const ORIGINALS: String = "user://originals"
 ## 原檔確實放進存檔槽之後才留下的記號。沒有記號的原檔還沒有進入存檔流程，不在核對範圍。
 const PLACED: String = "user://placed"
-## 只供測試升級流程的舊格式，從未發布，與 SaveTestCase 相同：現金的欄位叫做 money。
-const OLDER_SCHEMA: int = SaveMigrations.CURRENT_SCHEMA - 1
+## 前一版的正式格式：第 10 版，沒有 frame。
+const OLDER_SCHEMA: int = 10
 
 
 ## 每次操作前後都停頓，並分兩段寫入，讓終止時間點落在操作之間與寫到一半時。
@@ -35,7 +35,7 @@ class SlowFiles extends SaveFiles:
 
 func _initialize() -> void:
 	var catalog: Catalog = ContentLoader.load_catalog().catalog
-	catalog.final_week = 100000
+	catalog.final_week = GameFrame.MAX_WEEKS
 	match OS.get_cmdline_user_args()[0]:
 		"write":
 			_write(catalog)
@@ -83,8 +83,15 @@ func _check(catalog: Catalog) -> void:
 	quit(0 if week >= acknowledged and (result.session or acknowledged == 0) else 1)
 
 
+## 第 10 版的遊戲都以 60000、4、1 開始。
+func _schema_10_catalog() -> Catalog:
+	var catalog: Catalog = ContentLoader.load_catalog().catalog
+	catalog.final_week = SaveMigrations.SCHEMA_10_FRAME["final_week"]
+	return catalog
+
+
 func _older_store(files: SaveFiles) -> SaveStore:
-	return SaveStore.new(SaveStore.DEFAULT_DIRECTORY, files, SaveMigrations.new({OLDER_SCHEMA: SaveTestCase.upgrade_older}))
+	return SaveStore.new(SaveStore.DEFAULT_DIRECTORY, files)
 
 
 ## 先寫到別的名稱再改名，放進去的檔案不會只有一半。
@@ -106,9 +113,8 @@ func _upgrade(catalog: Catalog) -> void:
 			number = maxi(number, file.to_int())
 	while true:
 		number += 1
-		var body: Dictionary = SaveCodec.encode(Baseline.new_game(catalog, number), 1000, "0.0.1")
-		body["money"] = body["cash"]
-		body.erase("cash")
+		var body: Dictionary = SaveCodec.encode(Baseline.new_game(_schema_10_catalog(), number), 1000, "0.0.1")
+		body.erase("frame")
 		var original: PackedByteArray = SaveEnvelope.pack(OLDER_SCHEMA, body)
 		_place("%s/%06d.bin" % [ORIGINALS, number], original)
 		store.delete(SLOT)

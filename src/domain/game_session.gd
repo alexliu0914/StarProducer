@@ -59,7 +59,8 @@ func _init(game_catalog: Catalog, game_state: GameState, game_rng: SeededRng) ->
 
 static func new_game(game_catalog: Catalog, seed_value: int) -> GameSession:
 	var initial: GameState = GameState.new()
-	initial.cash = game_catalog.starting_cash
+	initial.frame = GameFrame.of(game_catalog)
+	initial.cash = initial.frame.starting_cash
 	for id: String in game_catalog.artists:
 		initial.candidates[id] = CandidateState.new()
 		initial.candidates[id].potential = AbilityRules.generate(game_catalog.abilities, game_catalog.artists[id].template, seed_value, id)
@@ -773,7 +774,7 @@ func report(week: int) -> WeekReport:
 func close_report() -> Outcome:
 	if state.phase != GameState.Phase.REPORT:
 		return Outcome.WRONG_PHASE
-	if is_bankrupt() or state.week >= catalog.final_week:
+	if is_bankrupt() or state.week >= state.frame.final_week:
 		state.phase = GameState.Phase.FINISHED
 	else:
 		state.week += 1
@@ -784,4 +785,4 @@ func close_report() -> Outcome:
 
 
 func is_bankrupt() -> bool:
-	return state.debt_weeks > catalog.debt_grace_weeks
+	return state.debt_weeks > state.frame.debt_grace_weeks
