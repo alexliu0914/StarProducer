@@ -70,6 +70,12 @@ CANDIDATES = "src/ui/screens/candidates_screen.gd"
 RADAR = "src/ui/components/radar_chart.gd"
 METER = "src/ui/components/stat_meter.gd"
 OFFICE = "src/ui/screens/office_screen.gd"
+SCHEDULE = "src/ui/screens/schedule_screen.gd"
+SLOT_TRIAL = "src/domain/slot_trial.gd"
+WEEK_BOARD = "src/ui/components/week_board.gd"
+ACTIVITY_PICKER = "src/ui/components/activity_picker.gd"
+ACTIVITY_TILE = "src/ui/components/activity_tile.gd"
+SCHEDULE_WORDS = "src/ui/schedule_words.gd"
 PROLOGUE = "src/ui/screens/prologue_screen.gd"
 MAP = "src/ui/screens/city_map_screen.gd"
 SHELL = "src/ui/app_shell.gd"
@@ -1005,6 +1011,51 @@ MUTATIONS = [
     (OFFICE, "elif not context.service.is_exploring() and context.service.is_progress_kept():", "elif not context.service.is_exploring():"),
     (OFFICE, " if context.service.is_exploring() else \"進度已自動保存。\\n可以從「讀取存檔」的「自動」繼續。\"", ""),
     (SAVES, "\t\t\tif risk.is_only_draft:", "\t\t\tif false:"),
+    (SLOT_TRIAL, "session.check_plan(plan) == GameSession.Outcome.WRONG_PHASE or not is_same", "not is_same"),
+    (SLOT_TRIAL, "(action == null or not action.is_offered)", "action == null"),
+    (SLOT_TRIAL, "\tif not is_same:\n\t\ttrial.refusal = session.explain_interruption(after, target)", "\tif false:\n\t\ttrial.refusal = session.explain_interruption(after, target)"),
+    (SLOT_TRIAL, "\tif not is_same:\n\t\ttrial.refusal = session.explain_interruption(after, target)", "\tif true:\n\t\ttrial.refusal = session.explain_interruption(after, target)"),
+    (SLOT_TRIAL, "other.slot != target and not other.slot in stopped", "other.slot != target"),
+    (SLOT_TRIAL, "other.slot != target and not other.slot in stopped", "not other.slot in stopped"),
+    (SLOT_TRIAL, "offer.id == id and not offer.can_plan()", "not offer.can_plan() and false"),
+    (SLOT_TRIAL, "trial.refusal.is_empty() and session.current_plan()", "session.current_plan()"),
+    (SCHEDULE, "\tif Time.get_ticks_msec() >= _ready_at:\n", "\tif true:\n"),
+    (SCHEDULE, "\tif not is_opening and Time.get_ticks_msec() < _ready_at:\n\t\treturn\n", ""),
+    (SCHEDULE, "\t_ready_at = Time.get_ticks_msec() + context.motion.guard_msec()\n", ""),
+    (SCHEDULE, "\tif _is_picking():\n\t\t_show_board()\n\telif _brush", "\tif _brush"),
+    (SCHEDULE, "\telif _brush != NOTHING:\n\t\t_stop_filling()\n\telse:", "\telse:"),
+    (SCHEDULE, "restart_at(Routes.OFFICE)", "back_requested.emit()"),
+    (SCHEDULE, "_fill.bind(slot) if _brush != NOTHING else _pick_for.bind(slot)", "_pick_for.bind(slot)"),
+    (SCHEDULE, "\t_brush = NOTHING\n\t_show_board()", "\t_show_board()"),
+    (SCHEDULE, "\tif outlook.is_bankrupt:\n", "\tif false:\n"),
+    (SCHEDULE, "\telif outlook.is_in_debt():\n", "\telif false:\n"),
+    (SCHEDULE, "\telif report.interrupted:\n", "\telif false:\n"),
+    (SCHEDULE, "\telif report == null:\n", "\telif false:\n"),
+    (SCHEDULE, "change if _is_roomy() or warning.is_empty() else \"\"", "change"),
+    (SCHEDULE, "\t\tlabel.custom_minimum_size.x = 105.0 if _is_roomy() else 44.0\n", ""),
+    (SCHEDULE, "report.fatigue_start, report.fatigue_peak, report.fatigue_end]", "report.fatigue_start, report.fatigue_end, report.fatigue_end]"),
+    (SCHEDULE, "\t\tif planned > limit:\n", "\t\tif planned >= limit:\n"),
+    (SCHEDULE, "trial.refusal.is_empty())\n\n\nstatic func _is_locked", "true)\n\n\nstatic func _is_locked"),
+    (SCHEDULE, "not _is_locked(course) and (activity == null or activity.can_plan())", "true"),
+    (SCHEDULE, "\t%ConfirmButton.disabled = not is_allowed\n", ""),
+    (SCHEDULE, "\tif trial.refusal:\n\t\t_reply_color", "\tif false:\n\t\t_reply_color"),
+    (SCHEDULE, "\telif trial.disrupted:\n\t\tvar first", "\telif false:\n\t\tvar first"),
+    (SCHEDULE, "maxf(214.0 if _is_roomy() else 142.0, (%Character as CharacterView).face_rect().end.x - left)", "214.0 if _is_roomy() else 142.0"),
+    (SCHEDULE, "\tif not _is_roomy():\n\t\t_tighten()\n", ""),
+    (WEEK_BOARD, "\t\tif is_trouble:\n", "\t\tif slot in illegal:\n"),
+    (WEEK_BOARD, "\"改休息\" if slot in stopped", "\"\" if slot in stopped"),
+    (WEEK_BOARD, "cell.pressed.connect(slot_pressed.emit.bind(slot))", "cell.pressed.connect(slot_pressed.emit.bind(0))"),
+    (ACTIVITY_PICKER, "\t\t\treturn offer.value\n\treturn session", "\t\t\tbreak\n\treturn session"),
+    (ACTIVITY_PICKER, "return offer.missing() > 0 and not offer.is_capped()", "return false"),
+    (ACTIVITY_TILE, "needed <= size.x - 8.0 or _title.length() < 4", "true"),
+    (SCHEDULE_WORDS, "DAYS[slot / WeekPlan.PERIODS] + PERIODS[slot % WeekPlan.PERIODS]", "DAYS[slot % WeekPlan.DAYS] + PERIODS[slot % WeekPlan.PERIODS]"),
+    (SCHEDULE_WORDS, "return known if known else \"已取消的活動\"", "return known"),
+    (SAVES, "and not session.current_plan().slots.is_empty()\n", "\n"),
+    (SAVES, "return Routes.SCHEDULE if has_draft else Routes.OFFICE", "return Routes.OFFICE"),
+    (OFFICE, "%ReplayButton.visible = context.content.story.can_replay_signing(session)", "%ReplayButton.visible = false"),
+    (OFFICE, "%ScheduleButton.visible = session.state.phase == GameState.Phase.PLANNING", "%ScheduleButton.visible = true"),
+    (OFFICE, "\t\t_move_to_dock(%ExploreButton, \"出門\")\n", "\t\tpass\n"),
+    (MOTION, "\tif from == Routes.SCHEDULE:\n\t\treturn Kind.BACK\n", ""),
 ]
 
 
@@ -1032,7 +1083,9 @@ FOCUSED = {
     **dict.fromkeys([STATE, CANDIDATE, STORY, PLAYER, STORY_VALIDATOR, DAY_WORDS], "test_week_queries,test_story_isolation,test_abilities,test_scouting,test_story,test_relationships,test_full_story,test_scouting_flow"),
     **dict.fromkeys([PEOPLE, RELATIONSHIP, RELATIONSHIP_RULES, PEOPLE_VALIDATOR, PEOPLE_DATA], "test_story_isolation,test_relationships,test_negotiation,test_contract_terms,test_loyalty,test_full_story"),
     **dict.fromkeys([ABILITY_RULES, ABILITIES_VALIDATOR, ABILITIES_DATA, RNG], "test_rng_continuation,test_courses,test_abilities,test_seeded_rng,test_week_rules"),
-    **dict.fromkeys([CANDIDATES, PROLOGUE, MAP, OFFICE], "test_progress_screens,test_scouting_flow"),
+    **dict.fromkeys([CANDIDATES, PROLOGUE, MAP, OFFICE], "test_schedule_screens,test_progress_screens,test_scouting_flow"),
+    SLOT_TRIAL: "test_slot_trial,test_schedule_screens",
+    **dict.fromkeys([SCHEDULE, WEEK_BOARD, ACTIVITY_PICKER, ACTIVITY_TILE, SCHEDULE_WORDS], "test_schedule_screens,test_screen_layout_large,test_screen_layout_cutouts"),
     **dict.fromkeys([CONTRACT_RULES, TALKS, REVENUE], "test_negotiation,test_contract_terms,test_save_codec,test_game_service"),
     **dict.fromkeys([LOYALTY, ARTIST_STATE], "test_loyalty,test_game_session,test_abilities"),
     RADAR: "test_radar_chart",
@@ -1048,7 +1101,7 @@ FOCUSED = {
     ENVELOPE: "test_save_protection,test_save_store",
     MIGRATIONS: "test_save_store,test_save_retirement,test_save_samples",
     SERVICE: "test_draft_saving,test_story_isolation,test_game_service,test_saves_screen",
-    SAVES: "test_progress_screens,test_saves_screen,test_scouting_flow",
+    SAVES: "test_schedule_screens,test_progress_screens,test_saves_screen,test_scouting_flow",
     TICKET: "test_saves_screen",
     ART: "test_art_assets",
     ART_VIEW: "test_art_assets,test_transitions",

@@ -90,6 +90,21 @@ const NAMES: Dictionary[String, String] = {
 	"13e-rival-place": "對手所在的小劇場",
 	"13f-rival-dialogue": "與對手對話",
 	"13g-rival-first-meeting": "初次見面就是對手",
+	"15-schedule-empty": "本週行程：全部休息",
+	"15b-schedule-mu": "本週行程：江沐禾",
+	"15c-schedule-yuan": "本週行程：許知遠",
+	"15d-schedule-over": "本週行程：第 4 堂超過每週堂數",
+	"15e-schedule-tired": "本週行程：疲勞過高",
+	"15f-schedule-debt": "本週行程：公司會欠錢",
+	"15g-schedule-bankrupt": "本週行程：公司會撐不下去",
+	"15h-fill": "連續填入：選好活動",
+	"15i-fill-refused": "連續填入：不能排入",
+	"16-pick": "選活動",
+	"16b-pick-advanced": "選活動：還沒解鎖的進階課程",
+	"16c-pick-professional": "選活動：還沒解鎖的專業課程",
+	"16d-pick-over": "選活動：第 4 堂的限制",
+	"16e-pick-fill": "選活動：連續填入",
+	"16f-pick-disrupts": "選活動：會影響後面的格子",
 	"14-saves": "存檔與讀檔",
 	"14b-load-problems": "讀檔（各種狀態）",
 	"14c-recover-backup": "從備份恢復",
@@ -101,6 +116,10 @@ const PICKS: Dictionary[String, String] = {
 	"mu_first_ask": "song", "mu_first_song_ask": "wait", "mu_again_kids": "dinner", "mu_audition_how": "enjoy", "mu_audition_pick": "original", "mu_review_ask": "eyes",
 	"yuan_first_ask": "differ", "yuan_first_differ_ask": "keep", "yuan_again_read": "stop", "yuan_again_turn": "role", "yuan_audition_open": "free", "yuan_audition_ask": "improv",
 }
+
+## 展示用的一週：課程 7、打工 6、休息 8。
+const WEEK: Dictionary[String, Array] = {"shift": [0, 3, 6, 9, 12, 15], "vocal": [1, 7, 13], "idea_sparks": [4, 16], "posture": [10, 19]}
+const ACTING_WEEK: Dictionary[String, Array] = {"shift": [0, 3, 6, 9, 12, 15], "drama": [1, 7, 13], "speech_basics": [4, 16], "posture": [10, 19]}
 
 var shell: AppShell
 var store: SaveStore
@@ -404,6 +423,55 @@ func show(screen_name: String) -> void:
 		"13g-rival-first-meeting":
 			sign_with("yuan")
 			_read_until("mu", Story.TALK, "mu_rival_first_hello2")
+		"15-schedule-empty":
+			_open_schedule("mu", {})
+		"15b-schedule-mu":
+			_open_schedule("mu", WEEK)
+		"15c-schedule-yuan":
+			_open_schedule("yuan", ACTING_WEEK)
+		"15d-schedule-over":
+			_open_schedule("mu", {"vocal": [1, 4, 7, 10], "shift": [0, 3, 6, 9]})
+		"15e-schedule-tired":
+			_open_schedule("yuan", {"drama": [1, 4, 7], "posture": [2, 5, 8], "speech_basics": [10, 13, 16], "shift": [0, 3, 6, 9, 12, 15]})
+		"15f-schedule-debt":
+			sign_with("mu")
+			service.session.state.cash = 9000
+			_open_schedule("mu", {"vocal": [1, 4], "idea_sparks": [7]})
+		"15g-schedule-bankrupt":
+			sign_with("yuan")
+			service.session.state.cash = -2000
+			service.session.state.debt_weeks = 1
+			_open_schedule("yuan", {"shift": [0]})
+		"15h-fill", "15i-fill-refused":
+			_open_schedule("mu", WEEK)
+			_press("%FillButton", 1)
+			_press("%Picker/Card_vocal", 1)
+			_press("%ConfirmButton", 1)
+			_press("%Board/Slot" + ("5" if screen_name == "15h-fill" else "19"), 1)
+		"16-pick":
+			_open_schedule("mu", WEEK)
+			_press("%Board/Slot14", 1)
+			_press("%Picker/Card_drama", 1)
+		"16b-pick-advanced":
+			_open_schedule("mu", WEEK)
+			_press("%Board/Slot14", 1)
+			_press("%Picker/Card_pop_singing", 1)
+		"16c-pick-professional":
+			_open_schedule("yuan", ACTING_WEEK)
+			_press("%Board/Slot14", 1)
+			_press("%Picker/Card_drama_master", 1)
+		"16d-pick-over":
+			_open_schedule("mu", WEEK)
+			_press("%Board/Slot17", 1)
+			_press("%Picker/Card_vocal", 1)
+		"16e-pick-fill":
+			_open_schedule("yuan", {})
+			_press("%FillButton", 1)
+			_press("%Picker/Card_drama", 1)
+		"16f-pick-disrupts":
+			_open_schedule("mu", {"vocal": [4, 7, 10]})
+			_press("%Board/Slot1", 1)
+			_press("%Picker/Card_vocal", 1)
 		"14-saves":
 			play("mu")
 			shell.open(Routes.SAVES, {"saving": true})
@@ -435,6 +503,19 @@ func play(artist_id: String, actions: Array = [Story.MEET, Story.OBSERVE, Story.
 			session.end_day()
 		session.visit(artist_id)
 		Playthrough.new(story, session, artist_id, _pick_for_show).play(action)
+
+
+## week 為每項活動排在哪些格子。
+func _open_schedule(artist_id: String, week: Dictionary) -> void:
+	var session: GameSession = shell.context.service.session
+	if session.active_artist_id().is_empty():
+		sign_with(artist_id)
+	for id: String in week:
+		for slot: int in week[id]:
+			session.set_slot(slot, id)
+	# 展示的內容不寫入準備好的存檔槽。
+	shell.context.service._saved_progress = GameService._progress_of(session)
+	shell.open(Routes.SCHEDULE)
 
 
 func _open_traits(artist_id: String) -> void:

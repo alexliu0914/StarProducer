@@ -1,0 +1,278 @@
+[gd_scene load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://src/ui/screens/schedule_screen.gd" id="1"]
+[ext_resource type="Script" path="res://src/ui/art/art_view.gd" id="2"]
+[ext_resource type="Script" path="res://src/ui/art/character_view.gd" id="3"]
+[ext_resource type="Script" path="res://src/ui/components/scrim.gd" id="4"]
+[ext_resource type="Script" path="res://src/ui/components/safe_frame.gd" id="5"]
+[ext_resource type="Script" path="res://src/ui/components/top_bar.gd" id="6"]
+[ext_resource type="Script" path="res://src/ui/components/week_board.gd" id="7"]
+[ext_resource type="Script" path="res://src/ui/components/fatigue_line.gd" id="8"]
+[ext_resource type="Script" path="res://src/ui/components/activity_picker.gd" id="9"]
+
+[node name="ScheduleScreen" type="Control"]
+script = ExtResource("1")
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Background" type="Control" parent="."]
+unique_name_in_owner = true
+script = ExtResource("2")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+asset_id = "bg_office"
+tint = Color(0.063, 0.086, 0.165, 0.55)
+
+[node name="Character" type="Control" parent="."]
+unique_name_in_owner = true
+script = ExtResource("3")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+framing = 1
+anchor = Vector2(0.115, 0.335)
+zoom = 0.185
+
+[node name="RightScrim" type="Control" parent="."]
+script = ExtResource("4")
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.12
+anchor_top = 0.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+from_side = "right"
+strength = 0.95
+
+[node name="BottomScrim" type="Control" parent="."]
+script = ExtResource("4")
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.0
+anchor_top = 0.42
+anchor_right = 1.0
+anchor_bottom = 1.0
+from_side = "bottom"
+strength = 0.95
+
+[node name="TopScrim" type="Control" parent="."]
+script = ExtResource("4")
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.0
+anchor_top = 0.0
+anchor_right = 1.0
+anchor_bottom = 0.22
+from_side = "top"
+strength = 0.6
+
+[node name="SafeArea" type="MarginContainer" parent="."]
+unique_name_in_owner = true
+script = ExtResource("5")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Rows" type="VBoxContainer" parent="SafeArea"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+mouse_filter = 2
+
+[node name="TopBar" type="HBoxContainer" parent="SafeArea/Rows"]
+unique_name_in_owner = true
+script = ExtResource("6")
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Body" type="HBoxContainer" parent="SafeArea/Rows"]
+layout_mode = 2
+theme_override_constants/separation = 14
+mouse_filter = 2
+size_flags_vertical = 3
+
+[node name="Person" type="VBoxContainer" parent="SafeArea/Rows/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 0
+mouse_filter = 2
+alignment = 2
+
+[node name="NameLabel" type="Label" parent="SafeArea/Rows/Body/Person"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+
+[node name="NowLabel" type="Label" parent="SafeArea/Rows/Body/Person"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"EmphasisLabel"
+
+[node name="Lessons" type="GridContainer" parent="SafeArea/Rows/Body/Person"]
+unique_name_in_owner = true
+layout_mode = 2
+columns = 2
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 0
+mouse_filter = 2
+
+[node name="Week" type="VBoxContainer" parent="SafeArea/Rows/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 5
+mouse_filter = 2
+size_flags_horizontal = 3
+
+[node name="Board" type="GridContainer" parent="SafeArea/Rows/Body/Week"]
+unique_name_in_owner = true
+script = ExtResource("7")
+layout_mode = 2
+mouse_filter = 2
+size_flags_vertical = 3
+
+[node name="FatigueChart" type="Control" parent="SafeArea/Rows/Body/Week"]
+unique_name_in_owner = true
+script = ExtResource("8")
+layout_mode = 2
+mouse_filter = 2
+custom_minimum_size = Vector2(0, 62)
+
+[node name="Status" type="HBoxContainer" parent="SafeArea/Rows/Body/Week"]
+layout_mode = 2
+theme_override_constants/separation = 12
+mouse_filter = 2
+
+[node name="MessageLabel" type="Label" parent="SafeArea/Rows/Body/Week/Status"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"CaptionLabel"
+size_flags_horizontal = 3
+
+[node name="CountsLabel" type="Label" parent="SafeArea/Rows/Body/Week/Status"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"CaptionLabel"
+
+[node name="Picker" type="GridContainer" parent="SafeArea/Rows/Body"]
+unique_name_in_owner = true
+script = ExtResource("9")
+layout_mode = 2
+mouse_filter = 2
+size_flags_horizontal = 3
+visible = false
+
+[node name="BoardBar" type="HBoxContainer" parent="SafeArea/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 105)
+theme_override_constants/separation = 12
+mouse_filter = 2
+
+[node name="Outlook" type="VBoxContainer" parent="SafeArea/Rows/BoardBar"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 0
+mouse_filter = 2
+size_flags_horizontal = 3
+alignment = 1
+
+[node name="Cash" type="HBoxContainer" parent="SafeArea/Rows/BoardBar/Outlook"]
+layout_mode = 2
+theme_override_constants/separation = 18
+mouse_filter = 2
+
+[node name="CashLabel" type="Label" parent="SafeArea/Rows/BoardBar/Outlook/Cash"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"EmphasisLabel"
+
+[node name="CashDetailLabel" type="Label" parent="SafeArea/Rows/BoardBar/Outlook/Cash"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"CaptionLabel"
+size_flags_vertical = 4
+
+[node name="FatigueLabel" type="Label" parent="SafeArea/Rows/BoardBar/Outlook"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"CaptionLabel"
+
+[node name="GrowthLabel" type="Label" parent="SafeArea/Rows/BoardBar/Outlook"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"CaptionLabel"
+
+[node name="FillButton" type="Button" parent="SafeArea/Rows/BoardBar"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(180, 96)
+theme_type_variation = &"Button"
+text = "連續填入"
+
+[node name="StartButton" type="Button" parent="SafeArea/Rows/BoardBar"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(180, 96)
+theme_type_variation = &"Button"
+text = "開始這週
+尚未開放"
+disabled = true
+
+[node name="ChangeButton" type="Button" parent="SafeArea/Rows/BoardBar"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(200, 96)
+theme_type_variation = &"Button"
+text = "換活動"
+
+[node name="StopButton" type="Button" parent="SafeArea/Rows/BoardBar"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(200, 96)
+theme_type_variation = &"PrimaryButton"
+text = "結束填入"
+
+[node name="PickerBar" type="HBoxContainer" parent="SafeArea/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 105)
+theme_override_constants/separation = 12
+mouse_filter = 2
+visible = false
+
+[node name="Detail" type="VBoxContainer" parent="SafeArea/Rows/PickerBar"]
+layout_mode = 2
+theme_override_constants/separation = 0
+mouse_filter = 2
+size_flags_horizontal = 3
+alignment = 1
+
+[node name="TitleLabel" type="Label" parent="SafeArea/Rows/PickerBar/Detail"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"EmphasisLabel"
+
+[node name="FactsLabel" type="Label" parent="SafeArea/Rows/PickerBar/Detail"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"CaptionLabel"
+
+[node name="NoteLabel" type="Label" parent="SafeArea/Rows/PickerBar/Detail"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"CaptionLabel"
+
+[node name="ConfirmButton" type="Button" parent="SafeArea/Rows/PickerBar"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(220, 96)
+theme_type_variation = &"PrimaryButton"
+text = "排入"
+

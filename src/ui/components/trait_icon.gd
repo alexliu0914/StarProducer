@@ -60,6 +60,17 @@ static func color_of(known: Traits.Trait) -> Color:
 	return RARITY_COLORS[known.rarity] if known.kind == Traits.Kind.POSITIVE else UiTokens.PAPER_SHADE
 
 
+## 在 canvas 的 corner 畫出邊長為 side 的線條圖案。課程的圖示也使用同一組圖案，見 ActivityIcon。
+static func draw_motif(canvas: CanvasItem, motif: String, corner: Vector2, side: float, tint: Color, width: float) -> void:
+	for stroke: Array in MOTIFS[motif]:
+		var points: PackedVector2Array = []
+		for index: int in range(0, stroke.size(), 2):
+			points.append(corner + Vector2(stroke[index], stroke[index + 1]) * side)
+		canvas.draw_polyline(points, tint, width, true)
+	for circle: Array in CIRCLES.get(motif, []):
+		canvas.draw_arc(corner + Vector2(circle[0], circle[1]) * side, circle[2] * side, 0, TAU, 24, tint, width, true)
+
+
 func _draw() -> void:
 	var side: float = minf(size.x, size.y - 12.0)
 	var origin: Vector2 = Vector2((size.x - side) / 2.0, 0)
@@ -73,13 +84,7 @@ func _draw() -> void:
 	var inner: float = side * 0.74
 	var corner: Vector2 = origin + Vector2(side - inner, side - inner) / 2.0
 	var width: float = maxf(side * 0.05, 2.0)
-	for stroke: Array in MOTIFS[item.icon]:
-		var points: PackedVector2Array = []
-		for index: int in range(0, stroke.size(), 2):
-			points.append(corner + Vector2(stroke[index], stroke[index + 1]) * inner)
-		draw_polyline(points, tint, width, true)
-	for circle: Array in CIRCLES.get(item.icon, []):
-		draw_arc(corner + Vector2(circle[0], circle[1]) * inner, circle[2] * inner, 0, TAU, 24, tint, width, true)
+	draw_motif(self, item.icon, corner, inner, tint, width)
 	_draw_mark(Vector2(size.x / 2.0, side + 7.0), tint)
 
 

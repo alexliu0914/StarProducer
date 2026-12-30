@@ -200,7 +200,7 @@ func _finish_loading(loaded: GameService.ConfirmedLoad, unreadable: String) -> v
 	match loaded.outcome:
 		GameService.ConfirmedLoad.Outcome.LOADED:
 			context.history.clear()
-			restart_at(Routes.OFFICE)
+			restart_at(_route_after_loading(context.service.session))
 		GameService.ConfirmedLoad.Outcome.CHANGED:
 			# 確認視窗開著的時候，存檔可能已經換成另一份進度，例如進入背景時的自動存檔。玩家同意的是原本看到的那一份。
 			refresh()
@@ -215,3 +215,9 @@ func _delete(slot: SaveStore.Slot) -> void:
 	refresh()
 	if error != OK:
 		modal.notice("無法刪除", "檔案可能正被使用，請稍後再試。")
+
+
+## 有排到一半的行程時直接接著排，否則從工作室開始。
+static func _route_after_loading(session: GameSession) -> StringName:
+	var has_draft: bool = session.state.phase == GameState.Phase.PLANNING and not session.current_plan().slots.is_empty()
+	return Routes.SCHEDULE if has_draft else Routes.OFFICE
