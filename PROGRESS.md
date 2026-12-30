@@ -26,16 +26,18 @@ tools/check_mutations.py services/game_service   # 其他受影響的檔案見 P
 |項目|狀態|證據|
 |---|---|---|
 |實作前|RED|查詢 23 項中 19 項失敗，保存 9 項中 8 項失敗，畫面 6 項全部失敗。審查後補的 5 項也先確認失敗|
-|實作後|GREEN|`test_week_queries` 25 項、`test_draft_saving` 12 項、`test_progress_screens` 6 項、`test_content` 新增 1 項|
-|`tools/verify.sh`|@@VERIFY@@|本機 Linux|
-|`tools/test_save_kill.sh`|@@KILL@@|改為每週三個保存點：草稿、結算、關閉週報|
-|變異檢查|@@MUT@@|受影響的 14 個檔案|
+|實作後|GREEN|`test_week_queries` 27 項、`test_draft_saving` 14 項、`test_progress_screens` 6 項、`test_content` 新增 1 項|
+|`tools/verify.sh`|PASS|本機 Linux，654 項測試（main 606 項）與 18 項金鑰測試|
+|`tools/test_save_kill.sh`|PASS|本機 Linux，每週三個保存點（草稿、結算、關閉週報），48 次強制終止全部可以接續，其中 6 次由備份或中斷的新檔恢復|
+|變異檢查|進行中|受影響的 14 個檔案，結果見 PR|
 |實機|未執行|PENDING DEVICE VALIDATION|
 ### 畫面位置
 沒有新畫面。工作室返回標題的說明與存讀檔的提醒文字有修改。
 ### 限制
 * 非預期終止只保證回到最後一個成功的保存點。
 * 讀檔仍然一律回工作室，重看簽約劇情只有查詢沒有入口，都由 P1.4C、P1.4D 完成。
+* 變異檢查原本把 `game_session.gd` 的每一項改動都誤判成抓到：`test_radar_chart` 沒有還原模擬瀏海，與 `test_talks_screens` 一起執行必定失敗。已修正，工具也改為先確認未改動時會通過。**main 先前對 `game_session.gd` 與 `profile_screen.gd` 的變異檢查結論因此不可靠**，前者已重跑。
+* 模擬兩側瀏海時，談判桌的「反提案」按鈕寬度會隨分成在 200 與 206 像素之間改變。P1.3 既有的情況，沒有修正。
 * 設定與已讀紀錄的安全寫入、標題的版本文字建議另開獨立 PR。
 ## 最近一次更新，存檔工作線：SAVE-005 技術設計，2026-12-29，已合併（PR #30），尚未實作
 **只有設計文件與實驗。沒有修改正式程式、遊戲資料、存檔格式與凍結樣本。** 專案擁有者核准九項設計決策與兩項補強，設計於最終審查通過（審查的提交 `4cad7a2`）。
