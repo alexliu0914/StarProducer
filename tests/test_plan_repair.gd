@@ -505,6 +505,167 @@ func test_accepted_changes_never_add_problems() -> void:
 	check(accepted > 200 and rejected > 200, "兩種結果都有測到：接受 %d、拒絕 %d" % [accepted, rejected])
 
 
+## 以下為行程有問題時的選項查詢：仍然回答，只在查詢用的副本上把有問題的格子當成休息。規格見 docs/P1.4B-QUERIES.md。
+
+## 各種不合法的行程：[說明, 格子, 讀取時的資料, 有問題的格數]。
+func _broken_plans() -> Array:
+	var with_joint: Dictionary[int, String] = _usual()
+	with_joint[2] = "joint"
+	var one_removed: Dictionary[int, String] = {0: "shift", 1: "vocal", 7: "rehearse", 20: "drama"}
+	return [
+		["單一事件專用", with_joint, _rules(), 1],
+		["單一不存在", one_removed, _rules(6, [], ["rehearse"]), 1],
+		["多格不存在", _usual(), _rules(6, [], ["rehearse"]), 2],
+		["超過每週上限", _usual(), _rules(3), 3],
+		["多種同時存在", with_joint, _rules(5, ["vocal"], ["rehearse"]), 6],
+	]
+
+
+func _broken(item: Array) -> GameSession:
+	return _reloaded(_planned(item[1]), item[2])
+
+
+func _entry_at(report: WeekReport, slot: int) -> LedgerEntry:
+	return report.entries.filter(func(entry: LedgerEntry) -> bool: return entry.slot == slot)[0]
+
+
+## 某一格的選項裡與結算有關的內容。used 是照原本的行程計算的，不在這裡。
+func _trials(session: GameSession, plan: WeekPlan, slot: int) -> Array:
+	var activities: Array = session.activities_at(plan, slot).map(func(offer: ActivityOffer) -> Array:
+		return [offer.id, offer.outcome, offer.reason, offer.income, offer.cost, offer.fatigue_before, offer.fatigue_after])
+	return [activities, dump(session.courses_at(plan, slot))]
+
+
+## 查詢不改變傳入的行程、正式狀態與亂數，也不會讓問題消失；每一格都有選項，結果等於一次修正之後的試算。
+func test_offers_treat_problem_slots_as_rest_only_in_a_copy() -> void:
+	for item: Array in _broken_plans():
+		var session: GameSession = _broken(item)
+		var plan: WeekPlan = session.current_plan()
+		var slots_before: Dictionary[int, String] = plan.slots.duplicate()
+		var state_before: Variant = dump(session.state)
+		var rng_before: Dictionary = session.rng.to_save()
+		var problems_before: Array = _problems(session)
+		check_eq(problems_before.size(), item[3], "%s：有問題的格數" % item[0])
+		var repaired: GameSession = _broken(item)
+		check_eq(repaired.repair_plan(), item[3], "%s：對照用的遊戲一次修正" % item[0])
+		for slot: int in WeekPlan.SLOT_COUNT:
+			var found: Array = _trials(session, plan, slot)
+			check(not found[0].is_empty() and not found[1].is_empty(), "%s：第 %d 格有活動與課程" % [item[0], slot])
+			check(found == _trials(repaired, repaired.current_plan(), slot), "%s：第 %d 格的試算等於修正之後" % [item[0], slot])
+		check_eq(plan.slots, slots_before, "%s：傳入的行程不變" % item[0])
+		check_eq(_slots_of(session), slots_before, "%s：正式行程不變" % item[0])
+		check(dump(session.state) == state_before, "%s：正式狀態不變" % item[0])
+		check_eq(session.rng.to_save(), rng_before, "%s：亂數不變" % item[0])
+		check_eq(_problems(session), problems_before, "%s：問題仍然列出" % item[0])
+		check_eq(session.plan_problems(plan).size(), item[3], "%s：傳入的行程仍然有問題" % item[0])
+
+
+## 選項顯示的收入、費用、疲勞與成長，就是把這一格換成它之後正式試算的結果，目標格不會算兩次。
+func test_offers_match_the_formal_preview_of_the_replaced_slot() -> void:
+	for item: Array in _broken_plans():
+		var session: GameSession = _broken(item)
+		var plan: WeekPlan = session.current_plan()
+		var repaired: GameSession = _broken(item)
+		repaired.repair_plan()
+		var checked: int = 0
+		for slot: int in WeekPlan.SLOT_COUNT:
+			for offer: ActivityOffer in session.activities_at(plan, slot):
+				if not offer.can_plan():
+					continue
+				var replaced: WeekPlan = repaired.current_plan()
+				replaced.slots.erase(slot)
+				if offer.id != Catalog.REST:
+					replaced.slots[slot] = offer.id
+				var entry: LedgerEntry = _entry_at(session.preview(replaced), slot)
+				check_eq([offer.reason, offer.income, offer.fatigue_before, offer.fatigue_after], [entry.reason, entry.income, entry.fatigue_before, entry.fatigue_after],
+					"%s：第 %d 格的 %s 與正式試算相同" % [item[0], slot, offer.id])
+				check_eq(entry.expense, offer.cost if entry.reason == LedgerEntry.Reason.PLANNED else 0, "%s：第 %d 格的 %s 費用只算一次" % [item[0], slot, offer.id])
+				checked += 1
+			for offer: CourseOffer in session.courses_at(plan, slot):
+				var replaced: WeekPlan = repaired.current_plan()
+				replaced.slots[slot] = offer.course.id
+				var expected: WeekReport = session.preview(replaced)
+				var entry: LedgerEntry = _entry_at(expected, slot)
+				check_eq([offer.reason, offer.gain], [entry.reason, entry.ability_after - entry.ability_before], "%s：第 %d 格的課程 %s 與正式試算相同" % [item[0], slot, offer.course.id])
+				var before: int = expected.entries.filter(func(other: LedgerEntry) -> bool:
+					return other.slot != LedgerEntry.NO_SLOT and other.slot < slot and other.stat == offer.course.ability).size()
+				check_eq(offer.taken, before, "%s：第 %d 格的 %s 只計算之前上過的堂數" % [item[0], slot, offer.course.id])
+				checked += 1
+		check(checked > 60, "%s：有實際比對（%d 項）" % [item[0], checked])
+
+
+## 還有問題時不能正式試算與結算；逐格修正時每一步都重新判斷，順序不同結果相同，全部修正後試算與正式預覽一致。
+func test_fixing_slot_by_slot_in_any_order_ends_the_same() -> void:
+	for item: Array in _broken_plans():
+		var finished: Array = []
+		for order: String in ["由前往後", "由後往前", "隨機"]:
+			var session: GameSession = _broken(item)
+			var rng: SeededRng = SeededRng.new(item[3])
+			var state_before: Array = _untouched(session)
+			var steps: int = 0
+			# 以原本的格數為上限：修正沒有進展時測試失敗，而不是一直執行下去。
+			for step: int in item[3]:
+				var left: Array = _problems(session)
+				if left.is_empty():
+					break
+				var plan: WeekPlan = session.current_plan()
+				check(session.preview(plan) == null and session.outlook(plan) == null, "%s %s：還有 %d 格時沒有正式試算" % [item[0], order, left.size()])
+				check_eq(session.commit_week(plan), left[0][2], "%s %s：還有 %d 格時不能結算" % [item[0], order, left.size()])
+				check_eq(_untouched(session), state_before, "%s %s：被拒絕的結算不改變狀態" % [item[0], order])
+				var index: int = {"由前往後": 0, "由後往前": left.size() - 1, "隨機": rng.roll(0, left.size() - 1)}[order]
+				var slot: int = left[index][0]
+				check(session.activities_at(plan, slot).any(func(offer: ActivityOffer) -> bool: return offer.id == Catalog.REST and offer.can_plan()), "%s %s：第 %d 格可以選休息" % [item[0], order, slot])
+				check_eq(session.set_slot(slot, Catalog.REST), OK, "%s %s：第 %d 格改成休息" % [item[0], order, slot])
+				left.remove_at(index)
+				check_eq(_problems(session), left, "%s %s：重新判斷後只少了剛修正的那一格" % [item[0], order])
+				steps += 1
+			check_eq([steps, _problems(session)], [item[3], []], "%s %s：一格一格修完" % [item[0], order])
+			check_eq(_untouched(session), state_before, "%s %s：修正只改變行程" % [item[0], order])
+			var plan: WeekPlan = session.current_plan()
+			var expected: WeekReport = session.preview(plan)
+			check(expected != null, "%s %s：修完後可以正式試算" % [item[0], order])
+			for slot: int in WeekPlan.SLOT_COUNT:
+				var entry: LedgerEntry = _entry_at(expected, slot)
+				for offer: ActivityOffer in session.activities_at(plan, slot):
+					if offer.id == plan.action_at(slot):
+						check_eq([offer.outcome, offer.reason, offer.income, offer.fatigue_before, offer.fatigue_after], [OK, entry.reason, entry.income, entry.fatigue_before, entry.fatigue_after],
+							"%s %s：第 %d 格目前的活動與正式預覽一致" % [item[0], order, slot])
+				for offer: CourseOffer in session.courses_at(plan, slot):
+					if offer.course.id == plan.action_at(slot):
+						check_eq([offer.reason, offer.gain], [entry.reason, entry.ability_after - entry.ability_before], "%s %s：第 %d 格目前的課程與正式預覽一致" % [item[0], order, slot])
+			finished.append([_slots_of(session), dump(expected)])
+			check_eq(session.commit_week(plan), OK, "%s %s：修完後可以結算" % [item[0], order])
+		var repaired: GameSession = _broken(item)
+		repaired.repair_plan()
+		check(finished.all(func(result: Array) -> bool: return result[0] == _slots_of(repaired) and result[1] == finished[0][1]), "%s：三種順序的行程與試算都相同，也等於一次修正" % item[0])
+
+
+## 修正也可以是換成別的行程。換的先後不同，最後的行程與試算相同。
+func test_replacing_problem_slots_in_either_order() -> void:
+	var slots: Dictionary[int, String] = _usual()
+	slots[2] = "joint"
+	var item: Array = ["", slots, _rules(5, ["vocal"], ["rehearse"])]
+	var fixes: Dictionary[int, String] = {1: "drama", 2: Catalog.REST, 4: "drama", 7: "posture", 10: Catalog.REST, 15: "drama"}
+	var results: Array = []
+	for is_reversed: bool in [false, true]:
+		var session: GameSession = _broken(item)
+		var order: Array = fixes.keys()
+		if is_reversed:
+			order.reverse()
+		for slot: int in order:
+			var before: Array = _problems(session)
+			var plan: WeekPlan = session.current_plan()
+			var id: String = fixes[slot]
+			var is_offered: bool = session.activities_at(plan, slot).any(func(offer: ActivityOffer) -> bool: return offer.id == id and offer.can_plan()) \
+				or session.courses_at(plan, slot).any(func(offer: CourseOffer) -> bool: return offer.course.id == id)
+			check(is_offered, "第 %d 格還有其他問題時仍然列出 %s" % [slot, id])
+			check_eq(session.set_slot(slot, id), OK, "第 %d 格換成 %s" % [slot, id])
+			check_eq(_problems(session), before.filter(func(problem: Array) -> bool: return problem[0] != slot), "第 %d 格修正後其他問題照舊" % slot)
+		check_eq(session.check_plan(session.current_plan()), OK, "全部換完後可以結算")
+		results.append([_slots_of(session), dump(session.preview(session.current_plan()))])
+	check(results[0] == results[1], "先後不同，結果相同")
+
+
 ## 以下為與簽約後保存的整合。
 
 func _service(content: Catalog, files: SaveFiles = SaveFiles.new()) -> GameService:
