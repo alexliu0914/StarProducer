@@ -27,8 +27,8 @@ tools/prototypes/p1_4d/capture.sh /tmp/p1_4d     # 週報版面原型，不在�
 |---|---|---|
 |實作前|RED|只有型別與空的介面時，`test_week_summary` 18 項中 17 項失敗。通過的一項是「查詢不改變狀態」|
 |實作後|GREEN|`test_week_summary` 18 項，包含第 10 版與第 11 版樣本、不同的負債寬限與隨機行程|
-|`tools/verify.sh`|@@VERIFY@@|
-|變異檢查|@@MUT@@|
+|`tools/verify.sh`|PASS|本機 Linux，804 項測試（main 786 項）與 18 項金鑰測試|
+|變異檢查|PASS|四個受影響的檔案共 238 項，未抓到 0 項。第一輪有兩項沒抓到，補測試後重跑 `week_summary` 與 `week_outlook` 全部抓到。清單共 1033 項，每一項都剛好對應一處程式|
 |實機|未執行|PENDING DEVICE VALIDATION|
 ### 限制
 * 週報、結束提示與預覽都還沒有畫面。讀取停在週報或已結束的存檔仍會停在工作室，由 D-2 處理。
