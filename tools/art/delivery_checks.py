@@ -8,6 +8,7 @@ from __future__ import annotations
 import base64
 import functools
 import hashlib
+import io
 import json
 import os
 import pathlib
@@ -44,6 +45,8 @@ REACH = 20
 SAME_FACE = align_expression.UNCHANGED
 # 覆蓋圖疊回立繪，與正確的完整表情在原尺寸與各層 mipmap 看得到的最大差。與 overlay_acceptance.py 的無損門檻相同。
 RECOMPOSITION, LEVELS = 2, (2, 4, 8)
+# 每一張正式交付圖都要由人逐項確認，包含自動檢查符合的圖。工具不認得五官，少了一條眉毛也可能判定為符合。左右以畫面為準。
+FEATURE_CHECKS = {"brow-left": "畫面左眉完整", "brow-right": "畫面右眉完整", "eye-left": "畫面左眼完整", "eye-right": "畫面右眼完整", "mouth": "嘴巴完整"}
 # 五官碰到人物輪廓的立繪，每一張表情都要由人逐項確認。工具分不出輪廓旁的改變是眨眼，還是色暈。
 SIDE_CHECKS = {"halo": "遠側輪廓沒有色暈", "ghost": "沒有殘留原本的五官", "white-edge": "沒有白邊", "black-edge": "沒有黑邊", "truncation": "五官沒有被輪廓截斷"}
 # 縮圖每格 8×8 像素，以最大的色階差比對。重新存檔的同一張圖：預乘透明度最多差 1，
@@ -54,8 +57,14 @@ SAME_PICTURE = 2
 SIMILAR_PICTURE = 9
 
 LOCKED = "locked-"
-# 審核依據的規則。改變遮罩、對齊的合成方式或檢查時，依舊規則核准的審核自動失效。
-RULES = [overlays.RULES, overlays.FEATHER, overlays.INSET, overlays.SIDE_ROWS, overlays.LIMITS, align_expression.BLEND, align_expression.SPREAD, align_expression.CHANGED, align_expression.LIMITS]
+# 審核依據的規則。改變遮罩、對齊的合成方式、檢查或必須逐項確認的五官時，依舊規則核准的審核自動失效。
+RULES = [list(FEATURE_CHECKS), overlays.RULES, overlays.FEATHER, overlays.INSET, overlays.SIDE_ROWS, overlays.LIMITS, align_expression.BLEND, align_expression.SPREAD, align_expression.CHANGED, align_expression.LIMITS]
+
+
+def fingerprint(*basis) -> str:
+    """審核依據的指紋。依舊規則核准的審核，指紋不同，因此要重新確認。"""
+    return hashlib.sha256(json.dumps([RULES, *basis]).encode()).hexdigest()
+
 
 PASS, REVIEW, REJECT, WAITING = "pass", "review", "reject", "waiting"
 
@@ -84,7 +93,7 @@ class Item:
     values: dict = field(default_factory=dict)
     # 人工審核時看到的依據：登記的立繪、定位、覆蓋範圍與臉部輪廓。任何一項改變，審核就失效。
     context: str = ""
-    # 人工審核時必須逐項確認的項目，鍵為 SIDE_CHECKS 的名稱或 locked-編號，值為說明。空的代表不需要逐項填寫。
+    # 人工審核時必須逐項確認的項目，鍵為 FEATURE_CHECKS、SIDE_CHECKS 的名稱或 locked-編號，值為說明。空的代表這張圖還沒有檢查過。
     confirm: dict[str, str] = field(default_factory=dict)
     # 縮圖，只用來找出相同的畫面，不寫進報告。
     picture: str = ""
@@ -210,6 +219,9 @@ def _check_sums(batch: pathlib.Path, items: list[Item]) -> list[Note]:
 def read_png(path: pathlib.Path, item: Item) -> np.ndarray | None:
     """只接受 8 位元 RGBA 的 PNG。Pillow 會默默轉換 16 位元，因此直接看檔頭。"""
     data = path.read_bytes()
+    # 審核綁定的是開始時算出的校驗碼。大批次要跑幾分鐘，期間換掉的圖不可掛在原本的核准之下。
+    if item.sha256 and hashlib.sha256(data).hexdigest() != item.sha256:
+        raise InvalidBatch(f"執行期間 {item.path} 被修改，請重新執行")
     if data[:8] != b"\x89PNG\r\n\x1a\n" or len(data) < 33:
         item.add(REJECT, "format", "不是 PNG")
         return None
@@ -223,7 +235,7 @@ def read_png(path: pathlib.Path, item: Item) -> np.ndarray | None:
     if item.decision == REJECT:
         return None
     try:
-        with Image.open(path) as image:
+        with Image.open(io.BytesIO(data)) as image:
             image.load()
             return np.asarray(image)
     except (UnidentifiedImageError, Image.DecompressionBombError, OSError, SyntaxError, ValueError) as error:
@@ -366,9 +378,7 @@ class Body:
     locked: tuple[str, ...] = ()
 
     def context(self) -> str:
-        """審核依據的指紋。遮罩與檢查的規則改變時，依舊規則核准的審核也要重新確認。"""
-        reference = hashlib.sha256(self.reference.read_bytes()).hexdigest()
-        return hashlib.sha256(json.dumps([RULES, reference, self.foot, self.patch, self.face, self.boxes, self.locked]).encode()).hexdigest()
+        return fingerprint(hashlib.sha256(self.reference.read_bytes()).hexdigest(), self.foot, self.patch, self.face, self.boxes, self.locked)
 
     @property
     def offset(self) -> tuple[int, int]:
@@ -430,6 +440,7 @@ def check_expression(item: Item, pixels: np.ndarray, prepared: Prepared) -> np.n
     """
     canvas = on_canvas(pixels, prepared)
     area = list(prepared.body.patch)
+    item.confirm |= FEATURE_CHECKS
     if prepared.side:
         # 以立繪判斷，不看這張圖改了什麼。沒有用到例外或只有很淡的改變時，同樣要由人看過遠側的輪廓。
         item.confirm |= SIDE_CHECKS

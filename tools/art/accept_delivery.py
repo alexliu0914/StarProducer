@@ -2,7 +2,7 @@
 """檢查一整批美術交付，輸出 report.html、report.json、覆蓋圖與人工審核表。需要 Pillow 與 numpy。
 
 只讀取交付檔案，結果一律寫到另外的目錄，不修改原圖，也不寫入 assets/。規格見 docs/CHARACTER_DELIVERY.md，用法見 docs/DELIVERY_ACCEPTANCE.md。
-量測通過不代表核准。每一張都必須由人在 reviews.json 填寫 APPROVED，而且審核綁定檔案的校驗碼，換圖後要重新審核。
+量測通過不代表核准。每一張都必須由人在 reviews.json 逐項確認五官完整並填寫 APPROVED，而且審核綁定檔案的校驗碼，換圖後要重新審核。
 結束碼：0 全部核准，1 有待人工審核或暫時無法檢查的圖，2 有退件，3 無法執行。
 核准試作的藝人不在遊戲的美術清單，立繪在美術分支，因此要以 --archive 指定解出的目錄。
 每一批都必須附 delivery.json，寫明是不是模擬素材。
@@ -86,54 +86,82 @@ def read_information(batch: pathlib.Path) -> dict:
 
 # ---- 人工審核 ----
 
+def _unique(pairs: list[tuple[str, typing.Any]]) -> dict:
+    """重複的鍵在 JSON 中只會留下最後一個，先寫的 NG 或退件會消失，因此直接拒絕。"""
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        names = [name for name, _ in pairs]
+        raise InvalidBatch(f"審核表有重複的鍵：{'、'.join(sorted({name for name in names if names.count(name) > 1}))}")
+    return result
+
+
 def load_reviews(path: pathlib.Path) -> dict[str, dict]:
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique)
         records = data["items"]
         if data["schema"] != 1 or not isinstance(records, dict):
             raise KeyError("schema")
     except (OSError, UnicodeDecodeError, json.JSONDecodeError, KeyError, TypeError) as error:
         raise InvalidBatch(f"審核表無法讀取：{error}") from error
     for name, record in records.items():
-        if not isinstance(record, dict) or record.get("status") not in STATUSES:
-            raise InvalidBatch(f"{name} 的 status 必須是 {'、'.join(STATUSES)}")
-        if not all(isinstance(record.setdefault(key, ""), str) for key in ("sha256", "context", "reviewer", "date", "note")) or not isinstance(record.setdefault("history", []), list):
-            raise InvalidBatch(f"{name} 的欄位必須是文字，history 必須是清單")
-        if record["status"] != "PENDING" and not (record.get("reviewer") and record.get("date")):
-            raise InvalidBatch(f"{name} 已審核，必須填寫 reviewer 與 date")
-        answers = record.get("checks", {})
-        if not isinstance(answers, dict) or not all(name in checks.SIDE_CHECKS or name.startswith(checks.LOCKED) for name in answers) or not all(isinstance(value, str) and value in ANSWERS for value in answers.values()):
-            raise InvalidBatch(f"{name} 的 checks 只能有 {'、'.join(checks.SIDE_CHECKS)} 與 {checks.LOCKED}編號，內容為 OK、NG 或空白")
+        check_record(name, record)
+        if not isinstance(record.setdefault("history", []), list):
+            raise InvalidBatch(f"{name} 的 history 必須是清單")
+        for number, old in enumerate(record["history"], 1):
+            check_record(f"{name} 的第 {number} 筆歷史", old)
     return records
+
+
+def check_record(name: str, record: typing.Any) -> None:
+    """一筆審核紀錄，歷史也用同一套規則。可以省略的欄位補上空白。"""
+    if not isinstance(record, dict) or record.get("status") not in STATUSES:
+        raise InvalidBatch(f"{name} 的 status 必須是 {'、'.join(STATUSES)}")
+    if not all(isinstance(record.setdefault(key, ""), str) for key in ("sha256", "context", "reviewer", "date", "note")):
+        raise InvalidBatch(f"{name} 的欄位必須是文字")
+    if record["status"] != "PENDING" and not (record["reviewer"].strip() and record["date"].strip()):
+        raise InvalidBatch(f"{name} 已審核，必須填寫 reviewer 與 date")
+    answers = record.get("checks", {})
+    if not isinstance(answers, dict) or not all(key in checks.FEATURE_CHECKS or key in checks.SIDE_CHECKS or key.startswith(checks.LOCKED) for key in answers) or not all(isinstance(value, str) and value in ANSWERS for value in answers.values()):
+        raise InvalidBatch(f"{name} 的 checks 只能有 {'、'.join([*checks.FEATURE_CHECKS, *checks.SIDE_CHECKS])} 與 {checks.LOCKED}編號，內容為 OK、NG 或空白")
 
 
 def merge_reviews(items: list[Item], previous: dict[str, dict]) -> dict[str, dict]:
     """審核綁定圖片與依據的立繪。任何一個改變就回到待審核。
 
-    人填寫過的紀錄都留在 history，不會遺失。換回先前審核過的同一張圖時恢復當時的結果。沒有交付的紀錄原樣保留。
+    人填寫過的紀錄都留在 history，不會遺失。換回先前退件的同一張圖時恢復退件。**核准永遠不從歷史恢復**，換過圖或依據就要重新確認，否則較早的核准可能蓋過後來的退件。沒有交付的紀錄原樣保留。
     """
     merged = {name: record for name, record in previous.items() if name not in {item.path for item in items}}
     for item in items:
         old = previous.get(item.path)
         history = list(old["history"]) if old else []
         if old and (old["sha256"], old["context"]) == (item.sha256, item.context):
-            # 先前因為其他原因退件時沒有逐項確認的欄位，這裡補上空白，已經填寫的不變。
-            merged[item.path] = old | ({"checks": dict.fromkeys(item.confirm, "") | old.get("checks", {})} if item.confirm else {})
+            merged[item.path] = with_questions(item, old)
             continue
         if old and _touched(old):
             history.append({name: value for name, value in old.items() if name != "history"})
-        same = next((record for record in reversed(history) if (record["sha256"], record["context"]) == (item.sha256, item.context)), None)
-        merged[item.path] = {**(same or {"sha256": item.sha256, "context": item.context, "status": "PENDING", "reviewer": "", "date": "", "note": ""} | ({"checks": dict.fromkeys(item.confirm, "")} if item.confirm else {})), "history": history}
+        same = next((record for record in reversed(history) if (record["sha256"], record["context"]) == (item.sha256, item.context) and record["status"] == "REJECTED"), None)
+        new = {"sha256": item.sha256, "context": item.context, "status": "PENDING", "reviewer": "", "date": "", "note": ""}
+        merged[item.path] = with_questions(item, same or new) | {"history": history}
     for item in items:
         require_answers(item, merged[item.path])
     return dict(sorted(merged.items()))
 
 
+def with_questions(item: Item, record: dict) -> dict:
+    """補上還沒有的逐項確認欄位，一律空白。已經填寫的不變，工具不代填。"""
+    return record | ({"checks": dict.fromkeys(item.confirm, "") | record.get("checks", {})} if item.confirm else {})
+
+
 def require_answers(item: Item, review: dict) -> None:
-    """側臉的輪廓要逐項看過。只填 APPROVED，或有項目不合格時，都不接受。"""
-    unanswered = [f"{name}（{label}）" for name, label in item.confirm.items() if review.get("checks", {}).get(name) != "OK"]
-    if review["status"] == "APPROVED" and unanswered:
-        raise InvalidBatch(f"{item.path} 標示為 APPROVED，但這些項目還沒有確認為 OK：{'、'.join(unanswered)}")
+    """五官、側臉的輪廓與不可改變的物件都要逐項看過。只填 APPROVED，或有項目不合格時，都不接受。"""
+    missing = unanswered(item, review)
+    if review["status"] == "APPROVED" and item.confirm and missing:
+        raise InvalidBatch(f"{item.path} 標示為 APPROVED，但這些項目還沒有確認為 OK：{'、'.join(f'{name}（{label}）' for name, label in missing.items())}")
+
+
+def unanswered(item: Item, review: dict) -> dict[str, str]:
+    """還沒有確認為 OK 的項目。五官一律列入，不看這張圖走過哪些檢查。"""
+    return {name: label for name, label in (checks.FEATURE_CHECKS | item.confirm).items() if review.get("checks", {}).get(name) != "OK"}
 
 
 def _touched(record: dict) -> bool:
@@ -143,7 +171,11 @@ def _touched(record: dict) -> bool:
 
 def _written(record: dict | None) -> list[dict]:
     """一筆紀錄中由人填寫的全部內容，包含歷史。"""
-    return [] if record is None else [{key: value for key, value in one.items() if key != "history"} for one in [record, *record["history"]] if _touched(one)]
+    if record is None:
+        return []
+    # 工具補上的空白欄位不算人填寫的內容。
+    return [{key: value for key, value in one.items() if key not in ("history", "checks")} | {"checks": {name: answer for name, answer in one.get("checks", {}).items() if answer}}
+            for one in [record, *record["history"]] if _touched(one)]
 
 
 def read_reviews(output: pathlib.Path, given: pathlib.Path | None) -> tuple[dict[str, dict], bytes | None]:
@@ -163,12 +195,12 @@ def read_reviews(output: pathlib.Path, given: pathlib.Path | None) -> tuple[dict
 
 
 def final_state(item: Item, review: dict, simulated: bool) -> str:
-    """量測退件的圖不能靠人工核准通過，必須重畫或修正規格。"""
+    """量測退件的圖不能靠人工核准通過，必須重畫或修正規格。沒有逐項確認的圖不會是核准。"""
     if item.decision == REJECT or review["status"] == "REJECTED":
         return "rejected"
     if simulated:
         return "simulated"
-    return "accepted" if review["status"] == "APPROVED" and item.decision in (PASS, REVIEW) else "pending"
+    return "accepted" if review["status"] == "APPROVED" and item.decision in (PASS, REVIEW) and not unanswered(item, review) else "pending"
 
 
 # ---- 逐套服裝 ----
@@ -188,6 +220,26 @@ def picture_base(pixels: np.ndarray, path: pathlib.Path, simulated: bool) -> Non
     save(image.resize((400, 600), Image.Resampling.LANCZOS), path, simulated)
 
 
+def head_area(pixels: np.ndarray) -> tuple[slice, slice] | None:
+    """頭頂往下 320 像素。新的立繪還沒有登記五官的位置，而馬尾與肩膀會讓臉偏離中央，因此左右取人物的全寬。"""
+    solid = pixels[..., 3] > 128
+    rows = np.flatnonzero(solid.any(axis=1))
+    if not rows.size:
+        return None
+    down = slice(int(rows[0]), int(rows[0]) + 320)
+    columns = np.flatnonzero(solid[down].any(axis=0))
+    return down, slice(int(columns[0]), int(columns[-1]) + 1)
+
+
+def picture_head(pixels: np.ndarray, path: pathlib.Path, simulated: bool) -> None:
+    """基礎立繪的頭部放大 3 倍，用來確認五官。"""
+    area = head_area(pixels)
+    if area is None:
+        return
+    head = on(pixels[area], (222, 218, 208))
+    save(head.resize((head.width * 3, head.height * 3), Image.Resampling.LANCZOS), path, simulated)
+
+
 def picture_face(prepared: Prepared, full: np.ndarray, path: pathlib.Path, simulated: bool) -> None:
     """由左至右為普通、這個表情、深色背景，以及與普通的差異。"""
     left, top, width, height = prepared.body.patch
@@ -199,6 +251,18 @@ def picture_face(prepared: Prepared, full: np.ndarray, path: pathlib.Path, simul
     for index, tile in enumerate(tiles):
         sheet.paste(tile, (index * tile.width, 0))
     save(sheet, path, simulated)
+
+
+def picture_features(prepared: Prepared, full: np.ndarray, path: pathlib.Path, simulated: bool) -> None:
+    """五官放大 5 倍，用來逐項確認是否完整。由上至下與 FEATURE_CHECKS 的順序相同，由左至右為普通、這個表情。放大用最近鄰，不掩蓋瑕疵。"""
+    boxes = [(max(0, left - 14), max(0, top - 14), right + 14, bottom + 14) for left, top, right, bottom in prepared.body.boxes]
+    width, height = max(right - left for left, _, right, _ in boxes), sum(bottom - top + 4 for _, top, _, bottom in boxes)
+    sheet, at = Image.new("RGB", (width * 2 + 4, height)), 0
+    for left, top, right, bottom in boxes:
+        for column, pixels in enumerate((prepared.canvas, full)):
+            sheet.paste(on(pixels[top:bottom, left:right], (222, 218, 208)), (column * (width + 4), at))
+        at += bottom - top + 4
+    save(sheet.resize((sheet.width * 5, sheet.height * 5), Image.Resampling.NEAREST), path, simulated)
 
 
 def picture_side(prepared: Prepared, full: np.ndarray, path: pathlib.Path, simulated: bool) -> None:
@@ -235,7 +299,7 @@ def process_body(name: str, items: list[Item], batch: pathlib.Path, output: path
     pictures = output / "images" / name
     prepared, faces, delivered = None, {}, {}
     # 沒有指定 --archive 時，仍綁定核准試作的立繪。核准的立繪改變後，先前的審核要重新確認。
-    context = body.context() if body else approved
+    context = body.context() if body else checks.fingerprint(approved)
     registered = hashlib.sha256(body.reference.read_bytes()).hexdigest() if body else approved
     replaced = next((item for item in items if registered and item.name == REFERENCE and item.sha256 != registered), None)
     for item in items:
@@ -244,10 +308,12 @@ def process_body(name: str, items: list[Item], batch: pathlib.Path, output: path
             item.picture = checks.thumbnail(pixels)
         if item.name == REFERENCE:
             # 登記的就是這一張時，核准維持有效。登記了另一張，核准就要重新確認。
-            item.context = context if item is replaced else ""
+            item.context = context if item is replaced else checks.fingerprint(REFERENCE)
             if pixels is not None:
+                item.confirm |= checks.FEATURE_CHECKS
                 checks.check_base(item, pixels)
                 picture_base(pixels, pictures / "reference.jpg", simulated)
+                picture_head(pixels, pictures / "reference-features.jpg", simulated)
             if item is replaced:
                 item.add(REVIEW, "base-replaced", "這套服裝已登記另一張基礎立繪。更換後全部表情都要重做")
             continue
@@ -266,6 +332,7 @@ def process_body(name: str, items: list[Item], batch: pathlib.Path, output: path
             if full is not None:
                 faces[item.name], delivered[item.name] = full, item
                 picture_face(prepared, full, pictures / f"{item.name}.jpg", simulated)
+                picture_features(prepared, full, pictures / f"{item.name}-features.jpg", simulated)
                 if prepared.side:
                     picture_side(prepared, full, pictures / f"{item.name}-side.jpg", simulated)
     if faces:
@@ -295,17 +362,34 @@ def run(batch: pathlib.Path, output: pathlib.Path, *, roster: dict | None = None
     roster, sets, information = roster or checks.load_roster(), sets or overlays.load_sets(), read_information(batch)
     items, notes = checks.collect(batch, roster)
     previous, stored = read_reviews(output, reviews)
-    simulated = information["simulated"]
     trials = {name: record for name, record in (trial_artists.load() if trials is None else trials).items() if checks.body_id(name) not in checks.registered_bodies(sets)}
     if archive:
         delivered = {item.body for item in items}
         sets = sets | {"sets": sets["sets"] + [trial_artists.as_set(name, record, archive) for name, record in trials.items() if name in delivered]}
-    bodies = checks.registered_bodies(sets)
     output.mkdir(parents=True, exist_ok=True)
     (output / MARKER).touch()
-    for name in ("images", *OVERLAYS.values(), TRIAL_OVERLAYS):
+    # 先刪除上一次的報告。中途拒絕執行或中斷時，舊的「核准」不可留在已經換過的圖旁邊。審核表不刪。
+    for name in ("report.json", "report.html"):
+        (output / name).unlink(missing_ok=True)
+    remove(output, "images")
+    remove(output, *OVERLAYS.values(), TRIAL_OVERLAYS)
+    try:
+        return _run(batch, output, roster, sets, information, items, notes, previous, stored, trials, workers)
+    except BaseException:
+        # 沒有完成審核核對的覆蓋圖不可留下。對照圖保留，填寫審核表時還要看。
+        remove(output, *OVERLAYS.values(), TRIAL_OVERLAYS)
+        raise
+
+
+def remove(output: pathlib.Path, *names: str) -> None:
+    for name in names:
         if (output / name).exists():
             shutil.rmtree(output / name)
+
+
+def _run(batch: pathlib.Path, output: pathlib.Path, roster: dict, sets: dict, information: dict, items: list[Item], notes: list[Note], previous: dict[str, dict], stored: bytes | None,
+         trials: dict[str, dict], workers: int | None) -> dict:
+    simulated, bodies = information["simulated"], checks.registered_bodies(sets)
     groups: dict[str, list[Item]] = {}
     for item in items:
         groups.setdefault(item.body, []).append(item)
@@ -399,7 +483,7 @@ def render(report: dict, roster: dict, pictures: set[str]) -> str:
         lines.append(f'<p class="simulated-banner">{text(SIMULATED)}</p>')
     count = report["summary"]
     lines += [f"<h1>美術交付驗收 {text(report['batch'])}</h1>", f"<p>整批結果：{tag(report['result'])}。核准 {count['accepted']}、待審核 {count['pending']}、退件 {count['rejected']}、模擬 {count['simulated']}。</p>",
-              "<p>「符合」只代表量測，神情、長相與五官位置都必須由人確認。人工審核寫在 <code>reviews.json</code>。</p>"]
+              "<p>「符合」只代表量測，神情、長相與五官位置都必須由人確認。每一張都要逐項確認五官完整，寫在 <code>reviews.json</code>，工具不會代填。</p>"]
     if report["note"]:
         lines.append(f"<p>{text(str(report['note']))}</p>")
     if report["notes"]:
@@ -422,11 +506,19 @@ def render(report: dict, roster: dict, pictures: set[str]) -> str:
             if picture in pictures:
                 caption = "全身，綠色為頭頂與鞋底的規定範圍" if item["name"] == REFERENCE else "普通、這個表情、深色背景、與普通的差異"
                 lines.append(f'<figure><img loading="lazy" src="{text(picture)}" alt="{text(item["name"])}"><figcaption>{caption}</figcaption></figure>')
+            if f"images/{body}/{item['name']}-features.jpg" in pictures:
+                caption = "頭部放大 3 倍" if item["name"] == REFERENCE else f"五官放大 5 倍，左為普通、右為這個表情。由上至下：{'、'.join(checks.FEATURE_CHECKS.values())}"
+                lines.append(f'<figure><img loading="lazy" src="{text(picture.removesuffix(".jpg"))}-features.jpg" alt="{text(item["name"])} 五官"><figcaption>{caption}</figcaption></figure>')
             if f"images/{body}/{item['name']}-side.jpg" in pictures:
                 lines.append(f'<figure><img loading="lazy" src="{text(picture.removesuffix(".jpg"))}-side.jpg" alt="{text(item["name"])} 遠側"><figcaption>碰到輪廓的五官放大 6 倍：普通、這個表情、差異，先淺色再深色背景</figcaption></figure>')
             if item["confirm"]:
                 answers = item["review"].get("checks", {})
                 lines += ["<p>人工逐項確認：</p><ul>", *[f"<li>{text(label)}（<code>{text(name)}</code>）：{text(answers.get(name) or '尚未確認')}</li>" for name, label in item["confirm"].items()], "</ul>"]
+            earlier = next((old for old in reversed(item["review"]["history"]) if old["sha256"] == item["sha256"] and old["status"] != "PENDING"), None)
+            if item["state"] == "pending" and earlier:
+                refused = "、".join(name for name, answer in earlier.get("checks", {}).items() if answer == "NG")
+                lines.append(f"<p class=\"review\">這張圖先前由 {text(earlier['reviewer'])} 於 {text(earlier['date'])} {'核准' if earlier['status'] == 'APPROVED' else '退件'}過，之後換過圖或審核的依據，需要重新判定。"
+                             f"{'不合格：' + text(refused) + '。' if refused else ''}{'意見：' + text(earlier['note']) if earlier['note'] else ''}</p>")
             lines += ["<ul>", *[f"<li class=\"{text(note['level'])}\">{text(note['message'])}</li>" for note in item["notes"]], "</ul>"]
             if item["review"]["note"]:
                 lines.append(f"<p>審核意見：{text(str(item['review']['note']))}</p>")
