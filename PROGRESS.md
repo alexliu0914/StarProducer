@@ -10,7 +10,7 @@
 |開發方向|2026-12-28 重新排定：先完成單人的養成循環，多藝人與演藝圈在 P1.6 之後重新評估|
 |Android 與 Windows 實機|15 項維持 **DEFERRED**，見 [TESTING](docs/TESTING.md)。專案擁有者目前沒有時間實機測試，其餘未實機確認的項目為 PENDING DEVICE VALIDATION|
 ## 最近一次更新，玩法工作線：P1.4B 查詢與保存，2026-12-30，待審查
-疊在 P1.4A（PR #32）之上，已同步到 main `3a35b89`。**沒有改變存檔格式、遊戲規則與平衡數值，沒有新的畫面。** 前一次的紀錄見 [P1.4A](docs/progress/P1.4A.md)。
+PR #35，疊在 P1.4A（PR #32）之上，已同步到 main `5bef671`。**沒有改變存檔格式、遊戲規則與平衡數值，沒有新的畫面。** 前一次的紀錄見 [P1.4A](docs/progress/P1.4A.md)。
 ### 完成範圍
 * `GameSession` 新增每週行程、預覽與週報需要的唯讀查詢，契約見 [P1.4B-QUERIES](docs/P1.4B-QUERIES.md)。`check_plan` 改用 `plan_problems`，供 SAVE-005C 沿用。
 * 簽約後換頁、進入背景與關閉遊戲時，保存排程草稿與劇情。寫入失敗的進度在下一個保存點補存，跨過一週也一樣。
@@ -25,18 +25,18 @@ tools/check_mutations.py services/game_service   # 其他受影響的檔案見 P
 ### 測試結果
 |項目|狀態|證據|
 |---|---|---|
-|實作前|RED|查詢 23 項中 19 項失敗，保存 9 項中 8 項失敗，畫面 6 項全部失敗。審查後補的 5 項也先確認失敗|
-|實作後|GREEN|`test_week_queries` 27 項、`test_draft_saving` 14 項、`test_progress_screens` 6 項、`test_content` 新增 1 項|
-|`tools/verify.sh`|PASS|本機 Linux，654 項測試（main 606 項）與 18 項金鑰測試|
-|`tools/test_save_kill.sh`|PASS|本機 Linux，每週三個保存點（草稿、結算、關閉週報），48 次強制終止全部可以接續，其中 6 次由備份或中斷的新檔恢復|
-|變異檢查|進行中|受影響的 14 個檔案，結果見 PR|
+|實作前|RED|查詢 23 項中 19 項失敗，保存 9 項中 8 項失敗，畫面 6 項全部失敗。審查找到的缺陷也都先以測試重現|
+|實作後|GREEN|`test_week_queries` 27 項、`test_draft_saving` 17 項、`test_progress_screens` 6 項、`test_content` 新增 1 項|
+|`tools/verify.sh`|PASS|本機 Linux，680 項測試（main 628 項）與 18 項金鑰測試|
+|`tools/test_save_kill.sh`|PASS|本機 Linux，每週三個保存點（草稿、結算、關閉週報），48 次強制終止全部可以接續，其中 3 次由備份或中斷的新檔恢復。升級途中 48 次，原檔沒有遺失|
+|變異檢查|PASS|本機 Linux，受影響的 14 個檔案共 320 項，未抓到 0 項。分批執行，抓到的項目遇到第一個失敗就停止|
 |實機|未執行|PENDING DEVICE VALIDATION|
 ### 畫面位置
 沒有新畫面。工作室返回標題的說明與存讀檔的提醒文字有修改。
 ### 限制
 * 非預期終止只保證回到最後一個成功的保存點。
 * 讀檔仍然一律回工作室，重看簽約劇情只有查詢沒有入口，都由 P1.4C、P1.4D 完成。
-* 變異檢查原本把 `game_session.gd` 的每一項改動都誤判成抓到：`test_radar_chart` 沒有還原模擬瀏海，與 `test_talks_screens` 一起執行必定失敗。已修正，工具也改為先確認未改動時會通過。**main 先前對 `game_session.gd` 與 `profile_screen.gd` 的變異檢查結論因此不可靠**，前者已重跑。
+* 變異檢查原本把 `game_session.gd` 的每一項改動都誤判成抓到：`test_radar_chart` 沒有還原模擬瀏海，與 `test_talks_screens` 一起執行必定失敗。已修正，工具也改為先確認未改動時會通過。**main 先前對 `game_session.gd` 與 `profile_screen.gd` 的變異檢查結論因此不可靠**，前者已重跑，並補上 3 項真正沒被抓到的測試。
 * 模擬兩側瀏海時，談判桌的「反提案」按鈕寬度會隨分成在 200 與 206 像素之間改變。P1.3 既有的情況，沒有修正。
 * 設定與已讀紀錄的安全寫入、標題的版本文字建議另開獨立 PR。
 ## 最近一次更新，存檔工作線：SAVE-005A 原檔保留與已發布 ID 的保護，2026-12-30，已合併（PR #33）

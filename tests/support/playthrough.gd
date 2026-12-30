@@ -72,7 +72,10 @@ func play(action: String) -> void:
 			var option: Story.Option = policy.call(self, player.options())
 			chapter.picks.append(option.id)
 			chapter.labels.append(option.label)
-			player.choose(option.id)
+			if not player.choose(option.id):
+				# 停在同一句，再選也一樣。錯誤訊息會讓測試失敗。
+				push_error("可以選的選項被拒絕：%s %s" % [step.id, option.id])
+				return
 		else:
 			player.advance()
 

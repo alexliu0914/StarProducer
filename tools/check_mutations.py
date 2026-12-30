@@ -1026,8 +1026,7 @@ FOCUSED = {
     RULES: "test_courses,test_traits,test_week_rules,test_abilities,test_game_session,test_negotiation",
     REPORT: "test_week_queries,test_courses,test_week_rules,test_game_session",
     ENTRY: "test_courses,test_save_codec,test_week_rules,test_game_session",
-    # 不含 test_full_story 與 test_talks_screens：有些改動會讓它們走不完劇情而逾時，擋住排在後面、抓得到的測試。
-    SESSION: "test_week_queries,test_story_isolation,test_courses,test_traits,test_abilities,test_radar_chart,test_negotiation,test_contract_terms,test_loyalty,test_week_rules,test_game_session,test_game_service,test_scouting,test_story,test_relationships",
+    SESSION: "test_week_queries,test_story_isolation,test_courses,test_traits,test_abilities,test_radar_chart,test_negotiation,test_contract_terms,test_loyalty,test_talks_screens,test_week_rules,test_game_session,test_game_service,test_scouting,test_story,test_relationships,test_full_story",
     **dict.fromkeys([STATE, CANDIDATE, STORY, PLAYER, STORY_VALIDATOR, DAY_WORDS], "test_week_queries,test_story_isolation,test_abilities,test_scouting,test_story,test_relationships,test_full_story,test_scouting_flow"),
     **dict.fromkeys([PEOPLE, RELATIONSHIP, RELATIONSHIP_RULES, PEOPLE_VALIDATOR, PEOPLE_DATA], "test_story_isolation,test_relationships,test_negotiation,test_contract_terms,test_loyalty,test_full_story"),
     **dict.fromkeys([ABILITY_RULES, ABILITIES_VALIDATOR, ABILITIES_DATA, RNG], "test_rng_continuation,test_courses,test_abilities,test_seeded_rng,test_week_rules"),

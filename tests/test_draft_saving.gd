@@ -276,6 +276,18 @@ func test_the_only_copy_can_come_from_any_slot() -> void:
 		check_same(_restarted(), service.session, "欄位 %d：寫入自動槽" % source)
 
 
+## 沒有套用的備份和目前這一局無關，封存那個欄位不必補存。
+func test_a_backup_that_was_not_loaded_does_not_count() -> void:
+	store.save(AUTO, _draft(2, {0: "vocal"}))
+	store.save(ONE, _draft(2, {0: "shift"}))
+	_protect(TWO, _draft(2, {0: "drama"}))
+	var service: GameService = _service()
+	service.load_game(ONE)
+	check_eq(service.load_confirmed_backup(TWO, _draft(2, {})).outcome, GameService.ConfirmedLoad.Outcome.CHANGED, "不是玩家看到的那一份")
+	service.archive_save(TWO)
+	check(not service.has_unsaved_progress() and service.is_progress_kept(), "讀取的欄位還在")
+
+
 func _is_readable(session: GameSession) -> bool:
 	for slot: SaveStore.Slot in [AUTO, ONE, TWO]:
 		for found: LoadResult in [store.load_slot(slot, session.catalog), store.load_backup(slot, session.catalog)]:
