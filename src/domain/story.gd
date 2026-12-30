@@ -340,6 +340,14 @@ func _is_unfinished(session: GameSession, scene: Scene) -> bool:
 	return _chain(scene).any(func(part: Scene) -> bool: return part.is_remembered and not _was_finished(session, part))
 
 
+## 簽約的劇情還沒看完就中斷了，可以從頭重看。只在第 1 週還沒結算時提供，之後不再提起。
+func can_replay_signing(session: GameSession) -> bool:
+	if session.state.phase != GameState.Phase.PLANNING or not session.state.ledger.is_empty():
+		return false
+	var scene: Scene = scene_for(session, session.active_artist_id(), SIGNED)
+	return scene != null and _chain(scene).any(func(part: Scene) -> bool: return not _was_finished(session, part))
+
+
 func _was_started(session: GameSession, scene: Scene) -> bool:
 	return scene.steps.any(func(step: Step) -> bool: return session.state.story.read.has(step.id))
 

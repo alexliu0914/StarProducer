@@ -11,6 +11,8 @@ var _nodes: Array[Node] = []
 
 
 func tear_down() -> void:
+	# 全域的設定，不還原會影響同一次執行的其他測試。
+	SafeFrame.simulated_insets = Vector4.ZERO
 	for node: Node in _nodes:
 		node.queue_free()
 	if _gallery:

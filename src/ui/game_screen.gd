@@ -99,8 +99,8 @@ func ask_to_end_day() -> void:
 
 ## 今天的進度存不進去時先停下來，由玩家決定。
 func _end_day(even_if_unsaved: bool = false) -> void:
-	context.service.flush_exploration()
-	if context.service.has_unsaved_exploration() and not even_if_unsaved:
+	context.service.flush_progress()
+	if context.service.has_unsaved_progress() and not even_if_unsaved:
 		modal.confirm("今天的進度沒有自動存好", "還沒手動存檔的話，關閉遊戲後就會遺失。\n可以先留下來，到工作室手動存檔。", "仍要結束", _end_day.bind(true), "先留下來")
 		return
 	context.service.end_day()

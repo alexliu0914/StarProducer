@@ -893,7 +893,7 @@ func test_visits_are_counted_by_day() -> void:
 	check_eq(mu.visits, [1] as Array[int], "同一天只算一次")
 	await _next_day(shell, "mu")
 	check_eq([mu.visits, _session(shell).state.candidates["yuan"].visits], [[1, 2] as Array[int], [] as Array[int]], "第二天")
-	check(not shell.context.service.is_exploration_saved(), "還沒寫入")
+	check(not shell.context.service.is_progress_saved(), "還沒寫入")
 	shell.propagate_notification(Node.NOTIFICATION_APPLICATION_PAUSED)
 	check_eq(_stored(EXPLORE).state.candidates["mu"].visits, [1, 2] as Array[int], "切到背景時補存")
 
@@ -913,7 +913,10 @@ func test_leaving_the_app_saves_what_was_read() -> void:
 		_gallery.show("13-office-mu")
 		var formal: String = FileAccess.get_md5(_gallery.store.path(AUTO))
 		shell.propagate_notification(event)
-		check_eq(FileAccess.get_md5(_gallery.store.path(AUTO)), formal, "簽約後不因切換背景改寫自動存檔")
+		check_eq(FileAccess.get_md5(_gallery.store.path(AUTO)), formal, "沒有變動時不因切換背景改寫自動存檔")
+		_session(shell).set_slot(0, "shift")
+		shell.propagate_notification(event)
+		check_eq(_stored(AUTO).current_plan().slots, {0: "shift"} as Dictionary[int, String], "排到一半的行程寫入自動槽")
 		tear_down()
 		await tree.process_frame
 

@@ -17,13 +17,19 @@ class Artist extends RefCounted:
 
 
 class Action extends RefCounted:
+	## 排入行程時課程以外的類別，供 GameSession.plan_counts 使用。
+	const COURSE: String = "course"
+
 	var id: String
+	var name: String
 	var cost: int
 	var gross: int
 	var fatigue: int
 	## 0 代表不限次數。
 	var weekly_limit: int
 	var event_only: bool
+	## 可以由玩家新排入行程。為 false 時只是不列為選項，已經排入的照常執行。
+	var is_offered: bool = true
 	## 培訓課程的內容，不是課程時為 null。
 	var course: Courses.Course
 
@@ -74,11 +80,13 @@ static func from_data(data: Dictionary) -> Catalog:
 	for record: Dictionary in data["actions"]:
 		var action: Action = Action.new()
 		action.id = record["id"]
+		action.name = record["name"]
 		action.cost = record["cost"]
 		action.gross = record.get("gross", 0)
 		action.fatigue = record["fatigue"]
 		action.weekly_limit = record.get("weekly_limit", 0)
 		action.event_only = record.get("event_only", false)
+		action.is_offered = record.get("offered", true)
 		catalog.actions[action.id] = action
 	return catalog
 
@@ -89,6 +97,7 @@ func add_courses(loaded: Courses) -> void:
 	for course: Courses.Course in loaded.all:
 		var action: Action = Action.new()
 		action.id = course.id
+		action.name = course.name
 		action.cost = course.cost
 		action.fatigue = course.fatigue
 		action.course = course
@@ -99,3 +108,8 @@ func add_courses(loaded: Courses) -> void:
 func ability_of(action_id: String) -> String:
 	var course: Courses.Course = actions[action_id].course
 	return course.ability if course else ""
+
+
+## 行程顯示給玩家的名稱。已經不存在的行程為空字串。
+func name_of(action_id: String) -> String:
+	return actions[action_id].name if actions.has(action_id) else ""

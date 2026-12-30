@@ -34,6 +34,8 @@ tools/verify.sh          # 匯入、啟動、資料驗證、全部測試
 |`rules.tired_fatigue`|訓練前疲勞達此值，成長就乘上課程的 `tired_percent`|
 |`rules.audition`|排練加分、計入格數、疲勞扣分除數、獲勝粉絲。P1.5 起使用|
 |`actions[].weekly_limit`|每週可排格數，省略代表不限|
+|`actions[].name`|顯示給玩家的名稱|
+|`actions[].offered`|false 時不列為可以新排入的選項，已經排入的照常執行。省略代表可以|
 |`actions[].event_only`|只能由事件安排，玩家不可自行排入|
 |`events`|觸發條件、選項與效果。P1.5 起使用|
 ## 可逆假設
