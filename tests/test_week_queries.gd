@@ -255,7 +255,11 @@ func test_an_exhausted_artist_cannot_work_either() -> void:
 
 func test_activities_are_empty_when_the_plan_is_unusable() -> void:
 	var session: GameSession = new_session()
-	check(session.activities_at(_plan(session, {0: "joint"}), 1).is_empty(), "行程不合法")
+	# 行程有不符合限制的格子時仍然有選項，玩家才能逐格修正（SAVE-005C）。整份行程不能使用時才是空的。
+	var offers: Array[ActivityOffer] = session.activities_at(_plan(session, {0: "joint"}), 1)
+	check(offers.any(func(offer: ActivityOffer) -> bool: return offer.id == Catalog.REST and offer.can_plan()), "行程有問題時仍然可以選休息")
+	check(session.activities_at(WeekPlan.new(session.state.week + 1), 1).is_empty(), "別週的行程")
+	check(session.activities_at(_plan(session, {21: "shift"}), 1).is_empty(), "格子超出範圍的行程")
 	check(session.activities_at(session.current_plan(), 21).is_empty(), "沒有這一格")
 	check(Baseline.new_game(catalog(), 42).activities_at(WeekPlan.new(1), 0).is_empty(), "還沒簽約")
 

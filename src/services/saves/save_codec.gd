@@ -5,6 +5,8 @@ extends RefCounted
 
 ## JSON 數字能精確表示的最大整數。
 const MAX_INT: int = SaveEnvelope.MAX_INT
+## 行程 ID 的長度上限。目前最長的不到 20 個字元，這裡只擋掉明顯不是 ID 的內容。
+const MAX_ACTION_ID: int = 64
 
 ## 存檔使用固定的文字代號，因此 enum 可以重新排序。
 const PHASES: Dictionary[GameState.Phase, String] = {
@@ -465,9 +467,10 @@ func _read_plan(value: Variant, state: GameState) -> void:
 		var slot: int = str(key).to_int() if str(key).length() <= 2 else LedgerEntry.NO_SLOT
 		var action_id: Variant = value[key]
 		if not _check(str(slot) == key and WeekPlan.has_slot(slot), "plan 的格子 %s 不正確" % key) \
-				or not _check(action_id is String, "plan 第 %s 格必須是文字" % key) \
-				or not _check(_catalog.actions.has(action_id), "未知行程 %s" % action_id):
+				or not _check(action_id is String and not action_id.is_empty() and action_id.length() <= MAX_ACTION_ID, "plan 第 %s 格必須是行程的 ID" % key):
 			return
+		# 不檢查行程是否還存在：還沒執行的行程保留原本的文字，由 GameSession.plan_problems 標示，玩家修正後才能結算。
+		# 已經執行的行程在帳本裡，帳本的 ID 仍然必須存在，見 LedgerAudit。
 		state.plan.slots[slot] = action_id
 
 
@@ -478,7 +481,7 @@ func _check_phase(state: GameState) -> void:
 			_check(state.artist == null and state.week == 1 and state.plan.slots.is_empty(), "探索階段不可有藝人、行程或進度")
 		GameState.Phase.PLANNING:
 			_check(not session.is_bankrupt(), "已破產的遊戲不可繼續排程")
-			_check(session.check_plan(state.plan) == GameSession.Outcome.OK, "plan 違反排程限制")
+			# 行程不符合目前的排程限制（上限調低、課程關閉、行程移除）不是存檔的錯誤，照常讀取。
 		_:
 			if state.phase == GameState.Phase.FINISHED:
 				_check(state.week == state.frame.final_week or session.is_bankrupt(), "尚未達到結束條件")
