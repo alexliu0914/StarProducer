@@ -1092,13 +1092,25 @@ def run_tests(project: Path, file: str, option: str = "") -> bool:
         process.wait()
 
 
-def check(mutation: tuple[str, str, str] | None, base: Path) -> str:
+def copy_project(directory: str) -> Path:
+    project = Path(directory) / "project"
+    shutil.copytree(ROOT, project, ignore=shutil.ignore_patterns(".git", ".toolchain", "build"), symlinks=True)
+    return project
+
+
+def check_unchanged(groups: set[str], base: Path) -> str:
+    """指定的測試一起執行時若本來就會失敗，每一項改動都會被誤判成抓到，因此連同組合一起確認。"""
     with tempfile.TemporaryDirectory(dir=base) as directory:
-        project = Path(directory) / "project"
-        shutil.copytree(ROOT, project, ignore=shutil.ignore_patterns(".git", ".toolchain", "build"), symlinks=True)
-        if mutation is None:
-            files = [RULES, KEYSTORE]
-            return "" if all(run_all(project, file) for file in files) else "未改動時測試就失敗"
+        project = copy_project(directory)
+        if not all(run_all(project, file) for file in [RULES, KEYSTORE]):
+            return "未改動時測試就失敗"
+        failed = [group for group in sorted(groups) if not run_tests(project, RULES, f"--files={group}")]
+        return f"未改動時一起執行就失敗：{failed}" if failed else ""
+
+
+def check(mutation: tuple[str, str, str], base: Path) -> str:
+    with tempfile.TemporaryDirectory(dir=base) as directory:
+        project = copy_project(directory)
         file, original, broken = mutation
         source = (project / file).read_text()
         if source.count(original) != 1:
@@ -1120,7 +1132,7 @@ def main() -> int:
         return 1
     with tempfile.TemporaryDirectory() as directory:
         base = Path(directory)
-        problem = check(None, base)
+        problem = check_unchanged({FOCUSED[file] for file, _, _ in mutations if file in FOCUSED}, base)
         if problem:
             print(problem)
             return 1
