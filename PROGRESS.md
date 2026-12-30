@@ -3,7 +3,7 @@
 ## 目前狀態，2026-12-30
 |項目|狀態|
 |---|---|
-|main|`9219ddfb0ebc7a1bd4c0f231c01bef05e9c3a021`，P1.4A（PR #32）與 P1.4B（PR #35）已合併；SAVE-001 到 SAVE-004（PR #25、#26、#27、#29）、P1.4-PRE（PR #28）、ART-OPT-002 到 004（PR #20、#21、#23）、ART-OPT-004B（PR #31）、SAVE-005 設計（PR #30）與 SAVE-005A（PR #33）已合併，存檔第 10 版，最低支援第 10 版|
+|main|`b207d15`，SAVE-005B（PR #36）、P1.4A（PR #32）與 P1.4B（PR #35）已合併，存檔第 11 版；SAVE-001 到 SAVE-004（PR #25、#26、#27、#29）、P1.4-PRE（PR #28）、ART-OPT-002 到 004（PR #20、#21、#23）、ART-OPT-004B（PR #31）、SAVE-005 設計（PR #30）與 SAVE-005A（PR #33）已合併，最低支援第 10 版|
 |可以玩的範圍|開場、探索、談判與簽約。每週排程、徵選與事件還沒有畫面|
 |規則已完成、沒有畫面|排程、預覽、週報、六類課程、每週堂數、疲勞、租金、負債與破產|
 |沒有實作|徵選結算、事件與 `choice` 階段、對手成長、粉絲、作品、結局畫面|
@@ -39,48 +39,44 @@ tools/check_mutations.py services/game_service   # 其他受影響的檔案見 P
 * 變異檢查原本把 `game_session.gd` 的每一項改動都誤判成抓到：`test_radar_chart` 沒有還原模擬瀏海，與 `test_talks_screens` 一起執行必定失敗。已修正，工具也改為先確認未改動時會通過。**main 先前對 `game_session.gd` 與 `profile_screen.gd` 的變異檢查結論因此不可靠**，前者已重跑，並補上 3 項真正沒被抓到的測試。
 * 模擬兩側瀏海時，談判桌的「反提案」按鈕寬度會隨分成在 200 與 206 像素之間改變。P1.3 既有的情況，沒有修正。
 * 設定與已讀紀錄的安全寫入、標題的版本文字建議另開獨立 PR。
-## 最近一次更新，存檔工作線：SAVE-005B 存檔第 11 版，2026-12-30，待最終審查
-PR #36，已合入 main `9219ddf`（含 P1.4A、P1.4B）。**存檔由第 10 版升為第 11 版，內容版本不變。** 沒有修改遊戲數值、資料與既有的凍結樣本。先前的範圍與結果見 [2026-12](docs/progress/2026-12.md)。
+## 最近一次更新，存檔工作線：SAVE-005C 舊行程的相容與修正，2026-12-30，待審查
+由 main `641a530`（PR #36 合併後）建立，已合入 main `b207d15`。**存檔仍是第 11 版，內容版本不變。** 沒有修改遊戲數值、資料與凍結樣本，沒有新的畫面。SAVE-005B 的紀錄見 [2026-12](docs/progress/2026-12.md)。
 ### 完成範圍
-* **第 11 版**：頂層新增 `frame`（開局現金、最後一週、負債寬限）。新遊戲取當時的資料，之後這一局只使用自己的前提。由第 10 版升級時加入凍結的 60000、4、1。
-* **與 P1.4B 的整合**：破產與最後一週只有 `GameSession._is_bankrupt`、`_is_final` 一處判斷，預告、預覽、結算、週報與關閉週報都經過它，前提取自正在判斷的那份狀態的 `frame`。
-* **升級不了的備份**（已核准）：`MIGRATION_FAILED` 加入 `SaveStore.SET_ASIDE`，仍在 `PROTECTED`。主檔可以使用時原樣封存再讓位；它是主檔、或主檔不能使用時留在原處。原因與做法在 [SAVE_SYSTEM](docs/SAVE_SYSTEM.md) 的「升級前的原檔」。
-* **草稿保存與升級**：第 10 版讀取後只瀏覽不寫入；修改行程後在下一個保存點升級並保留原檔；升級失敗時草稿仍待保存，下一個保存點重試。
+* **讀檔**：排程階段還沒執行的行程不符合目前的限制（打工上限調低、課程關閉、行程移除、事件專用）時，存檔照常讀取，行程原樣保留。帳本、格式錯誤的行程、金額與前提的檢查不變。第 10 版升級後走同一條路。
+* **逐格修正**：`set_slot` 只看新排入的行程，其他格子有沒有問題不影響。不能用新的問題換掉舊的。
+* **一次修正**：`repair_plan()` 把有問題的格子改為休息，回傳格數。修正前 `commit_week` 不結算。
+* **查詢**：行程有問題時 `activities_at`、`courses_at` 仍然回答，否則玩家打開任何一格都沒有選項。這一點與原本的規格不同，原因在 [P1.4B-QUERIES](docs/P1.4B-QUERIES.md)。
+* 規則與實作結果在 [SAVE-005-PLAN](docs/SAVE-005-PLAN.md) 的「舊行程與目前規則不相容」。
 ### 重現指令
 ```bash
 tools/verify.sh
-tools/test_save_kill.sh
-tools/characterize_saves.sh 修改後.txt   # 修改前的那一份要在 main 5bef671 產生
-tools/compare_characterizations.py 修改前.txt 修改後.txt
-tools/check_mutations.py domain/game_session   # 其他受影響的檔案見 PR
+tools/characterize_saves.sh 修改後.txt   # 修改前的那一份要在 main 641a530 產生
+tools/compare_characterizations.py 修改前.txt 修改後.txt   # 預期列出 46 項由拒絕變成接受
+tools/check_mutations.py domain/game_session
+tools/check_mutations.py save_codec
 ```
 ### 測試結果
-結果都標明執行時的提交。`MERGE` 指合入 main 之後的內容，`d257f58` 是合入之前。
-
 |項目|狀態|證據|
 |---|---|---|
-|與 P1.4B 的整合 RED|已取得|`MERGE`：把判斷改回 main 的 `catalog.final_week`、`catalog.debt_grace_weeks`，`test_frame_integration` 10 項中 3 項失敗|
-|升級不了的備份 RED|已取得|`MERGE`、修改 `SET_ASIDE` 之前：`test_failed_upgrade_backup` 10 項中 7 項失敗。主檔正常讀取、畫面看不出問題，存檔每次回報受保護|
-|GREEN|PASS|`MERGE`：上述兩個檔案各 10 項與存檔畫面新增的 1 項通過|
-|`tools/verify.sh`|PASS|`MERGE`，本機 Linux，724 項測試（main 681 項）與 18 項金鑰測試|
-|`tools/test_save_kill.sh`|PASS|`MERGE`，本機 Linux。每週三個保存點 48 次，4 次由備份或中斷的新檔恢復；正式的第 10 版升級途中 48 次，原檔 0 份遺失，4 次落在寫入副本的途中|
-|修改前後的判定|相同|`MERGE` 對 main `5bef671`：108,913 項輸入的接受與拒絕、接受後的狀態、結束的結果與亂數全部相同，另有 20 份第 11 版樣本。紀錄與 `d257f58` 逐位元相同|
-|95 份第 10 版樣本|PASS|`MERGE`，包含在 `tools/verify.sh`：全部升級，`frame` 為 60000、4、1，狀態、結束的結果與亂數等於升級前的紀錄|
-|變異檢查|PASS|`MERGE`，同步後的工具，六個檔案共 298 項，未抓到 0 項：`game_session` 160、`save_store` 49、`game_service` 68、`game_frame` 8、`save_migrations` 10、`game_state` 3。先前逾時的 `if meets(option.when)` 這次明確被抓到|
-|變異檢查，未重跑|PASS|`d257f58`：`ledger_audit` 48 項、`save_codec` 73 項（其中 1 項在 `3112c47` 補測試後只手動確認）。合入 main 沒有改到這兩個檔案|
+|RED|已取得|`test_plan_repair.gd` 在 main `641a530` 的程式上 23 項中 17 項失敗|
+|GREEN|PASS|同一組 23 項通過|
+|`tools/verify.sh`|PASS|本機 Linux，748 項測試（main 724 項）與 18 項金鑰測試|
+|讀檔判定的前後比較|只有預期的差異|108,933 項中 46 項由拒絕變成接受，全部是排程階段的行程被改成不存在的 ID。沒有任何一項由接受變成拒絕，其餘接受的狀態、結束的結果與亂數相同|
+|變異檢查|執行中|`game_session`、`save_codec`、`catalog`，提交時尚未跑完，結果補在 PR 說明與下一次更新。943 項的原始片段都剛好出現一次|
+|`tools/test_save_kill.sh`|未重跑|這次沒有修改存檔的寫入流程。上一次在 `fdba4a1` 通過|
 |實機|未執行|PENDING DEVICE VALIDATION|
 ### 畫面位置
-沒有新畫面。主檔正常、備份升級不了的欄位，存檔畫面顯示一般的欄位，存檔成功。
+沒有新畫面。標示有問題的格子與「將不符合規則的行程改為休息」的按鈕由 P1.4F 製作。
 ### 限制
-* 在合法範圍內、而且 `frame` 與帳本一起修改的第 11 版內容無法分辨，與既有的限制相同（校驗碼只防意外損壞）。
-* 槽內同時有升級不了的備份與另一份不能讓位的檔案（較新版本、資料版本不同或讀不到）時，前者可能已經封存移出，存檔仍然被拒絕。封存副本完整，沒有東西遺失。
-* 強制終止只代表程序被終止，不包含斷電。沒有建立 APK，覆蓋安裝後的升級沒有在手機上驗證。
-* 行程違反排程限制的存檔仍然拒絕，屬於 SAVE-005C。PR #22 維持原狀。
+* 既有測試有三項斷言舊行為（行程違規就拒讀、行程有問題時沒有選項），改為斷言新行為，沒有刪除。
+* 行程的 ID 只檢查是 1 到 64 個字元的文字。
+* 目前的排程畫面還沒有完成，舊行程的整段流程只在測試中驗證，沒有實際操作過。
+* PR #22 維持原狀。
 ## 下一步
 依 [P1-DELIVERY-PLAN](docs/P1-DELIVERY-PLAN.md) 的「後續的 PR」。每一項由專案擁有者核准後才開始：
-1. SAVE-005B 的最終審查（已含與 P1.4A、P1.4B 的整合）
+1. SAVE-005C 的審查
 2. P1.4C 排程畫面，由專案擁有者核准才開始
-3. SAVE-005C 舊行程的相容與修正，可以平行
+3. P1.4F 舊行程修正的畫面，依賴 SAVE-005C 與 P1.4D
 4. FIX-001 測試與 CI 的可信度、FIX-002 待機不重繪，與其他項目沒有依賴
 ## 已知的問題
 2026-12-28 全專案審查發現，尚未修正。編號對應 P1-DELIVERY-PLAN 的 PR。
