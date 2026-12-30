@@ -4,7 +4,7 @@
 AI 工具常在只要求改表情時重畫整張圖。這裡的流程固定而且沒有亂數，同樣的輸入必得同樣的輸出：
 1. 只用臉部以外的像素估計相似變換（平移、等比縮放、旋轉），取樣回立繪的座標。
 2. 由臉部外圍的一圈估計整體色偏，每個色版各一組倍率與位移。
-3. 立繪原封不動，只在臉部的羽化遮罩內換上交付圖，Alpha 沿用立繪。
+3. 立繪原封不動，只在臉部輪廓內換上交付圖，Alpha 沿用立繪。有改變的地方完整換上，不與立繪混合，否則會留下原本五官的殘影。
 4. 依量測值決定可用、需人工確認或退件。臉部以外的差異不會進入成品，但一律量測並列在報告。
    差異明顯時不算通過，必須有人看過熱圖才能採用。
 
@@ -39,10 +39,12 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from build_official_art import ALPHA_CEILING, ALPHA_FLOOR, CANVAS, FOOT, FOOT_IN_SOURCE, ROOT  # noqa: E402
 from compare_image_quality import finite, luma, psnr  # noqa: E402
 from compression_sheets import TILE, heat, sheet  # noqa: E402
-from layering import CHARACTERS, EXPRESSIONS, FEATHER, patch_masks, warp  # noqa: E402
+from layering import CHARACTERS, EXPRESSIONS, FEATHER, warp  # noqa: E402
+from overlays import silhouette_masks  # noqa: E402
 
 WORK = ROOT / "build/art/align"
-EVIDENCE = ROOT / "docs/images/art-opt-004"
+# ART-OPT-004 當時的結果保留在 docs/images/art-opt-004，不再覆寫。
+EVIDENCE = ROOT / "docs/images/art-opt-006"
 # 原圖座標的臉部範圍（左、上、右、下）。對齊與色偏只看範圍以外。它是矩形，包含瀏海與耳環，不等於可以改變的地方。
 FACES = {"mu": (439, 67, 579, 219), "yuan": (433, 63, 573, 221)}
 # 原圖座標的臉部輪廓，只有輪廓以內可以隨表情改變並進入成品。避開耳朵、耳環、髮夾與頸部。
@@ -50,8 +52,10 @@ OUTLINES = {
     "mu": ((451, 115), (459, 95), (483, 93), (497, 85), (517, 81), (539, 83), (549, 99), (557, 125), (560, 147), (559, 167), (549, 187), (533, 201), (513, 207), (493, 204), (479, 192), (468, 177), (459, 159), (453, 139)),
     "yuan": ((447, 123), (455, 103), (483, 101), (501, 91), (523, 85), (539, 91), (547, 111), (553, 133), (553, 163), (547, 187), (533, 205), (517, 215), (501, 217), (485, 211), (471, 199), (461, 183), (454, 165), (449, 145)),
 }
-# 輪廓往內混合的寬度。輪廓上與以外一律沿用立繪，瀏海與耳環才不會帶進成品。
+# 沒有改變的皮膚，由輪廓往內混合的寬度，避免重畫的膚色在輪廓上出現接縫。輪廓以外一律沿用立繪，瀏海與耳環才不會帶進成品。
 BLEND = 4
+# 看得到的差超過這個色階就是改變，與 overlays.CHANGED 相同。改變的地方連同周圍 SPREAD 像素完整換上。
+CHANGED, SPREAD = 12, 2
 NAMES = {"mu": "江沐禾", "yuan": "許知遠"}
 # 色偏與接縫都看臉部外圍這麼寬的一圈。羽化佔內側 10 像素，再往外的部分讓頸部與髮絲有足夠的樣本。
 RING = 24
@@ -103,6 +107,8 @@ LIMITS = {
     "outside_canvas_share": 0.02,
     # 外圍可比對的像素太少時，色偏與接縫都沒有依據。
     "ring_pixels": 2000,
+    # 臉部輪廓內，成品與完整換上交付圖相差超過 CHANGED 的像素，也就是原本五官的殘影。2026-12-30 核准所有藝人一律為 0。
+    "ghost_pixels": 0,
 }
 
 # 臉部以外改變的像素比例（差 8 階以上）。超過就要有人看過，不可自動通過。
@@ -113,7 +119,9 @@ REVIEW = {
     "around_head": 0.005,
     # 臉部範圍內、輪廓以外的頭髮、髮夾、耳環與頸部。沒有問題的案例最大 0.003，耳環被塗掉時最小 0.028。
     "beside_face": 0.005,
-    # 臉部輪廓內靠近立繪半透明邊緣、沿用立繪的像素。
+    # 臉部輪廓內緊貼人物輪廓的像素，例如許知遠的下巴。這裡的黑邊、色暈與表情分不出來，有改變就要有人看過。
+    "near_silhouette": 0.005,
+    # 臉部輪廓內沿用立繪的像素。
     "face_not_replaced": 0.005,
     # 輪廓內側的混合帶。眉毛上揚時本來就會有一些改變，正常最大 0.14。五官整體移動 3 px 時最小 0.30，代表五官跨到輪廓，取幾何平均。
     "blend_band": 0.2,
@@ -458,14 +466,29 @@ def inside_outline(points: tuple, shape: tuple[int, int]) -> np.ndarray:
     return np.asarray(result)
 
 
-def face_mask(alpha: np.ndarray, face: tuple, allowed: np.ndarray) -> np.ndarray:
-    """輪廓往內 BLEND 像素起為 255，到輪廓漸淡，以外一律為 0，並避開立繪半透明的邊緣。"""
-    box = grow(face, FEATHER, (alpha.shape[1], alpha.shape[0]))
-    result = np.zeros(alpha.shape, np.uint8)
-    result[window(box)] = patch_masks(np.where(alpha[window(box)] >= ALPHA_CEILING, 255, 0))[1]
+def blend_mask(allowed: np.ndarray) -> np.ndarray:
+    """輪廓往內 BLEND 像素起為 255，到輪廓漸淡，以外一律為 0。只適用於沒有改變的皮膚。"""
     # 先縮小一半再平均，漸層剛好落在輪廓以內。
     narrow = Image.fromarray(allowed).convert("L").filter(ImageFilter.MinFilter(BLEND + 1)).filter(ImageFilter.BoxBlur(BLEND // 2))
-    return np.where(allowed, np.minimum(result, np.asarray(narrow)), 0).astype(np.uint8)
+    return np.where(allowed, np.asarray(narrow), 0).astype(np.uint8)
+
+
+def visible_gap(first: np.ndarray, second: np.ndarray, alpha: np.ndarray) -> np.ndarray:
+    """Alpha 相同的兩份顏色，畫在任何背景上看得到的最大差。"""
+    return np.abs(first[..., :3].astype(np.float32) - second[..., :3].astype(np.float32)).max(axis=-1) * (alpha / np.float32(255))
+
+
+def replacement_mask(base: np.ndarray, face_pixels: np.ndarray, opacity: np.ndarray, allowed: np.ndarray) -> np.ndarray:
+    """有改變的地方完整換上，其餘在輪廓內側與立繪混合。opacity 是交付圖對齊後的不透明度，幾乎透明的地方沒有顏色可用。"""
+    changed = allowed & (visible_gap(np.rint(face_pixels), base, base[..., 3]) > CHANGED)
+    spread = np.asarray(Image.fromarray(changed).convert("L").filter(ImageFilter.MaxFilter(2 * SPREAD + 1))) > 0
+    return np.where(opacity > 0.04, np.where(allowed & spread, 255, blend_mask(allowed)), 0).astype(np.uint8)
+
+
+def ghost_of(base: np.ndarray, face_pixels: np.ndarray, composite: np.ndarray, allowed: np.ndarray) -> dict:
+    """成品與正確重組畫面的差。正確的畫面是臉部輪廓以內完整換上交付圖，以外與 Alpha 沿用立繪。"""
+    gap = np.where(allowed, visible_gap(np.clip(np.rint(face_pixels), 0, 255), composite, base[..., 3]), 0)
+    return {"pixels": int((gap > CHANGED).sum()), "max": float(gap.max())}
 
 
 def analyse(base: np.ndarray, delivery: np.ndarray, face: tuple, points: tuple | None = None) -> dict:
@@ -508,7 +531,7 @@ def analyse(base: np.ndarray, delivery: np.ndarray, face: tuple, points: tuple |
         slope = np.clip(x, -1.5, 1.5) * terms[2] + np.clip(y, -1.5, 1.5) * terms[3]
         corrected[..., channel] = np.clip(colour[..., channel] * terms[0] + terms[1] + slope, 0, 255)
 
-    mask = face_mask(base[..., 3], face, allowed)
+    mask = replacement_mask(base, corrected, moved[..., 3], allowed)
     composite = compose(base, corrected, mask)
 
     reference = on_grey(first)
@@ -525,8 +548,14 @@ def analyse(base: np.ndarray, delivery: np.ndarray, face: tuple, points: tuple |
     head[window((max(0, face[0] - 70), 0, min(size[0], face[2] + 70), face[3]))] = True
     visible = (first[..., 3] > 0) | (moved[..., 3] > 0.04)
     ignored = visible & (mask < 255)
-    edge = allowed & (face_mask(np.full(solid.shape, 255, np.uint8), face, allowed) < 255)
-    zones = {"face_not_replaced": ignored & allowed & ~edge, "blend_band": edge & visible, "beside_face": visible & in_face & ~allowed, "around_head": ignored & head & ~in_face, "body": ignored & ~head & ~in_face}
+    edge = allowed & (blend_mask(allowed) < 255)
+    # 覆蓋圖不再避開人物輪廓，因此輪廓旁的改變會直接進入成品，要另外量。
+    beside_outline = np.zeros_like(allowed)
+    near_face = window(grow(face, 16, size))
+    beside_outline[near_face] = silhouette_masks(np.where(base[near_face][..., 3] >= ALPHA_CEILING, 255, 0))[1] < 255
+    # silhouette_masks 在矩形的四邊也有羽化，那不是人物輪廓。
+    beside_outline[near_face] &= silhouette_masks(np.full(base[near_face].shape[:2], 255, np.uint8))[1] == 255
+    zones = {"near_silhouette": beside_outline & allowed & visible, "face_not_replaced": ignored & allowed & ~edge, "blend_band": edge & visible, "beside_face": visible & in_face & ~allowed, "around_head": ignored & head & ~in_face, "body": ignored & ~head & ~in_face}
     # 離人物 4 像素以內可能是取樣的邊緣，不算。
     stray = (np.asarray(Image.fromarray(first[..., 3] > 0).convert("L").filter(ImageFilter.MaxFilter(9))) == 0) & (moved[..., 3] > 0.04)
     skin = allowed & solid
@@ -543,7 +572,8 @@ def analyse(base: np.ndarray, delivery: np.ndarray, face: tuple, points: tuple |
     measured = {
         "transform": transform.values(), **found,
         "outside_canvas_share": float((~valid & head & (first[..., 3] > 0.5)).sum() / max(1, (head & (first[..., 3] > 0.5)).sum())),
-        "face_transparent_pixels": int((replaced & (moved[..., 3] < 0.9)).sum()),
+        "face_transparent_pixels": int((allowed & solid & (moved[..., 3] < 0.9)).sum()),
+        "ghost": ghost_of(base, corrected, composite, allowed),
         "outline": outline(np.where(head, first[..., 3], 0), np.where(head, moved[..., 3], 0), valid),
         "colour": {"gain": correction[:, 0].tolist(), "offset": correction[:, 1].tolist(), "slope_x": correction[:, 2].tolist(), "slope_y": correction[:, 3].tolist(),
                    "shift": float(np.percentile(recoloured, 95, axis=0).max()) if replaced.any() else 0.0},
@@ -560,7 +590,7 @@ def analyse(base: np.ndarray, delivery: np.ndarray, face: tuple, points: tuple |
         "stray_pixels": int((stray & valid).sum()),
         "face_changed_share": float((after[skin] > 8).mean()) if skin.any() else 0.0,
     }
-    return {"measured": measured, "transform": transform, "mask": mask, "composite": composite, "images": stages}
+    return {"measured": measured, "transform": transform, "mask": mask, "composite": composite, "images": stages, "face_pixels": corrected, "allowed": allowed}
 
 
 def reason(code: str, message: str, value=None, limit=None) -> dict:
@@ -599,6 +629,7 @@ def judge(measured: dict) -> list[dict]:
         ("face_transparent", "臉部範圍有透明像素", measured["face_transparent_pixels"], "face_transparent_pixels", True),
         ("head_cropped", "頭部被畫布切掉", measured["outside_canvas_share"], "outside_canvas_share", True),
         ("head_moved", "頭部相對於肩膀移動", measured["head_vs_shoulders_px"], "head_moved_px", True),
+        ("ghost", "原本的五官沒有完全換掉，留下殘影", measured["ghost"]["pixels"], "ghost_pixels", True),
         ("ring_too_small", "臉部外圍可比對的像素太少", measured["ring_pixels"], "ring_pixels", False),
     ]
     # 以「沒有符合」判定，NaN 才會退件而不是通過。
@@ -608,7 +639,7 @@ def judge(measured: dict) -> list[dict]:
 
 def remarks(measured: dict) -> list[dict]:
     """沒有超過退件門檻、但不可隱瞞的差異。review 為真的必須由人確認。"""
-    zones = {"face_not_replaced": "臉部靠近半透明邊緣的地方沿用立繪，與交付圖不同", "blend_band": "臉部改變延伸到輪廓邊緣，會與立繪混合", "beside_face": "臉旁的頭髮、配件或頸部與立繪不同",
+    zones = {"near_silhouette": "臉部緊貼人物輪廓的地方有改變，請確認沒有黑邊、白邊或色暈", "face_not_replaced": "臉部有地方沿用立繪，與交付圖不同", "blend_band": "臉部改變延伸到輪廓邊緣，請確認五官沒有被截斷", "beside_face": "臉旁的頭髮、配件或頸部與立繪不同",
              "around_head": "頭部其餘部分與立繪不同，未採用", "body": "身體與立繪不同，未採用"}
     shares = {name: measured["outside_face"][name]["changed_share"] for name in zones}
     found = [reason(f"ignored_{name}", zones[name], share, REVIEW[name]) | {"review": not share <= REVIEW[name]} for name, share in shares.items() if share > 0]
@@ -933,18 +964,18 @@ def run(task: tuple[str, str]) -> tuple[str, dict, list[Image.Image] | None]:
     return f"{character}-{case}", finite(row), tiles_of(base, delivery, result, face) if result and task in SHEET else None
 
 
-def write_guides() -> None:
+def write_guides(folder: pathlib.Path) -> None:
     """給美術端的臉部遮罩（白色是可以改變的範圍），以及標在核准立繪上的示意圖。"""
     tiles = []
     for character, base in approved().items():
         inside = inside_outline(OUTLINES[character], base.shape[:2])
-        Image.fromarray(inside).convert("1").save(EVIDENCE / f"mask-{character}.png", optimize=True)
+        Image.fromarray(inside).convert("1").save(folder / f"mask-{character}.png", optimize=True)
         shown = eight_bit(on_grey(premultiply(base)))
         shown[~inside] = shown[~inside] // 3
         face = FACES[character]
         left, top = (face[0] + face[2]) // 2 - 110, (face[1] + face[3]) // 2 - 110
         tiles.append((f"{NAMES[character]}\n可變更區域", [Image.fromarray(shown).crop((left, max(0, top), left + 220, max(0, top) + 220)).resize((TILE, TILE), Image.Resampling.LANCZOS)]))
-    sheet(tiles, ["亮的部分可以改變"], EVIDENCE / "face-area.jpg")
+    sheet(tiles, ["亮的部分可以改變"], folder / "face-area.jpg")
 
 
 def main() -> int:
@@ -977,7 +1008,7 @@ def main() -> int:
     # 保留四位小數並去掉空白，方便放進版本庫。
     compact = json.loads(text, parse_float=lambda value: round(float(value), 4))
     (EVIDENCE / "align-results.json").write_text(json.dumps(compact, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
-    write_guides()
+    write_guides(WORK)
     captions = []
     for character, case in SHEET:
         row = rows[f"{character}-{case}"]

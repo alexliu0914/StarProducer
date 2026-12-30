@@ -6,7 +6,7 @@ ART-OPT-004B，2026-12-29。以正式驗收工具獨立量測美術分支 `7577e
 |項目|唐心妍 V4|周以辰 V1|
 |---|---|---|
 |基礎立繪|**PASS**|**PASS**|
-|以局部覆蓋圖製作表情|**NOT_READY**，遠側的五官蓋不滿，新做法已核准，見 [EDGE_OVERLAY](EDGE_OVERLAY.md)|**READY**，眼鏡與瀏海必須保持原樣|
+|以局部覆蓋圖製作表情|**READY_WITH_REVIEW**，每一張都要由人確認遠側輪廓（ART-OPT-006）|**READY**，眼鏡與瀏海必須保持原樣|
 |人工審核|**核准**，2026-12-29|**核准**，2026-12-29|
 
 PASS 與 READY 只代表量測。基礎立繪的 PASS 是原圖的規格，不包含匯入遊戲後的壓縮。
@@ -19,9 +19,11 @@ PASS 與 READY 只代表量測。基礎立繪的 PASS 是原圖的規格，不�
 * 唐心妍的臉部遮罩座標先由 ART-OPT-005 的原型驗證。2026-12-30 核准進入試作，第一張為 `troubled`。
 * 唐心妍的表情採用下方的方向 1 製作原型。
 
-兩位仍然沒有登記到遊戲。以下是決定之前的評估內容，`base_proposals.json` 的 PROPOSED 代表尚未登記。
+兩位仍然沒有登記到遊戲。`base_proposals.json` 的 PROPOSED 代表尚未登記；可以驗收表情的登記在 `trial_artists.json`，見 [DELIVERY_ACCEPTANCE](DELIVERY_ACCEPTANCE.md) 的「核准試作的藝人」。
+
+以下是決定之前的評估內容。**「能不能做表情」與「覆蓋圖的實際遮罩」以舊遮罩評估，已經過時**：以 ART-OPT-006 的正式工具重新評估，兩位的五官都能完全蓋住，八種模擬表情全部通過，唐心妍的遠側眉、遠側眼與嘴標示為必須人工確認。結果見 [唐心妍](images/art-opt-006/base-tang-default.json)、[周以辰](images/art-opt-006/base-zhou-default.json)。
 ## 基礎立繪
-MEASURED。唐心妍 V4 與 V3 往下平移 1 像素的結果逐像素相同，沒有縮放或其他修改。
+MEASURED，ART-OPT-004B 當時的結果。唐心妍 V4 與 V3 往下平移 1 像素的結果逐像素相同，沒有縮放或其他修改。
 
 |項目|規格|唐心妍 V4|周以辰 V1|
 |---|---|---:|---:|
@@ -53,7 +55,7 @@ MEASURED。唐心妍 V4 與 V3 往下平移 1 像素的結果逐像素相同，�
 |同上，原圖座標|(378, 88)～(570, 280)|(417, 74)～(609, 266)|
 |臉部允許修改範圍，原圖座標|x 420～508，y 112～238|x 460～568，y 99～223|
 |臉部遮罩，給美術端|[face-tang-default.png](images/art-opt-004b/face-tang-default.png)|[face-zhou-default.png](images/art-opt-004b/face-zhou-default.png)|
-|覆蓋圖的實際遮罩|[overlay-mask-tang-default.png](images/art-opt-004b/overlay-mask-tang-default.png)|[overlay-mask-zhou-default.png](images/art-opt-004b/overlay-mask-zhou-default.png)|
+|覆蓋圖的實際遮罩（舊方案，已不使用）|[overlay-mask-tang-default.png](images/art-opt-004b/overlay-mask-tang-default.png)|[overlay-mask-zhou-default.png](images/art-opt-004b/overlay-mask-zhou-default.png)|
 
 腳底以完全不透明的鞋底為準，與既有兩位的登記方式相同，因此比上表的鞋底高 3 像素。
 ## 能不能做表情

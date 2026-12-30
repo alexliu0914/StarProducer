@@ -4,6 +4,7 @@
 只讀取立繪，結果寫到另外的目錄，不登記到 expression_sets.json 與美術清單，也不加入遊戲。
 建議座標在 base_proposals.json，由人看著圖畫出，綁定檔案的校驗碼。工具負責檢查，不負責猜測。
 門檻沿用 delivery_checks.py 與 overlays.py。五官有任何像素不在輪廓內，或不能完全蓋住，就是 ERROR。前者會被判定為臉部以外的改變，後者會露出原本的五官。
+碰到人物輪廓的五官可以製作，但每一張表情都必須由人放大確認，結果為 READY_WITH_REVIEW。
 結束碼：0 沒有問題，1 有 WARNING，2 有 ERROR，3 無法執行。任何結果都還要人工審核。
 用法：python3 tools/art/assess_base.py tang/default 立繪.png --output build/art/base/tang
 """
@@ -28,7 +29,7 @@ from overlay_acceptance import FACES
 from overlays import ROOT
 
 PROPOSALS = ROOT / "tools/art/base_proposals.json"
-FEATURES = ("brow_l", "brow_r", "eye_l", "eye_r", "mouth")
+FEATURES = overlays.FEATURES
 # 半透明像素相對於不透明像素。核准的兩張為 2.1% 與 3.8%，長而飄動的頭髮會較高，因此只提醒。
 SOFT_SHARE = 0.05
 
@@ -108,6 +109,8 @@ def assess(name: str, path: pathlib.Path, record: dict) -> tuple[dict, dict]:
     allowed = face & visible
     report["coverage"] = {"texture_pixels": area[2] * area[3], "drawn_pixels": int((weight > 0).sum()), "feather_pixels": int(((weight > 0) & (weight < 255)).sum()),
                           "face_pixels": int(allowed.sum()), "face_not_covered": int((allowed & (weight < 255)).sum()), "face_never_drawn": int((allowed & (weight == 0)).sum())}
+    boxes = {key: [value["box"][0] + offset[0], value["box"][1] + offset[1], value["box"][2] + offset[0], value["box"][3] + offset[1]] for key, value in record["features"].items()}
+    old = overlays.silhouette_weight(canvas, area)
     report["features"] = {}
     for key, feature in record["features"].items():
         x0, y0, x1, y1 = feature["box"]
@@ -115,14 +118,21 @@ def assess(name: str, path: pathlib.Path, record: dict) -> tuple[dict, dict]:
         seen, drawn = visible[box], weight[box]
         values = {"label": feature["label"], "box": feature["box"], "pixels": int(seen.sum()), "covered_share": round(float((drawn[seen] == 255).mean()), 4), "never_drawn_share": round(float((drawn[seen] == 0).mean()), 4)}
         report["features"][key] = values
+        # 與人物輪廓的距離不足時，輪廓旁的改變分不出是表情還是色暈。
+        values["touches_silhouette"] = bool(overlays.side_zones(canvas, area, face, [boxes[key]]))
+        values["silhouette_share"] = round(float((old[box][seen] < 255).mean()), 4)
         values["outside_outline"] = int((seen & ~face[box]).sum())
         if values["outside_outline"]:
             add("ERROR", "feature-outside", f"{feature['label']}有 {values['outside_outline']} 個像素不在建議的臉部輪廓內")
         if values["covered_share"] < 1:
             add("ERROR", "feature-uncovered", f"{feature['label']}只有 {values['covered_share']:.0%} 能完全蓋住，{values['never_drawn_share']:.0%} 完全畫不到。換表情時會露出原本的五官")
+    side = [record["features"][key]["label"] for key, value in report["features"].items() if value["touches_silhouette"]]
+    report["side_face"] = bool(side)
+    if side:
+        add("HUMAN", "side-outline", f"{'、'.join(side)}碰到人物輪廓。每一張表情都必須由人放大確認：{'、'.join(checks.SIDE_CHECKS.values())}")
     for lock in record["locked"]:
         add("HUMAN", "locked", f"{lock['label']}：{lock['reason']}")
-    report["simulated"] = simulate(record, pixels, canvas, face, area, offset)
+    report["simulated"] = simulate(record, canvas, face, area, offset, boxes)
     failed = [key for key, value in report["simulated"].items() if value["problems"]]
     clipped = {key: value["clipped_pixels"] for key, value in report["simulated"].items() if value["clipped_pixels"]}
     if clipped:
@@ -130,16 +140,17 @@ def assess(name: str, path: pathlib.Path, record: dict) -> tuple[dict, dict]:
         add("WARNING", "clipped", f"模擬表情有像素超出臉部輪廓，已還原為立繪，最多 {clipped[worst]} 個（{worst}）。眉毛上方的空間有限，蓋在眉毛上的頭髮必須保持原樣")
     if failed:
         add("ERROR", "simulated-expressions", f"八種模擬表情有 {len(failed)} 種不能做成覆蓋圖：{'、'.join(failed)}")
-    return finish(report, findings), {"pixels": pixels, "canvas": canvas, "face": face, "weight": weight, "offset": offset}
+    return finish(report, findings), {"pixels": pixels, "canvas": canvas, "face": face, "weight": weight, "silhouette": old, "offset": offset}
 
 
-def simulate(record: dict, pixels: np.ndarray, canvas: np.ndarray, face: np.ndarray, area: list[int], offset: tuple[int, int]) -> dict:
+def simulate(record: dict, canvas: np.ndarray, face: np.ndarray, area: list[int], offset: tuple[int, int], boxes: dict[str, list[int]]) -> dict:
     """SIMULATED：以位移產生八種表情，確認這張臉實際走完覆蓋圖的檢查與重組。不是美術。
 
     範圍以外沒有改變，因此只計算覆蓋範圍，結果與整張計算相同。
     """
     crop = overlays.region(area)
     canvas, face = canvas[crop], face[crop]
+    near = [(x0 - area[0], y0 - area[1], x1 - area[0], y1 - area[1]) for x0, y0, x1, y1 in boxes.values()]
     offset, area = (offset[0] - area[0], offset[1] - area[1]), [0, 0, area[2], area[3]]
     features = {key: (cx + offset[0], cy + offset[1], rx, ry) for key, (cx, cy, rx, ry) in ((key, value["warp"]) for key, value in record["features"].items())}
     result = {}
@@ -150,8 +161,8 @@ def simulate(record: dict, pixels: np.ndarray, canvas: np.ndarray, face: np.ndar
         full = np.where((face & (canvas[..., 3] > 0))[..., None], moved, canvas)
         # 輪廓不可改變，因此只換顏色。
         full[..., 3] = canvas[..., 3]
-        check = overlays.check_expression(canvas, full, area, face)
-        result[name] = {"problems": sorted({problem.code for problem in check.problems}), "uncovered_pixels": check.values["uncovered_pixels"], "clipped_pixels": clipped, "clearance": check.values["clearance"],
+        check = overlays.check_expression(canvas, full, area, face, near)
+        result[name] = {"problems": sorted({problem.code for problem in check.problems}), "uncovered_pixels": check.values["uncovered_pixels"], "clipped_pixels": clipped, "clearance": check.values["clearance"], "side_pixels": check.values["side_pixels"], "human_review": check.values["human_review"],
                         "largest_error": int(overlays.difference(overlays.compose(canvas, overlays.build_patch(canvas, full, area, face), area), full).max())}
     return result
 
@@ -163,13 +174,13 @@ def finish(report: dict, findings: list[dict]) -> dict:
     report["findings"], report["count"] = findings, count
     # 三件事分開回答：立繪本身、表情能不能做，以及還要人看什麼。
     report["base_result"] = "ERROR" if base else "PASS"
-    report["expression_result"] = "NOT_READY" if count["ERROR"] else "READY"
+    report["expression_result"] = "NOT_READY" if count["ERROR"] else "READY_WITH_REVIEW" if report.get("side_face") else "READY"
     report["human_review"] = "PENDING"
     return report
 
 
 def picture(report: dict, data: dict, path: pathlib.Path) -> None:
-    """左為全身與規定範圍，中為臉部輪廓與遮罩，右為深色與淺色背景。紅色完全畫不到，橘色只畫到一部分。"""
+    """左為全身與規定範圍，中為臉部輪廓與遮罩，右為深色與淺色背景。紅色畫不到，橘色離人物輪廓太近、必須由人確認。"""
     pixels, offset, area = data["pixels"], data["offset"], report["proposal"]["patch"]
     whole = accept_delivery.on(pixels, (120, 124, 134))
     draw = ImageDraw.Draw(whole, "RGBA")
@@ -182,14 +193,14 @@ def picture(report: dict, data: dict, path: pathlib.Path) -> None:
     sheet.paste(whole.resize((480, 720), Image.Resampling.LANCZOS), (0, 0))
     crop = overlays.region(area)
     shown = np.asarray(accept_delivery.on(data["canvas"][crop], (128, 128, 128))).astype(float)
-    face, weight = data["face"][crop] & (data["canvas"][crop][..., 3] > 0), data["weight"][crop]
-    for where, colour in ((face & (weight == 0), (255, 0, 0)), (face & (weight > 0) & (weight < 255), (255, 170, 0))):
+    face, weight, old = data["face"][crop] & (data["canvas"][crop][..., 3] > 0), data["weight"][crop], data["silhouette"][crop]
+    for where, colour in ((face & (weight == 0), (255, 0, 0)), (face & (weight > 0) & (old < 255), (255, 170, 0))):
         shown[where] = shown[where] * 0.45 + np.array(colour) * 0.55
     close = Image.fromarray(shown.astype(np.uint8)).resize((size, size), Image.Resampling.LANCZOS)
     scale, line = size / area[2], [((px - area[0] + 0.5) * size / area[2], (py - area[1] + 0.5) * size / area[3]) for px, py in report["proposal"]["face_on_canvas"]]
     draw = ImageDraw.Draw(close)
     draw.line(line + line[:1], fill=(0, 255, 120), width=3)
-    draw.rectangle([overlays.FEATHER * scale, overlays.FEATHER * scale, size - overlays.FEATHER * scale, size - overlays.FEATHER * scale], outline=(90, 160, 255))
+    draw.rectangle([overlays.REACH * scale, overlays.REACH * scale, size - overlays.REACH * scale, size - overlays.REACH * scale], outline=(90, 160, 255))
     sheet.paste(close, (480, 0))
     wide = overlays.region([area[0] - 40, max(0, area[1] - 130), 272, 272])
     for index, colour in enumerate(((250, 250, 250), (10, 12, 24))):
