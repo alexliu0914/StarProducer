@@ -165,12 +165,63 @@ class Pixels(unittest.TestCase):
         outer[FACE[1] - tool.FEATHER:FACE[3] + tool.FEATHER, FACE[0] - tool.FEATHER:FACE[2] + tool.FEATHER] = True
         self.assertFalse((mask[~outer] > 0).any())
 
-    def test_the_half_transparent_outline_is_not_replaced(self):
-        base = BASE.copy()
-        base[70:90, 100:104, 3] = 120
-        result = tool.analyse(base, scene(smile=True), FACE)
-        self.assertFalse((result["mask"][base[..., 3] < tool.ALPHA_CEILING] > 0).any())
-        self.assertGreater(result["measured"]["outside_face"]["face_not_replaced"]["pixels"], 0)
+    def test_the_half_transparent_outline_keeps_its_alpha(self):
+        """側臉的五官緊貼半透明的輪廓。顏色跟著表情改變，Alpha 一律沿用立繪。"""
+        base, delivery = BASE.copy(), IDEAL.copy()
+        base[70:90, 100:104, 3] = delivery[70:90, 100:104, 3] = 120
+        delivery[76:84, 100:112, :3] = 20
+        result = tool.analyse(base, delivery, FACE)
+        self.assertTrue((result["composite"][..., 3] == base[..., 3]).all())
+        self.assertTrue((result["composite"][76:84, 100:112, :3] == 20).all())
+        self.assertEqual(result["measured"]["ghost"], {"pixels": 0, "max": 0.0})
+
+    def test_a_feature_at_the_edge_of_the_face_leaves_no_ghost(self):
+        """反例：ART-OPT-004 在輪廓內側一律與立繪混合，靠近輪廓的五官會留下殘影，而且沒有退件。"""
+        points = ((106, 80), (150, 80), (150, 128), (106, 128))
+        spot = np.s_[100:108, 106:118]
+        ideal = IDEAL.copy()
+        ideal[spot][..., :3] = 20
+        moved = np.roll(ideal, 5, axis=1)
+        result = tool.analyse(BASE, moved, FACE, points)
+        self.assertEqual((result["measured"]["ghost"]["pixels"], [item["code"] for item in tool.judge(result["measured"])]), (0, []))
+        self.assertLess(int(np.abs(result["composite"][spot][..., :3].astype(int) - 20).max()), 2)
+        with mock.patch.object(tool, "replacement_mask", lambda base, pixels, opacity, allowed: tool.blend_mask(allowed)):
+            old = tool.analyse(BASE, moved, FACE, points)["measured"]
+        self.assertGreater(old["ghost"]["pixels"], 0)
+        self.assertEqual([item["code"] for item in tool.judge(old)], ["ghost"])
+        self.assertEqual(tool.LIMITS["ghost_pixels"], 0)
+
+    def test_a_change_beside_the_silhouette_needs_a_person(self):
+        """反例：許知遠的下巴緊貼人物輪廓。那裡變暗時分不出是陰影還是黑邊，不可自動判定為符合。"""
+        base = tool.approved()["yuan"]
+        delivery = tool.expression_of(base, "yuan", "tired")
+        face, points = tool.FACES["yuan"], tool.OUTLINES["yuan"]
+
+        def reviews(pixels):
+            measured = tool.analyse(base, pixels, face, points)["measured"]
+            return [item["code"] for item in tool.remarks(measured) if item["review"]]
+
+        self.assertEqual(reviews(delivery), [])
+        near = np.zeros(base.shape[:2], bool)
+        area = tool.window(tool.grow(face, 16, (base.shape[1], base.shape[0])))
+        near[area] = tool.silhouette_masks(np.where(base[area][..., 3] >= tool.ALPHA_CEILING, 255, 0))[1] < 255
+        near &= tool.inside_outline(points, base.shape[:2]) & (base[..., 3] >= tool.ALPHA_CEILING)
+        rows = np.arange(base.shape[0])[:, None]
+        near &= (rows > face[1] + 60)
+        self.assertGreater(int(near.sum()), 100)
+        for levels in (15, 30):
+            darker = delivery.copy()
+            darker[near, :3] = np.clip(darker[near, :3].astype(int) - levels, 0, 255)
+            with self.subTest(levels=levels):
+                self.assertIn("ignored_near_silhouette", reviews(darker))
+
+    def test_unchanged_skin_is_still_blended_at_the_edge(self):
+        """沒有改變的皮膚繼續漸層混合，重畫造成的些微色差才不會在輪廓上出現接縫。"""
+        points = ((106, 80), (150, 80), (150, 128), (106, 128))
+        result = tool.analyse(BASE, recolour(IDEAL, [3, 1, -3]), FACE, points)
+        band = tool.inside_outline(points, BASE.shape[:2]) & (tool.blend_mask(tool.inside_outline(points, BASE.shape[:2])) < 255)
+        self.assertTrue((result["mask"][band] < 255).any())
+        self.assertEqual(result["measured"]["ghost"]["pixels"], 0)
 
     def test_pictures_that_cannot_be_repaired_are_rejected(self):
         hole = IDEAL.copy()

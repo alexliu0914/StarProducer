@@ -1,0 +1,415 @@
+{
+ "schema": 1,
+ "report": "base-assessment",
+ "body": "tang/default",
+ "source": "art/source/characters/tang-neutral-v4.png",
+ "sha256": "0c1c8c47f9310c8f1eec272f96b88775ecd209c39ad0f26becdb36bc09de9aec",
+ "base": {
+  "empty": false,
+  "left": 230,
+  "right": 795,
+  "top": 11,
+  "bottom": 1525,
+  "height": 1514,
+  "foot_center": 498.0,
+  "transparent_share": 0.6735,
+  "noise_share": 0.0003,
+  "stray_pixels": 0
+ },
+ "proposal": {
+  "status": "PROPOSED",
+  "foot": [
+   498,
+   1522
+  ],
+  "patch": [
+   448,
+   208,
+   192,
+   192
+  ],
+  "face": [
+   [
+    426,
+    118
+   ],
+   [
+    434,
+    112
+   ],
+   [
+    452,
+    112
+   ],
+   [
+    478,
+    112
+   ],
+   [
+    500,
+    118
+   ],
+   [
+    508,
+    130
+   ],
+   [
+    506,
+    160
+   ],
+   [
+    504,
+    190
+   ],
+   [
+    502,
+    215
+   ],
+   [
+    488,
+    230
+   ],
+   [
+    462,
+    238
+   ],
+   [
+    444,
+    237
+   ],
+   [
+    434,
+    229
+   ],
+   [
+    429,
+    215
+   ],
+   [
+    425,
+    200
+   ],
+   [
+    422,
+    188
+   ],
+   [
+    420,
+    176
+   ],
+   [
+    420,
+    164
+   ],
+   [
+    423,
+    153
+   ],
+   [
+    423,
+    140
+   ],
+   [
+    423,
+    122
+   ]
+  ],
+  "offset": [
+   70,
+   120
+  ],
+  "face_on_canvas": [
+   [
+    496,
+    238
+   ],
+   [
+    504,
+    232
+   ],
+   [
+    522,
+    232
+   ],
+   [
+    548,
+    232
+   ],
+   [
+    570,
+    238
+   ],
+   [
+    578,
+    250
+   ],
+   [
+    576,
+    280
+   ],
+   [
+    574,
+    310
+   ],
+   [
+    572,
+    335
+   ],
+   [
+    558,
+    350
+   ],
+   [
+    532,
+    358
+   ],
+   [
+    514,
+    357
+   ],
+   [
+    504,
+    349
+   ],
+   [
+    499,
+    335
+   ],
+   [
+    495,
+    320
+   ],
+   [
+    492,
+    308
+   ],
+   [
+    490,
+    296
+   ],
+   [
+    490,
+    284
+   ],
+   [
+    493,
+    273
+   ],
+   [
+    493,
+    260
+   ],
+   [
+    493,
+    242
+   ]
+  ],
+  "patch_in_source": [
+   378,
+   88,
+   192,
+   192
+  ]
+ },
+ "alpha": {
+  "max": 255,
+  "opaque_pixels": 483293,
+  "soft_share": 0.0616,
+  "enclosed_pixels": 45970
+ },
+ "coverage": {
+  "texture_pixels": 36864,
+  "drawn_pixels": 31684,
+  "feather_pixels": 6084,
+  "face_pixels": 9673,
+  "face_not_covered": 0,
+  "face_never_drawn": 0
+ },
+ "features": {
+  "brow_l": {
+   "label": "遠側眉",
+   "box": [
+    423,
+    122,
+    441,
+    132
+   ],
+   "pixels": 180,
+   "covered_share": 1.0,
+   "never_drawn_share": 0.0,
+   "touches_silhouette": true,
+   "silhouette_share": 0.4944,
+   "outside_outline": 0
+  },
+  "brow_r": {
+   "label": "近側眉",
+   "box": [
+    455,
+    121,
+    503,
+    136
+   ],
+   "pixels": 720,
+   "covered_share": 1.0,
+   "never_drawn_share": 0.0,
+   "touches_silhouette": false,
+   "silhouette_share": 0.0,
+   "outside_outline": 0
+  },
+  "eye_l": {
+   "label": "遠側眼",
+   "box": [
+    423,
+    139,
+    441,
+    152
+   ],
+   "pixels": 234,
+   "covered_share": 1.0,
+   "never_drawn_share": 0.0,
+   "touches_silhouette": true,
+   "silhouette_share": 0.4444,
+   "outside_outline": 0
+  },
+  "eye_r": {
+   "label": "近側眼",
+   "box": [
+    462,
+    138,
+    498,
+    156
+   ],
+   "pixels": 648,
+   "covered_share": 1.0,
+   "never_drawn_share": 0.0,
+   "touches_silhouette": false,
+   "silhouette_share": 0.0,
+   "outside_outline": 0
+  },
+  "mouth": {
+   "label": "嘴",
+   "box": [
+    428,
+    195,
+    465,
+    211
+   ],
+   "pixels": 592,
+   "covered_share": 1.0,
+   "never_drawn_share": 0.0,
+   "touches_silhouette": true,
+   "silhouette_share": 0.1216,
+   "outside_outline": 0
+  }
+ },
+ "side_face": true,
+ "simulated": {
+  "smile": {
+   "problems": [],
+   "uncovered_pixels": 0.0,
+   "clipped_pixels": 43,
+   "clearance": 14,
+   "side_pixels": 142,
+   "human_review": true,
+   "largest_error": 5
+  },
+  "happy": {
+   "problems": [],
+   "uncovered_pixels": 0.0,
+   "clipped_pixels": 77,
+   "clearance": 13,
+   "side_pixels": 304,
+   "human_review": true,
+   "largest_error": 5
+  },
+  "confident": {
+   "problems": [],
+   "uncovered_pixels": 0.0,
+   "clipped_pixels": 39,
+   "clearance": 13,
+   "side_pixels": 233,
+   "human_review": true,
+   "largest_error": 5
+  },
+  "determined": {
+   "problems": [],
+   "uncovered_pixels": 0.0,
+   "clipped_pixels": 36,
+   "clearance": 12,
+   "side_pixels": 204,
+   "human_review": true,
+   "largest_error": 5
+  },
+  "tired": {
+   "problems": [],
+   "uncovered_pixels": 0.0,
+   "clipped_pixels": 57,
+   "clearance": 12,
+   "side_pixels": 326,
+   "human_review": true,
+   "largest_error": 5
+  },
+  "disappointed": {
+   "problems": [],
+   "uncovered_pixels": 0.0,
+   "clipped_pixels": 71,
+   "clearance": 13,
+   "side_pixels": 289,
+   "human_review": true,
+   "largest_error": 5
+  },
+  "troubled": {
+   "problems": [],
+   "uncovered_pixels": 0.0,
+   "clipped_pixels": 48,
+   "clearance": 12,
+   "side_pixels": 226,
+   "human_review": true,
+   "largest_error": 5
+  },
+  "surprised": {
+   "problems": [],
+   "uncovered_pixels": 0.0,
+   "clipped_pixels": 130,
+   "clearance": 11,
+   "side_pixels": 421,
+   "human_review": true,
+   "largest_error": 5
+  }
+ },
+ "findings": [
+  {
+   "level": "HUMAN",
+   "code": "look",
+   "message": "神情、長相與方向必須由人確認"
+  },
+  {
+   "level": "WARNING",
+   "code": "enclosed",
+   "message": "人物範圍內有 45970 個透明像素被人物圍住，請確認是手臂與身體之間的空隙，不是去背的破洞"
+  },
+  {
+   "level": "WARNING",
+   "code": "soft-edges",
+   "message": "半透明像素為不透明像素的 6.2%，高於 5%。多半是飄動的頭髮，請在深色與淺色背景上確認沒有殘留底色"
+  },
+  {
+   "level": "HUMAN",
+   "code": "side-outline",
+   "message": "遠側眉、遠側眼、嘴碰到人物輪廓。每一張表情都必須由人放大確認：遠側輪廓沒有色暈、沒有殘留原本的五官、沒有白邊、沒有黑邊、五官沒有被輪廓截斷"
+  },
+  {
+   "level": "WARNING",
+   "code": "clipped",
+   "message": "模擬表情有像素超出臉部輪廓，已還原為立繪，最多 130 個（surprised）。眉毛上方的空間有限，蓋在眉毛上的頭髮必須保持原樣"
+  }
+ ],
+ "count": {
+  "ERROR": 0,
+  "WARNING": 3,
+  "HUMAN": 2
+ },
+ "base_result": "PASS",
+ "expression_result": "READY_WITH_REVIEW",
+ "human_review": "PENDING"
+}

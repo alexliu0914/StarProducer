@@ -16,7 +16,7 @@ import subprocess
 import sys
 
 from asset_formats import RASTER, BrokenAsset, read_ctex, read_image, read_svg_size, texture_bytes
-from check_art_budget import ROOT, InvalidBudget, kind_of, load_budget, mismatches
+from check_art_budget import ROOT, InvalidBudget, expected_import, kind_of, load_budget, mismatches
 
 AUDIO = {".ogg", ".mp3", ".wav"}
 FONTS = {".ttf", ".otf", ".woff", ".woff2"}
@@ -64,7 +64,7 @@ def _describe(root: pathlib.Path, path: pathlib.Path, budget: dict, references: 
     }
     if asset["type"] != "image":
         return asset
-    asset["import_mismatches"] = mismatches(kind["import"], settings) if kind else []
+    asset["import_mismatches"] = mismatches(expected_import(name, kind, budget), settings) if kind else []
     try:
         if path.suffix.lower() == ".svg":
             width, height = read_svg_size(data.decode("utf-8", "replace"))

@@ -40,16 +40,17 @@ tools/art/size_report.sh pck origin/main          # 與 main 比較遊戲內容�
 |---|---|
 |`test_asset_formats.py`|PNG、WebP、SVG 與 ctex 的規格，截斷與損壞，貼圖大小與 Godot 相同|
 |`test_packages.py`|APK 與 PCK 的拆解、四種 ZIP 壓縮方式、來源追溯、目錄交叉核對、巢狀與加密的套件|
-|`test_check_art_budget.py`|不合法的設定、底稿混入的各種藏法、容量只警告、結束碼|
+|`test_check_art_budget.py`|不合法的設定、底稿混入的各種藏法、容量只警告、結束碼。個別立繪的品質只能調高，而且必須是臉部達標的最低值|
 |`test_audit_assets.py`|空目錄、中文與空白路徑、重複、損壞、引用判斷、不修改專案|
 |`test_generate_art_report.py`|容量增減、基準不存在、建置條件不同、輸出一致、惡意檔名|
 |`test_compare_image_quality.py`|PSNR 與 SSIM 的定義、Alpha 差異、空白不影響分數|
 |`test_overlays.py`|九種表情的設定、差異範圍、輪廓、臉部以外的改變、羽化帶色差、五官穿透、服裝共用、產生工具不覆寫原圖|
-|`test_edge_overlay.py`|側臉覆蓋圖原型：遮罩、透明邊緣與 Godot 相同、現行會退件而放行的一定標示人工確認、色暈與膚色偏移、畫面驗收的每一項判定與反例|
+|`test_audit_assets.py` 的品質項目|每張立繪的匯入品質與核准的相同，周以辰 0.98，其他 0.95|
+|`test_side_face.py`|統一的覆蓋方案：與核准的原型像素相同、透明邊緣與 Godot 相同、側臉一定標示人工確認、色暈與膚色偏移、畫面驗收的每一項判定與反例、逐位置的異常基準不可放寬也不會自動更新|
 |`test_expression_prototype.py`|在獨立的 Godot 專案執行回退與服裝規則。沒有 Godot 時略過，Linux CI 不允許略過|
 |`test_layering.py`、`test_memory_model.py`|表情圖層的重組、對齊、穿透與接縫，估算模型|
-|`test_accept_delivery.py`|整批交付：檔名與校驗碼、設計稿誤交、重複、格式、基礎立繪定位、九種表情互不替代、重組、審核綁定校驗碼、模擬素材不可核准、結束碼|
-|`test_assess_base.py`|正式基礎立繪的評估：建議座標綁定檔案、五官緊貼輪廓的反例、破洞、遮罩尺寸，以及新藝人沒有登記到遊戲|
+|`test_accept_delivery.py`|整批交付：檔名與校驗碼、設計稿誤交、重複、格式、基礎立繪定位、九種表情互不替代、重組、審核綁定校驗碼、模擬素材不可核准、結束碼。核准試作的登記與遊戲分開、側臉逐項確認、對齊後零殘影、透明處的顏色不可滲進縮小的畫面|
+|`test_assess_base.py`|正式基礎立繪的評估：建議座標綁定檔案、五官緊貼輪廓時必須人工確認、舊遮罩的反例、破洞、遮罩尺寸，以及新藝人沒有登記到遊戲|
 |`test_align_expression.py`|對齊、色偏修正與局部合成，必須退件的反例，立繪與交付圖不被覆寫，結果可重現|
 ## 存檔的額外檢查
 ```bash

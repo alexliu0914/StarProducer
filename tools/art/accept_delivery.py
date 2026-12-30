@@ -4,7 +4,9 @@
 只讀取交付檔案，結果一律寫到另外的目錄，不修改原圖，也不寫入 assets/。規格見 docs/CHARACTER_DELIVERY.md，用法見 docs/DELIVERY_ACCEPTANCE.md。
 量測通過不代表核准。每一張都必須由人在 reviews.json 填寫 APPROVED，而且審核綁定檔案的校驗碼，換圖後要重新審核。
 結束碼：0 全部核准，1 有待人工審核或暫時無法檢查的圖，2 有退件，3 無法執行。
-用法：python3 tools/art/accept_delivery.py 批次目錄 --output build/art/delivery/批次名稱 [--reviews 審核表.json]
+核准試作的藝人不在遊戲的美術清單，立繪在美術分支，因此要以 --archive 指定解出的目錄。
+每一批都必須附 delivery.json，寫明是不是模擬素材。
+用法：python3 tools/art/accept_delivery.py 批次目錄 --output build/art/delivery/批次名稱 [--archive 美術分支的目錄] [--reviews 審核表.json]
 """
 from __future__ import annotations
 
@@ -25,19 +27,24 @@ from PIL import Image, ImageDraw
 
 import delivery_checks as checks
 import overlays
+import trial_artists
 from delivery_checks import NEUTRAL, PASS, REFERENCE, REJECT, REVIEW, WAITING, InvalidBatch, Item, Note, Prepared
 
 STATUSES = ("PENDING", "APPROVED", "REJECTED")
-LABELS = {PASS: "符合", REVIEW: "需人工確認", REJECT: "退件", WAITING: "無法檢查", "existing": "已登記", "missing": "缺圖",
+LABELS = {PASS: "符合", REVIEW: "需人工確認", REJECT: "退件", WAITING: "無法檢查", "existing": "已登記", "trial": "試作", "missing": "缺圖",
           "accepted": "核准", "pending": "待審核", "rejected": "退件", "simulated": "模擬"}
 SIMULATED = "SIMULATED 模擬素材，不是正式美術。只用來測試工具，任何結果都不能算核准。"
+TRIAL = "TRIAL 試作：正式美術的驗收，但不在遊戲的美術清單，也不是可簽約的人物。"
 SETS_MANIFEST = overlays.MANIFEST
+# 逐項確認的結果。空的代表還沒有看。
+ANSWERS = ("", "OK", "NG")
 
 
 # 模擬素材的覆蓋圖放在名稱不同的目錄，離開輸出目錄後仍看得出不是正式美術。
 OVERLAYS = {False: "overlays", True: "overlays-SIMULATED"}
+TRIAL_OVERLAYS = "overlays-TRIAL"
 MARKER = ".art-delivery-output"
-OWNED = (MARKER, "images", *OVERLAYS.values(), "report.json", "report.html", "reviews.json")
+OWNED = (MARKER, "images", *OVERLAYS.values(), TRIAL_OVERLAYS, "report.json", "report.html", "reviews.json")
 
 
 def safe_output(output: pathlib.Path, batch: pathlib.Path) -> pathlib.Path:
@@ -53,16 +60,21 @@ def safe_output(output: pathlib.Path, batch: pathlib.Path) -> pathlib.Path:
     return output
 
 
+def overlay_folder(output: pathlib.Path, simulated: bool, trial: bool) -> pathlib.Path:
+    """正式、試作與模擬的覆蓋圖分開存放，離開輸出目錄後仍看得出來源。"""
+    return output / (TRIAL_OVERLAYS if trial and not simulated else OVERLAYS[simulated])
+
+
 def _is_ours(output: pathlib.Path) -> bool:
     """標記在開始時就寫入，因此中斷過的目錄也能重跑。"""
     return (output / MARKER).is_file()
 
 
 def read_information(batch: pathlib.Path) -> dict:
-    """delivery.json 可以省略。simulated 只能是布林值，避免打錯字讓模擬素材被當成正式美術。"""
+    """每一批都要寫明素材的來源。沒有寫明時無法執行，避免模擬素材被當成真實素材核准。simulated 只能是布林值，避免打錯字。"""
     path = batch / "delivery.json"
-    if not path.exists():
-        return {"simulated": False}
+    if not path.is_file():
+        raise InvalidBatch("批次必須附上 delivery.json，並寫明 simulated 是 true 或 false")
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
@@ -89,6 +101,9 @@ def load_reviews(path: pathlib.Path) -> dict[str, dict]:
             raise InvalidBatch(f"{name} 的欄位必須是文字，history 必須是清單")
         if record["status"] != "PENDING" and not (record.get("reviewer") and record.get("date")):
             raise InvalidBatch(f"{name} 已審核，必須填寫 reviewer 與 date")
+        answers = record.get("checks", {})
+        if not isinstance(answers, dict) or not all(name in checks.SIDE_CHECKS or name.startswith(checks.LOCKED) for name in answers) or not all(isinstance(value, str) and value in ANSWERS for value in answers.values()):
+            raise InvalidBatch(f"{name} 的 checks 只能有 {'、'.join(checks.SIDE_CHECKS)} 與 {checks.LOCKED}編號，內容為 OK、NG 或空白")
     return records
 
 
@@ -102,18 +117,28 @@ def merge_reviews(items: list[Item], previous: dict[str, dict]) -> dict[str, dic
         old = previous.get(item.path)
         history = list(old["history"]) if old else []
         if old and (old["sha256"], old["context"]) == (item.sha256, item.context):
-            merged[item.path] = old
+            # 先前因為其他原因退件時沒有逐項確認的欄位，這裡補上空白，已經填寫的不變。
+            merged[item.path] = old | ({"checks": dict.fromkeys(item.confirm, "") | old.get("checks", {})} if item.confirm else {})
             continue
         if old and _touched(old):
             history.append({name: value for name, value in old.items() if name != "history"})
         same = next((record for record in reversed(history) if (record["sha256"], record["context"]) == (item.sha256, item.context)), None)
-        merged[item.path] = {**(same or {"sha256": item.sha256, "context": item.context, "status": "PENDING", "reviewer": "", "date": "", "note": ""}), "history": history}
+        merged[item.path] = {**(same or {"sha256": item.sha256, "context": item.context, "status": "PENDING", "reviewer": "", "date": "", "note": ""} | ({"checks": dict.fromkeys(item.confirm, "")} if item.confirm else {})), "history": history}
+    for item in items:
+        require_answers(item, merged[item.path])
     return dict(sorted(merged.items()))
+
+
+def require_answers(item: Item, review: dict) -> None:
+    """側臉的輪廓要逐項看過。只填 APPROVED，或有項目不合格時，都不接受。"""
+    unanswered = [f"{name}（{label}）" for name, label in item.confirm.items() if review.get("checks", {}).get(name) != "OK"]
+    if review["status"] == "APPROVED" and unanswered:
+        raise InvalidBatch(f"{item.path} 標示為 APPROVED，但這些項目還沒有確認為 OK：{'、'.join(unanswered)}")
 
 
 def _touched(record: dict) -> bool:
     """有人填寫過，包含還沒決定但已留下意見的紀錄。"""
-    return record["status"] != "PENDING" or any(record[key] for key in ("reviewer", "date", "note"))
+    return record["status"] != "PENDING" or any(record[key] for key in ("reviewer", "date", "note")) or any(record.get("checks", {}).values())
 
 
 def _written(record: dict | None) -> list[dict]:
@@ -176,6 +201,24 @@ def picture_face(prepared: Prepared, full: np.ndarray, path: pathlib.Path, simul
     save(sheet, path, simulated)
 
 
+def picture_side(prepared: Prepared, full: np.ndarray, path: pathlib.Path, simulated: bool) -> None:
+    """碰到輪廓的五官放大 6 倍。每列一個五官，由左至右為普通、這個表情、差異，先淺色再深色背景。放大用最近鄰，不掩蓋瑕疵。"""
+    rows = []
+    for box in prepared.body.boxes:
+        if not overlays.side_zones(prepared.canvas, list(prepared.body.patch), prepared.face, [box]):
+            continue
+        near = np.s_[box[1] - 14:box[3] + 14, box[0] - 14:box[0] + 46]
+        tiles = []
+        for colour in ((236, 232, 224), (18, 20, 34)):
+            base, face = (np.asarray(on(pixels[near], colour)) for pixels in (prepared.canvas, full))
+            tiles += [base, face, checks.align_expression.heat(base, face)]
+        rows.append(np.concatenate(tiles, axis=1))
+    height = max(row.shape[0] for row in rows)
+    sheet = np.concatenate([np.pad(row, ((0, height - row.shape[0]), (0, 0), (0, 0))) for row in rows])
+    image = Image.fromarray(sheet)
+    save(image.resize((image.width * 6, image.height * 6), Image.Resampling.NEAREST), path, simulated)
+
+
 def save(image: Image.Image, path: pathlib.Path, simulated: bool) -> None:
     if simulated:
         draw = ImageDraw.Draw(image)
@@ -185,14 +228,16 @@ def save(image: Image.Image, path: pathlib.Path, simulated: bool) -> None:
     image.save(path, quality=90)
 
 
-def process_body(name: str, items: list[Item], batch: pathlib.Path, output: pathlib.Path, body: checks.Body | None, simulated: bool) -> tuple[list[Item], dict]:
-    """檢查一套服裝的全部圖片，並產生覆蓋圖。每一套互不影響，因此可以平行執行。"""
-    summary = {"registered": body is not None, "patches": [], "problems": []}
+def process_body(name: str, items: list[Item], batch: pathlib.Path, output: pathlib.Path, body: checks.Body | None, simulated: bool, approved: str = "") -> tuple[list[Item], dict]:
+    """檢查一套服裝的全部圖片，並產生覆蓋圖。每一套互不影響，因此可以平行執行。approved 是試作藝人核准的立繪的校驗碼。"""
+    trial = body is not None and body.trial is not None
+    summary = {"registered": body is not None and not trial, "trial": bool(approved), "patches": [], "problems": [], "confirm": []}
     pictures = output / "images" / name
     prepared, faces, delivered = None, {}, {}
-    context = body.context() if body else ""
-    registered = hashlib.sha256(body.reference.read_bytes()).hexdigest() if body else ""
-    replaced = next((item for item in items if body and item.name == REFERENCE and item.sha256 != registered), None)
+    # 沒有指定 --archive 時，仍綁定核准試作的立繪。核准的立繪改變後，先前的審核要重新確認。
+    context = body.context() if body else approved
+    registered = hashlib.sha256(body.reference.read_bytes()).hexdigest() if body else approved
+    replaced = next((item for item in items if registered and item.name == REFERENCE and item.sha256 != registered), None)
     for item in items:
         pixels = checks.read_png(batch / item.path, item)
         if pixels is not None and item.sha256 != registered:
@@ -207,7 +252,11 @@ def process_body(name: str, items: list[Item], batch: pathlib.Path, output: path
                 item.add(REVIEW, "base-replaced", "這套服裝已登記另一張基礎立繪。更換後全部表情都要重做")
             continue
         item.context = context
-        if body is None:
+        if trial and item.name not in body.trial:
+            item.add(REJECT, "trial-expression", f"目前只核准試作 {'、'.join(body.trial)}，通過驗收後才能交付其他表情")
+        elif body is None and approved:
+            item.add(WAITING, "trial-archive", "核准試作的立繪在美術分支，請以 --archive 指定解出的目錄")
+        elif body is None:
             item.add(WAITING, "not-registered", "這套服裝還沒有登記定位與臉部輪廓，無法檢查表情")
         elif replaced:
             item.add(WAITING, "base-replaced", "同一批交付了另一張基礎立繪。新的立繪登記之後才能檢查表情")
@@ -217,9 +266,11 @@ def process_body(name: str, items: list[Item], batch: pathlib.Path, output: path
             if full is not None:
                 faces[item.name], delivered[item.name] = full, item
                 picture_face(prepared, full, pictures / f"{item.name}.jpg", simulated)
+                if prepared.side:
+                    picture_side(prepared, full, pictures / f"{item.name}-side.jpg", simulated)
     if faces:
         checks.check_different_faces(delivered, faces, prepared)
-        area, folder, patches = list(body.patch), output / OVERLAYS[simulated] / name, {}
+        area, folder, patches = list(body.patch), overlay_folder(output, simulated, trial) / name, {}
         folder.mkdir(parents=True, exist_ok=True)
         for expression, full in {NEUTRAL: prepared.canvas, **faces}.items():
             patch = overlays.build_patch(prepared.canvas, full, area, prepared.face)
@@ -230,27 +281,35 @@ def process_body(name: str, items: list[Item], batch: pathlib.Path, output: path
             if expression in delivered:
                 error = checks.recompose(prepared, full, patches[expression])
                 delivered[expression].values["recomposition"] = error
-                if error["outside"] or error["alpha"] or max(error[factor] for factor in ("1", "2", "4")) > checks.RECOMPOSITION:
+                if not checks.recomposed(error):
                     delivered[expression].add(REJECT, "recomposition", f"重組後與完整的表情圖不同：{error}")
-        summary["problems"] = [problem.message for problem in overlays.check_delivered(prepared.canvas, patches, area, prepared.face)]
+        problems, summary["confirm"] = overlays.check_delivered(prepared.canvas, patches, area, prepared.face, body.boxes)
+        summary["problems"] = [problem.message for problem in problems]
     return items, summary
 
 
-def run(batch: pathlib.Path, output: pathlib.Path, *, roster: dict | None = None, sets: dict | None = None, reviews: pathlib.Path | None = None, workers: int | None = None) -> dict:
+def run(batch: pathlib.Path, output: pathlib.Path, *, roster: dict | None = None, sets: dict | None = None, reviews: pathlib.Path | None = None, workers: int | None = None,
+        archive: pathlib.Path | None = None, trials: dict[str, dict] | None = None) -> dict:
+    """archive 是美術分支解出的目錄。trials 是核准試作的服裝，預設讀取 trial_artists.json。"""
     batch, output = batch.absolute(), safe_output(output, batch)
     roster, sets, information = roster or checks.load_roster(), sets or overlays.load_sets(), read_information(batch)
     items, notes = checks.collect(batch, roster)
     previous, stored = read_reviews(output, reviews)
-    bodies, simulated = checks.registered_bodies(sets), information["simulated"]
+    simulated = information["simulated"]
+    trials = {name: record for name, record in (trial_artists.load() if trials is None else trials).items() if checks.body_id(name) not in checks.registered_bodies(sets)}
+    if archive:
+        delivered = {item.body for item in items}
+        sets = sets | {"sets": sets["sets"] + [trial_artists.as_set(name, record, archive) for name, record in trials.items() if name in delivered]}
+    bodies = checks.registered_bodies(sets)
     output.mkdir(parents=True, exist_ok=True)
     (output / MARKER).touch()
-    for name in ("images", *OVERLAYS.values()):
+    for name in ("images", *OVERLAYS.values(), TRIAL_OVERLAYS):
         if (output / name).exists():
             shutil.rmtree(output / name)
     groups: dict[str, list[Item]] = {}
     for item in items:
         groups.setdefault(item.body, []).append(item)
-    tasks = [(name, group, batch, output, bodies.get(checks.body_id(name)), simulated) for name, group in groups.items()]
+    tasks = [(name, group, batch, output, bodies.get(checks.body_id(name)), simulated, trials[name]["base"]["sha256"] if name in trials else "") for name, group in groups.items()]
     summaries, checked = {}, []
     workers = workers or min(4, os.cpu_count() or 1)
     if workers == 1 or len(tasks) < 2:
@@ -266,8 +325,9 @@ def run(batch: pathlib.Path, output: pathlib.Path, *, roster: dict | None = None
     checks.check_same_pictures(checked, checks.known_pictures())
     merged = merge_reviews(checked, previous)
     states = {item.path: final_state(item, merged[item.path], simulated) for item in checked}
-    remove_rejected(output / OVERLAYS[simulated], checked, states, summaries)
-    report = {"schema": 1, "report": "delivery", "batch": batch.name, "simulated": simulated, "note": information.get("note", ""),
+    for body, summary in summaries.items():
+        remove_rejected(overlay_folder(output, simulated, summary["trial"]), body, checked, states, summary)
+    report = {"schema": 1, "report": "delivery", "batch": batch.name, "simulated": simulated, "evidence": "SIMULATED" if simulated else "REAL", "note": information.get("note", ""),
               "notes": [vars(note) for note in notes], "items": [item.report() | {"state": states[item.path], "review": merged[item.path]} for item in checked],
               "bodies": summaries, "coverage": checks.coverage(roster, sets, checked, states),
               "summary": {name: sum(state == name for state in states.values()) for name in ("accepted", "pending", "rejected", "simulated")}}
@@ -284,17 +344,16 @@ def run(batch: pathlib.Path, output: pathlib.Path, *, roster: dict | None = None
     return report
 
 
-def remove_rejected(folder: pathlib.Path, items: list[Item], states: dict[str, str], summaries: dict[str, dict]) -> None:
+def remove_rejected(folder: pathlib.Path, body: str, items: list[Item], states: dict[str, str], summary: dict) -> None:
     """量測或人工退件的表情都不留下覆蓋圖。整套沒有任何表情時，neutral 也不留。"""
     for item in items:
-        if states[item.path] == "rejected":
-            (folder / item.body / f"patch_{item.name}.webp").unlink(missing_ok=True)
-    for body, summary in summaries.items():
-        left = sorted(path.stem.removeprefix("patch_") for path in (folder / body).glob("patch_*.webp"))
-        if left == [NEUTRAL]:
-            shutil.rmtree(folder / body)
-            left = []
-        summary["patches"] = left
+        if item.body == body and states[item.path] == "rejected":
+            (folder / body / f"patch_{item.name}.webp").unlink(missing_ok=True)
+    left = sorted(path.stem.removeprefix("patch_") for path in (folder / body).glob("patch_*.webp"))
+    if left == [NEUTRAL]:
+        shutil.rmtree(folder / body)
+        left = []
+    summary["patches"] = left
 
 
 def write(path: pathlib.Path, text: str) -> None:
@@ -354,6 +413,8 @@ def render(report: dict, roster: dict, pictures: set[str]) -> str:
     for body, summary in report["bodies"].items():
         character, outfit = body.split("/")
         lines.append(f"<section><h2>{text(names[character])}　{text(outfits[outfit])}（{text(body)}）</h2>")
+        if summary["trial"]:
+            lines.append(f"<p class=\"review\">{text(TRIAL)}</p>")
         lines.append(f"<p>已產生的覆蓋圖：{text('、'.join(summary['patches']) or '沒有')}</p>")
         for item in (item for item in report["items"] if item["body"] == body):
             lines.append(f"<h3>{text(item['name'])}：量測 {tag(item['decision'])}，人工 {text(item['review']['status'])}，結果 {tag(item['state'])}</h3>")
@@ -361,6 +422,11 @@ def render(report: dict, roster: dict, pictures: set[str]) -> str:
             if picture in pictures:
                 caption = "全身，綠色為頭頂與鞋底的規定範圍" if item["name"] == REFERENCE else "普通、這個表情、深色背景、與普通的差異"
                 lines.append(f'<figure><img loading="lazy" src="{text(picture)}" alt="{text(item["name"])}"><figcaption>{caption}</figcaption></figure>')
+            if f"images/{body}/{item['name']}-side.jpg" in pictures:
+                lines.append(f'<figure><img loading="lazy" src="{text(picture.removesuffix(".jpg"))}-side.jpg" alt="{text(item["name"])} 遠側"><figcaption>碰到輪廓的五官放大 6 倍：普通、這個表情、差異，先淺色再深色背景</figcaption></figure>')
+            if item["confirm"]:
+                answers = item["review"].get("checks", {})
+                lines += ["<p>人工逐項確認：</p><ul>", *[f"<li>{text(label)}（<code>{text(name)}</code>）：{text(answers.get(name) or '尚未確認')}</li>" for name, label in item["confirm"].items()], "</ul>"]
             lines += ["<ul>", *[f"<li class=\"{text(note['level'])}\">{text(note['message'])}</li>" for note in item["notes"]], "</ul>"]
             if item["review"]["note"]:
                 lines.append(f"<p>審核意見：{text(str(item['review']['note']))}</p>")
@@ -381,6 +447,7 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("batch", type=pathlib.Path)
     parser.add_argument("--output", type=pathlib.Path, required=True)
     parser.add_argument("--reviews", type=pathlib.Path, help="人工審核表，預設為輸出目錄的 reviews.json")
+    parser.add_argument("--archive", type=pathlib.Path, help="美術分支解出的目錄，驗收核准試作的藝人時需要")
     parser.add_argument("--sets", type=pathlib.Path, default=overlays.SETS)
     parser.add_argument("--manifest", type=pathlib.Path, default=SETS_MANIFEST)
     parser.add_argument("--roster", type=pathlib.Path, default=checks.ROSTER)
@@ -390,7 +457,7 @@ def main(arguments: list[str] | None = None) -> int:
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="backslashreplace")
     try:
-        report = run(options.batch, options.output, roster=checks.load_roster(options.roster), sets=overlays.load_sets(options.sets, options.manifest), reviews=options.reviews)
+        report = run(options.batch, options.output, roster=checks.load_roster(options.roster), sets=overlays.load_sets(options.sets, options.manifest), reviews=options.reviews, archive=options.archive)
     except (InvalidBatch, overlays.InvalidSets) as error:
         print(f"無法檢查：{error}", file=sys.stderr)
         return 3

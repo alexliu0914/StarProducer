@@ -1,0 +1,10 @@
+{
+ "schema": 1,
+ "note": "專案擁有者核准試作正式美術的藝人。與遊戲的美術清單、可簽約名單無關。expressions 是目前可以交付的表情。proposal 綁定 base_proposals.json 的立繪與座標，任何一項改變就要重新核准。",
+ "bodies": {
+  "tang/default": {"approved": "2026-12-30", "proposal": "df79b1b8c0943e58f17d24e211f7c916c81d1e8015a6fd3bad62d3bb1ac0b1ba",
+   "expressions": ["troubled"]},
+  "zhou/default": {"approved": "2026-12-30", "proposal": "e214b5dd880181357f5bd457a28a5dac58cc54bb3a3b1357162ada4dde7f61ed",
+   "expressions": ["smile", "happy", "confident", "determined", "tired", "disappointed", "troubled", "surprised"]}
+ }
+}

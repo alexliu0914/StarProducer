@@ -10,6 +10,7 @@ import json
 import os
 import sys
 import unittest
+from unittest import mock
 
 import support
 
@@ -98,12 +99,27 @@ class Assessment(support.FolderCase):
         record = overlays.load_sets()["sets"][0]
         self.assertEqual((self.report["proposal"]["face_on_canvas"], self.report["proposal"]["patch"]), (record["face"], record["patch"]))
 
-    def test_a_feature_at_the_silhouette_is_an_error(self):
-        """反例：與唐心妍的遠側眼相同，五官緊貼人物輪廓，覆蓋圖蓋不到。"""
+    def test_a_feature_at_the_silhouette_can_be_made_but_needs_a_person(self):
+        """與唐心妍的遠側眼相同，五官緊貼人物輪廓。ART-OPT-006 起可以蓋滿，但每一張都要由人確認。"""
         def cut(pixels):
             pixels[:260, :462] = 0
 
         report = self.variant(cut)
+        self.assertEqual((report["expression_result"], report["side_face"], self.report["side_face"]), ("READY_WITH_REVIEW", True, False))
+        self.assertIn("side-outline", codes(report, "HUMAN"))
+        self.assertNotIn("feature-uncovered", codes(report, "ERROR"))
+        eye = report["features"]["eye_l"]
+        self.assertEqual((eye["covered_share"], eye["touches_silhouette"]), (1.0, True))
+        self.assertGreater(eye["silhouette_share"], 0)
+        self.assertTrue(all(value["human_review"] and not value["problems"] for value in report["simulated"].values()))
+
+    def test_the_old_mask_could_not_cover_that_feature(self):
+        """反例：ART-OPT-003 的遮罩蓋不滿緊貼輪廓的五官，仍然會被檢查出來。"""
+        with mock.patch.object(overlays, "patch_masks", overlays.silhouette_masks):
+            def cut(pixels):
+                pixels[:260, :462] = 0
+
+            report = self.variant(cut)
         self.assertEqual(report["expression_result"], "NOT_READY")
         self.assertLessEqual({"feature-uncovered", "simulated-expressions"}, set(codes(report, "ERROR")))
         self.assertLess(report["features"]["eye_l"]["covered_share"], 1)

@@ -7,9 +7,12 @@
 from __future__ import annotations
 
 import argparse
+import datetime
 import fnmatch
 import json
+import math
 import pathlib
+import re
 import sys
 from dataclasses import asdict, dataclass
 
@@ -35,12 +38,17 @@ class Finding:
     message: str
 
 
+# 立繪的臉部以預設品質匯入時至少要有這麼多 dB，未達時才可以調高品質。ART-OPT-002 核准，不可調整。
+FACE_DB = 40.0
+QUALITY = "compress/lossy_quality"
+
+
 def load_budget(path: pathlib.Path = BUDGET) -> dict:
     try:
         budget = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
         raise InvalidBudget(f"無法讀取容量設定：{error}") from error
-    _shape(budget, {"schema": int, "kinds": list, "project_settings": dict, "package": dict, "isolation": dict}, "設定")
+    _shape(budget, {"schema": int, "kinds": list, "body_quality": list, "project_settings": dict, "package": dict, "isolation": dict}, "設定")
     if budget["schema"] != 1:
         raise InvalidBudget(f"不支援的 schema：{budget['schema']}")
     for kind in budget["kinds"]:
@@ -54,6 +62,10 @@ def load_budget(path: pathlib.Path = BUDGET) -> dict:
         if not kind["paths"] or not all(isinstance(pattern, str) and pattern for pattern in kind["paths"]):
             raise InvalidBudget(f"{kind['id']}.paths 必須是路徑樣式")
     _unique([kind["id"] for kind in budget["kinds"]], "kinds")
+    for record in budget["body_quality"]:
+        _body_quality(record, budget)
+    if len({record["path"] for record in budget["body_quality"]}) != len(budget["body_quality"]):
+        raise InvalidBudget("body_quality 的路徑重複")
     _values(budget["project_settings"], "project_settings")
     package = budget["package"]
     _shape(package, {"stage": str, "stages": list, "warning_mib": int, "reassess_mib": int}, "package")
@@ -82,6 +94,36 @@ def _shape(value, fields: dict, where: str) -> None:
     for name, kind in fields.items():
         if not isinstance(value[name], kind) or isinstance(value[name], bool):
             raise InvalidBudget(f"{where}.{name} 的型別錯誤")
+
+
+def _body_quality(record: dict, budget: dict) -> None:
+    """個別立繪的匯入品質。只能調高，而且必須是臉部達到 FACE_DB 的最低品質，附上由預設值起每 0.01 的實測。"""
+    _shape(record, {"path": str, "source": str, "sha256": str, "approved": str, "quality": float, "face_db": dict}, "body_quality")
+    name, kind = record["path"], kind_of(record["path"], budget)
+    if kind is None or kind["id"] != "character_body" or pathlib.PurePosixPath(name).suffix or ".." in pathlib.PurePosixPath(name).parts:
+        raise InvalidBudget(f"{name} 不是角色立繪，或包含副檔名")
+    try:
+        datetime.date.fromisoformat(record["approved"])
+    except ValueError as error:
+        raise InvalidBudget(f"{name} 的核准日期不正確：{record['approved']}") from error
+    if not re.fullmatch(r"[0-9a-f]{64}", record["sha256"]) or not record["source"]:
+        raise InvalidBudget(f"{name} 必須記錄原圖的路徑與 SHA-256")
+    default, chosen = round(kind["import"][QUALITY] * 100), round(record["quality"] * 100)
+    if abs(record["quality"] * 100 - chosen) > 1e-6 or not default < chosen <= 100:
+        raise InvalidBudget(f"{name} 的品質 {record['quality']} 必須高於預設的 {default / 100}，不可降低")
+    steps = [f"{step / 100:.2f}" for step in range(default, chosen + 1)]
+    if list(record["face_db"]) != steps or not all(isinstance(value, float) and math.isfinite(value) for value in record["face_db"].values()):
+        raise InvalidBudget(f"{name} 必須依序記錄 {'、'.join(steps)} 的臉部 dB")
+    *lower, reached = record["face_db"].values()
+    if any(value >= FACE_DB for value in lower) or not reached >= FACE_DB:
+        raise InvalidBudget(f"{name} 的品質必須是臉部達到 {FACE_DB:g} dB 的最低值。預設品質已經達到時不可另外指定")
+
+
+def expected_import(path: str, kind: dict, budget: dict) -> dict:
+    """這個檔案應有的匯入設定。個別核准的立繪換成它的品質，其餘與種類相同。"""
+    name = str(pathlib.PurePosixPath(path).with_suffix(""))
+    chosen = next((record["quality"] for record in budget["body_quality"] if record["path"] == name), None)
+    return kind["import"] if chosen is None else kind["import"] | {QUALITY: chosen}
 
 
 def _positive(value, where: str) -> None:
