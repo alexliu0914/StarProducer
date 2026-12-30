@@ -168,12 +168,12 @@ func test_full_game_from_title_to_signed_studio() -> void:
 		_read(shell)
 		check_eq(shell.current_route(), Routes.OFFICE, "回到工作室")
 		var office: String = _texts(shell.screen)
-		for expected: String in [catalog.artists[id].name, "疲勞 0", "60,000 元", "第 1 週", shell.context.world.rival, catalog.artists[other].name, "還沒有開放"]:
+		for expected: String in [catalog.artists[id].name, "疲勞 0", "60,000 元", "第 1 週", shell.context.world.rival, catalog.artists[other].name, "休息 21"]:
 			check(office.contains(expected), "工作室應顯示「%s」" % expected)
 		for ability: String in Abilities.IDS:
 			check(office.contains("%s %d" % [Abilities.NAMES[ability], session.state.candidates[id].potential.start[ability]]), "工作室應顯示六項能力的 %s" % ability)
 		check_eq(_potentials(session), drawn, "走過所有畫面後，兩人的先天條件都不變")
-		check(_button(shell, "ScheduleButton").disabled and _button(shell, "ScheduleButton").text.contains("未開放"), "行程標示未開放")
+		check(not _button(shell, "ScheduleButton").disabled and _button(shell, "ScheduleButton").text == "本週行程", "可以安排本週行程")
 		check_eq([session.state.week, session.state.cash], [1, catalog.starting_cash], "探索與簽約不花錢也不過週")
 		tear_down()
 		await tree.process_frame
@@ -830,7 +830,7 @@ func test_saving_and_loading_at_every_stage() -> void:
 		check_eq(shell.current_route(), Routes.DIALOGUE if stage.is_empty() else Routes.LOCATION, "%s：已遇見就不重播" % [stage])
 
 
-## 讀取由第 1 版開始的已簽約進度，直接看到簽約後的工作室。
+## 讀取由第 1 版開始的已簽約進度。已經有排到一半的行程，因此直接回到行程，再返回簽約後的工作室。
 func test_progress_that_began_in_schema_1_opens_the_signed_studio() -> void:
 	var shell: AppShell = await _open()
 	var bytes: PackedByteArray = FileAccess.get_file_as_bytes("res://tests/fixtures/saves/schema_10_from_1_planning.json")
@@ -840,7 +840,9 @@ func test_progress_that_began_in_schema_1_opens_the_signed_studio() -> void:
 	_press(shell, "LoadButton")
 	(shell.screen.get_node("%%Tickets/Ticket%d" % THREE) as Button).pressed.emit()
 	_accept_autosave_warning(shell)
-	check_eq(shell.current_route(), Routes.OFFICE, "讀檔")
+	check_eq(shell.current_route(), Routes.SCHEDULE, "讀檔")
+	shell.screen.go_back()
+	check_eq(shell.current_route(), Routes.OFFICE, "返回工作室")
 	var office: String = _texts(shell.screen)
 	for expected: String in ["許知遠", "第 3 週", "62,000 元", "江沐禾"]:
 		check(office.contains(expected), "工作室應顯示「%s」" % expected)
@@ -1143,7 +1145,8 @@ func test_prototype_labels_are_gone_but_unfinished_work_is_marked() -> void:
 		_gallery.show(screen_name)
 		check(not _texts(shell).contains("原型"), "%s 不應再出現「原型」" % screen_name)
 	_gallery.show("13-office-mu")
-	check(_texts(shell.screen).contains("行程未開放"), "行程標示未開放")
+	_press(shell, "ScheduleButton")
+	check(_texts(shell.screen).contains("尚未開放") and _button(shell, "StartButton").disabled, "執行行程標示尚未開放")
 
 
 ## 可隨時切換成寫入失敗的檔案層。
