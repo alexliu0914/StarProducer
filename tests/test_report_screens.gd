@@ -228,12 +228,24 @@ func test_leaving_the_report_moves_exactly_one_week() -> void:
 	check(shell.screen.modal.is_open(), "返回鍵不會回到舊的週報")
 
 
+## 週報階段已經由別處結束時，舊畫面上的按鈕不再有作用。
+func test_an_old_report_cannot_move_the_game() -> void:
+	var shell: AppShell = await _report()
+	_session(shell).close_report()
+	_tap(shell, "NextButton")
+	await ScreenGallery.settled(shell)
+	check_eq([shell.current_route(), _session(shell).state.week], [Routes.REPORT, 2], "沒有再前進，也沒有換頁")
+
+
 func test_the_last_week_and_bankruptcy_go_to_the_ending() -> void:
 	for sample: Array in [[GOOD, 4, WeekOutlook.Standing.ENDED, "結束"], [HARD, 4, WeekOutlook.Standing.BANKRUPT, "撐不下去"]]:
 		var shell: AppShell = await _report(sample[0], sample[1])
 		var outlook: WeekOutlook = _session(shell).settled_outlook()
 		check_eq(outlook.standing(), sample[2], "處境")
 		check(_is_shown(shell, "StandingLabel") and _text(shell, "StandingLabel").contains(sample[3]), "週報先說明：%s" % _text(shell, "StandingLabel"))
+		_tap(shell, "FatigueFact")
+		check(not _shown_texts(shell).contains("下週"), "疲勞也不說下週：%s" % _shown_texts(shell))
+		_tap(shell, "HighlightButton")
 		check(_text(shell, "NextButton").contains("結果") and not _shown_texts(shell).contains("第 5 週") and not _shown_texts(shell).contains("下週"), "沒有下一週：%s" % _shown_texts(shell))
 		_tap(shell, "NextButton")
 		await ScreenGallery.settled(shell)
@@ -263,6 +275,9 @@ func test_the_back_key_cannot_skip_the_report() -> void:
 	check(_is_shown(shell, "Highlight"), "先回到重點")
 	for press: int in 3:
 		await _back(shell)
+		check_eq(shell.current_route(), Routes.REPORT, "沒有離開")
+		if shell.current_route() != Routes.REPORT:
+			return
 		if shell.screen.modal.is_open():
 			_tap(shell, "NoticeCloseButton")
 	check_eq([shell.current_route(), _session(shell).state.phase], [Routes.REPORT, GameState.Phase.REPORT], "還在週報")
@@ -284,6 +299,9 @@ func test_looking_around_from_the_ending() -> void:
 	check(shell.screen.modal.is_open() and _text(shell, "NoticeBody").contains("已自動保存"), "回標題前說明：%s" % _text(shell, "NoticeBody"))
 	_tap(shell, "NoticeConfirmButton")
 	check(shell.current_route() == Routes.TITLE and _session(shell) == null, "回到標題")
+	_gallery.show("18-ending")
+	_tap(shell, "TitleButton")
+	check(shell.current_route() == Routes.ENDING and shell.screen.modal.is_open(), "按鈕也先確認")
 
 
 # ---- 還沒保存
@@ -458,6 +476,24 @@ func test_closing_the_window_without_risk() -> void:
 	check_eq(quits[0], 2, "標題")
 
 
+## 換場途中不能開視窗，等新畫面出現後再問。
+func test_closing_the_window_during_a_transition() -> void:
+	var files: AutoFaults = AutoFaults.new()
+	files.breaks_everything = true
+	var shell: AppShell = await _signed("mu", files)
+	var quits: Array[int] = [0]
+	shell.quit = func() -> void: quits[0] += 1
+	files.is_broken = true
+	_commit(shell)
+	shell.context.motion.instant = false
+	shell.open(Routes.REPORT, {}, true)
+	check(shell._changing, "正在換場")
+	shell.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	check_eq(quits[0], 0, "沒有直接關閉")
+	await ScreenGallery.settled(shell)
+	check(quits[0] == 0 and shell.current_route() == Routes.REPORT and shell.screen.modal.is_open() and _text(shell, "NoticeBody").contains("遺失"), "換場結束後詢問")
+
+
 # ---- 架構
 
 func test_the_screens_never_compute_rules() -> void:
@@ -518,7 +554,8 @@ func test_the_keyboard_never_loses_its_place() -> void:
 			_press_key(KEY_ENTER)
 			await tree.process_frame
 			var inside: Control = _viewport.gui_get_focus_owner()
-			check(inside != null and inside.is_visible_in_tree() and not _is_shown(shell, "Highlight"), "%s %s：進入後有焦點" % [name, button])
+			var wanted: String = "HighlightButton" if button != "UnsavedButton" else ("ElsewhereButton" if name == "17q-report-protected" else "RetryButton")
+			check(inside == _node(shell, wanted) and not _is_shown(shell, "Highlight"), "%s %s：進入後焦點在 %s" % [name, button, wanted])
 			(_node(shell, "HighlightButton") as Button).grab_focus()
 			_press_key(KEY_ENTER)
 			await tree.process_frame
@@ -577,6 +614,52 @@ func test_no_small_talk_after_the_end() -> void:
 	_tap(shell, "ArtistButton")
 	check(shell.current_route() == Routes.PROFILE and not _shown_texts(shell).contains("聊一聊"), "只能看資料")
 	check(_viewport.gui_get_focus_owner() != null, "仍有焦點")
+
+
+## 最後一週沒有之後，累積不到下一週。
+func test_the_last_week_has_nothing_to_carry_over() -> void:
+	for final_week: int in [1, 4]:
+		var shell: AppShell = await _signed()
+		_session(shell).state.frame = GameFrame.new(60000, final_week, 1)
+		_session(shell).state.artist.abilities["sing"] = 870
+		_session(shell).state.candidates["mu"].potential.caps["sing"] = 1000
+		_session(shell).state.artist.fatigue = 60
+		_plan_week(shell, {"vocal": [0]})
+		_commit(shell)
+		shell.open(Routes.REPORT, {}, true)
+		check(_shown_texts(shell).contains("不足 1 點"), "有上課")
+		check_eq(_shown_texts(shell).contains("會累積"), final_week > 1, "最後一週是第 %d 週" % final_week)
+		tear_down()
+		await tree.process_frame
+
+
+## 會失去一週的結果時，離開是危險的動作，焦點預設在留下來。已經保存時照一般的確認。
+func test_leaving_is_dangerous_only_when_something_is_lost() -> void:
+	var shell: AppShell = await _signed()
+	for sample: Array in [["18-ending", false], ["18d-ending-unsaved", true]]:
+		_gallery.show(sample[0])
+		shell.context.service._saved_progress = GameService._progress_of(_session(shell))
+		await _back(shell)
+		check_eq([(_node(shell, "NoticeConfirmButton") as Button).theme_type_variation == "DangerButton", _viewport.gui_get_focus_owner() == _node(shell, "NoticeCloseButton")], [sample[1], sample[1]], "%s" % sample[0])
+		_tap(shell, "NoticeCloseButton")
+
+
+## 由受保護欄位的備份讀取時，那份備份還在，不可說會遺失，也不可說已經保存。
+func test_a_report_from_a_backup() -> void:
+	var shell: AppShell = await _report()
+	shell.context.service.save_game(TWO)
+	shell.context.service.save_game(TWO)
+	var bytes: PackedByteArray = SaveEnvelope.pack(SaveMigrations.CURRENT_SCHEMA + 1, SaveCodec.encode(_session(shell), 1, "9"))
+	var file: FileAccess = FileAccess.open(_gallery.store.path(TWO), FileAccess.WRITE)
+	file.store_buffer(bytes)
+	file.close()
+	var service: GameService = shell.context.service
+	check_eq(service.load_confirmed_backup(TWO, service.inspect_backup(TWO).session).outcome, GameService.ConfirmedLoad.Outcome.LOADED, "讀取備份")
+	shell.open(Routes.for_progress(service.session), {}, true)
+	check(shell.current_route() == Routes.REPORT and _is_shown(shell, "UnsavedButton"), "提醒另存")
+	_tap(shell, "UnsavedButton")
+	_tap(shell, "LeaveButton")
+	check(_text(shell, "NoticeBody").contains("備份") and not _text(shell, "NoticeBody").contains("遺失"), "%s" % _text(shell, "NoticeBody"))
 
 
 ## 舊存檔可能只排了排練。沒有任何一格被改掉，不可說改成休息。

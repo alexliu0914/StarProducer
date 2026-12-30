@@ -570,6 +570,7 @@ func test_the_studio_never_says_a_settled_week_is_free() -> void:
 	check_eq(Routes.for_progress(_session(shell)), Routes.REPORT, "結算之後是週報")
 	_session(shell).close_report()
 	check_eq(Routes.for_progress(_session(shell)), Routes.OFFICE, "下一週由工作室開始")
+	check((_node(shell, "ScheduleButton") as Button).theme_type_variation == "PrimaryButton" and (_node(shell, "ExploreButton") as Button).theme_type_variation == "DockButton", "主要操作只有本週行程")
 
 
 # ---- 返回與版面

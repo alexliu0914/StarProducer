@@ -28,11 +28,11 @@ xvfb-run -s "-screen 0 1280x720x24" .toolchain/godot-*/godot --path . --renderin
 |項目|狀態|證據|
 |---|---|---|
 |實作前|RED|`test_save_state` 7 項中 5 項失敗；`test_report_screens` 19 項中 17 項失敗，另外 2 項中途出錯|
-|實作後|GREEN|`test_save_state` 8 項、`test_report_screens` 19 項|
-|版面檢查|PASS|24 個新畫面 × 全部解析度、大字模式、大字加兩側瀏海|
-|`tools/verify.sh`|@@VERIFY@@|
-|`tools/test_save_kill.sh`|@@KILL@@|
-|變異檢查|@@MUT@@|
+|實作後|GREEN|`test_save_state` 9 項、`test_report_screens` 31 項。獨立審查找到的行為問題也先以測試重現|
+|版面檢查|PASS|27 個新畫面 × 全部解析度、大字模式、大字加兩側瀏海|
+|`tools/verify.sh`|PASS|本機 Linux，846 項測試（main 804 項）與 18 項金鑰測試|
+|`tools/test_save_kill.sh`|PASS|本機 Linux，結算與升級途中各強制終止 48 次，原檔遺失 0 份|
+|變異檢查|PASS|18 個受影響的檔案共 300 項，未抓到 0 項。分批執行，抓到的項目遇到第一個失敗就停止。過程中找到的測試缺口都已補上並重新確認。清單共 1107 項，每一項都剛好對應一處程式|
 |實機|未執行|PENDING DEVICE VALIDATION|
 ### 限制
 * 「開始這週」仍然停用，由 D-3 開放。目前要讀取停在週報或已結束的存檔才看得到新畫面。

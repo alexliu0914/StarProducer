@@ -1279,7 +1279,7 @@ FOCUSED = {
     **dict.fromkeys([ABILITY_RULES, ABILITIES_VALIDATOR, ABILITIES_DATA, RNG], "test_rng_continuation,test_courses,test_abilities,test_seeded_rng,test_week_rules"),
     **dict.fromkeys([CANDIDATES, PROLOGUE, MAP, OFFICE], "test_schedule_screens,test_progress_screens,test_scouting_flow"),
     **dict.fromkeys([WEEK_SUMMARY, WEEK_OUTLOOK], "test_week_summary"),
-    **dict.fromkeys([REPORT_SCREEN, ENDING_SCREEN, OUTCOME, UNSAVED, REPORT_WORDS, SAVE_WORDS, ROUTES], "test_report_screens,test_progress_screens,test_schedule_screens,test_saves_screen,test_transitions,test_screen_layout_cutouts"),
+    **dict.fromkeys([REPORT_SCREEN, ENDING_SCREEN, OUTCOME, UNSAVED, REPORT_WORDS, SAVE_WORDS, ROUTES], "test_report_screens,test_progress_screens,test_saves_screen,test_schedule_saves"),
     SAVE_FILES: "test_save_state,test_save_store",
     SLOT_TRIAL: "test_slot_trial,test_schedule_outlook,test_schedule_screens",
     **dict.fromkeys([SCHEDULE, WEEK_BOARD, ACTIVITY_PICKER, ACTIVITY_TILE, SCHEDULE_WORDS, FATIGUE_LINE], "test_schedule_outlook,test_schedule_screens,test_screen_layout_large,test_screen_layout_cutouts"),
@@ -1309,7 +1309,7 @@ FOCUSED = {
     PIN: LAYOUT_TESTS,
     MAP_SCENE: LAYOUT_TESTS,
     DIALOGUE_SCENE: LAYOUT_TESTS,
-    **dict.fromkeys([SHELL, SCREEN, TITLE, DIALOGUE, CONTRACT, LOCATION, READ_LOG, HISTORY], "test_report_screens,test_saves_screen,test_progress_screens,test_talks_screens,test_scouting_flow,test_screen_flow,test_reading_aids,test_transitions"),
+    **dict.fromkeys([SHELL, SCREEN, TITLE, DIALOGUE, CONTRACT, LOCATION, READ_LOG, HISTORY], "test_report_screens,test_progress_screens,test_talks_screens,test_scouting_flow,test_screen_flow,test_reading_aids,test_transitions"),
     **dict.fromkeys([TRANSITION, MODAL, MOTION, SETTINGS], "test_transitions,test_screen_flow,test_settings_store"),
 }
 

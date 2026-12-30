@@ -113,6 +113,18 @@ func test_losing_the_only_copy_is_noticed() -> void:
 		store.delete(ONE)
 
 
+## 由畫面讀取的手動欄位，換成較新的內容之後又改回原樣：原本那一份已經不在，下一個保存點一定要寫入。
+func test_overwriting_the_slot_a_player_loaded() -> void:
+	var service: GameService = _playing()
+	service.save_game(ONE)
+	service = _service()
+	check_eq(service.load_confirmed(ONE, service.inspect(ONE).session).outcome, GameService.ConfirmedLoad.Outcome.LOADED, "讀取")
+	service.session.set_slot(5, "vocal")
+	service.save_game(ONE)
+	service.session.set_slot(5, Catalog.REST)
+	check_eq(_states(service), [false, false, true], "原本的內容哪裡都沒有")
+
+
 func test_reading_an_old_slot_does_not_vouch_for_newer_progress() -> void:
 	var service: GameService = _playing()
 	service.save_game(ONE)
@@ -147,6 +159,9 @@ func test_what_leaving_now_would_lose() -> void:
 	var backup: GameService = _service()
 	check_eq(backup.load_confirmed_backup(TWO, backup.inspect_backup(TWO).session).outcome, GameService.ConfirmedLoad.Outcome.LOADED, "讀取備份")
 	check(not backup.would_lose_progress() and not backup.is_progress_kept() and backup.is_in_backup(), "備份還在")
+	backup.session.set_slot(5, "vocal")
+	check(backup.would_lose_progress() and not backup.is_in_backup(), "有了新的安排，備份裡沒有")
+	backup.session.set_slot(5, Catalog.REST)
 	backup.archive_save(TWO)
 	check(backup.would_lose_progress() and not backup.is_in_backup(), "封存之後就沒有可以讀取的一份")
 
