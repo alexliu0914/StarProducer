@@ -53,10 +53,14 @@ tools/art/size_report.sh pck origin/main          # 與 main 比較遊戲內容�
 |`test_align_expression.py`|對齊、色偏修正與局部合成，必須退件的反例，立繪與交付圖不被覆寫，結果可重現|
 ## 存檔的額外檢查
 ```bash
-tools/test_save_kill.sh                                         # 反覆強制終止存檔中的程序，僅 Linux
+tools/test_save_kill.sh                                         # 反覆強制終止存檔中的程序，再強制終止升級後的第一次存檔，僅 Linux
 $GODOT --headless --path . --script res://tools/bench_saves.gd  # 4、52、520、1560 週的大小與時間
 ```
-`tests/support/faulty_files.gd` 可在指定的檔案操作注入錯誤。修改存檔流程時，`test_save_store.gd` 會讓每一步各失敗一次。
+`tests/support/faulty_files.gd` 可在指定的檔案操作注入錯誤，`tests/support/picky_files.gd` 讓指定的檔案讀不到、寫不進或移除不了，並記錄哪些檔案被碰過。
+
+`tools/test_save_kill.sh` 分兩個階段，各四組同時執行。第一階段終止一般的存檔，確認已回報成功的進度都還在。第二階段以測試專用的舊格式反覆放入舊檔並存檔，確認每一份放進存檔槽的舊檔都還有逐位元組相同的副本，或原樣留在槽中而且再存一次就能補上；最後一行報告有幾次終止落在寫入副本的途中。
+
+修改存檔流程時，`test_save_store.gd` 會讓每一步各失敗一次。
 
 `tests/fixtures/saves/schema_1*.json` 與 `schema_2.json` 由當時發布的程式寫出，是正式格式的樣本，不可重新產生來讓測試通過。`schema_3*.json` 由合併到 main 的第 3 版程式寫出，適用同一條規則。`schema_4_*.json` 由交付試玩的第 4 版程式寫出，涵蓋八種已簽約的分成與談判的每個階段，適用同一條規則。`schema_5_*.json`、`schema_6_*.json` 、`schema_7_*.json` 、`schema_8_*.json` 與 `schema_9_*.json` 在各版交付後也適用。`schema_0_test_only.json` 只用來測試升級流程，從未發布。
 ## 探索與劇情
@@ -82,6 +86,8 @@ $GODOT --headless --path . --script res://tools/bench_saves.gd  # 4、52、520�
 |`test_rng_continuation.gd`|主亂數離開初始狀態後，經由正式的存讀檔接續同一個序列。只在測試中抽取|
 |`test_story_coverage.gd`|正式劇本的每一句台詞都走得到|
 |`test_month_journey.gd`|整合驗收：兩人八種分成由真實劇情談成，再經營完首月，每一步存讀檔，預覽等於週報，金額與手算相同|
+|`test_original_keeping.gd`|升級前原檔的保留，以測試專用的舊格式驗證：既有副本內容相同、讀不到、讀取有錯誤、內容不同、沒寫完的殘檔、名稱用盡；新副本寫入失敗、重讀有錯誤或內容不符；重複存檔與同一份原檔重複升級；舊格式的備份；自動清除；每一步注入錯誤與中斷後重試|
+|`test_published_ids.gd`|已發布的持久化 ID：清單與資料互相對照、95 份凍結樣本用到的 ID 都在清單中、每一類的移除與改名都會被發現、屬性改變會被發現、新增不受影響。見 SAVE_SYSTEM 的「已發布的持久化 ID」|
 |`test_save_protection.gd`|凍結的第 10 版樣本以現行資料可以讀取並原樣寫回。打工上限、開局現金、最後週次改變與新增固定人物後：仍合法的正常讀取，不合法的受保護。主檔與備份處於不同狀態、後續存檔不移動受保護的檔案、封存後清除的每一步注入錯誤與中斷|
 |`test_save_retirement.gd`|第 1 到 9 版的真實存檔與任意內容都辨識為不再支援的舊版，不升級、不載入、不當成損壞；與損壞、較新、不合法、讀不到分開；主檔與備份的組合；自動與手動存檔、自動清除探索槽都不動它；封存、封存失敗與重試|
 |`test_save_samples.gd`|第 10 版的 95 份凍結樣本：指紋不變、讀取後原樣寫回、編碼出相同的位元組、存讀檔後相同、接著玩的結果每次相同、亂數接著存檔的狀態。由舊進度而來的內容：舊合約的分成、舊公式帳本的核對、補上的潛力與天賦、超額的行程、接著訓練|

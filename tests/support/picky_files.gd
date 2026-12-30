@@ -8,6 +8,8 @@ var unreadable: Array[String] = []
 var read_errors: Array[String] = []
 ## 移除這些檔案時回報錯誤，檔案留在原處。
 var unremovable: Array[String] = []
+## 寫入這些檔案時回報錯誤，不寫入任何內容。
+var unwritable: Array[String] = []
 var removed: Array[String] = []
 var written: Array[String] = []
 ## 每一次讀取的檔名，依先後。用來確認同一個檔案沒有被多讀一次。
@@ -38,6 +40,8 @@ func read(path: String) -> FileContent:
 
 
 func write(path: String, bytes: PackedByteArray) -> Error:
+	if path.get_file() in unwritable:
+		return ERR_FILE_CANT_WRITE
 	written.append(path.get_file())
 	return super(path, bytes)
 
