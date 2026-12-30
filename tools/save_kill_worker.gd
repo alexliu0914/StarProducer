@@ -1,8 +1,15 @@
 extends SceneTree
 ## 由 tools/test_save_kill.sh 執行。write 不斷推進並存檔直到被終止，check 核對留下的檔案。
+## upgrade 不斷放入舊格式的存檔並以目前的格式存檔，check_upgrade 核對每一份舊檔都還有逐位元組相同的副本。
 
 const SLOT: SaveStore.Slot = SaveStore.Slot.AUTO
 const ACKNOWLEDGED: String = "user://acknowledged.txt"
+## 放進存檔槽之前先記下的舊格式原檔，依序編號。
+const ORIGINALS: String = "user://originals"
+## 原檔確實放進存檔槽之後才留下的記號。沒有記號的原檔還沒有進入存檔流程，不在核對範圍。
+const PLACED: String = "user://placed"
+## 只供測試升級流程的舊格式，從未發布，與 SaveTestCase 相同：現金的欄位叫做 money。
+const OLDER_SCHEMA: int = SaveMigrations.CURRENT_SCHEMA - 1
 
 
 ## 每次操作前後都停頓，並分兩段寫入，讓終止時間點落在操作之間與寫到一半時。
@@ -29,10 +36,15 @@ class SlowFiles extends SaveFiles:
 func _initialize() -> void:
 	var catalog: Catalog = ContentLoader.load_catalog().catalog
 	catalog.final_week = 100000
-	if OS.get_cmdline_user_args()[0] == "write":
-		_write(catalog)
-	else:
-		_check(catalog)
+	match OS.get_cmdline_user_args()[0]:
+		"write":
+			_write(catalog)
+		"check":
+			_check(catalog)
+		"upgrade":
+			_upgrade(catalog)
+		"check_upgrade":
+			_check_upgrade(catalog)
 
 
 func _write(catalog: Catalog) -> void:
@@ -84,3 +96,75 @@ func _check(catalog: Catalog) -> void:
 	print("已確認第 %d 週的第 %d 個保存點，讀到第 %d 週的第 %d 個，%s，%s，檔案 %s" % [
 		acknowledged / 3, acknowledged % 3, point / 3, point % 3, LoadResult.Status.keys()[result.status], LoadResult.Source.keys()[result.source], ",".join(files)])
 	quit(0 if point >= acknowledged and (result.session or acknowledged == 0) else 1)
+
+
+func _older_store(files: SaveFiles) -> SaveStore:
+	return SaveStore.new(SaveStore.DEFAULT_DIRECTORY, files, SaveMigrations.new({OLDER_SCHEMA: SaveTestCase.upgrade_older}))
+
+
+## 先寫到別的名稱再改名，放進去的檔案不會只有一半。
+func _place(path: String, bytes: PackedByteArray) -> void:
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var file: FileAccess = FileAccess.open(path + ".placing", FileAccess.WRITE)
+	file.store_buffer(bytes)
+	file.close()
+	DirAccess.rename_absolute(path + ".placing", path)
+
+
+## 每一輪：記下一份新的舊格式原檔，清出存檔槽，把它放進去，讀取，再以目前的格式存檔。
+## 存檔的第一步就是保留原檔，被終止的時間點因此會落在保留的前後與途中。
+func _upgrade(catalog: Catalog) -> void:
+	var store: SaveStore = _older_store(SlowFiles.new())
+	var number: int = 0
+	if DirAccess.dir_exists_absolute(ORIGINALS):
+		for file: String in DirAccess.get_files_at(ORIGINALS):
+			number = maxi(number, file.to_int())
+	while true:
+		number += 1
+		var body: Dictionary = SaveCodec.encode(Baseline.new_game(catalog, number), 1000, "0.0.1")
+		body["money"] = body["cash"]
+		body.erase("cash")
+		var original: PackedByteArray = SaveEnvelope.pack(OLDER_SCHEMA, body)
+		_place("%s/%06d.bin" % [ORIGINALS, number], original)
+		store.delete(SLOT)
+		_place(store.path(SLOT), original)
+		_place("%s/%06d.bin" % [PLACED, number], PackedByteArray([1]))
+		var loaded: LoadResult = store.load_slot(SLOT, catalog)
+		store.save(SLOT, loaded.session)
+
+
+func _check_upgrade(catalog: Catalog) -> void:
+	var store: SaveStore = _older_store(SaveFiles.new())
+	var prefix: String = "%s.v%d." % [SaveStore.FILE_NAMES[SLOT], OLDER_SCHEMA]
+	var copies: Array[PackedByteArray] = []
+	# 寫入的程序可能在建立任何檔案之前就被終止。
+	var saved: PackedStringArray = PackedStringArray()
+	if DirAccess.dir_exists_absolute(SaveStore.DEFAULT_DIRECTORY):
+		saved = DirAccess.get_files_at(SaveStore.DEFAULT_DIRECTORY)
+	for file: String in saved:
+		if file.begins_with(prefix):
+			copies.append(FileAccess.get_file_as_bytes(SaveStore.DEFAULT_DIRECTORY.path_join(file)))
+	var originals: PackedStringArray = DirAccess.get_files_at(ORIGINALS) if DirAccess.dir_exists_absolute(ORIGINALS) else PackedStringArray()
+	originals.sort()
+	var lost: int = 0
+	var known: Array[PackedByteArray] = []
+	for index: int in originals.size():
+		if originals[index].ends_with(".placing") or not FileAccess.file_exists(PLACED.path_join(originals[index])):
+			continue
+		var original: PackedByteArray = FileAccess.get_file_as_bytes(ORIGINALS.path_join(originals[index]))
+		known.append(original)
+		if original in copies:
+			continue
+		# 還沒輪到保留就被終止：這時它必須原樣留在槽中，而且再存一次就能補上副本。
+		var in_slot: bool = FileAccess.get_file_as_bytes(store.path(SLOT)) == original
+		if in_slot:
+			var again: SaveResult = store.save(SLOT, store.load_slot(SLOT, catalog).session)
+			var kept: bool = Array(DirAccess.get_files_at(SaveStore.DEFAULT_DIRECTORY)).any(func(file: String) -> bool:
+				return file.begins_with(prefix) and FileAccess.get_file_as_bytes(SaveStore.DEFAULT_DIRECTORY.path_join(file)) == original)
+			if again.status != SaveResult.Status.SAVED or not kept:
+				lost += 1
+			continue
+		lost += 1
+	var unfinished: int = copies.filter(func(copy: PackedByteArray) -> bool: return not copy in known).size()
+	print("原檔 %d 份，遺失 %d 份，留下沒寫完的副本 %d 份" % [known.size(), lost, unfinished])
+	quit(0 if lost == 0 else 1)
