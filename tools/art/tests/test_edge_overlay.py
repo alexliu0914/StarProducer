@@ -173,6 +173,15 @@ class Checks(unittest.TestCase):
         self.assertEqual(edge.check_delivered(body(), good, AREA, face(), BOXES), ([], ["smile"]))
         self.assertEqual(edge.check_delivered(body(), {}, AREA, face()), ([], []))
 
+        # 臉部輪廓包含透明像素時，修補過的顏色不可以被當成美術的改變。
+        wide = overlays.face_mask([[55, 60], [130, 60], [130, 170], [55, 170]], body().shape[:2])
+        self.assertTrue((body()[..., 3][wide] < edge.BORDER_ALPHA).any())
+        same = {name: edge.build_patch(body(), body(), AREA, wide) for name in ("neutral", "smile")}
+        self.assertEqual(edge.check_delivered(body(), same, AREA, wide, BOXES), ([], []))
+        # 畫布的 (56, 100) 是透明的。改掉它的顏色仍然要退件。
+        same["smile"][100 - AREA[1], 56 - AREA[0], 0] ^= 64
+        self.assertEqual({problem.code for problem in edge.check_delivered(body(), same, AREA, wide, BOXES)[0]}, {"outside-change"})
+
         def broken(name, where, value):
             patches = copy.deepcopy(good)
             patches[name][where] = value
@@ -203,6 +212,15 @@ class Verdict(unittest.TestCase):
         self.assertEqual(len(self.report["display"]), len(edge_acceptance.NAMES) * len(edge_acceptance.VIEWS) * len(edge_acceptance.QUALITIES))
         for value in self.report["display"].values():
             self.assertEqual(set(value["new"]), set(overlays.EXPRESSIONS))
+
+    def test_the_compression_of_the_portrait_is_reported(self):
+        """立繪壓縮不合格與遮罩無關，但不可省略。周以辰 V1 在品質 95 未達 40 dB。"""
+        self.assertEqual(self.report["base_failures"], edge_acceptance.base_failures(self.report))
+        self.assertEqual([line[:3] for line in self.report["base_failures"]], ["周以辰"])
+        report = copy.deepcopy(self.report)
+        report["characters"]["mu"]["compression"]["psnr"] = 39.9
+        report["characters"]["tang"]["compression"]["alpha"] = 1
+        self.assertEqual([line[:3] for line in edge_acceptance.base_failures(report)], ["唐心妍", "江沐禾", "周以辰"])
 
     def test_the_old_mask_fails_on_the_side_face_only(self):
         for character, value in self.report["characters"].items():
@@ -239,6 +257,9 @@ class Verdict(unittest.TestCase):
         """品質 95 的內側：只有與現行遮罩在同一張畫面相同時才放行，並且一定列出來。"""
         for key in ("zhou-q95-bust720", "zhou-q95-small", "tang-q95-full720"):
             self.assertIn(key, self.failures(lambda report: report["display"][key]["new"]["tired"].update(inner_jump=2.05 + report["display"][key]["old"]["tired"]["inner_jump"])))
+        # 比門檻差、但比現行遮罩好的數字也不放行，否則舊遮罩的瑕疵會變成新的上限。
+        for key, scheme, value in (("zhou-q95-bust720", "new", 2.8), ("zhou-q95-small", "imported_new", 3.8), ("tang-q95-full720", "imported_new", 2.5)):
+            self.assertIn(key, self.failures(lambda report: report["display"][key][scheme]["tired"].update(inner_jump=value)))
         listed = "\n".join(self.report["compression_noise"])
         for key, value in self.report["display"].items():
             for name, limit in (("inner_jump", 2.0), ("inner_offset", 1.8)):

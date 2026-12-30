@@ -152,7 +152,9 @@ def check_delivered(base: np.ndarray, patches: dict[str, np.ndarray], area: list
         else:
             full = base.copy()
             if name != overlays.NEUTRAL:
-                full[crop][face[crop], :3] = patch[face[crop], :3]
+                # 透明處的顏色在產生時修補過，不是美術的改變，因此不抄回來比較。
+                seen = face[crop] & (base[crop][..., 3] >= BORDER_ALPHA)
+                full[crop][seen, :3] = patch[seen, :3]
             if (build_patch(base, full, area, face) != patch).any():
                 problems.append(overlays.Problem("neutral-differs" if name == overlays.NEUTRAL else "outside-change", f"{name} 在臉部輪廓以外與基礎立繪不同"))
             check = check_expression(base, full, area, face, boxes)

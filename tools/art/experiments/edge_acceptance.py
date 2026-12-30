@@ -350,7 +350,7 @@ def checks_of(character: str, archive: pathlib.Path) -> tuple[str, dict]:
         for fault, image in delivery_faults(small, person["full"][name][near]).items():
             check = edge.check_expression(small["base"], image, [left - x, top - y, width, height], small["face"], [(a - x, b - y, c - x, d - y) for a, b, c, d in boxes.values()])
             faults.setdefault(fault, {})[name] = sorted({item.code for item in check.problems})
-    return character, {"faults": faults, "source": person["source"], "side": person["side"], "coverage": coverage, "delivery": delivery, "bytes": person["bytes"], "renders": person["renders"]}
+    return character, {"faults": faults, "source": person["source"], "side": person["side"], "coverage": coverage, "delivery": delivery, "bytes": person["bytes"], "renders": person["renders"], "compression": study.compression_error(person)}
 
 
 def verdict(report: dict) -> list[str]:
@@ -367,7 +367,7 @@ def verdict(report: dict) -> list[str]:
         if quality == "lossless":
             limits |= {f"{prefix}{name}": DISPLAY_LIMITS[source] for prefix in ("", "inner_") for name, source in EDGES.items()}
         else:
-            failures += [f"{key} {row} {name} {new} 超過 {DISPLAY_LIMITS[EDGES[name]]}，而且與現行遮罩的 {old} 不同" for name, row, new, old in inner_over(value) if new > old + SAME]
+            failures += [f"{key} {row} {name} {new} 超過 {DISPLAY_LIMITS[EDGES[name]]}，而且與現行遮罩的 {old} 不同" for name, row, new, old in inner_over(value) if abs(new - old) > SAME]
         failures += [f"{key} {name} {top(name)} 超過 {allowed}" for name, allowed in limits.items() if top(name) > allowed]
         failures += [f"{key} {name} {found} 超過 {limit}" for name, found in value["fade"].items() if found > limit]
         for fault, item in value["broken"].items():
@@ -382,6 +382,12 @@ def verdict(report: dict) -> list[str]:
         expected = [name for name in CAUGHT_BY if value["side"] or name not in SIDE]
         failures += [f"{character} 的反例 {name} 沒有被抓到（{caught.get((character, name), 0):.2f}）" for name in expected if caught.get((character, name), 0) <= 1]
     return failures
+
+
+def base_failures(report: dict) -> list[str]:
+    """立繪本身的壓縮，ART-OPT-003 的 A 項。不含任何覆蓋圖，新舊遮罩都改變不了，因此與遮罩的判定分開列出，但同樣算驗收失敗。"""
+    return [f"{NAMES[character]} 的立繪以品質 95 匯入，臉部 {value['compression']['psnr']:.2f} dB，門檻 {DISPLAY_LIMITS['face_psnr']:g}，Alpha 最大差 {value['compression']['alpha']}"
+            for character, value in report["characters"].items() if not study.compression_passes(value["compression"])]
 
 
 # ---- 比較圖。標題都註明模擬表情，避免被當成正式美術 ----
@@ -486,13 +492,14 @@ def main() -> int:
         others = [pool.submit(checks_of, character, archive) for character in NAMES]
         display = dict(pool.map(score, tasks))
         report = finite({"note": "立繪是真實素材。neutral 的結果屬於真實素材，其餘八種表情與全部反例都是模擬。", "characters": dict(future.result() for future in others), "display": display})
-    report["failures"], report["compression_noise"] = verdict(report), compression_noise(report)
+    report["failures"], report["base_failures"], report["compression_noise"] = verdict(report), base_failures(report), compression_noise(report)
     (WORK / "results.json").write_text(json.dumps(report, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     pictures(archive)
     (OUT / "acceptance-results.json").write_text(json.dumps(report, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
-    print("驗收", "全部符合，反例全部抓到" if not report["failures"] else "\n".join(report["failures"]))
+    print("遮罩的驗收", "全部符合，反例全部抓到" if not report["failures"] else "\n".join(report["failures"]))
+    print("立繪壓縮的驗收", *report["base_failures"] or ["全部符合"], sep="\n")
     print("品質 95 的壓縮雜訊超過門檻，與遮罩無關：", *report["compression_noise"] or ["沒有"], sep="\n")
-    return 1 if report["failures"] else 0
+    return 1 if report["failures"] or report["base_failures"] else 0
 
 
 if __name__ == "__main__":
