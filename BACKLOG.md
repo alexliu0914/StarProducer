@@ -33,7 +33,7 @@
    * SAVE-005 存檔第 11 版。設計於 2026-12-29 核准，見 [SAVE-005-PLAN](docs/SAVE-005-PLAN.md)，各 PR 另外核准才開始：
       * ~~SAVE-005A 原檔保留的修正與已發布 ID 的保護。必須在 005B 之前。~~ 已合併（PR #33）。
       * ~~SAVE-005B 第 11 版格式（開局現金、最後一週、負債寬限）與第 10 版遷移。~~ 已合併（PR #36）。
-      * SAVE-005C 舊行程的相容與修正。可以與其他項目平行。
+      * SAVE-005C 舊行程的相容與修正。可以與其他項目平行。2026-12-30 起也負責 `SlotTrial` 對多個不合法格子的逐格修正，以及它與連續填入的一致性，見 SAVE-005-PLAN 的「交接：SlotTrial 的逐格修正」。
 6. P1.4-PRE 前置修正：`terms_of()`、`decided_option()`、`StoryPlayer.options()`、`StoryPlayer.step` 與 `StoryPlayer.scene` 五條路徑全部隔離，`GameSession.choose()` 改為依 ID 查找正式選項並重新確認條件，並加入主亂數不在初始狀態的存檔測試。已合併（PR #28）。範圍與測試見 [P1.4-PLAN](docs/P1.4-PLAN.md) 的「開始前必須完成」。可以與第 5 項同時進行。
 7. P1.4 每週行程介面、預覽與週報，正式規格見 [P1.4-PLAN](docs/P1.4-PLAN.md)。 不等待 SAVE-005B；舊行程修正的畫面需要 SAVE-005C，共用介面見 SAVE-005-PLAN。P1.4 與第 11 版都合併後進行整合回歸。
    * 畫面透過 `GameSession` 查詢目前操作的藝人，不在畫面中假設只有一位。

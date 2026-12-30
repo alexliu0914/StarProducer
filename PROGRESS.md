@@ -3,43 +3,36 @@
 ## 目前狀態，2026-12-30
 |項目|狀態|
 |---|---|
-|main|PR #37 合併前為 `f0dd4deebe82fac769f8eb059fecaacce74010d4`。P1.4A（PR #32）、P1.4B（PR #35）與 P1.4C（PR #37）已合併；SAVE-001 到 SAVE-004（PR #25、#26、#27、#29）、P1.4-PRE（PR #28）、ART-OPT-002 到 004（PR #20、#21、#23）、ART-OPT-004B（PR #31）、SAVE-005 設計（PR #30）、SAVE-005A（PR #33）、ART-OPT-005（PR #34）、SAVE-005B（PR #36）、ART-OPT-006（PR #38）與第一次真實素材驗收（PR #40）已合併，存檔第 11 版，最低支援第 10 版|
+|main|`62c3505f10c57dea10604ac2e5fd09099a61667a`。P1.4A（PR #32）、P1.4B（PR #35）與 P1.4C（PR #37）已合併；SAVE-001 到 SAVE-004（PR #25、#26、#27、#29）、P1.4-PRE（PR #28）、ART-OPT-002 到 004（PR #20、#21、#23）、ART-OPT-004B（PR #31）、SAVE-005 設計（PR #30）、SAVE-005A（PR #33）、ART-OPT-005（PR #34）、SAVE-005B（PR #36）、ART-OPT-006（PR #38）與第一次真實素材驗收（PR #40）已合併，存檔第 11 版，最低支援第 10 版|
 |可以玩的範圍|開場、探索、談判、簽約與安排每週行程。執行一週、週報、徵選與事件還沒有畫面|
-|規則已完成、沒有畫面|逐項預覽、結算與週報、六類課程、每週堂數、疲勞、租金、負債與破產|
+|規則已完成、沒有畫面|逐項預覽、結算、週報與它的彙總、六類課程、每週堂數、疲勞、租金、負債與破產|
 |沒有實作|徵選結算、事件與 `choice` 階段、對手成長、粉絲、作品、結局畫面|
 |開發方向|2026-12-28 重新排定：先完成單人的養成循環，多藝人與演藝圈在 P1.6 之後重新評估|
 |Android 與 Windows 實機|15 項維持 **DEFERRED**，見 [TESTING](docs/TESTING.md)。專案擁有者目前沒有時間實機測試，其餘未實機確認的項目為 PENDING DEVICE VALIDATION|
-## 最近一次更新，玩法工作線：P1.4C 每週排程、選活動與連續填入，2026-12-30，審查通過
-PR #37，由 main `9219ddf` 建立，已合入 `f0dd4de`（含 SAVE-005B、ART-OPT-006、PR #40）。專案擁有者核准 `a7ba97f` 的程式與測試，ISSUE-001、002 結案，之後只合入美術文件與工具。Android 實機與人工視覺驗收仍待驗證。**沒有改變存檔格式、遊戲規則與平衡數值，還不能執行一週。** 前一次的紀錄見 [P1.4B](docs/progress/P1.4B.md)。
+## 最近一次更新，玩法工作線：P1.4D-1 規則查詢與週報彙總，2026-12-30，待審查
+由 main `62c3505`（P1.4C 合併後）建立。**沒有新畫面，還不能執行一週，沒有改變存檔格式、遊戲規則與平衡數值。** 前一次的紀錄見 [P1.4C](docs/progress/P1.4C.md)。
 ### 完成範圍
-* 簽約後的工作室以「本週行程」為主要操作，顯示活動分布。簽約那天的劇情沒看完時可以重看。
-* 本週行程：21 格、六項能力的堂數、疲勞走勢、結算後資金、預計成長，以及第一個問題的原因。
-* 選活動：18 門課全部看得到，說明費用、疲勞、成長、堂數、門檻與差距。排入之前先說會影響後面哪一格。
-* 連續填入：填一格立即更新，不能排入時行程不變並說明。返回鍵先結束填入。
-* 讀檔後有排到一半的行程時，直接回到行程。做法見 [P1.4-PLAN](docs/P1.4-PLAN.md) 的「P1.4C 的實作」。
+* `GameSession.summary_of` 與 `WeekSummary`：標題的情境、標題要說的能力、沒有成長的原因、停課依原因分組。預覽與週報共用。
+* `WeekOutlook.is_next_debt_fatal` 與 `standing()`：下週再負債是否破產，以及負債、破產與結束的處境。使用這一局自己的前提。
+* 本週行程「沒有成長的原因」改用同一個判定，顯示的文字不變。
+* 規格：判定表、三種週報版面、執行前確認與存檔失敗退路的設計見 [P1.4D-DESIGN](docs/P1.4D-DESIGN.md)。`SlotTrial` 的逐格修正列為 SAVE-005C 的責任。
 ### 重現指令
 ```bash
 tools/verify.sh
-tools/check_mutations.py schedule   # 其他受影響的檔案見 PR
-xvfb-run -s "-screen 0 1280x720x24" .toolchain/godot-*/godot --path . --rendering-driver opengl3 --resolution 1280x720 --script res://tools/capture_screens.gd -- /tmp/p1_4c 15,16,13-office
+tools/check_mutations.py week_summary     # 其他受影響的檔案見 PR
+tools/prototypes/p1_4d/capture.sh /tmp/p1_4d     # 週報版面原型，不在遊戲中使用
 ```
 ### 測試結果
 |項目|狀態|證據|
 |---|---|---|
-|實作前|RED|畫面 22 項中 21 項失敗，`SlotTrial` 6 項中 4 項失敗|
-|實作後|GREEN|`test_schedule_screens` 35 項、`test_slot_trial` 7 項。獨立審查找到的問題也先以測試重現|
-|成長與資金說明 RED|已取得|第一輪審查的 ISSUE-001、002：以修正前的程式執行 `test_schedule_outlook`，當時 10 項中 8 項失敗。修正後 13 項通過|
-|與 SAVE-005B 的整合|PASS|`test_schedule_saves` 7 項：第 10 版升級、第 11 版草稿、這一局自己的前提、升級失敗後補存、受保護的自動槽、不合法的舊行程仍安全拒絕|
-|版面檢查|PASS|19 個新畫面 × 全部解析度、大字模式、大字加兩側瀏海|
-|`tools/verify.sh`|PASS|本機 Linux，786 項測試（main 724 項）與 18 項金鑰測試|
-|變異檢查|PASS|與 `main` 同步後重跑受影響的 10 個檔案共 111 項，未抓到 0 項。清單共 1002 項，每一項都剛好對應一處程式。分批執行，抓到的項目遇到第一個失敗就停止|
+|實作前|RED|只有型別與空的介面時，`test_week_summary` 18 項中 17 項失敗。通過的一項是「查詢不改變狀態」|
+|實作後|GREEN|`test_week_summary` 18 項，包含第 10 版與第 11 版樣本、不同的負債寬限與隨機行程|
+|`tools/verify.sh`|@@VERIFY@@|
+|變異檢查|@@MUT@@|
 |實機|未執行|PENDING DEVICE VALIDATION|
-### 畫面位置
-截圖不加入版本庫，以上面的指令重新產生。
 ### 限制
-* 「開始這週」停用並標示尚未開放。逐項預覽、結算與週報由 P1.4D 完成。
-* 連續填入時，選活動的數字以第一個休息的格子為例，每一格實際的結果在填入後更新。
-* 不合法的舊行程只會標示，修正的按鈕等 SAVE-005C 與 P1.4F。
+* 週報、結束提示與預覽都還沒有畫面。讀取停在週報或已結束的存檔仍會停在工作室，由 D-2 處理。
+* 標題的正式文字未核准，不在 domain。
 ## 最近一次更新，存檔工作線：SAVE-005B 存檔第 11 版，2026-12-30，已合併（PR #36）
 PR #36，已合入 main `9219ddf`（含 P1.4A、P1.4B）。**存檔由第 10 版升為第 11 版，內容版本不變。** 沒有修改遊戲數值、資料與既有的凍結樣本。先前的範圍與結果見 [2026-12](docs/progress/2026-12.md)。
 ### 完成範圍
@@ -79,8 +72,8 @@ tools/check_mutations.py domain/game_session   # 其他受影響的檔案見 PR
 * 行程違反排程限制的存檔仍然拒絕，屬於 SAVE-005C。PR #22 維持原狀。
 ## 下一步
 依 [P1-DELIVERY-PLAN](docs/P1-DELIVERY-PLAN.md) 的「後續的 PR」。每一項由專案擁有者核准後才開始：
-1. P1.4D 預覽、執行、週報與結束提示，由專案擁有者核准才開始
-2. SAVE-005C 舊行程的相容與修正，可以平行
+1. P1.4D-1 的審查。之後是 D-2 週報與結束提示（要先選定版面並核准文字與存檔失敗的退路），最後是 D-3 預覽與開放執行
+2. SAVE-005C 舊行程的相容與修正（PR #39），可以平行。新增 `SlotTrial` 逐格修正的責任
 3. FIX-001 測試與 CI 的可信度、FIX-002 待機不重繪，與其他項目沒有依賴
 ## 已知的問題
 2026-12-28 全專案審查發現，尚未修正。編號對應 P1-DELIVERY-PLAN 的 PR。設定與已讀紀錄的安全寫入等六項改為獨立處理，見 [BACKLOG](BACKLOG.md) 的「獨立處理的技術債」。
@@ -103,7 +96,7 @@ tools/check_mutations.py domain/game_session   # 其他受影響的檔案見 PR
 |需要|文件|
 |---|---|
 |順序、決策、PR 切分|[P1-DELIVERY-PLAN](docs/P1-DELIVERY-PLAN.md)、[04-Roadmap](docs/04-Roadmap.md)、[BACKLOG](BACKLOG.md)|
-|下一個畫面|[P1.4-PLAN](docs/P1.4-PLAN.md)、[P1.4A-DESIGN](docs/P1.4A-DESIGN.md)、[P1.4B-QUERIES](docs/P1.4B-QUERIES.md)、[UI_DESIGN](docs/UI_DESIGN.md)、[SCREEN_FLOW](docs/SCREEN_FLOW.md)|
+|下一個畫面|[P1.4-PLAN](docs/P1.4-PLAN.md)、[P1.4A-DESIGN](docs/P1.4A-DESIGN.md)、[P1.4B-QUERIES](docs/P1.4B-QUERIES.md)、[P1.4D-DESIGN](docs/P1.4D-DESIGN.md)、[UI_DESIGN](docs/UI_DESIGN.md)、[SCREEN_FLOW](docs/SCREEN_FLOW.md)|
 |規則|[02-Rules](docs/02-Rules.md)、[COURSE_SYSTEM](docs/COURSE_SYSTEM.md)、[ABILITY_SYSTEM](docs/ABILITY_SYSTEM.md)、[TRAIT_SYSTEM](docs/TRAIT_SYSTEM.md)、[CONTRACT_SYSTEM](docs/CONTRACT_SYSTEM.md)、[RELATIONSHIP_SYSTEM](docs/RELATIONSHIP_SYSTEM.md)|
 |存檔|[SAVE_SYSTEM](docs/SAVE_SYSTEM.md)、[SAVE_FORMAT](docs/SAVE_FORMAT.md)|
 |架構與流程|[03-Architecture](docs/03-Architecture.md)、[DEVELOPMENT](docs/DEVELOPMENT.md)、[TESTING](docs/TESTING.md)、[BUILD](docs/BUILD.md)|
