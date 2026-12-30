@@ -157,6 +157,10 @@ func test_the_upgrade_step_is_pure_and_repeatable() -> void:
 		check_eq(JSON.stringify(first), JSON.stringify(second), "%s：升級兩次結果相同" % sample)
 		check_eq(first["frame"], SCHEMA_10, "%s：補上固定的前提，與目前的資料無關" % sample)
 		check_eq([first["seed"], first["rng_state"]], [body["seed"], body["rng_state"]], "%s：亂數不變" % sample)
+		# 升級的結果是獨立的內容：修改它不會影響寫死的基準，也不會影響下一次升級。
+		check(not (first["frame"] as Dictionary).is_read_only(), "%s：補上的前提不是共用的常數" % sample)
+		second["frame"] = {"starting_cash": 1, "final_week": 1, "debt_grace_weeks": 0}
+		check_eq(SaveMigrations.new().upgrade(body, 10)["frame"], SCHEMA_10, "%s：之後的升級仍然得到原本的基準" % sample)
 		first.erase("frame")
 		check_eq(JSON.stringify(first), before, "%s：其餘內容不變" % sample)
 		check(SaveMigrations.new().upgrade(first, 9).is_empty(), "第 9 版沒有升級路徑")

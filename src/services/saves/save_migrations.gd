@@ -27,12 +27,12 @@ static func released_steps() -> Dictionary[int, Callable]:
 
 
 ## 第 10 版到第 11 版：加入這一局的前提，其餘內容不變。第 10 版不應該有這個欄位，已經有的話不升級。
+## 收到的是 upgrade 已經複製過的內容，因此直接加入。
 static func _add_frame(body: Dictionary) -> Dictionary:
 	if body.has("frame"):
 		return {}
-	var result: Dictionary = body.duplicate()
-	result["frame"] = SCHEMA_10_FRAME.duplicate()
-	return result
+	body["frame"] = SCHEMA_10_FRAME.duplicate()
+	return body
 
 
 ## 由這個版本到目前的版本，每一步都有。沒有的版本不再支援，內容不會被解讀。
