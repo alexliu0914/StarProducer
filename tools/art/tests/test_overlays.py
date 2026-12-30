@@ -27,7 +27,8 @@ except ImportError:
 SIZE = 224
 AREA = [48, 48, 128, 128]
 FACE = np.s_[90:130, 90:130]
-OUTLINE = [[84, 84], [136, 84], [136, 136], [84, 136]]
+OUTLINE = [[78, 78], [141, 78], [141, 141], [78, 141]]
+FEATURES = {"brow_l": [90, 92, 106, 100], "brow_r": [114, 92, 130, 100], "eye_l": [90, 102, 106, 110], "eye_r": [114, 102, 130, 110], "mouth": [100, 118, 122, 128]}
 
 
 def body() -> np.ndarray:
@@ -114,8 +115,10 @@ class Mirror(unittest.TestCase):
         face = overlays.face_mask(record["face"], base.shape[:2])
         full = overlay_acceptance.expression_of(base, "mu", "surprised", face)
         patch, mirrored = overlays.build_patch(base, full, area), overlays.build_patch(flipped, full[:, ::-1], flipped_area)
-        self.assertTrue((mirrored == patch[:, ::-1]).all())
-        self.assertTrue((overlays.compose(flipped, mirrored, flipped_area) == overlays.compose(base, patch, area)[:, ::-1]).all())
+        # 透明處的顏色取自最近的像素，距離相同時的選擇與方向有關，因此只比較看得見的像素。
+        seen = base[overlays.region(area)][:, ::-1, 3] >= overlays.BORDER_ALPHA
+        self.assertTrue((mirrored[seen] == patch[:, ::-1][seen]).all() and (mirrored[..., 3] == patch[:, ::-1, 3]).all())
+        self.assertEqual(overlays.difference(overlays.compose(flipped, mirrored, flipped_area), overlays.compose(base, patch, area)[:, ::-1])[flipped[..., 3] >= overlays.BORDER_ALPHA].max(), 0)
         self.assertGreater(overlays.difference(overlays.compose(flipped, patch, area), full[:, ::-1]).max(), 100, "反例：只翻立繪")
 
     def test_real_accessories_are_outside_the_face(self):
@@ -149,6 +152,14 @@ class Checks(unittest.TestCase):
         faint = body()
         faint[FACE][..., :3] += 5
         self.assertIsNone(self.check(faint).values["changed_area"], "低於門檻的雜訊不算")
+        random = np.random.default_rng(3)
+        for _ in range(50):
+            changed = np.zeros((1704, 1136), bool)
+            x, y = random.integers(100, 800, 2)
+            changed[y:y + random.integers(20, 160), x:x + random.integers(20, 160)] = True
+            area = overlays.suggest_area(changed)
+            weight = overlays.patch_masks(np.zeros((area[3], area[2]), np.uint8))[1]
+            self.assertTrue((weight[changed[overlays.region(area)]] == 255).all(), "照建議的範圍製作時，改變的像素都要蓋滿")
 
     def test_outline_changes_are_never_a_patch(self):
         thicker, thinner = expression(), expression()
@@ -185,7 +196,7 @@ class Checks(unittest.TestCase):
         """反例：只有覆蓋圖內的頭髮與配件差 12 階。每個像素都不算改變，整張平均也看不出來。"""
         full = expression()
         beside = np.zeros((SIZE, SIZE), bool)
-        beside[62:74, 62:162] = True
+        beside[66:76, 66:158] = True
         beside &= ~outline()
         full[..., :3][beside] += 12
         check = self.check(full)
@@ -237,13 +248,25 @@ class Composition(unittest.TestCase):
         outside[overlays.region(AREA)] = False
         self.assertTrue((result[outside] == base[outside]).all())
 
-    def test_the_soft_outline_is_never_covered(self):
-        """半透明的髮絲疊兩次會變粗，因此遮罩要離輪廓至少 4 像素。"""
+    def test_the_silhouette_comes_from_the_figure(self):
+        """遮罩不看輪廓，顏色一直畫到邊緣。半透明的髮絲不會變粗，因為輸出的 Alpha 一律是立繪的。"""
         alpha = np.full((96, 96), 255, np.uint8)
         alpha[:, 60:] = 0
-        hard, soft = overlays.patch_masks(alpha)
+        soft = overlays.patch_masks(alpha)[1]
+        self.assertTrue((soft == overlays.patch_masks(np.full((96, 96), 255, np.uint8))[1]).all())
+        self.assertTrue((soft[:overlays.INSET] == 0).all() and (soft[:, -overlays.INSET:] == 0).all() and (soft[overlays.REACH:-overlays.REACH, overlays.REACH:-overlays.REACH] == 255).all())
+        full = expression()
+        full[..., 3] = 255
+        self.assertTrue((overlays.compose(body(), overlays.build_patch(body(), full, AREA, outline()), AREA)[..., 3] == body()[..., 3]).all())
+
+    def test_the_old_mask_still_finds_the_silhouette(self):
+        """ART-OPT-003 的遮罩只用來找出碰到輪廓的五官。換成新遮罩時，側臉就不會再提醒人工審查。"""
+        alpha = np.full((96, 96), 255, np.uint8)
+        alpha[:, 60:] = 0
+        hard, soft = overlays.silhouette_masks(alpha)
         self.assertTrue((hard[:, 56:] == 0).all() and (soft[:, 56:] == 0).all())
         self.assertTrue((hard[40, 20:55] == 255).all() and soft[40, 40] == 255)
+        self.assertTrue((overlays.patch_masks(alpha)[1][40, 56:70] == 255).all())
 
     def test_a_transparent_overlay_lets_the_old_face_through(self):
         """反例：只畫五官而周圍透明。正確的覆蓋圖誤差在 1 階內，這種會很大。"""
@@ -277,7 +300,7 @@ class Verdict(unittest.TestCase):
     """驗收的每一項都必須真的有作用。以記錄下來的結果逐項改壞。"""
 
     def test_every_item_is_enforced(self):
-        report = json.loads((overlay_acceptance.OUT / "acceptance-results.json").read_text(encoding="utf-8"))
+        report = json.loads((overlay_acceptance.EVIDENCE / "acceptance-results.json").read_text(encoding="utf-8"))
         self.assertEqual(overlay_acceptance.verdict(report), [])
         plain = next(key for key in report["display"] if "-lossless-" in key)
         q95 = next(key for key in report["display"] if "-q95-" in key)
@@ -347,7 +370,7 @@ class Tool(support.FolderCase):
         self.source.mkdir()
         for name, image in {"reference": body(), "other": self.clothes()}.items():
             Image.fromarray(image).save(self.folder / f"{name}.png")
-        self.record = {"id": "test", "patch": AREA, "face": OUTLINE, "patches": [], "full": {},
+        self.record = {"id": "test", "patch": AREA, "face": OUTLINE, "features": FEATURES, "patches": [], "full": {},
                        "bodies": {"first": {"reference": str(self.folder / "reference.png"), "foot": [0, 0]}, "second": {"reference": str(self.folder / "other.png"), "foot": [0, 0]}}}
         patcher = mock.patch.object(overlays, "to_canvas", lambda image, foot: np.asarray(image))
         patcher.start()
@@ -389,7 +412,7 @@ class Tool(support.FolderCase):
 
     def test_a_finished_set_is_checked_as_a_whole(self):
         def codes_of():
-            return [problem.code for problem in build_overlays.verify(self.record, "first", self.output)]
+            return sorted({problem.code for problem in build_overlays.verify(self.record, "first", self.output)[0]})
 
         self.output.mkdir()
         self.assertEqual(codes_of(), [], "一張覆蓋圖都沒有時，顯示原始立繪")
@@ -423,23 +446,39 @@ class Tool(support.FolderCase):
             build_overlays.build(self.record, "first", self.source, self.output)
 
     def test_a_face_that_touches_the_outline_is_checked_like_the_build(self):
-        """與許知遠的下巴相同：輪廓內有些像素蓋不滿，甚至完全不蓋。"""
-        self.record["face"] = [[84, 84], [136, 84], [136, 216], [84, 216]]
+        """與許知遠的下巴相同：臉部碰到輪廓，但那裡沒有五官。輪廓旁不可改變，也不需要人工審查。"""
+        self.record["face"] = [[84, 84], [136, 84], [136, 207], [84, 207]]
         self.record["patch"] = [48, 48, 128, 176]
         del self.record["bodies"]["second"]
         self.deliver(smile=expression())
         build_overlays.build(self.record, "first", self.source, self.output)
         path = self.output / "patch_smile.webp"
         good = np.asarray(Image.open(path)).copy()
-        inside = overlays.face_mask(self.record["face"], (SIZE, SIZE))[overlays.region(self.record["patch"])]
-        self.assertEqual(build_overlays.verify(self.record, "first", self.output), [])
-        for code, weak in (("outside-change", inside & (good[..., 3] == 0)), ("show-through", inside & (good[..., 3] > 0) & (good[..., 3] < 255))):
-            self.assertGreater(int(weak.sum()), 0)
+        self.assertEqual(build_overlays.verify(self.record, "first", self.output), ([], []))
+        near = (overlays.silhouette_weight(body(), self.record["patch"]) < 255) & overlays.face_mask(self.record["face"], (SIZE, SIZE)) & (body()[..., 3] >= overlays.BORDER_ALPHA)
+        near = near[overlays.region(self.record["patch"])]
+        self.assertGreater(int(near.sum()), 0)
+        for code, change in (("show-through", 60), ("outline-colour", 11)):
             broken = good.copy()
-            broken[weak, :3] = 255 - broken[weak, :3]
+            broken[near, :3] += np.uint8(change)
             Image.fromarray(broken).save(path, "WEBP", lossless=True, exact=True)
             with self.subTest(code):
-                self.assertIn(code, [problem.code for problem in build_overlays.verify(self.record, "first", self.output)])
+                self.assertIn(code, [problem.code for problem in build_overlays.verify(self.record, "first", self.output)[0]])
+
+    def test_a_feature_on_the_silhouette_always_needs_a_person(self):
+        """側臉：五官碰到輪廓時可以製作，但每一張都要由人確認，結束碼不可為 0。"""
+        self.record["features"] = FEATURES | {"mouth": [100, 190, 122, 206]}
+        self.record["face"] = [[84, 84], [136, 84], [136, 207], [84, 207]]
+        self.record["patch"] = [48, 48, 128, 176]
+        del self.record["bodies"]["second"]
+        self.deliver(smile=expression())
+        report = build_overlays.build(self.record, "first", self.source, self.output)
+        self.assertEqual({name: item.get("human_review") for name, item in report["expressions"].items() if item["outcome"] == "patch"}, {"neutral": False, "smile": True})
+        self.assertIn("必須由人放大確認", build_overlays.render(report))
+        self.assertEqual(build_overlays.verify(self.record, "first", self.output), ([], ["smile"]))
+        with mock.patch.object(overlays, "load_sets", lambda: {"sets": [self.record]}), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(build_overlays.main(["test", "--source", str(self.source), "--output", str(self.output)]), 1)
+            self.assertEqual(build_overlays.main(["test", "--verify", str(self.output)]), 1)
 
     def test_files_that_would_be_skipped_are_problems(self):
         """副檔名或大小寫不同、多一層目錄時，若只看 patch_*.webp 就會誤判為完整。"""
@@ -448,9 +487,9 @@ class Tool(support.FolderCase):
                 folder = self.folder / f"整組 {name.replace('/', ' ')}"
                 (folder / name).parent.mkdir(parents=True)
                 (folder / name).write_bytes(support.png())
-                self.assertIn("unknown-file", [problem.code for problem in build_overlays.verify(self.record, "first", folder)])
+                self.assertIn("unknown-file", [problem.code for problem in build_overlays.verify(self.record, "first", folder)[0]])
         self.output.mkdir()
-        self.assertEqual([problem.code for problem in build_overlays.verify(self.record | {"patches": ["neutral", "smile"]}, "first", self.output)], ["not-registered"])
+        self.assertEqual([problem.code for problem in build_overlays.verify(self.record | {"patches": ["neutral", "smile"]}, "first", self.output)[0]], ["not-registered"])
 
     def test_a_finished_set_cannot_be_used_by_a_different_outfit(self):
         self.deliver(smile=expression())
@@ -458,7 +497,7 @@ class Tool(support.FolderCase):
         headset = self.clothes()
         headset[120:126, 60:110, :3] = 10
         Image.fromarray(headset).save(self.folder / "other.png")
-        self.assertIn("face-differs", [problem.code for problem in build_overlays.verify(self.record, "first", self.output)])
+        self.assertIn("face-differs", [problem.code for problem in build_overlays.verify(self.record, "first", self.output)[0]])
 
     def test_each_outfit_keeps_its_own_size(self):
         wide = np.zeros((SIZE, SIZE + 20, 4), np.uint8)

@@ -46,8 +46,9 @@ def place(batch: pathlib.Path, images: dict, information: dict | None = None) ->
             path.write_bytes(content if isinstance(content, bytes) else content.read_bytes())
     sums = "".join(f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.relative_to(batch).as_posix()}\n" for path in sorted(batch.rglob("*.png")))
     (batch / "SHA256SUMS").write_text(sums, encoding="utf-8")
-    if information:
-        (batch / "delivery.json").write_text(json.dumps(information), encoding="utf-8")
+    if information is not None or not (batch / "delivery.json").exists():
+        # 每一批都必須寫明來源。沒有特別指定時當成真實素材，另有測試確認缺少時不能執行。
+        (batch / "delivery.json").write_text(json.dumps(information or {"simulated": False}), encoding="utf-8")
 
 
 def figure() -> np.ndarray:
@@ -286,10 +287,35 @@ class Bases(unittest.TestCase):
 
     def test_the_recorded_rehearsal_matches_expectations(self):
         """演練太久，不在 CI 執行。提交的結果只要有一項不符，或與文件的數字不同，就不能通過。"""
-        result = json.loads((checks.ROOT / "docs/images/art-opt-004b/rehearsal-results.json").read_text(encoding="utf-8"))
-        self.assertEqual(result["unexpected"], [])
+        result = json.loads((checks.ROOT / "docs/images/art-opt-006/rehearsal-results.json").read_text(encoding="utf-8"))
+        before = json.loads((checks.ROOT / "docs/images/art-opt-004b/rehearsal-results.json").read_text(encoding="utf-8"))
+        self.assertEqual((result["unexpected"], result["aligned_ghost_worst"], result["recomposition_worst"]["ghost"]), ([], 0, 0))
+        self.assertEqual({(fault["body"], fault["picture"]): fault["decision"] for fault in result["faults"]}, {(fault["body"], fault["picture"]): fault["decision"] for fault in before["faults"]}, "ART-OPT-004B 的 12 種錯誤結果相同")
         count = result["decisions"]
         self.assertIn(f"符合 {count['pass']}、需人工確認 {count['review']}、退件 {count['reject']}、無法檢查 {count['waiting']}，", (checks.ROOT / "docs/DELIVERY_ACCEPTANCE.md").read_text(encoding="utf-8"))
+
+    def test_the_recorded_trial_uses_the_real_portraits(self):
+        """唐心妍 V4 與周以辰 V1 不在 main，以提交的結果確認。表情是模擬的，因此狀態只會是模擬或退件。"""
+        result = json.loads((checks.ROOT / "docs/images/art-opt-006/trial-results.json").read_text(encoding="utf-8"))
+        self.assertEqual(result["unexpected"], [])
+        self.assertEqual({batch["evidence"] for batch in result["batches"].values()}, {"SIMULATED"})
+        rows = [(name, row) for batch in result["batches"].values() for name, row in batch["pictures"].items()]
+        self.assertEqual({row["state"] for _, row in rows}, {"simulated", "rejected"})
+        for name, row in rows:
+            with self.subTest(name):
+                if row["decision"] == "reject":
+                    self.assertEqual(row["codes"], ["trial-expression"] if name.startswith("tang") else None)
+                    continue
+                self.assertEqual((row["ghost_after_alignment"] or 0, row["recomposition"]["ghost"], checks.recomposed(row["recomposition"])), (0, 0, True))
+                self.assertEqual(list(row["confirm"]), list(checks.SIDE_CHECKS) if name.startswith("tang") else ["locked-1"])
+
+    def test_no_known_case_leaves_a_ghost(self):
+        """2026-12-30 核准的零殘影標準。盤點太久，不在 CI 執行。"""
+        result = json.loads((checks.ROOT / "docs/images/art-opt-006/ghost-inventory.json").read_text(encoding="utf-8"))
+        self.assertEqual((result["limit"], align_expression.CHANGED, overlays.CHANGED), ({"levels": 12, "pixels": 0}, 12, 12))
+        self.assertEqual((len(result["rows"]), sum(group["flipped"] for group in result["summary"].values()), sum(group["flipped_after"] for group in result["summary"].values())), (177, 139, 0))
+        for name, row in result["rows"].items():
+            self.assertTrue(row["ghost"]["new"][0] == 0 or row["other_reasons"], name)
 
     def test_the_picture_list_belongs_to_the_archive_list(self):
         self.assertLessEqual(set(checks.known_pictures()), set(checks.known_drafts().values()) | {f"art_sources/p13b/characters/{name}/reference.png" for name in APPROVED})
@@ -342,8 +368,14 @@ class Reviews(support.FolderCase):
         item.context = "old"
         self.assertEqual(accept_delivery.merge_reviews([item], {item.path: self.review(context="old")})[item.path]["status"], "APPROVED")
         body = next(iter(checks.registered_bodies(overlays.load_sets()).values()))
-        moved = [dataclasses.replace(body, **change) for change in ({"foot": (1, 2)}, {"patch": (0, 0, 192, 192)}, {"face": body.face[1:]}, {"reference": APPROVED["yuan"]})]
-        self.assertEqual(len({one.context() for one in [body, *moved]}), 5)
+        moved = [dataclasses.replace(body, **change) for change in ({"foot": (1, 2)}, {"patch": (0, 0, 192, 192)}, {"face": body.face[1:]}, {"reference": APPROVED["yuan"]}, {"boxes": body.boxes[1:]}, {"locked": ("圓框眼鏡",)})]
+        self.assertEqual(len({one.context() for one in [body, *moved]}), 7)
+        before = body.context()
+        for number in range(len(checks.RULES)):
+            with self.subTest(rule=number), mock.patch.object(checks, "RULES", [*checks.RULES[:number], "changed", *checks.RULES[number + 1:]]):
+                self.assertNotEqual(body.context(), before, "依舊規則核准的審核要失效")
+        for name in ("BLEND", "SPREAD", "CHANGED"):
+            self.assertIn(getattr(align_expression, name), checks.RULES)
 
     def test_two_review_files_are_never_merged_silently(self):
         output = self.folder / "out"
@@ -411,17 +443,17 @@ class Batch(support.FolderCase):
         self.assertEqual(found["mu/default/troubled.png"][:2], ("reject", "rejected"))
         self.assertLessEqual({"aligned", "ignored_beside_face", "same-face"}, found["mu/default/happy.png"][2])
         self.assertIn("same-face", found["mu/default/smile.png"][2], "九種表情互不替代")
-        self.assertEqual(found["zhou/default/smile.png"], ("waiting", "pending", {"not-registered"}))
-        self.assertEqual(found["zhou/default/reference.png"][:2], ("pass", "pending"))
+        self.assertEqual(found["zhou/default/smile.png"], ("waiting", "pending", {"trial-archive"}))
+        self.assertEqual(found["zhou/default/reference.png"], ("review", "pending", {"base-replaced"}), "與核准試作的立繪不同")
         self.assertEqual((report["result"], report["coverage"]["missing"]), ("rejected", 180 - 2 - 6))
         for name in ("smile", "tired", "happy"):
             error = items[f"mu/default/{name}.png"]["values"]["recomposition"]
-            self.assertTrue(error["outside"] == error["alpha"] == 0 and max(error[level] for level in "124") <= checks.RECOMPOSITION)
+            self.assertTrue(error["outside"] == error["alpha"] == 0 and error["ghost"] == 0 and max(error[level] for level in "1248") <= checks.RECOMPOSITION)
         folder = self.output / "overlays/mu/default"
         self.assertEqual(sorted(path.stem for path in folder.iterdir()), ["patch_happy", "patch_neutral", "patch_smile", "patch_tired"])
         record = overlays.load_sets()["sets"][0]
         import build_overlays
-        self.assertEqual(build_overlays.verify(record, "char_mu_default_body", folder), [], "產生的覆蓋圖通過 ART-OPT-003 的整組檢查")
+        self.assertEqual(build_overlays.verify(record, "char_mu_default_body", folder), ([], []), "產生的覆蓋圖通過 ART-OPT-003 的整組檢查")
 
         page = (self.output / "report.html").read_text(encoding="utf-8")
         self.assertNotIn("<script", page)
@@ -465,7 +497,7 @@ class Batch(support.FolderCase):
         self.assertEqual({item["name"]: item["decision"] for item in report["items"]}, {"reference": "review", "surprised": "waiting"})
 
     def test_an_approved_base_must_be_reviewed_again_when_another_one_is_registered(self):
-        name = "characters/zhou/default/reference.png"
+        name = "characters/zhou/growth2/reference.png"
         self.run_batch({name: figure()})
         reviews = json.loads((self.output / "reviews.json").read_text(encoding="utf-8"))
         reviews["items"][name].update(status="APPROVED", reviewer="擁有者", date="2026-12-29")
@@ -474,13 +506,13 @@ class Batch(support.FolderCase):
 
         def registered(reference):
             record = real["sets"][1]
-            return real | {"sets": [record | {"id": "zhou_default", "bodies": {"char_zhou_default_body": {"reference": str(reference), "foot": [500, 1529]}}}]}
+            return real | {"sets": [record | {"id": "zhou_growth2", "bodies": {"char_zhou_growth2_body": {"reference": str(reference), "foot": [500, 1529]}}}]}
 
         self.assertEqual(self.run_batch({}, sets=registered(self.batch / name))["result"], "accepted", "登記的就是核准的這一張")
         self.assertEqual(self.run_batch({}, sets=registered(APPROVED["yuan"]))["result"], "pending", "登記了另一張")
 
     def test_a_console_without_chinese_does_not_change_the_exit_code(self):
-        place(self.batch, {"characters/zhou/default/reference.png": np.zeros_like(figure())})
+        place(self.batch, {"characters/zhou/growth2/reference.png": np.zeros_like(figure())})
         run = subprocess.run([sys.executable, str(support.TOOLS / "accept_delivery.py"), str(self.batch), "--output", str(self.output)], env={**os.environ, "PYTHONIOENCODING": "cp1252"}, capture_output=True, check=False)
         self.assertEqual(run.returncode, 2, run.stderr[-500:])
 
@@ -496,7 +528,7 @@ class Batch(support.FolderCase):
         with self.assertRaises(checks.InvalidBatch):
             accept_delivery.run(self.batch, foreign)
         self.assertTrue((foreign / "images/keep.png").exists())
-        self.run_batch({"characters/zhou/default/reference.png": figure()})
+        self.run_batch({"characters/zhou/growth2/reference.png": figure()})
         try:
             accept_delivery.shutil.rmtree(self.output / "images")
             (self.output / "images").symlink_to(self.batch, target_is_directory=True)
@@ -506,7 +538,7 @@ class Batch(support.FolderCase):
             accept_delivery.run(self.batch, self.output)
 
     def test_reviews_written_during_the_run_are_not_overwritten(self):
-        self.run_batch({"characters/zhou/default/reference.png": figure()})
+        self.run_batch({"characters/zhou/growth2/reference.png": figure()})
         path = self.output / "reviews.json"
 
         def meanwhile(*task):
@@ -521,7 +553,7 @@ class Batch(support.FolderCase):
         self.assertTrue(path.read_text(encoding="utf-8").endswith("\n\n"))
 
     def test_simulated_material_can_never_be_approved(self):
-        report = self.run_batch({"characters/zhou/default/reference.png": figure()}, {"simulated": True})
+        report = self.run_batch({"characters/zhou/growth2/reference.png": figure()}, {"simulated": True})
         self.assertEqual((report["result"], report["summary"]["accepted"], (self.output / "reviews.json").exists()), ("simulated", 0, False))
         self.assertIn("SIMULATED", (self.output / "report.html").read_text(encoding="utf-8"))
         place(self.batch, {}, {"simulated": "false"})
@@ -534,7 +566,7 @@ class Batch(support.FolderCase):
                 accept_delivery.run(self.batch, output)
 
     def test_exit_codes(self):
-        name = "characters/zhou/default/reference.png"
+        name = "characters/zhou/growth2/reference.png"
         place(self.batch, {name: figure()})
         arguments = [str(self.batch), "--output", str(self.output)]
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
@@ -568,11 +600,249 @@ class Batch(support.FolderCase):
         area = list(prepared.body.patch)
         patch = overlays.build_patch(prepared.canvas, full, area, prepared.face)
         good = checks.recompose(prepared, full, patch)
+        self.assertTrue(checks.recomposed(good))
         self.assertLessEqual(max(good.values()), checks.RECOMPOSITION)
-        self.assertGreater(checks.recompose(prepared, full, np.roll(patch, 1, axis=1))["1"], 20)
+        moved = checks.recompose(prepared, full, np.roll(patch, 1, axis=1))
+        self.assertGreater(moved["1"], 20)
+        self.assertFalse(checks.recomposed(moved))
         faded = patch.copy()
         faded[..., 3] //= 2
-        self.assertGreater(checks.recompose(prepared, full, faded)["1"], 20)
+        weak = checks.recompose(prepared, full, faded)
+        self.assertTrue(weak["1"] > 20 and weak["ghost"] > 0, "蓋不滿就會留下原本的五官")
+        for name in ("outside", "alpha", "ghost"):
+            self.assertFalse(checks.recomposed(good | {name: 1}), f"{name} 不允許任何像素")
+        for level in ("1", "2", "4", "8"):
+            self.assertFalse(checks.recomposed(good | {level: checks.RECOMPOSITION + 1}), f"第 {level} 層也要符合")
+
+
+class SideFace(support.FolderCase):
+    """核准試作的側臉由頭到尾。立繪以核准的江沐禾切齊左緣代替，讓左側的眉眼緊貼人物輪廓，全部是模擬素材。"""
+
+    TROUBLED, SMILE = "characters/tang/default/troubled.png", "characters/tang/default/smile.png"
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.base = align_expression.approved()["mu"].copy()
+        cls.base[:260, :462] = 0
+        cls.expression = align_expression.expression_of(align_expression.approved()["mu"], "mu", "surprised")
+        cls.expression[..., 3] = cls.base[..., 3]
+        cls.expression[cls.base[..., 3] == 0] = cls.base[cls.base[..., 3] == 0]
+
+    def setUp(self):
+        super().setUp()
+        self.batch, self.output, self.archive = self.folder / "批次", self.folder / "結果", self.folder / "美術分支"
+        self.batch.mkdir()
+        self.archive.mkdir()
+        Image.fromarray(self.base).save(self.archive / "tang.png", compress_level=1)
+        body = next(iter(checks.registered_bodies(overlays.load_sets()).values()))
+        dx, dy = body.offset
+        boxes = dict(zip(overlays.FEATURES, body.boxes))
+        base = {"source": "tang.png", "sha256": hashlib.sha256((self.archive / "tang.png").read_bytes()).hexdigest(), "foot": list(body.foot), "patch": list(body.patch), "face": [list(point) for point in body.outline],
+                "features": {name: {"box": [x0 - dx, y0 - dy, x1 - dx, y1 - dy]} for name, (x0, y0, x1, y1) in boxes.items()}}
+        self.trials = {"tang/default": {"approved": "2026-12-30", "expressions": ["troubled"], "base": base}}
+
+    def run_batch(self, images, information=None, **options):
+        place(self.batch, images, information)
+        return accept_delivery.run(self.batch, self.output, workers=1, trials=self.trials, **{"archive": self.archive} | options)
+
+    def item(self, report, name=TROUBLED):
+        return next(item for item in report["items"] if item["path"] == name)
+
+    def test_a_trial_expression_from_start_to_finish(self):
+        report = self.run_batch({self.TROUBLED: self.expression, self.SMILE: np.roll(self.expression, 1, axis=0)}, {"simulated": False})
+        item, smile = self.item(report), self.item(report, self.SMILE)
+        self.assertEqual((item["decision"], item["state"], item["confirm"]), ("review", "pending", checks.SIDE_CHECKS))
+        self.assertIn("side-outline", [note["code"] for note in item["notes"]])
+        self.assertEqual((smile["decision"], [note["code"] for note in smile["notes"] if note["level"] == "reject"]), ("reject", ["trial-expression"]), "通過 troubled 之前不收其他表情")
+        self.assertEqual((report["evidence"], report["bodies"]["tang/default"]["registered"], report["bodies"]["tang/default"]["trial"]), ("REAL", False, True))
+        self.assertEqual(report["coverage"]["table"]["tang/default"]["neutral"], "trial")
+        self.assertEqual(sorted(path.name for path in (self.output / "overlays-TRIAL/tang/default").iterdir()), ["patch_neutral.webp", "patch_troubled.webp"])
+        self.assertFalse((self.output / "overlays").exists(), "試作不可與遊戲使用的覆蓋圖放在一起")
+        page = (self.output / "report.html").read_text(encoding="utf-8")
+        self.assertTrue("troubled-side.jpg" in page and "TRIAL" in page and "遠側輪廓沒有色暈" in page)
+
+        (self.batch / self.SMILE).unlink()
+        path = self.output / "reviews.json"
+        reviews = json.loads(path.read_text(encoding="utf-8"))
+        record = reviews["items"][self.TROUBLED]
+        self.assertEqual(record["checks"], dict.fromkeys(checks.SIDE_CHECKS, ""))
+        record.update(status="APPROVED", reviewer="擁有者", date="2026-12-30")
+        for answers in ({}, dict.fromkeys(checks.SIDE_CHECKS, "") | {"halo": "OK"}, dict.fromkeys(checks.SIDE_CHECKS, "OK") | {"ghost": "NG"}, dict.fromkeys(checks.SIDE_CHECKS, "OK") | {"ghost": "也許"}):
+            record["checks"] = answers
+            path.write_text(json.dumps(reviews), encoding="utf-8")
+            with self.subTest(answers=answers), self.assertRaises(checks.InvalidBatch):
+                self.run_batch({})
+        record["checks"] = dict.fromkeys(checks.SIDE_CHECKS, "OK")
+        path.write_text(json.dumps(reviews), encoding="utf-8")
+        self.assertEqual(self.run_batch({})["result"], "accepted")
+
+    def test_a_shifted_side_face_leaves_no_ghost(self):
+        """自動對齊之後，遠側的五官也要完整換掉。換回 ART-OPT-004 的混合方式時必須退件。"""
+        shifted = np.roll(self.expression, 5, axis=1)
+        report = self.run_batch({self.TROUBLED: shifted}, {"simulated": True})
+        item = self.item(report)
+        self.assertEqual((item["decision"], item["state"]), ("review", "simulated"))
+        self.assertEqual((item["values"]["alignment"]["ghost"]["pixels"], item["values"]["recomposition"]["ghost"]), (0, 0))
+        self.assertEqual(sorted(path.name for path in self.output.glob("overlays*")), ["overlays-SIMULATED"])
+        self.assertFalse((self.output / "reviews.json").exists(), "模擬素材不能核准")
+        with mock.patch.object(align_expression, "replacement_mask", lambda base, pixels, opacity, allowed: align_expression.blend_mask(allowed)):
+            old = self.item(self.run_batch({}))
+        self.assertEqual(old["decision"], "reject")
+        self.assertIn("ghost", [note["code"] for note in old["notes"]])
+
+    def test_where_a_picture_came_from_must_be_stated(self):
+        """反例：漏寫 delivery.json 的模擬圖原本會被當成真實素材，而且可以核准。四位藝人都一樣。"""
+        for name in (self.TROUBLED, "characters/mu/default/smile.png"):
+            place(self.batch, {name: self.expression})
+            (self.batch / "delivery.json").unlink()
+            with self.subTest(name), self.assertRaises(checks.InvalidBatch):
+                accept_delivery.run(self.batch, self.output, workers=1, trials=self.trials, archive=self.archive)
+            self.assertFalse(self.output.exists())
+
+    def test_another_portrait_is_noticed_without_the_archive(self):
+        """反例：漏打 --archive 時，換過的基礎立繪原本沒有任何提示。"""
+        name, other = "characters/tang/default/reference.png", self.base.copy()
+        other[600:700, 400:500, :3] = 30
+        for picture, expected in ((other, ["base-replaced"]), (self.archive / "tang.png", [])):
+            place(self.batch, {name: picture}, {"simulated": False})
+            item = self.item(accept_delivery.run(self.batch, self.output, workers=1, trials=self.trials), name)
+            self.assertEqual([note["code"] for note in item["notes"] if note["code"] == "base-replaced"], expected)
+
+    def test_a_picture_that_was_never_checked_cannot_be_approved(self):
+        """反例：沒有 --archive 時表情沒有檢查過。另外標示需人工確認（與立繪相近）後，原本就能核准，並跳過側臉的逐項確認。"""
+        subtle = self.base.copy()
+        near = np.zeros(subtle.shape[:2], bool)
+        near[150:166, 500:520] = True
+        subtle[near, :3] = np.clip(subtle[near, :3].astype(int) + 8, 0, 255)
+        base = Image.open(self.archive / "tang.png")
+        place(self.batch, {self.TROUBLED: subtle}, {"simulated": False})
+        with mock.patch.object(checks, "known_pictures", lambda: {"art/source/characters/tang-neutral-v4.png": checks.thumbnail(np.asarray(base))}):
+            run = lambda: accept_delivery.run(self.batch, self.output, workers=1, trials=self.trials)
+            item = self.item(run())
+            self.assertLessEqual({"trial-archive", "similar-picture"}, {note["code"] for note in item["notes"]})
+            self.assertEqual((item["decision"], item["state"]), ("waiting", "pending"))
+            path = self.output / "reviews.json"
+            reviews = json.loads(path.read_text(encoding="utf-8"))
+            reviews["items"][self.TROUBLED].update(status="APPROVED", reviewer="擁有者", date="2026-12-30")
+            path.write_text(json.dumps(reviews), encoding="utf-8")
+            report = run()
+        self.assertEqual((self.item(report)["state"], report["result"]), ("pending", "pending"))
+
+    def test_an_approved_portrait_is_reviewed_again_when_the_trial_changes(self):
+        """沒有 --archive 時，審核同樣綁定核准試作的立繪。"""
+        name = "characters/tang/default/reference.png"
+        place(self.batch, {name: figure()}, {"simulated": False})
+        accept_delivery.run(self.batch, self.output, workers=1, trials=self.trials)
+        path = self.output / "reviews.json"
+        reviews = json.loads(path.read_text(encoding="utf-8"))
+        self.assertTrue(reviews["items"][name]["context"])
+        reviews["items"][name].update(status="APPROVED", reviewer="擁有者", date="2026-12-30")
+        path.write_text(json.dumps(reviews), encoding="utf-8")
+        self.assertEqual(accept_delivery.run(self.batch, self.output, workers=1, trials=self.trials)["result"], "accepted")
+        self.trials["tang/default"]["base"]["sha256"] = "1" * 64
+        self.assertEqual(accept_delivery.run(self.batch, self.output, workers=1, trials=self.trials)["result"], "pending")
+
+    def test_only_the_delivered_artist_needs_a_portrait(self):
+        trials = self.trials | {"zhou/default": {"approved": "2026-12-30", "expressions": ["smile"], "base": self.trials["tang/default"]["base"] | {"source": "沒有.png"}}}
+        place(self.batch, {self.TROUBLED: self.expression}, {"simulated": True})
+        self.assertEqual(self.item(accept_delivery.run(self.batch, self.output, workers=1, trials=trials, archive=self.archive))["decision"], "review")
+
+    def test_a_locked_object_is_confirmed_on_every_expression(self):
+        """周以辰的鏡框在臉部輪廓以內，工具無法與眼睛分開，每一張都要由人確認。"""
+        self.trials["tang/default"]["base"]["locked"] = [{"label": "圓框眼鏡", "reason": "x"}]
+        report = self.run_batch({self.TROUBLED: self.expression}, {"simulated": False})
+        item = self.item(report)
+        self.assertEqual(list(item["confirm"]), [*checks.SIDE_CHECKS, "locked-1"])
+        self.assertIn("locked", [note["code"] for note in item["notes"] if note["level"] == "review"])
+        self.assertIn("圓框眼鏡", (self.output / "report.html").read_text(encoding="utf-8"))
+        path = self.output / "reviews.json"
+        reviews = json.loads(path.read_text(encoding="utf-8"))
+        reviews["items"][self.TROUBLED].update(status="APPROVED", reviewer="擁有者", date="2026-12-30", checks=dict.fromkeys(checks.SIDE_CHECKS, "OK"))
+        path.write_text(json.dumps(reviews), encoding="utf-8")
+        with self.assertRaisesRegex(checks.InvalidBatch, "locked-1"):
+            self.run_batch({})
+
+    def test_the_questions_appear_after_an_earlier_rejection(self):
+        """先因校驗碼退件，修正後重跑時，審核表要補上逐項確認的欄位。"""
+        place(self.batch, {self.TROUBLED: self.expression}, {"simulated": False})
+        good = (self.batch / "SHA256SUMS").read_text(encoding="utf-8")
+        (self.batch / "SHA256SUMS").write_text("0" * 64 + good[64:], encoding="utf-8")
+        for sums, decision in ((None, "reject"), (good, "review")):
+            if sums:
+                (self.batch / "SHA256SUMS").write_text(sums, encoding="utf-8")
+            report = accept_delivery.run(self.batch, self.output, workers=1, trials=self.trials, archive=self.archive)
+            self.assertEqual(self.item(report)["decision"], decision)
+        self.assertEqual(json.loads((self.output / "reviews.json").read_text(encoding="utf-8"))["items"][self.TROUBLED]["checks"], dict.fromkeys(checks.SIDE_CHECKS, ""))
+
+    def test_the_figure_must_be_the_approved_one(self):
+        place(self.batch, {self.TROUBLED: self.expression}, {"simulated": True})
+        waiting = self.item(accept_delivery.run(self.batch, self.output, workers=1, trials=self.trials))
+        self.assertEqual((waiting["decision"], [note["code"] for note in waiting["notes"]]), ("waiting", ["trial-archive"]))
+        with self.assertRaises(overlays.InvalidSets):
+            accept_delivery.run(self.batch, self.output, workers=1, trials=self.trials, archive=self.folder / "沒有")
+        changed = self.base.copy()
+        changed[800, 500, 0] ^= 1
+        Image.fromarray(changed).save(self.archive / "tang.png", compress_level=1)
+        with self.assertRaises(overlays.InvalidSets):
+            accept_delivery.run(self.batch, self.output, workers=1, trials=self.trials, archive=self.archive)
+
+    def test_colours_hidden_in_transparent_pixels_do_not_reach_the_picture(self):
+        """只比較看得見的像素，但透明處的顏色在縮小後會滲進輪廓，因此各層 mipmap 都要檢查。"""
+        import trial_artists
+        record = trial_artists.as_set("tang/default", self.trials["tang/default"], self.archive)
+        prepared = checks.Prepared.load(checks.registered_bodies({"sets": [record]})["char_tang_default_body"])
+        self.assertTrue(prepared.side)
+        full = checks.on_canvas(self.expression, prepared)
+        area = list(prepared.body.patch)
+        patch = overlays.build_patch(prepared.canvas, full, area, prepared.face)
+        self.assertTrue(checks.recomposed(checks.recompose(prepared, full, patch)))
+        alpha = prepared.canvas[overlays.region(area)][..., 3]
+        hidden = patch.copy()
+        hidden[alpha == 0, :3] = 0
+        error = checks.recompose(prepared, full, hidden)
+        self.assertEqual((error["1"], error["outside"], error["alpha"]), (0, 0, 0), "原尺寸看不出來")
+        self.assertGreater(max(error["2"], error["4"], error["8"]), checks.RECOMPOSITION)
+        self.assertFalse(checks.recomposed(error))
+        soft = patch.copy()
+        edge = (alpha > 60) & (alpha < 250) & ~prepared.face[overlays.region(area)]
+        self.assertGreater(int(edge.sum()), 0)
+        soft[edge, :3] ^= 64
+        self.assertGreater(checks.recompose(prepared, full, soft)["outside"], 0, "半透明的邊緣看得見，仍然要檢查")
+
+
+class Trials(support.FolderCase):
+    """核准試作的登記獨立於遊戲。"""
+
+    def test_the_registered_trials(self):
+        import trial_artists
+        trials = trial_artists.load()
+        self.assertEqual({name: record["expressions"] for name, record in trials.items()}, {"tang/default": ["troubled"], "zhou/default": list(overlays.EXPRESSIONS[1:])})
+        manifest, roster = overlays.MANIFEST.read_text(encoding="utf-8"), (overlays.ROOT / "data").glob("*.json")
+        self.assertFalse("char_tang" in manifest or "char_zhou" in manifest)
+        for path in roster:
+            self.assertNotIn("trial_artists", path.read_text(encoding="utf-8"), path.name)
+
+    def test_a_wrong_registration_is_refused(self):
+        import trial_artists
+        good = json.loads(trial_artists.TRIALS.read_text(encoding="utf-8"))
+        proposals = json.loads(trial_artists.PROPOSALS.read_text(encoding="utf-8"))
+
+        def broken(**changes):
+            data = json.loads(json.dumps(good))
+            data["bodies"]["tang/default"].update(changes)
+            return json.dumps(data)
+
+        for label, text in {"不是 JSON": "{", "未知版本": json.dumps(good | {"schema": 2}), "沒有核准日期": broken(approved=""), "座標改過": broken(proposal="0" * 64), "沒有表情": broken(expressions=[]),
+                            "未定義的表情": broken(expressions=["laugh"]), "包含普通": broken(expressions=["neutral"]), "重複": broken(expressions=["troubled"] * 2), "多餘的欄位": broken(note="x"),
+                            "沒有建議座標": json.dumps(good | {"bodies": {"new/default": good["bodies"]["tang/default"]}})}.items():
+            with self.subTest(label), self.assertRaises(overlays.InvalidSets):
+                trial_artists.load(self.write("試作.json", text))
+        proposals["bodies"]["tang/default"]["face"][0][0] += 1
+        with self.assertRaises(overlays.InvalidSets):
+            trial_artists.load(proposals=self.write("建議.json", json.dumps(proposals)))
+        with self.assertRaises(overlays.InvalidSets):
+            trial_artists.load(manifest=self.write("清單.json", json.dumps({"assets": [{"id": "char_tang_default_body"}]})))
 
 
 if __name__ == "__main__":

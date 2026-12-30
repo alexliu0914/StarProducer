@@ -22,7 +22,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from compression import GODOT, LOSSLESS, LOSSY, PROJECT, ROOT, current_parameters, godot  # noqa: E402
 from compare_image_quality import compare_pixels, finite  # noqa: E402
 from compression_sheets import OUT, TILE, sheet  # noqa: E402
-from overlays import FEATHER, align, feather_mask, patch_masks  # noqa: E402
+from overlays import FEATHER, align, feather_mask, silhouette_masks as patch_masks  # noqa: E402
 
 WORK = ROOT / "build/art/layering"
 PATCH = (544, 176, 160, 160)

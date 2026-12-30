@@ -42,14 +42,20 @@ NOISE_SHARE = 0.02
 REACH = 20
 # 兩種表情之間，臉部改變的像素低於這個比例時視為同一張圖。與 align_expression 判斷「表情沒有改變」相同。
 SAME_FACE = align_expression.UNCHANGED
-# 縮小顯示時，覆蓋圖與先合成再縮小的最大差。與 overlay_acceptance.py 的無損門檻相同。
-RECOMPOSITION = 2
+# 覆蓋圖疊回立繪，與正確的完整表情在原尺寸與各層 mipmap 看得到的最大差。與 overlay_acceptance.py 的無損門檻相同。
+RECOMPOSITION, LEVELS = 2, (2, 4, 8)
+# 五官碰到人物輪廓的立繪，每一張表情都要由人逐項確認。工具分不出輪廓旁的改變是眨眼，還是色暈。
+SIDE_CHECKS = {"halo": "遠側輪廓沒有色暈", "ghost": "沒有殘留原本的五官", "white-edge": "沒有白邊", "black-edge": "沒有黑邊", "truncation": "五官沒有被輪廓截斷"}
 # 縮圖每格 8×8 像素，以最大的色階差比對。重新存檔的同一張圖：預乘透明度最多差 1，
 # 有損壓縮（WebP 品質 85）在全部 7 張底稿最多差 7.2。
 # 全規模演練中，同一套服裝的不同表情最少差 12.9。格子放大到 16×16 時兩者會重疊，不能使用。
 THUMBNAIL = 8
 SAME_PICTURE = 2
 SIMILAR_PICTURE = 9
+
+LOCKED = "locked-"
+# 審核依據的規則。改變遮罩、對齊的合成方式或檢查時，依舊規則核准的審核自動失效。
+RULES = [overlays.RULES, overlays.FEATHER, overlays.INSET, overlays.SIDE_ROWS, overlays.LIMITS, align_expression.BLEND, align_expression.SPREAD, align_expression.CHANGED, align_expression.LIMITS]
 
 PASS, REVIEW, REJECT, WAITING = "pass", "review", "reject", "waiting"
 
@@ -78,12 +84,15 @@ class Item:
     values: dict = field(default_factory=dict)
     # 人工審核時看到的依據：登記的立繪、定位、覆蓋範圍與臉部輪廓。任何一項改變，審核就失效。
     context: str = ""
+    # 人工審核時必須逐項確認的項目，鍵為 SIDE_CHECKS 的名稱或 locked-編號，值為說明。空的代表不需要逐項填寫。
+    confirm: dict[str, str] = field(default_factory=dict)
     # 縮圖，只用來找出相同的畫面，不寫進報告。
     picture: str = ""
 
     def add(self, level: str, code: str, message: str) -> None:
         self.notes.append(Note(level, code, message))
-        order = [PASS, WAITING, REVIEW, REJECT]
+        # 無法檢查排在需人工確認之後：還沒有檢查過的圖，不會因為另有一項要人確認就能核准。
+        order = [PASS, REVIEW, WAITING, REJECT]
         if level in order and order.index(level) > order.index(self.decision):
             self.decision = level
 
@@ -341,18 +350,25 @@ def check_base(item: Item, pixels: np.ndarray) -> None:
 
 @dataclass(frozen=True)
 class Body:
-    """一套已登記的服裝：核准的立繪、定位、覆蓋範圍與臉部輪廓。"""
+    """一套已登記的服裝：核准的立繪、定位、覆蓋範圍、臉部輪廓與五官位置。
+
+    trial 是核准試作的藝人目前可以交付的表情。已登記到遊戲的服裝沒有這個限制，為 None。
+    """
 
     name: str
     reference: pathlib.Path
     foot: tuple[int, int]
     patch: tuple[int, ...]
     face: tuple[tuple[int, int], ...]
+    boxes: tuple[tuple[int, int, int, int], ...] = ()
+    trial: tuple[str, ...] | None = None
+    # 在臉部輪廓以內、但每種表情都必須相同的物件，例如眼鏡。工具無法與五官分開。
+    locked: tuple[str, ...] = ()
 
     def context(self) -> str:
-        """審核依據的指紋。"""
+        """審核依據的指紋。遮罩與檢查的規則改變時，依舊規則核准的審核也要重新確認。"""
         reference = hashlib.sha256(self.reference.read_bytes()).hexdigest()
-        return hashlib.sha256(json.dumps([reference, self.foot, self.patch, self.face]).encode()).hexdigest()
+        return hashlib.sha256(json.dumps([RULES, reference, self.foot, self.patch, self.face, self.boxes, self.locked]).encode()).hexdigest()
 
     @property
     def offset(self) -> tuple[int, int]:
@@ -372,7 +388,8 @@ class Body:
 
 
 def registered_bodies(sets: dict) -> dict[str, Body]:
-    return {name: Body(name, ROOT / source["reference"], tuple(source["foot"]), tuple(record["patch"]), tuple(map(tuple, record["face"])))
+    return {name: Body(name, ROOT / source["reference"], tuple(source["foot"]), tuple(record["patch"]), tuple(map(tuple, record["face"])),
+                       tuple(map(tuple, record["features"].values())), tuple(record["trial"]) if "trial" in record else None, tuple(record.get("locked", ())))
             for record in sets["sets"] for name, source in record["bodies"].items()}
 
 
@@ -384,12 +401,15 @@ class Prepared:
     source: np.ndarray
     canvas: np.ndarray
     face: np.ndarray
+    # 有五官碰到人物輪廓，也就是側臉。
+    side: bool = False
 
     @classmethod
     def load(cls, body: Body) -> Prepared:
         with Image.open(body.reference) as image:
             canvas = overlays.to_canvas(image, list(body.foot))
-            return cls(body, np.asarray(image.convert("RGBA")), canvas, overlays.face_mask([list(point) for point in body.face], canvas.shape[:2]))
+            face = overlays.face_mask([list(point) for point in body.face], canvas.shape[:2])
+            return cls(body, np.asarray(image.convert("RGBA")), canvas, face, bool(overlays.side_zones(canvas, list(body.patch), face, body.boxes)))
 
 
 def on_canvas(pixels: np.ndarray, prepared: Prepared) -> np.ndarray:
@@ -410,7 +430,14 @@ def check_expression(item: Item, pixels: np.ndarray, prepared: Prepared) -> np.n
     """
     canvas = on_canvas(pixels, prepared)
     area = list(prepared.body.patch)
-    check = overlays.check_expression(prepared.canvas, canvas, area, prepared.face)
+    if prepared.side:
+        # 以立繪判斷，不看這張圖改了什麼。沒有用到例外或只有很淡的改變時，同樣要由人看過遠側的輪廓。
+        item.confirm |= SIDE_CHECKS
+        item.add(REVIEW, "side-outline", f"五官碰到人物輪廓，請放大確認遠側：{'、'.join(SIDE_CHECKS.values())}")
+    for number, label in enumerate(prepared.body.locked, 1):
+        item.confirm[f"{LOCKED}{number}"] = f"{label}的位置、形狀與反光和立繪相同"
+        item.add(REVIEW, "locked", f"{label}在臉部輪廓以內，工具無法與五官分開，請確認與立繪相同")
+    check = overlays.check_expression(prepared.canvas, canvas, area, prepared.face, prepared.body.boxes)
     item.values["overlay"] = check.values
     if not check.problems:
         if check.values["changed_pixels"] < SAME_FACE * prepared.face.sum():
@@ -434,7 +461,7 @@ def check_expression(item: Item, pixels: np.ndarray, prepared: Prepared) -> np.n
     for found in align_expression.remarks(result["measured"]):
         item.add(REVIEW if found["review"] else "info", found["code"], f"{found['message']}（{_number(found['value'])}）")
     canvas = on_canvas(result["composite"], prepared)
-    check = overlays.check_expression(prepared.canvas, canvas, area, prepared.face)
+    check = overlays.check_expression(prepared.canvas, canvas, area, prepared.face, prepared.body.boxes)
     item.values["overlay"] = check.values
     for problem in check.problems:
         item.add(REJECT, problem.code, f"對齊後：{problem.message}")
@@ -459,30 +486,44 @@ def check_different_faces(items: dict[str, Item], faces: dict[str, np.ndarray], 
 # ---- 重組 ----
 
 def recompose(prepared: Prepared, full: np.ndarray, patch: np.ndarray) -> dict[str, int]:
-    """覆蓋圖疊回立繪，與完整表情比較。縮小的各層模擬 mipmap：立繪與覆蓋圖先各自縮小再混合，與先合成再縮小比較。"""
+    """覆蓋圖疊回立繪，與正確的完整表情比較。正確的畫面直接由表情圖得到，不經過覆蓋圖。
+
+    兩邊都先修補透明邊緣，與 Godot 匯入立繪時相同。色差乘上不透明度，因此完全看不見的像素不計，半透明的邊緣照實際看得到的程度計算。
+    各層 mipmap 分別縮小顏色與 Alpha，與 Godot 相同：透明處的顏色不對時，縮小後會滲入可見的畫面，在這裡就會超過門檻。
+    """
     area = list(prepared.body.patch)
-    baked = overlays.compose(prepared.canvas, patch, area)
-    face = prepared.face & (prepared.canvas[..., 3] == 255)
-    result = {"1": int(np.abs(baked.astype(int) - full)[face].max(initial=0)), "outside": int((baked != prepared.canvas).any(axis=-1)[~prepared.face].sum()),
-              "alpha": int((baked[..., 3] != prepared.canvas[..., 3]).sum())}
     crop = overlays.region(area)
+    below, wanted = (overlays.fixed_crop(pixels, area).astype(np.float64) for pixels in (prepared.canvas, overlays.target(prepared.canvas, full, prepared.face)))
+    top, face = patch.astype(np.float64), prepared.face[crop]
+
+    def gap(below: np.ndarray, top: np.ndarray, wanted: np.ndarray) -> np.ndarray:
+        weight = top[..., 3:] / 255
+        shown = np.rint(below[..., :3] * (1 - weight) + top[..., :3] * weight)
+        return np.abs(shown - np.rint(wanted[..., :3])).max(axis=-1) * below[..., 3] / 255
 
     def shrink(pixels: np.ndarray, factor: int) -> np.ndarray:
-        pixels = pixels.astype(np.float64)
         return pixels.reshape(pixels.shape[0] // factor, factor, pixels.shape[1] // factor, factor, -1).mean(axis=(1, 3))
 
-    for factor in (2, 4):
-        below, top, wanted = (shrink(pixels, factor) for pixels in (prepared.canvas[crop], patch, baked[crop]))
-        weight = top[..., 3:] / 255
-        solid = below[..., 3] == 255
-        shown = np.rint(below[..., :3] * (1 - weight) + top[..., :3] * weight)
-        result[str(factor)] = int(np.abs(shown - np.rint(wanted[..., :3]))[solid].max(initial=0))
-    return result
+    seen = gap(below, top, wanted)
+    result = {"1": _levels(seen[face]), "outside": int((seen[~face] > 0).sum()), "ghost": int((seen[face] > overlays.CHANGED).sum()),
+              "alpha": int((overlays.compose(prepared.canvas, patch, area)[..., 3] != prepared.canvas[..., 3]).sum())}
+    return result | {str(factor): _levels(gap(*(shrink(pixels, factor) for pixels in (below, top, wanted)))) for factor in LEVELS}
+
+
+def recomposed(error: dict[str, int]) -> bool:
+    """重組是否正確。輪廓以外、Alpha 與殘影都不允許任何像素，其餘在每一層都要在門檻以內。"""
+    return not error["outside"] and not error["alpha"] and not error["ghost"] and max(error[level] for level in ("1", *map(str, LEVELS))) <= RECOMPOSITION
+
+
+def _levels(gap: np.ndarray) -> int:
+    """最大差，不足 1 階進位，不可捨去。"""
+    return int(np.ceil(gap.max(initial=0)))
 
 
 def coverage(roster: dict, sets: dict, items: list[Item], states: dict[str, str] | None = None) -> dict:
-    """四位藝人、五套服裝與九種表情的缺圖表。退件的圖以最後結果為準，包含人工退件。已登記的服裝視為已有基礎立繪。"""
+    """四位藝人、五套服裝與九種表情的缺圖表。退件的圖以最後結果為準，包含人工退件。已登記的服裝視為已有基礎立繪，試作的另外標示。"""
     bodies = registered_bodies(sets)
+    trials = {name for name, body in bodies.items() if body.trial is not None}
     patches = {name: set(record["patches"]) for record in sets["sets"] for name in record["bodies"]}
     decisions = {(item.body, NEUTRAL if item.name == REFERENCE else item.name): REJECT if states and states[item.path] == "rejected" else item.decision for item in items}
     table = {}
@@ -492,7 +533,8 @@ def coverage(roster: dict, sets: dict, items: list[Item], states: dict[str, str]
             row = {}
             for expression in EXPRESSIONS:
                 existing = body_id(body) in bodies if expression == NEUTRAL else expression in patches.get(body_id(body), ())
-                row[expression] = decisions.get((body, expression)) or ("existing" if existing else "missing")
+                state = ("trial" if body_id(body) in trials else "existing") if existing else "missing"
+                row[expression] = decisions.get((body, expression)) or state
             table[body] = row
     states = [state for row in table.values() for state in row.values()]
     return {"table": table, "total": len(states), "missing": states.count("missing")}
