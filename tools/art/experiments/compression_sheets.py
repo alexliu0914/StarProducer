@@ -71,7 +71,8 @@ def sheet(rows: list[tuple[str, list[Image.Image]]], titles: list[str], path: pa
             result.paste(tile, (label + (TILE + gap) * column, top))
     path.parent.mkdir(parents=True, exist_ok=True)
     result.save(path, quality=90, subsampling=0)
-    print(f"{path.relative_to(ROOT)} {result.width}×{result.height} {path.stat().st_size / 1024:.0f} KiB")
+    shown = path.relative_to(ROOT) if path.is_relative_to(ROOT) else path
+    print(f"{shown} {result.width}×{result.height} {path.stat().st_size / 1024:.0f} KiB")
 
 
 def versions(image: str, backdrop: Image.Image) -> list[np.ndarray]:

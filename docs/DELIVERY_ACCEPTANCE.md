@@ -1,7 +1,7 @@
 # 整批美術交付的驗收
 ART-OPT-004B 建立，2026-12-30 由 ART-OPT-006 更新。一次檢查一整批交付，產生視覺報告、機器可讀的結果、覆蓋圖與人工審核表。規格見 [CHARACTER_DELIVERY](CHARACTER_DELIVERY.md)。
 
-**標示**：MEASURED 為實際量得，SIMULATED 為模擬測試，NOT VERIFIED 為尚未驗證。目前沒有正式的表情圖，表情的數據都來自模擬素材。兩張真實的基礎立繪見 [BASE_ASSESSMENT](BASE_ASSESSMENT.md)。
+**標示**：MEASURED 為實際量得，SIMULATED 為模擬測試，NOT VERIFIED 為尚未驗證。目前沒有合格的正式表情圖。本頁的演練數據來自模擬素材，第一批真實素材（p14a）三張都是 REJECT，見 [驗收紀錄](progress/ART-REAL-P14A.md)。兩張真實的基礎立繪見 [BASE_ASSESSMENT](BASE_ASSESSMENT.md)。
 
 使用 ART-OPT-003 的覆蓋圖工具，以及 ART-OPT-004 的規格與自動對齊。這裡不另外定義表情的門檻。
 ## 使用
@@ -74,8 +74,9 @@ python3 tools/art/assess_base.py tang/default 立繪.png --output build/art/base
 ## 人工審核
 量測符合不代表核准。工具看不出神情、長相與五官位置是否正確。
 1. 看過 `report.html`。
-2. 在 `reviews.json` 把 `status` 改為 `APPROVED` 或 `REJECTED`，並填寫 `reviewer` 與 `date`。
-3. 重新執行。
+2. 與核准立繪放大對照。**每一張都要確認，包含 PASS**：左眉、右眉、左眼、右眼與嘴都完整，沒有重疊或截斷；鼻子、下巴、眼睛的中心與眼角沒有移動。結果寫在 `note`，沒有寫就不可核准。工具目前不會檢查 `note` 有沒有填寫。
+3. 在 `reviews.json` 把 `status` 改為 `APPROVED` 或 `REJECTED`，並填寫 `reviewer` 與 `date`。
+4. 重新執行。
 
 * **側臉要逐項確認**：`checks` 的 `halo`（色暈）、`ghost`（殘影）、`white-edge`（白邊）、`black-edge`（黑邊）、`truncation`（五官截斷）全部填 `OK` 才能核准。報告附上遠側五官放大 6 倍的對照圖。有漏填或填 `NG` 時，工具拒絕執行。
 * **不可改變的物件也要確認**：周以辰的圓框眼鏡在臉部輪廓以內，工具無法與眼睛分開，每一張都要填 `locked-1`。
@@ -84,6 +85,7 @@ python3 tools/art/assess_base.py tang/default 立繪.png --output build/art/base
 * 執行期間審核表被修改時，不會覆寫，請重新執行。
 * 量測退件的圖不能靠人工核准通過，必須重畫。
 * 工具不會自行填寫核准。
+* 工具列為需人工確認的項目不是交付標準。看到不符合 [CHARACTER_DELIVERY](CHARACTER_DELIVERY.md) 的「表情圖的固定規則」時，仍要退件重畫。
 ## 模擬素材
 批次的 `delivery.json` 寫明 `"simulated": true` 時，報告與每一張對照圖都會標示 SIMULATED，覆蓋圖放在 `overlays-SIMULATED/`，結果只會是「模擬」，不產生審核表，也不可能核准。
 ## 全規模演練
@@ -115,7 +117,9 @@ SIMULATED。以江沐禾與許知遠的核准立繪，改變衣服顏色並水�
 
 [原始數據](images/art-opt-006/rehearsal-results.json)、[ART-OPT-004B 當時的結果](images/art-opt-004b/rehearsal-results.json)
 ## 限制
-* 真正的美術 NOT VERIFIED。第一批交付後要重新核對各項門檻是否合理，不通過時應重畫。
+* **工具不認得五官。** 第一次真實素材驗收發現，少了一條眉毛的試算圖仍判定為 PASS，見 [驗收紀錄](progress/ART-REAL-P14A.md)。因此 PASS 也必須由人確認五官完整。正面的臉目前沒有逐項欄位，請寫在審核表的 `note`。
+* 第一批真實素材（p14a）三張都是 REJECT，門檻維持不變。還沒有合格的正式表情圖，真正合格的美術 NOT VERIFIED。
+* 對齊後的膚色修正取自臉部外圍。那裡的頭髮重畫過時，修正可能讓膚色差得更多。
 * 底稿清單由 `tools/art/index_archive.py` 依美術分支更新。美術分支增加底稿後要重新執行，否則認不出新的設計稿與退件稿。裁切、平移或修改過的退件稿仍需要由人辨認。
 * 每套新服裝要先在 `tools/art/expression_sets.json` 登記定位、覆蓋範圍、臉部輪廓與五官位置，或核准試作，才能檢查表情。登記需要人工畫出輪廓。
 * 縮小顯示以平均模擬，不是 Godot 的實際畫面。實際畫面由 `edge_acceptance.py` 驗證。
