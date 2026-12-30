@@ -48,9 +48,10 @@ func save_game(slot: SaveStore.Slot) -> SaveResult:
 		return SaveResult.new(SaveResult.Status.NO_GAME)
 	var is_changed: bool = has_unsaved_progress()
 	var result: SaveResult = _store.save(slot, session)
-	# 讀取時的那一份已經換成較新的內容，不能再拿來和 _saved_progress 比較。
+	# 讀取時的那一份已經換成較新的內容。之後改回原樣，也沒有任何欄位有那一份，因此下一個保存點一定要寫入。
 	if result.status == SaveResult.Status.SAVED and slot == _kept_in and is_changed:
 		_kept_in = NOWHERE
+		_has_lost_copy = true
 	return result
 
 

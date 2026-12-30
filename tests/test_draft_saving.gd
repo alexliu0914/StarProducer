@@ -274,6 +274,9 @@ func test_overwriting_the_loaded_slot_is_noticed() -> void:
 	service.save_game(ONE)
 	service.session.set_slot(0, "shift")
 	check(not service.is_progress_kept(), "欄位裡是練唱，不是打工")
+	check(service.has_unsaved_progress(), "打工的這一份已經不在任何欄位")
+	service.flush_progress()
+	check_same(_restarted(), service.session, "下一個保存點寫入自動槽")
 
 
 func test_an_empty_draft_is_nothing_to_lose() -> void:

@@ -992,6 +992,7 @@ MUTATIONS = [
     (SERVICE, "\t\t_has_lost_copy = session != null and _kept_in == NOWHERE and slot == _automatic_slot()\n", ""),
     (SERVICE, "session != null and _kept_in == NOWHERE and slot == _automatic_slot()", "true"),
     (SERVICE, "and slot == _kept_in and is_changed:", "and false:"),
+    (SERVICE, "\t\t_kept_in = NOWHERE\n\t\t_has_lost_copy = true\n", "\t\t_kept_in = NOWHERE\n"),
     (SERVICE, "\t\t_saved_progress = _progress_of(session)\n\t\t_has_lost_copy = false\n", "\t\t_saved_progress = _progress_of(session)\n"),
     (SHELL, "\tif context.service and not context.service.is_exploring():\n\t\tcontext.service.flush_progress()\n", ""),
     (SHELL, "\tif context.service and not context.service.is_exploring():\n", "\tif context.service:\n"),
@@ -1022,7 +1023,8 @@ FOCUSED = {
     RULES: "test_courses,test_traits,test_week_rules,test_abilities,test_game_session,test_negotiation",
     REPORT: "test_week_queries,test_courses,test_week_rules,test_game_session",
     ENTRY: "test_courses,test_save_codec,test_week_rules,test_game_session",
-    SESSION: "test_week_queries,test_story_isolation,test_courses,test_traits,test_abilities,test_radar_chart,test_negotiation,test_contract_terms,test_loyalty,test_talks_screens,test_week_rules,test_game_session,test_game_service,test_scouting,test_story,test_relationships,test_full_story",
+    # 不含 test_full_story：有些改動會讓它走不完劇情而逾時，擋住排在後面、抓得到的測試。
+    SESSION: "test_week_queries,test_story_isolation,test_courses,test_traits,test_abilities,test_radar_chart,test_negotiation,test_contract_terms,test_loyalty,test_talks_screens,test_week_rules,test_game_session,test_game_service,test_scouting,test_story,test_relationships",
     **dict.fromkeys([STATE, CANDIDATE, STORY, PLAYER, STORY_VALIDATOR, DAY_WORDS], "test_week_queries,test_story_isolation,test_abilities,test_scouting,test_story,test_relationships,test_full_story,test_scouting_flow"),
     **dict.fromkeys([PEOPLE, RELATIONSHIP, RELATIONSHIP_RULES, PEOPLE_VALIDATOR, PEOPLE_DATA], "test_story_isolation,test_relationships,test_negotiation,test_contract_terms,test_loyalty,test_full_story"),
     **dict.fromkeys([ABILITY_RULES, ABILITIES_VALIDATOR, ABILITIES_DATA, RNG], "test_rng_continuation,test_courses,test_abilities,test_seeded_rng,test_week_rules"),
