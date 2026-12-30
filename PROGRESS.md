@@ -3,39 +3,34 @@
 ## 目前狀態，2026-12-28
 |項目|狀態|
 |---|---|
-|main|`3a35b89d5f5c3bad69f6166511e877b3d8580569`，SAVE-001 到 SAVE-004（PR #25、#26、#27、#29）、P1.4-PRE（PR #28）、ART-OPT-002 到 004（PR #20、#21、#23）與 ART-OPT-004B（PR #31）已合併，存檔第 10 版，最低支援第 10 版|
+|main|`5bef67195c2a4aecbcd2fa4634bf64a40b2b7979`，SAVE-001 到 SAVE-004（PR #25、#26、#27、#29）、P1.4-PRE（PR #28）、ART-OPT-002 到 004（PR #20、#21、#23）、ART-OPT-004B（PR #31）、SAVE-005 設計（PR #30）與 SAVE-005A（PR #33）已合併，存檔第 10 版，最低支援第 10 版|
 |可以玩的範圍|開場、探索、談判與簽約。每週排程、徵選與事件還沒有畫面|
 |規則已完成、沒有畫面|排程、預覽、週報、六類課程、每週堂數、疲勞、租金、負債與破產|
 |沒有實作|徵選結算、事件與 `choice` 階段、對手成長、粉絲、作品、結局畫面|
 |開發方向|2026-12-28 重新排定：先完成單人的養成循環，多藝人與演藝圈在 P1.6 之後重新評估|
 |Android 與 Windows 實機|15 項維持 **DEFERRED**，見 [TESTING](docs/TESTING.md)。專案擁有者目前沒有時間實機測試，其餘未實機確認的項目為 PENDING DEVICE VALIDATION|
-## 最近一次更新，玩法工作線：P1.4-PRE 前置修正，2026-12-29，已合併（PR #28）
-由 main `1a7a39b` 建立，已同步到 `34c4966`（SAVE-003）。存檔與玩法兩條工作線同時進行，各保留最近一次更新。**沒有改變存檔格式與版本、遊戲規則、數值、劇情與素材，沒有開始 P1.4 的畫面。**
+## 最近一次更新，玩法工作線：P1.4A 流程與畫面設計，2026-12-30，已核准
+由 main `ea17b91` 建立，已同步到 `8bf4889`。**只有設計文件與獨立原型。沒有修改正式程式、遊戲資料、存檔格式、測試與素材。** 前一次的紀錄見 [P1.4-PRE](docs/progress/P1.4-PRE.md)。
 ### 完成範圍
-* 五條路徑都改為深層副本：`GameSession.terms_of()`、`decided_option()`、`StoryPlayer.options()`、`step`、`scene`。後兩者不能由外部指定。
-* `GameSession.choose()` 只接受節點 ID 與選項 ID，由正式劇情重新查找並確認條件。`read_step()` 與 `skip_step()` 也只接受 ID。做法見 [P1.4-PLAN](docs/P1.4-PLAN.md) 的「實作結果」。
-* 選項顯示之後條件改變時，對話畫面停在同一句，重新列出可以選的選項。
-* 主亂數不在初始狀態的存讀檔測試，與既有測試互補，沒有建立新的樣本，也沒有修改 SAVE-003 的樣本與指紋。只在測試中抽取，正式流程沒有增加亂數消耗。對照見 [TESTING](docs/TESTING.md) 的「主亂數的驗收依據」。
-* 直接修改正式劇情或傳入自製節點的測試，改為注入測試劇情。
+* [P1.4A-DESIGN](docs/P1.4A-DESIGN.md)：功能盤點、玩家流程、三個排程方案的比較、選活動與預覽與週報的資訊架構、需要的查詢、中斷恢復、與 SAVE-005 的分工、PR 切分、規格矛盾，以及核准的四項決策（P4-D1 到 P4-D4）與附加要求。
+* `tools/prototypes/p1_4/`：六張設計原型。使用正式元件、立繪與規則計算，不接上遊戲，不寫入存檔，不包含在 APK 內。
 ### 重現指令
 ```bash
+tools/prototypes/p1_4/capture.sh /tmp/p1_4   # 需要 Xvfb，約 20 秒。方案 B 在大字加瀏海下放不下，因此結束碼為 1
 tools/verify.sh
-tools/check_mutations.py domain/story_player
 ```
 ### 測試結果
 |項目|狀態|證據|
 |---|---|---|
-|修正前|RED|在 `1a7a39b` 以舊介面重現，8 項全部失敗：五條路徑都能改變正式資料，偽造的效果、不存在或其他節點的選項、條件不成立的選項與自製節點都被執行|
-|修正後|GREEN|`test_story_isolation.gd` 13 項、`test_rng_continuation.gd` 3 項、對話畫面 1 項|
-|`tools/verify.sh`|PASS|本機 Linux，同步 SAVE-003 之後 605 項測試（main 588 項）與 18 項金鑰測試。`STORY_ROUTES.md` 與 `NEGOTIATION_ROUTES.md` 逐位元相同|
-|變異檢查|見 PR|本次新增與受影響的 7 個程式檔的項目|
-|效能|可接受|`test_story_coverage` 單獨執行由 35.0 秒增為 41.5 秒，`test_full_story` 由 20.0 秒增為 22.0 秒，上限 300 秒沒有改變。取得一個節點約 0.02 毫秒，整個場景約 0.5 毫秒，畫面不再複製場景|
+|原型的版面檢查|C 與 A 為 0 項，B 有 9 項|六張圖 × 1280×720、1600×720、大字加兩側瀏海。B 的 9 項都在大字加瀏海，是方案的缺點，不是待修的錯誤|
+|`tools/verify.sh`|PASS|本機 Linux，606 項測試與 18 項金鑰測試。正式程式沒有修改|
 |實機|未執行|PENDING DEVICE VALIDATION|
+### 畫面位置
+圖片不加入版本庫，以上面的指令重新產生。
 ### 限制
-* `Catalog`、`Story` 的公開內容與 `Story.scene_for()` 仍是正式物件，依規格不在這次的範圍。
-* `start_scene` 可以由任何場景的起點開始，不檢查場景的進入條件。能不能進入由 `Story.scene_for()` 決定，與先前相同。
-* GDScript 沒有真正的私有成員，以底線開頭的內部欄位仍可被刻意存取。
-## 最近一次更新，存檔工作線：SAVE-005A 原檔保留與已發布 ID 的保護，2026-12-30，待審查
+* 原型是靜態畫面，不能操作。「連續填入」只畫了按鈕。
+* 點擊次數為推算，沒有實際測量。
+## 最近一次更新，存檔工作線：SAVE-005A 原檔保留與已發布 ID 的保護，2026-12-30，已合併（PR #33）
 由 main `3a35b89` 建立。**存檔仍是第 10 版，內容版本不變，沒有加入任何正式的升級步驟。** 沒有修改遊戲規則、數值、資料與凍結樣本。
 ### 完成範圍
 * **升級前原檔的保留**：`SaveStore._keep_original` 改為與封存副本共用 `_keep_copy`。既有的檔案一律不移除不覆寫；讀不到就失敗；內容不同改用下一個名稱；新副本必須重讀沒有錯誤而且逐位元組相同。保留不成就不寫入新格式。
@@ -66,11 +61,10 @@ python3 tools/check_mutations.py save_store
 * PR #22 維持原狀。
 ## 下一步
 依 [P1-DELIVERY-PLAN](docs/P1-DELIVERY-PLAN.md) 的「後續的 PR」。每一項由專案擁有者核准後才開始：
-1. SAVE-005A 的審查
-2. SAVE-005B 第 11 版，在 005A 合併之後
-3. SAVE-005C 舊行程的相容與修正，可以平行
-4. P1.4 每週排程與養成。前置修正已合併，不等待 SAVE-005B，與 005C 共用 SAVE-005-PLAN 定義的介面
-5. FIX-001 測試與 CI 的可信度、FIX-002 待機不重繪，與其他項目沒有依賴
+1. SAVE-005B 第 11 版，005A 已合併
+2. SAVE-005C 舊行程的相容與修正，可以平行
+3. P1.4 每週排程與養成。前置修正已合併，不等待 SAVE-005B，與 005C 共用 SAVE-005-PLAN 定義的介面
+4. FIX-001 測試與 CI 的可信度、FIX-002 待機不重繪，與其他項目沒有依賴
 ## 已知的問題
 2026-12-28 全專案審查發現，尚未修正。編號對應 P1-DELIVERY-PLAN 的 PR。
 
@@ -83,17 +77,17 @@ python3 tools/check_mutations.py save_store
 |第一次匯入素材失敗時，輸出被丟棄而且錯誤被忽略，之後才以找不到字型檔中斷，看不到真正的原因。2026-12-29 官方建置發生一次，重跑後通過|`tools/common.sh` 的 `import_project`|FIX-001|
 |標題畫面的版本文字寫死為「P1.3E 開發版」|`title_screen.gd`|P1.4|
 ## 進行中的美術工作
-獨立的工作線，不受開發順序變更影響。ART-OPT-002、003、004（PR #20、#21、#23）已合併，ART-OPT-004B 待審查，各自的紀錄在 [docs/progress](docs/progress/) 的同名檔案。
+獨立的工作線，不受開發順序變更影響。ART-OPT-002、003、004、004B（PR #20、#21、#23、#31）已合併，各自的紀錄在 [docs/progress](docs/progress/) 的同名檔案。
 * **壓縮**：人物與背景 Lossy 0.95，原始檔無損並禁止二次有損，字型精簡暫緩。WebP 無損強度目前為 100，加入第一批正式覆蓋圖時另開變更改為 99。
 * **容量目標**：背景 900 KiB、立繪 600 KiB、覆蓋圖 80 KiB、頭像匯入 512×512。`city_map` 超過目標是已知的警告。
 * **表情**：方案 B，基礎立繪加局部覆蓋圖。九種表情互不替代，每套服裝九張，包含 `neutral`。沒有覆蓋圖時顯示原始立繪。還沒有接進遊戲，整合需要另外核准。
 * **美術現況**：四位藝人的九種表情設計稿都已核准，正式覆蓋圖尚未交付（NOT VERIFIED）。唐心妍基礎立繪 V4（外觀已核准的 V3 平移 1 像素）與周以辰 V1（外觀已核准）的量測都符合，等待正式技術驗收的確認。周以辰可以製作表情；**唐心妍是側臉，現行的覆蓋圖蓋不滿遠側的五官，做法待決定**，見 [BASE_ASSESSMENT](docs/BASE_ASSESSMENT.md)。
-* **整批驗收工具**：ART-OPT-004B，用法見 [DELIVERY_ACCEPTANCE](docs/DELIVERY_ACCEPTANCE.md)，待審查。
+* **整批驗收工具**：ART-OPT-004B，用法見 [DELIVERY_ACCEPTANCE](docs/DELIVERY_ACCEPTANCE.md)。
 ## 索引
 |需要|文件|
 |---|---|
 |順序、決策、PR 切分|[P1-DELIVERY-PLAN](docs/P1-DELIVERY-PLAN.md)、[04-Roadmap](docs/04-Roadmap.md)、[BACKLOG](BACKLOG.md)|
-|下一個畫面|[P1.4-PLAN](docs/P1.4-PLAN.md)、[UI_DESIGN](docs/UI_DESIGN.md)、[SCREEN_FLOW](docs/SCREEN_FLOW.md)|
+|下一個畫面|[P1.4-PLAN](docs/P1.4-PLAN.md)、[P1.4A-DESIGN](docs/P1.4A-DESIGN.md)、[UI_DESIGN](docs/UI_DESIGN.md)、[SCREEN_FLOW](docs/SCREEN_FLOW.md)|
 |規則|[02-Rules](docs/02-Rules.md)、[COURSE_SYSTEM](docs/COURSE_SYSTEM.md)、[ABILITY_SYSTEM](docs/ABILITY_SYSTEM.md)、[TRAIT_SYSTEM](docs/TRAIT_SYSTEM.md)、[CONTRACT_SYSTEM](docs/CONTRACT_SYSTEM.md)、[RELATIONSHIP_SYSTEM](docs/RELATIONSHIP_SYSTEM.md)|
 |存檔|[SAVE_SYSTEM](docs/SAVE_SYSTEM.md)、[SAVE_FORMAT](docs/SAVE_FORMAT.md)|
 |架構與流程|[03-Architecture](docs/03-Architecture.md)、[DEVELOPMENT](docs/DEVELOPMENT.md)、[TESTING](docs/TESTING.md)、[BUILD](docs/BUILD.md)|
