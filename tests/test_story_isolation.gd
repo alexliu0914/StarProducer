@@ -244,6 +244,7 @@ func test_reading_and_skipping_cannot_jump() -> void:
 		session.start_scene("test_scene")
 		_refused(session, (session.skip_step if is_met else session.read_step).bind("a"), "條件成立為 %s" % is_met)
 		_refused(session, session.leave_step.bind("a"), "還沒顯示就離開")
+		_refused(session, (session.read_step if is_met else session.skip_step).bind("b"), "剛走到的是 a，不是 b")
 		check_eq(session.current_step_id(), "a", "停在原處")
 		(session.read_step if is_met else session.skip_step).call("a")
 		check_eq(session.state.candidates["mu"].revealed.has("sing"), true, "第一輪讀到時執行過效果")

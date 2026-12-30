@@ -29,6 +29,11 @@ TRAITS_VALIDATOR = "src/services/traits_validator.gd"
 TRAIT_PANEL = "src/ui/components/trait_panel.gd"
 TRAIT_ICON = "src/ui/components/trait_icon.gd"
 SESSION = "src/domain/game_session.gd"
+CATALOG = "src/domain/catalog.gd"
+ACTIVITY = "src/domain/activity_offer.gd"
+LEDGER_WORDS = "src/domain/ledger_words.gd"
+OPENING_DATA = "data/opening.json"
+CONTENT_VALIDATOR = "src/services/content_validator.gd"
 REPORT = "src/domain/week_report.gd"
 ENTRY = "src/domain/ledger_entry.gd"
 KEYSTORE = "tools/debug_keystore.sh"
@@ -104,11 +109,11 @@ MUTATIONS = [
     (RULES, "state.cash < 0 else", "state.cash <= 0 else"),
     (RULES, "state.debt_weeks + 1 if", "1 if"),
     (RULES, "entry.expense = action.cost", "entry.expense = planned.cost"),
-    (SESSION, "if plan.week != state.week", "if false"),
+    (SESSION, "\tif plan.week != state.week:\n\t\treturn Outcome.STALE_WEEK\n", ""),
     (SESSION, "> action.weekly_limit:", ">= action.weekly_limit:"),
     (SESSION, "if action.event_only", "if false"),
     (SESSION, "state.phase != GameState.Phase.REPORT", "false"),
-    (SESSION, "if is_bankrupt() or", "if"),
+    (SESSION, "return _is_bankrupt(settled) or settled.week", "return settled.week"),
     (SESSION, "state.plan = WeekPlan.new(state.week)", "state.plan.week = state.week"),
     # 週報隔離
     (REPORT, "entry.copy()", "entry"),
@@ -116,8 +121,8 @@ MUTATIONS = [
     (ENTRY, "\tother.reason = reason\n", ""),
     (RULES, "\tentries.make_read_only()\n", ""),
     # 首次負債與休息規則
-    (SESSION, "if is_bankrupt() or", "if state.debt_weeks > 0 or"),
-    (SESSION, "return state.debt_weeks > catalog.debt_grace_weeks", "return state.cash < 0"),
+    (SESSION, "return _is_bankrupt(settled) or settled.week", "return settled.debt_weeks > 0 or settled.week"),
+    (SESSION, "return settled.debt_weeks > catalog.debt_grace_weeks", "return settled.cash < 0"),
     (RULES, "clampi(artist.fatigue + action.fatigue", "clampi(artist.fatigue - 20 if action.id == Catalog.REST else artist.fatigue + action.fatigue"),
     (RULES, "clampi(artist.fatigue + action.fatigue", "clampi(artist.fatigue if reason == LedgerEntry.Reason.NO_CASH else artist.fatigue + action.fatigue"),
     # 存檔內容轉換與檢查
@@ -209,8 +214,8 @@ MUTATIONS = [
     (SAVES, "slot in AUTOMATIC and not _is_protected(slot)", "slot in AUTOMATIC"),
     # 讀取另一份進度前的自動存檔風險
     (SERVICE, "if found.status in SaveStore.PROTECTED:\n\t\trisk.kind", "if false:\n\t\trisk.kind"),
-    (SERVICE, "elif found.session and not _continues(next, found.session):", "elif found.session:"),
-    (SERVICE, "elif found.session and not _continues(next, found.session):", "elif false:"),
+    (SERVICE, "if not is_continued or risk.is_only_draft:", "if true:"),
+    (SERVICE, "if not is_continued or risk.is_only_draft:", "if risk.is_only_draft:"),
     (SERVICE, "risk.is_same_seed = _seed_of(next) == _seed_of(found.session)", "risk.is_same_seed = true"),
     (SERVICE, "risk.is_same_seed = _seed_of(next) == _seed_of(found.session)", "risk.is_same_seed = false"),
     (SERVICE, "\tif not _includes(later, earlier):\n\t\treturn false\n\tvar before", "\tvar before"),
@@ -219,16 +224,16 @@ MUTATIONS = [
     (SERVICE, "if not after.ledger.has(week) or not _same_week(after.ledger[week], before.ledger[week]):", "if not after.ledger.has(week):"),
     (SERVICE, "if not after.ledger.has(week) or not _same_week(after.ledger[week], before.ledger[week]):", "if false:"),
     (SERVICE, "return SaveCodec.encode(first, 0, \"\") == SaveCodec.encode(second, 0, \"\")", "return true"),
-    (SAVES, "\t\t\tif risk.is_same_seed:", "\t\t\tif false:"),
-    (SAVES, "\t\t\tif risk.is_same_seed:", "\t\t\tif true:"),
+    (SAVES, "\t\t\telif risk.is_same_seed:", "\t\t\telif false:"),
+    (SAVES, "\t\t\telif risk.is_same_seed:", "\t\t\telif true:"),
     (SAVES, "\t\t\tif slot != SaveStore.Slot.AUTO:\n\t\t\t\tlosses.append", "\t\t\tif true:\n\t\t\t\tlosses.append"),
     (MODAL, "if not is_open() or not _on_confirm.is_valid() or Time.get_ticks_msec() < _settle_until:", "if Time.get_ticks_msec() < _settle_until:"),
     (SERVICE, "elif shown == null or not is_same_save(shown, found.session):", "elif shown == null:"),
     (SERVICE, "elif shown == null or not is_same_save(shown, found.session):", "elif not is_same_save(shown, found.session):"),
     (SERVICE, "\tif found.session == null:\n\t\tresult.outcome = ConfirmedLoad.Outcome.UNREADABLE\n\telif", "\tif"),
-    (SERVICE, "\t\t_use(found.session)\n\t\t_is_in_exploration_slot = is_from_exploration_slot", "\t\t_use(found.session)"),
-    (SERVICE, "return _adopt(inspect(slot), shown, slot == SaveStore.Slot.EXPLORE)", "return _adopt(inspect(slot), shown, false)"),
-    (SERVICE, "return _adopt(inspect_backup(slot), shown, false)", "return _adopt(inspect(slot), shown, false)"),
+    (SERVICE, "\t\t_use(found.session)\n\t\t_kept_in = source", "\t\t_use(found.session)"),
+    (SERVICE, "return _adopt(inspect(slot), shown, slot)", "return _adopt(inspect(slot), shown, NOWHERE)"),
+    (SERVICE, "_adopt(inspect_backup(slot), shown, NOWHERE)", "_adopt(inspect(slot), shown, NOWHERE)"),
     (SAVES, "\t\tGameService.ConfirmedLoad.Outcome.CHANGED:\n\t\t\t# 確認視窗開著的時候，存檔可能已經換成另一份進度，例如進入背景時的自動存檔。玩家同意的是原本看到的那一份。\n\t\t\trefresh()", "\t\tGameService.ConfirmedLoad.Outcome.CHANGED:\n\t\t\tpass"),
     (SAVES, "context.service.load_confirmed_backup(slot, _shown_backup)", "context.service.load_confirmed(slot, _shown_backup)"),
     (SAVES, "body + (\"\\n\\n\" + loss if loss else \"\")", "body"),
@@ -240,30 +245,30 @@ MUTATIONS = [
     (SESSION, "\t\tstate.phase = GameState.Phase.PLANNING\n\tprogressed.emit()", "\t\tstate.phase = GameState.Phase.PLANNING"),
     # 探索自動存檔
     (TITLE, "\tif not replaced.is_empty():\n\t\tlines.append_array", "\tif blocked.is_empty():\n\t\tlines.append_array"),
-    (SERVICE, "SaveStore.Slot.EXPLORE if exploring else SaveStore.Slot.AUTO", "SaveStore.Slot.AUTO"),
+    (SERVICE, "SaveStore.Slot.EXPLORE if is_exploring() else SaveStore.Slot.AUTO", "SaveStore.Slot.AUTO"),
     (SERVICE, "\tif stored and _includes(session, stored):", "\tif stored:"),
     (SERVICE, "later.rng.to_save()[\"seed\"] == earlier.rng.to_save()[\"seed\"]", "true"),
     (SERVICE, "later.state.story.read.has_all(earlier.state.story.read.keys())", "true"),
     (SERVICE, "later.state.story.choices.get(node) == earlier.state.story.choices[node]", "true"),
-    (SERVICE, "return hash([game.state.prep_day, game.state.story.read.keys(), game.state.story.choices,", "return hash([game.state.prep_day, game.state.story.read.keys(),"),
-    (SERVICE, "\tif slot == SaveStore.Slot.EXPLORE:\n\t\t_is_in_exploration_slot = false\n", ""),
+    (SERVICE, "game.state.story.read.keys(), game.state.story.choices,", "game.state.story.read.keys(),"),
+    (SERVICE, "\t_forget(slot)\n\treturn _store.delete(slot)", "\treturn _store.delete(slot)"),
     (SERVICE, "\tif next.state.phase != GameState.Phase.SCOUTING:\n\t\treturn false\n", ""),
     (SAVES, "if slot != SaveStore.Slot.EXPLORE and context.service.would_replace_exploration(next):", "if false:"),
-    (SERVICE, "\tif result.status == SaveResult.Status.SAVED:\n\t\tif exploring:", "\tif true:\n\t\tif exploring:"),
+    (SERVICE, "\tif result.status == SaveResult.Status.SAVED:\n\t\t_kept_in", "\tif true:\n\t\t_kept_in"),
     (SERVICE, "\t\t_store.clear(SaveStore.Slot.EXPLORE, catalog)\n", "\t\tpass\n"),
-    (SERVICE, "\tsession = null\n\t_is_in_exploration_slot = false\n", "\tsession = null\n"),
-    (SERVICE, "\t\t_is_in_exploration_slot = slot == SaveStore.Slot.EXPLORE\n", ""),
-    (SERVICE, "return is_exploring() and _saved_progress != _progress_of(session)", "return session != null"),
+    (SERVICE, "\tsession = null\n\t_kept_in = NOWHERE\n", "\tsession = null\n"),
+    (SERVICE, "\t\t_kept_in = slot\n\treturn result\n", "\treturn result\n"),
+    (SERVICE, "return session != null and (_has_lost_copy or _saved_progress != _progress_of(session))", "return session != null"),
     (SERVICE, "func _on_explored() -> void:\n\tif is_exploring():", "func _on_explored() -> void:\n\tif true:"),
-    (SHELL, "\t\tcontext.service.flush_exploration()\n", "\t\tpass\n"),
-    (SHELL, "\tif context.service.is_exploring() and _warned_session == playing and _warned_status == result.status:\n\t\treturn\n", ""),
+    (SHELL, "NOTIFICATION_WM_CLOSE_REQUEST] and context and context.service:\n\t\tcontext.service.flush_progress()\n", "NOTIFICATION_WM_CLOSE_REQUEST] and context and context.service:\n\t\tpass\n"),
+    (SHELL, "\tif _warned_session == playing and _warned_status == result.status and _warned_stage == stage:\n\t\treturn\n", ""),
     (SHELL, "_warned_session == playing and ", "_warned_session and "),
     (SHELL, " and _warned_status == result.status", ""),
     (SHELL, "func _retry_autosave() -> void:\n\t_warned_session = null\n", "func _retry_autosave() -> void:\n"),
-    (OFFICE, "\tcontext.service.flush_exploration()\n", ""),
+    (OFFICE, "\tcontext.service.flush_progress()\n", ""),
     (OFFICE, "elif context.service.is_exploring() and not", "elif false and not"),
     (SHELL, "\tif context.service.session == null or context.service.session != _warned_session:\n\t\t_save_problem = null\n\t\treturn\n", ""),
-    (OFFICE, "\tif context.service.is_exploration_saved():\n", "\tif true:\n"),
+    (OFFICE, "\tif context.service.is_progress_saved():\n", "\tif true:\n"),
     (SAVES, "[SaveStore.Slot.AUTO, SaveStore.Slot.EXPLORE]\n", "[SaveStore.Slot.AUTO]\n"),
     # 人格、關係與合約評價
     (PEOPLE_DATA, "\"trust\": 30, \"preference\": 25, \"respect\": 15", "\"trust\": 25, \"preference\": 30, \"respect\": 15"),
@@ -344,12 +349,12 @@ MUTATIONS = [
     (DIALOGUE, "%Character.visible = not step.is_offstage", "%Character.visible = true"),
     (DIALOGUE, "\t\t\treturn step.guest_name\n", "\t\t\treturn \"\"\n"),
     (SCREEN, "\tfocus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED\n", "\tpass\n"),
-    (SCREEN, "context.service.has_unsaved_exploration() and not even_if_unsaved", "false"),
+    (SCREEN, "context.service.has_unsaved_progress() and not even_if_unsaved", "false"),
     (SAVES, "% TopBar.date_text(found.session.state)", "% \"第 1 週\""),
     (SERVICE, "all(func(day: int) -> bool: return day in later.state.candidates[id].visits)", "all(func(_day: int) -> bool: return true)"),
     (SERVICE, "\t\tand later.state.prep_day >= earlier.state.prep_day \\\n", ""),
-    (SERVICE, "\tflush_exploration()\n\treturn session.end_day()", "\treturn session.end_day()"),
-    (SERVICE, "return hash([game.state.prep_day, ", "return hash(["),
+    (SERVICE, "\tflush_progress()\n\treturn session.end_day()", "\treturn session.end_day()"),
+    (SERVICE, "plan, game.state.prep_day, ", "plan, "),
     (SESSION, "\t\t_move_on(decided.next, decided.exit)\n", "\t\t_move_on(_step.next, _step.exit)\n"),
     (DIALOGUE, "\tif not _player.is_waiting_for_choice():\n\t\treturn\n\t_settle_until", "\tif _player.step.options.is_empty():\n\t\treturn\n\t_settle_until"),
     (SESSION, "return first >= 0 and first < then", "return first < then"),
@@ -682,11 +687,11 @@ MUTATIONS = [
     (COURSES_VALIDATOR, "validator._check_int(content[\"weekly_limit\"], 1, WeekPlan.SLOT_COUNT, \"weekly_limit\")", "pass"),
     (SESSION, "WeekRules.lessons_taken(earlier, course.ability)", "0"),
     (SESSION, "Vector2i(1, int(entry.stat != \"\"))", "Vector2i(1, 1)"),
-    (SESSION, "catalog.traits.all[id].copy()", "catalog.traits.all[id]"),
+    (SESSION, "\t\tresult.append(catalog.traits.all[id].copy())\n\treturn result\n\n\nfunc unknown", "\t\tresult.append(catalog.traits.all[id])\n\treturn result\n\n\nfunc unknown"),
     (TRAITS, "other.effects.append(effect.copy())", "other.effects.append(effect)"),
     (TRAITS, "other.abilities = abilities.duplicate()", "other.abilities = abilities"),
     (TRAITS, "\t\tother.lessons = lessons\n", ""),
-    (OFFER, "[Abilities.NAMES[course.ability], weekly_limit]", "[Abilities.NAMES[course.ability], taken + 1]"),
+    (LEDGER_WORDS, "[Abilities.NAMES[course.ability], weekly_limit]", "[Abilities.NAMES[course.ability], weekly_limit + 1]"),
     (LEDGER, "_check(not stopped.has(entry.stat), \"每週堂數用完之後又上了課\")", "pass"),
     (LEDGER, "_check(limit > 0 and ", "_check("),
     (LEDGER, "return count == limit)", "return true)"),
@@ -732,13 +737,13 @@ MUTATIONS = [
     (REPORT, "LedgerEntry.Reason.LOCKED, LedgerEntry.Reason.CAPPED, LedgerEntry.Reason.WEEKLY_LIMIT:", "LedgerEntry.Reason.WEEKLY_LIMIT:"),
     (SESSION, "if action.course and not action.course.is_open:", "if false:"),
     (SESSION, "\t\tif not course.is_open:\n\t\t\tcontinue\n", ""),
-    (SESSION, "WeekRules.run_slots(catalog, before, slot)", "WeekRules.run_slots(catalog, before, 0)"),
+    (SESSION, "WeekRules.run_slots(catalog, before, slot)\n\tfor course", "WeekRules.run_slots(catalog, before, 0)\n\tfor course"),
     (SESSION, "WeekRules.run_slot(catalog, before.copy(), slot, course.id, earlier)", "WeekRules.run_slot(catalog, before, slot, course.id, earlier)"),
     (SESSION, "WeekRules.run_slot(catalog, before.copy(), slot, course.id, earlier)", "WeekRules.run_slot(catalog, before.copy(), slot, course.id, [])"),
     (SESSION, "offer.can_join() and offer.gain == 0", "offer.gain == 0"),
     (SESSION, "catalog.courses.stage_percent(offer.value) < 100", "catalog.courses.stage_percent(offer.value) <= 100"),
     (SESSION, "before.artist.fatigue >= catalog.tired_fatigue", "state.artist.fatigue > catalog.tired_fatigue"),
-    (OFFER, "[Abilities.NAMES[course.ability], course.requires, value]", "[Abilities.NAMES[course.ability], value, course.requires]"),
+    (LEDGER_WORDS, "[Abilities.NAMES[course.ability], course.requires, value]", "[Abilities.NAMES[course.ability], value, course.requires]"),
     (COURSES_VALIDATOR, "course[\"open\"] and course[\"requires\"] == 0", "course[\"open\"]"),
     (COURSES_VALIDATOR, "stage[\"percent\"] <= percent", "true"),
     (COURSES_VALIDATOR, " and first[\"gain\"] < second[\"gain\"]", ""),
@@ -920,6 +925,86 @@ MUTATIONS = [
     (DIALOGUE, "(_player.advance() or _player.step == null)", "_player.advance()"),
     (RNG, "\trng._generator.state = (saved[\"rng_state\"] as String).to_int()\n", ""),
     (CODEC, "GameSession.new(_catalog, state, random)", "GameSession.new(_catalog, state, SeededRng.new((body[\"seed\"] as String).to_int()))"),
+    # P1.4B：每週行程、預覽與週報的查詢
+    (SESSION, "return state.artist.fatigue if state.artist else 0", "return 0"),
+    (SESSION, "return state.plan.copy() if state.phase == GameState.Phase.PLANNING else", "return state.plan if state.phase == GameState.Phase.PLANNING else"),
+    (SESSION, "return state.plan.copy() if state.phase == GameState.Phase.PLANNING else WeekPlan.new(state.week)", "return state.plan.copy()"),
+    (SESSION, "\tif plan.week != state.week or not _has_valid_slots(plan):\n\t\treturn result\n", ""),
+    (SESSION, "\tif not _has_valid_slots(plan):\n\t\treturn Outcome.SLOT_OUT_OF_RANGE\n", ""),
+    (SESSION, "if action.weekly_limit > 0 and count", "if count"),
+    (SESSION, "problem.reason = reason", "problem.reason = Outcome.UNKNOWN_ACTION"),
+    (SESSION, "Catalog.Action.COURSE if action and action.course else id", "id"),
+    (SESSION, "for kind: String in [Catalog.Action.COURSE] + others + [Catalog.REST]:", "for kind: String in found:"),
+    (SESSION, "action.course or action.event_only or not action.is_offered", "action.course or action.event_only"),
+    (SESSION, "action.course or action.event_only or not action.is_offered", "action.course or not action.is_offered"),
+    (SESSION, "return other != slot and plan.action_at(other)", "return plan.action_at(other)"),
+    (SESSION, "\t\toffer.outcome = check_plan(changed)\n", ""),
+    (SESSION, "WeekRules.run_slot(catalog, before.copy(), slot, action.id, earlier)", "WeekRules.run_slot(catalog, before, slot, action.id, earlier)"),
+    (SESSION, "WeekRules.run_slots(catalog, before, slot)\n\tfor action", "WeekRules.run_slots(catalog, before, 0)\n\tfor action"),
+    (SESSION, "result.debt_weeks = settled.debt_weeks", "result.debt_weeks = state.debt_weeks"),
+    (SESSION, "result.is_bankrupt = _is_bankrupt(settled)", "result.is_bankrupt = is_bankrupt()"),
+    (SESSION, "result.is_final = _is_final(settled)", "result.is_final = result.is_bankrupt"),
+    (SESSION, "for index: int in range(slot - 1, -1, -1):", "for index: int in range(20, -1, -1):"),
+    (SESSION, "\tfor index: int in range(slot - 1, -1, -1):\n\t\tif report.entries[index].stat == ability:\n\t\t\treturn report.entries[index].ability_after\n", ""),
+    (SESSION, "for week: int in range(report.week - 1, 0, -1):", "for week: int in range(state.week - 1, 0, -1):"),
+    (SESSION, "for week: int in range(report.week - 1, 0, -1):", "for week: int in []:"),
+    (SESSION, "course.is_open and growth.before < course.requires", "growth.before < course.requires"),
+    (SESSION, "growth.before < course.requires and", "growth.before <= course.requires and"),
+    (SESSION, "course.requires <= growth.after:", "course.requires < growth.after:"),
+    (SESSION, "growth.unlocked.append(course.copy())", "growth.unlocked.append(course)"),
+    (SESSION, "growth.before = lessons[0].ability_before", "growth.before = lessons[-1].ability_before"),
+    (REPORT, "\tif entry.slot != LedgerEntry.NO_SLOT:\n", "\tif true:\n"),
+    (REPORT, "maxi(report.fatigue_peak, first.fatigue_before)", "report.fatigue_peak"),
+    (OFFER, "maxi(course.requires - value, 0)", "course.requires - value"),
+    (ACTIVITY, "outcome == GameSession.Outcome.WEEKLY_LIMIT", "false"),
+    (CATALOG, "return actions[action_id].name if actions.has(action_id) else \"\"", "return actions[action_id].name if actions.has(action_id) else action_id"),
+    (OPENING_DATA, ",\"offered\":false", ""),
+    (CONTENT_VALIDATOR, "\t_check_text(action, \"name\", label)\n", ""),
+    (CONTENT_VALIDATOR, "[\"event_only\", \"offered\"]:", "[\"event_only\"]:"),
+    (CONTENT_VALIDATOR, "\"weekly_limit\", \"event_only\", \"offered\"]:", "\"weekly_limit\", \"event_only\"]:"),
+    (STORY, "session.state.phase != GameState.Phase.PLANNING or not session.state.ledger.is_empty()", "session.state.phase != GameState.Phase.PLANNING"),
+    (STORY, "scene != null and _chain(scene).any(func(part: Scene) -> bool: return not _was_finished(session, part))", "scene != null"),
+    (SESSION, "\tlearner.known_traits.clear()\n", ""),
+    (SESSION, "\tlearner.trait_progress.clear()\n", ""),
+    (SESSION, "\t\t\tearlier.append(entry)\n", ""),
+    (SESSION, "entry.fatigue_before >= catalog.tired_fatigue))", "false))"),
+    (REPORT, "entry.fatigue_before >= tired_fatigue if entry.formula", "false if entry.formula"),
+    (REPORT, " else entry.condition < 100):", " else entry.fatigue_before > tired_fatigue):"),
+    (SESSION, "\t\t\t\t\tresult.append(catalog.traits.all[id].copy())", "\t\t\t\t\tresult.append(catalog.traits.all[id])"),
+    (SESSION, " or state.candidates[state.artist.id].traits.generation == 0:", ":"),
+    (SESSION, "\tif not is_same:\n\t\tresult.clear()\n", ""),
+    (SESSION, "\t\t\t\tif not id in known:\n", "\t\t\t\tif true:\n"),
+    # P1.4B：排程草稿與簽約後劇情的保存
+    (SERVICE, "hash([game.state.week, game.state.phase, plan,", "hash([game.state.phase, plan,"),
+    (SERVICE, "hash([game.state.week, game.state.phase, plan,", "hash([game.state.week, plan,"),
+    (SERVICE, "hash([game.state.week, game.state.phase, plan,", "hash([game.state.week, game.state.phase,"),
+    (SERVICE, "\t\tplan.append(game.state.plan.action_at(slot))\n", "\t\tplan.append(str(game.state.plan.slots))\n"),
+    (SERVICE, "\t\t_saved_progress = _progress_of(session)\n\t\t_has_lost_copy", "\t\t_has_lost_copy"),
+    (SERVICE, "return session != null and _kept_in == _automatic_slot() and not has_unsaved_progress()", "return session != null and not has_unsaved_progress()"),
+    (SERVICE, "return session != null and _kept_in == _automatic_slot() and not has_unsaved_progress()", "return session != null and _kept_in == _automatic_slot()"),
+    (SERVICE, "risk.is_only_draft = is_continued and _drops_draft(next, found.session)", "risk.is_only_draft = false"),
+    (SERVICE, "risk.is_only_draft = is_continued and _drops_draft(next, found.session)", "risk.is_only_draft = _drops_draft(next, found.session)"),
+    (SERVICE, "return session != null and _kept_in != NOWHERE and not has_unsaved_progress()", "return session != null and not has_unsaved_progress()"),
+    (SERVICE, "return not draft.is_empty() and not", "return not"),
+    (SERVICE, " and not next.state.ledger.has(stored.state.week) and", " and"),
+    (SERVICE, "(kept.week != stored.state.week or kept.slots != draft)", "kept.slots != draft and kept.week == stored.state.week"),
+    (SERVICE, "(kept.week != stored.state.week or kept.slots != draft)", "true"),
+    (SERVICE, "_has_lost_copy or slot in [_kept_in, _backup_in]", "_has_lost_copy"),
+    (SERVICE, "_has_lost_copy or slot in [_kept_in, _backup_in]", "true"),
+    (SERVICE, "result.outcome != SaveStore.ArchiveResult.Outcome.NOT_KEPT", "result.outcome == SaveStore.ArchiveResult.Outcome.CLEARED"),
+    (SERVICE, "result.outcome != SaveStore.ArchiveResult.Outcome.NOT_KEPT", "true"),
+    (SERVICE, "_has_lost_copy or slot in [_kept_in, _backup_in]", "slot in [_kept_in, _backup_in]"),
+    (SERVICE, "\t\t_backup_in = slot\n", "\t\tpass\n"),
+    (SERVICE, "\tif result.outcome == ConfirmedLoad.Outcome.LOADED:\n\t\t_backup_in", "\tif true:\n\t\t_backup_in"),
+    (SERVICE, "and slot == _kept_in and is_changed:", "and false:"),
+    (SERVICE, "\t\t_kept_in = NOWHERE\n\t\t_has_lost_copy = true\n", "\t\t_kept_in = NOWHERE\n"),
+    (SERVICE, "\t\t_saved_progress = _progress_of(session)\n\t\t_has_lost_copy = false\n", "\t\t_saved_progress = _progress_of(session)\n"),
+    (SHELL, "\tif context.service and not context.service.is_exploring():\n\t\tcontext.service.flush_progress()\n", ""),
+    (SHELL, "\tif context.service and not context.service.is_exploring():\n", "\tif context.service:\n"),
+    (SHELL, " and _warned_stage == stage:", ":"),
+    (OFFICE, "elif not context.service.is_exploring() and context.service.is_progress_kept():", "elif not context.service.is_exploring():"),
+    (OFFICE, " if context.service.is_exploring() else \"進度已自動保存。\\n可以從「讀取存檔」的「自動」繼續。\"", ""),
+    (SAVES, "\t\t\tif risk.is_only_draft:", "\t\t\tif false:"),
 ]
 
 
@@ -937,16 +1022,17 @@ SHARDS = 6
 LAYOUT_TESTS = "test_screen_layout,test_screen_layout_large,test_screen_layout_cutouts"
 # 先跑最相關的測試，沒抓到才跑全部，結論與每次跑全部相同。
 FOCUSED = {
-    **dict.fromkeys([COURSES, COURSES_DATA, COURSES_VALIDATOR, OFFER], "test_courses"),
+    **dict.fromkeys([COURSES, COURSES_DATA, COURSES_VALIDATOR, OFFER], "test_courses,test_week_queries"),
+    **dict.fromkeys([CATALOG, ACTIVITY, LEDGER_WORDS, OPENING_DATA, CONTENT_VALIDATOR], "test_week_queries,test_content,test_courses"),
     **dict.fromkeys([TRAIT_RULES, TRAITS, TRAIT_WORDS, TRAITS_DATA, TRAITS_VALIDATOR, TRAIT_PANEL, TRAIT_ICON, "data/world.json"], "test_courses,test_traits,test_trait_screens"),
     RULES: "test_courses,test_traits,test_week_rules,test_abilities,test_game_session,test_negotiation",
-    REPORT: "test_courses,test_week_rules,test_game_session",
+    REPORT: "test_week_queries,test_courses,test_week_rules,test_game_session",
     ENTRY: "test_courses,test_save_codec,test_week_rules,test_game_session",
-    SESSION: "test_story_isolation,test_courses,test_traits,test_abilities,test_radar_chart,test_negotiation,test_contract_terms,test_loyalty,test_talks_screens,test_week_rules,test_game_session,test_game_service,test_scouting,test_story,test_relationships,test_full_story",
-    **dict.fromkeys([STATE, CANDIDATE, STORY, PLAYER, STORY_VALIDATOR, DAY_WORDS], "test_story_isolation,test_abilities,test_scouting,test_story,test_relationships,test_full_story,test_scouting_flow"),
+    SESSION: "test_week_queries,test_story_isolation,test_courses,test_traits,test_abilities,test_radar_chart,test_negotiation,test_contract_terms,test_loyalty,test_talks_screens,test_week_rules,test_game_session,test_game_service,test_scouting,test_story,test_relationships,test_full_story",
+    **dict.fromkeys([STATE, CANDIDATE, STORY, PLAYER, STORY_VALIDATOR, DAY_WORDS], "test_week_queries,test_story_isolation,test_abilities,test_scouting,test_story,test_relationships,test_full_story,test_scouting_flow"),
     **dict.fromkeys([PEOPLE, RELATIONSHIP, RELATIONSHIP_RULES, PEOPLE_VALIDATOR, PEOPLE_DATA], "test_story_isolation,test_relationships,test_negotiation,test_contract_terms,test_loyalty,test_full_story"),
     **dict.fromkeys([ABILITY_RULES, ABILITIES_VALIDATOR, ABILITIES_DATA, RNG], "test_rng_continuation,test_courses,test_abilities,test_seeded_rng,test_week_rules"),
-    **dict.fromkeys([CANDIDATES, PROLOGUE, MAP, OFFICE], "test_scouting_flow"),
+    **dict.fromkeys([CANDIDATES, PROLOGUE, MAP, OFFICE], "test_progress_screens,test_scouting_flow"),
     **dict.fromkeys([CONTRACT_RULES, TALKS, REVENUE], "test_negotiation,test_contract_terms,test_save_codec,test_game_service"),
     **dict.fromkeys([LOYALTY, ARTIST_STATE], "test_loyalty,test_game_session,test_abilities"),
     RADAR: "test_radar_chart",
@@ -961,8 +1047,8 @@ FOCUSED = {
     STORE: "test_original_keeping,test_save_retirement,test_save_protection,test_save_store",
     ENVELOPE: "test_save_protection,test_save_store",
     MIGRATIONS: "test_save_store,test_save_retirement,test_save_samples",
-    SERVICE: "test_story_isolation,test_game_service,test_saves_screen",
-    SAVES: "test_saves_screen,test_scouting_flow",
+    SERVICE: "test_draft_saving,test_story_isolation,test_game_service,test_saves_screen",
+    SAVES: "test_progress_screens,test_saves_screen,test_scouting_flow",
     TICKET: "test_saves_screen",
     ART: "test_art_assets",
     ART_VIEW: "test_art_assets,test_transitions",
@@ -972,7 +1058,7 @@ FOCUSED = {
     PIN: LAYOUT_TESTS,
     MAP_SCENE: LAYOUT_TESTS,
     DIALOGUE_SCENE: LAYOUT_TESTS,
-    **dict.fromkeys([SHELL, SCREEN, TITLE, DIALOGUE, CONTRACT, LOCATION, READ_LOG, HISTORY], "test_talks_screens,test_scouting_flow,test_screen_flow,test_reading_aids,test_transitions"),
+    **dict.fromkeys([SHELL, SCREEN, TITLE, DIALOGUE, CONTRACT, LOCATION, READ_LOG, HISTORY], "test_progress_screens,test_talks_screens,test_scouting_flow,test_screen_flow,test_reading_aids,test_transitions"),
     **dict.fromkeys([TRANSITION, MODAL, MOTION, SETTINGS], "test_transitions,test_screen_flow,test_settings_store"),
 }
 
@@ -1017,13 +1103,25 @@ def run_tests(project: Path, file: str, option: str = "") -> bool:
         process.wait()
 
 
-def check(mutation: tuple[str, str, str] | None, base: Path) -> str:
+def copy_project(directory: str) -> Path:
+    project = Path(directory) / "project"
+    shutil.copytree(ROOT, project, ignore=shutil.ignore_patterns(".git", ".toolchain", "build"), symlinks=True)
+    return project
+
+
+def check_unchanged(groups: set[str], base: Path) -> str:
+    """指定的測試一起執行時若本來就會失敗，每一項改動都會被誤判成抓到，因此連同組合一起確認。"""
     with tempfile.TemporaryDirectory(dir=base) as directory:
-        project = Path(directory) / "project"
-        shutil.copytree(ROOT, project, ignore=shutil.ignore_patterns(".git", ".toolchain", "build"), symlinks=True)
-        if mutation is None:
-            files = [RULES, KEYSTORE]
-            return "" if all(run_all(project, file) for file in files) else "未改動時測試就失敗"
+        project = copy_project(directory)
+        if not all(run_all(project, file) for file in [RULES, KEYSTORE]):
+            return "未改動時測試就失敗"
+        failed = [group for group in sorted(groups) if not run_tests(project, RULES, f"--files={group}")]
+        return f"未改動時一起執行就失敗：{failed}" if failed else ""
+
+
+def check(mutation: tuple[str, str, str], base: Path) -> str:
+    with tempfile.TemporaryDirectory(dir=base) as directory:
+        project = copy_project(directory)
         file, original, broken = mutation
         source = (project / file).read_text()
         if source.count(original) != 1:
@@ -1045,7 +1143,7 @@ def main() -> int:
         return 1
     with tempfile.TemporaryDirectory() as directory:
         base = Path(directory)
-        problem = check(None, base)
+        problem = check_unchanged({FOCUSED[file] for file, _, _ in mutations if file in FOCUSED}, base)
         if problem:
             print(problem)
             return 1

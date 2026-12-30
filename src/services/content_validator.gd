@@ -112,14 +112,16 @@ func _check_artist(artist: Dictionary) -> void:
 
 func _check_action(action: Dictionary) -> void:
 	var label: String = _label("actions", action)
-	var known: Array = ["id", "event_only"] + ACTION_INTS.keys() + ACTION_OPTIONAL_INTS.keys()
+	var known: Array = ["id", "name", "event_only", "offered"] + ACTION_INTS.keys() + ACTION_OPTIONAL_INTS.keys()
 	_check_unknown_fields(action, known, label)
+	_check_text(action, "name", label)
 	_check_ints(action, ACTION_INTS, label)
 	for field: String in ACTION_OPTIONAL_INTS:
 		if action.has(field):
 			_check_ints(action, {field: ACTION_OPTIONAL_INTS[field]}, label)
-	if action.has("event_only") and not action["event_only"] is bool:
-		_errors.append("%s：event_only 必須是布林值" % label)
+	for field: String in ["event_only", "offered"]:
+		if action.has(field) and not action[field] is bool:
+			_errors.append("%s：%s 必須是布林值" % [label, field])
 
 
 ## 休息是不能照排程執行時的退路，必須免費、不受限制並能恢復疲勞，否則會永遠卡在強制休息。
@@ -133,7 +135,7 @@ func _check_rest_action(actions: Array[Dictionary]) -> void:
 		_errors.append("%s：cost 必須為 0" % label)
 	if _is_integer(rest.get("fatigue")) and rest["fatigue"] >= 0:
 		_errors.append("%s：fatigue 必須小於 0" % label)
-	for field: String in ["gross", "weekly_limit", "event_only"]:
+	for field: String in ["gross", "weekly_limit", "event_only", "offered"]:
 		if rest.has(field):
 			_errors.append("%s：不可設定 %s" % [label, field])
 
