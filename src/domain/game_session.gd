@@ -672,9 +672,7 @@ func _apply(effects: Array[Story.Effect], source: String, is_at_table: bool = fa
 ## 只看新排入的行程，其他格子有沒有問題不影響這一格能不能改，因此舊行程可以一格一格修正，見 _placement。
 ## 不是 OK 時行程完全不變。
 func set_slot(slot: int, action_id: String) -> Outcome:
-	if state.phase != GameState.Phase.PLANNING:
-		return Outcome.WRONG_PHASE
-	var outcome: Outcome = _placement(state.plan, slot, action_id)
+	var outcome: Outcome = check_slot(slot, action_id)
 	if outcome != Outcome.OK:
 		return outcome
 	if action_id == Catalog.REST:
@@ -682,6 +680,11 @@ func set_slot(slot: int, action_id: String) -> Outcome:
 	else:
 		state.plan.slots[slot] = action_id
 	return outcome
+
+
+## set_slot 會不會接受，不改變行程。試排時使用，因此與 set_slot 永遠一致。
+func check_slot(slot: int, action_id: String) -> Outcome:
+	return _placement(state.plan, slot, action_id) if state.phase == GameState.Phase.PLANNING else Outcome.WRONG_PHASE
 
 
 ## 把每一個不符合排程限制的格子改為休息，其他格子不動。回傳修正的格數，沒有問題或不在排程階段時為 0。
@@ -779,6 +782,14 @@ func preview(plan: WeekPlan) -> WeekReport:
 ## 試算一週之後公司的處境，包含負債與破產。不改變正式狀態。計畫不合法時回傳 null。
 func outlook(plan: WeekPlan) -> WeekOutlook:
 	return _outlook_of(WeekRules.settle(catalog, state, plan)) if check_plan(plan) == Outcome.OK else null
+
+
+## 把還沒修正的格子當成休息時這一週的處境，供逐格修正途中的試排使用。行程沒有問題時與 outlook 相同。
+## 這是估算，不代表可以結算：能不能結算只看 check_plan，正式的試算只有 outlook 與 preview。
+## 不改變傳入的行程與正式狀態。整份行程不能使用時回傳 null。
+func estimate(plan: WeekPlan) -> WeekOutlook:
+	var usable: WeekPlan = _executable(plan)
+	return outlook(usable) if usable else null
 
 
 ## 目前這一週結算後的處境，供週報與遊戲結束時使用。這週還沒結算時回傳 null。

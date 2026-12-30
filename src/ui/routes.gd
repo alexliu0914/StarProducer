@@ -15,6 +15,8 @@ const TALKS: StringName = &"talks"
 const CONTRACT: StringName = &"contract"
 const CANDIDATES: StringName = &"candidates"
 const SAVES: StringName = &"saves"
+## 本週行程，包含選活動與連續填入。
+const SCHEDULE: StringName = &"schedule"
 
 const SCENES: Dictionary[StringName, String] = {
 	TITLE: "res://scenes/title.tscn",
@@ -28,4 +30,5 @@ const SCENES: Dictionary[StringName, String] = {
 	CONTRACT: "res://scenes/screens/contract.tscn",
 	CANDIDATES: "res://scenes/screens/candidates.tscn",
 	SAVES: "res://scenes/screens/saves.tscn",
+	SCHEDULE: "res://scenes/screens/schedule.tscn",
 }

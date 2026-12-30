@@ -1,5 +1,5 @@
 # SAVE-005 存檔第 11 版 ｜ 技術設計
-**架構已核准，尚未實作。** 2026-12-29 專案擁有者核准九項設計決策（見「正式決策」），並要求兩項技術補強，已寫入本文：第 10 版升級時開局前提的來源（「V10 遷移對照表」），以及舊行程逐格修正的判斷規則（「舊行程與目前規則不相容」）。**沒有任何內容已經實作**，目前的正式存檔是第 10 版，最低支援第 10 版。SAVE-005A、B、C 的實作要另外核准才開始。
+**架構已核准。SAVE-005A（PR #33）與 SAVE-005B（PR #36）已合併，正式存檔為第 11 版，最低支援第 10 版；SAVE-005C 尚未開始。** 2026-12-29 專案擁有者核准九項設計決策（見「正式決策」），並要求兩項技術補強，已寫入本文：第 10 版升級時開局前提的來源（「V10 遷移對照表」），以及舊行程逐格修正的判斷規則（「舊行程與目前規則不相容」）。文中描述第 10 版現況的段落是設計當時的紀錄。SAVE-005C 要另外核准才開始。
 
 分析以 main `66e12e597351648857a21bbbcddea1c3071406a5`（SAVE-004 與 P1.4-PRE 合併後）的程式為準，之後合入的美術工作線沒有修改存檔與規則的程式。上層計畫見 [P1-DELIVERY-PLAN](P1-DELIVERY-PLAN.md)，現行格式見 [SAVE_FORMAT](SAVE_FORMAT.md)，現行流程見 [SAVE_SYSTEM](SAVE_SYSTEM.md)。
 
@@ -118,7 +118,7 @@ SAVE-001 之後這些存檔會受到保護而不是被毀掉，但玩家仍然�
 ```json
 {"schema":11,"checksum":"…","frame":{"starting_cash":60000,"final_week":4,"debt_grace_weeks":1},"cash":61000, "…":"其餘與第 10 版相同"}
 ```
-程式的對應修改（屬於 SAVE-005B 的實作，尚未進行）：
+程式的對應修改（屬於 SAVE-005B 的實作，已完成）：
 * `GameState` 新增前提，`GameSession.new_game` 由 `Catalog` 複製一次。
 * `GameSession.close_report`、`is_bankrupt` 改讀前提。
 * `LedgerAudit` 與 `SaveCodec._decode`、`_check_phase` 改讀存檔的前提，不再讀 `catalog.starting_cash`、`final_week`、`debt_grace_weeks`。
@@ -332,6 +332,7 @@ SAVE-001 之後這些存檔會受到保護而不是被毀掉，但玩家仍然�
 * `set_slot` 與選項的查詢共用 `GameSession._placement`，沒有第二套規則。`check_plan` 仍然是能不能結算的唯一來源，`plan_problems` 沒有修改。
 * `repair_plan` 清掉 `plan_problems` 列出的每一格。休息仍然以空格表示。
 * **規格變更（2026-12-30 核准）**：`courses_at` 與 `activities_at` 在行程有問題時仍然回答，正式取代原本「行程有問題時回傳空值」的規格。理由：玩家需要在行程還沒完全合法時取得活動與課程的選項，才能逐格修正；回傳空值時打開任何一格都沒有選項。核准的十項條件、做法與測試見 [P1.4B-QUERIES](P1.4B-QUERIES.md) 的「行程有不符合限制的格子時」。行程沒有問題時的結果不變，`preview`、`outlook`、`weekly_lessons`、`commit_week` 沒有放寬。
+* **與 P1.4C 的整合**（合入 main `1fd110a` 之後）：P1.4C 的 `SlotTrial` 原本以正式的 `outlook` 判斷能不能排入，行程有任何一格有問題時拒絕所有修改，畫面上無法逐格修正。新增 `GameSession.check_slot`（`set_slot` 會不會接受）與 `GameSession.estimate`（未修正的格子當成休息的估算），`SlotTrial` 改用這兩個查詢並以 `is_estimate` 標示，選活動畫面加上一句說明。P1.4C 的 `test_schedule_saves` 有一項斷言「不合法的行程要等 SAVE-005C 才放行」，改為斷言照常讀取、原樣保留。
 * 「由較晚的格子移到較早的格子需要兩步」的說明不夠精確：清掉超過的那一格之後剛好到上限，仍然不能再排，要再清掉一格。測試矩陣已補上這一項。
 * 沒有修改存檔版本、遊戲數值、資料與凍結樣本。
 
@@ -348,6 +349,8 @@ SAVE-001 之後這些存檔會受到保護而不是被毀掉，但玩家仍然�
 |`preview(plan)`、`outlook(plan)`、`weekly_lessons(plan)`（既有）|不變|不變。行程有問題時為空|否|—|
 |`courses_at(plan, slot)`、`activities_at(plan, slot)`（既有）|不變|行程有問題時仍然回答，只在查詢用的副本上把有問題的格子當成休息來試算（2026-12-30 核准）|否，傳入的行程、正式狀態與亂數都不變|整份行程不能使用時為空|
 |`commit_week(plan)`（既有）|不變|`Outcome`|只在 `OK` 時結算|有問題時回傳第一個問題的原因，不結算|
+|`check_slot(slot, action_id)`（新增，2026-12-30）|同 `set_slot`|`Outcome`，`set_slot` 會不會接受|否|不在排程階段時為 `WRONG_PHASE`|
+|`estimate(plan)`（新增，2026-12-30）|要估算的行程|`WeekOutlook`，未修正的格子當成休息。沒有問題時與 `outlook` 相同|否|整份行程不能使用時為 null。不代表可以結算|
 
 `PlanProblem`（新增，`RefCounted`）：
 
@@ -470,7 +473,7 @@ SAVE-001 之後這些存檔會受到保護而不是被毀掉，但玩家仍然�
 |PR|內容|存檔格式|依賴|估計|
 |---|---|---|---|---|
 |**SAVE-005A** 原檔保留的修正與已發布 ID 的保護（已合併，PR #33）|`_keep_original` 改為與 `_keep` 相同的做法。已發布 ID 的清單與測試|不變|無|S|
-|**SAVE-005B** 第 11 版與第 10 版遷移（已實作，待審查）|`frame` 三個欄位、由第 10 版升級的步驟、`GameState` 與 `GameSession` 改讀前提、`LedgerAudit` 與 `SaveCodec` 不再讀 `Catalog` 的這三項、第 11 版樣本|**升一版，只有這一次**|005A 必須先合併|M|
+|**SAVE-005B** 第 11 版與第 10 版遷移（已合併，PR #36）|`frame` 三個欄位、由第 10 版升級的步驟、`GameState` 與 `GameSession` 改讀前提、`LedgerAudit` 與 `SaveCodec` 不再讀 `Catalog` 的這三項、第 11 版樣本|**升一版，只有這一次**|005A 必須先合併|M|
 |**SAVE-005C** 舊行程的相容與修正|讀檔不因行程違反限制而拒絕、`plan_problems`、修改行程的規則、`repair_plan`|不變|無。可以與 005A、005B、P1.4 平行|M|
 
 * 討論稿的 005B（格式）與 005C（解除歷史資料的依賴）合併為這裡的 005B：分開會產生一個存了 `frame` 卻沒有程式使用它的中間版本，而且兩者修改同一批程式。

@@ -134,7 +134,7 @@
 
 目前 `SaveCodec` 讀檔時會以目前資料的開局現金、最後週次與動作清單核對（`save_codec.gd` 的 `_decode` 與帳本推算）。SAVE-005 開始前先盤點每一項依賴，逐項決定改用保存的值、改為只檢查一致性，或維持。**盤點已由 SAVE-004 完成**，見 [SAVE_FORMAT](SAVE_FORMAT.md) 的「讀檔時依賴目前資料的項目」。逐項的建議與實測結果見 [SAVE-005-PLAN](SAVE-005-PLAN.md)，**待專案擁有者核准**。
 ### 開局條件
-**2026-12-29 核准，SAVE-005B 已實作（待審查）。** 完整的設計、實測與九項決策見 [SAVE-005-PLAN](SAVE-005-PLAN.md)，現行格式見 [SAVE_FORMAT](SAVE_FORMAT.md)。
+**2026-12-29 核准，SAVE-005B 已合併（PR #36）。** 完整的設計、實測與九項決策見 [SAVE-005-PLAN](SAVE-005-PLAN.md)，現行格式見 [SAVE_FORMAT](SAVE_FORMAT.md)。
 * 第 11 版新增 `frame`：`starting_cash`、`final_week`、`debt_grace_weeks`。三項都是每一局固定的前提，不因遊戲更新而改變。
 * 由第 10 版升級時使用凍結的歷史基準 60000、4、1，不由存檔內容推導，也不使用當時的 `data/`。
 * 舊存檔維持自己的 `final_week`。未來可以由玩家選擇延長，本次不實作。

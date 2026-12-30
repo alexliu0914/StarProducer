@@ -1,0 +1,1068 @@
+{
+ "schema": 1,
+ "report": "delivery",
+ "batch": "p14a",
+ "simulated": false,
+ "evidence": "REAL",
+ "note": "",
+ "notes": [],
+ "items": [
+  {
+   "path": "characters/mu/default/surprised.png",
+   "body": "mu/default",
+   "name": "surprised",
+   "sha256": "ca40c050feb2f8182347520acd2202a84cfe28d67cb69d2c781d4bec59164527",
+   "decision": "reject",
+   "notes": [
+    {
+     "level": "reject",
+     "code": "outline_differs",
+     "message": "頭部輪廓不同（0.995，上限或下限 0.65）"
+    },
+    {
+     "level": "reject",
+     "code": "outline_differs",
+     "message": "頭部輪廓有大塊差異（5，上限或下限 3）"
+    },
+    {
+     "level": "reject",
+     "code": "ring_mismatch",
+     "message": "臉部外圍的髮絲或頸部對不上（7.41，上限或下限 5.5）"
+    },
+    {
+     "level": "reject",
+     "code": "colour_out_of_range",
+     "message": "色偏過大（21.9，上限或下限 12.0）"
+    },
+    {
+     "level": "reject",
+     "code": "head_moved",
+     "message": "頭部相對於肩膀移動（0.962，上限或下限 0.8）"
+    }
+   ],
+   "values": {
+    "overlay": {
+     "alpha_pixels": 28982,
+     "alpha": 255.0,
+     "changed_area": [
+      544,
+      176,
+      160,
+      176
+     ],
+     "changed_pixels": 342900,
+     "outside_area": [
+      352,
+      96,
+      640,
+      1568
+     ],
+     "outside_max": 255.0,
+     "face_mean": 28.32,
+     "outside_pixels": 336192.0,
+     "outside_mean": 25.132,
+     "beside_mean": 23.661,
+     "beside_p99": 136.0,
+     "uncovered_pixels": 0.0,
+     "clearance": 16,
+     "ring_mean": 19.724,
+     "ring_p99": 75.0,
+     "side_pixels": 0,
+     "human_review": false,
+     "exposed_ring_mean": 0.0,
+     "exposed_ring_p99": 0.0,
+     "side_drift": 0.0,
+     "skin_drift": 11.0
+    },
+    "direct_problems": [
+     "輪廓改變，頭部或身體可能移動，不能只換臉：255，上限 2",
+     "臉部以外有改變的像素：3.362e+05，上限 0",
+     "臉部以外的平均色差：25.13，上限 1.8",
+     "臉旁的頭髮、耳朵或配件的平均色差：23.66，上限 1.8",
+     "臉旁的頭髮、耳朵或配件 99% 像素的色差：136，上限 8.0",
+     "羽化帶與立繪的平均色差：19.72，上限 1.8",
+     "羽化帶 99% 像素的色差：75，上限 8.0",
+     "臉部的膚色偏移：11，上限 1.8"
+    ],
+    "aligned": true,
+    "alignment": {
+     "transform": {
+      "dx": 0.033671,
+      "dy": -0.83533,
+      "scale": 1.00898,
+      "rotation_deg": 0.367502
+     },
+     "last_step_px": 0.005598,
+     "correlation": 0.928794,
+     "margin": 0.968084,
+     "head_vs_shoulders_px": 0.962435,
+     "disagreement_px": 0.254075,
+     "outside_canvas_share": 0.0,
+     "face_transparent_pixels": 0,
+     "ghost": {
+      "pixels": 0,
+      "max": 7.937255
+     },
+     "outline": {
+      "mean_shift_px": 0.995313,
+      "thickness_px": 5,
+      "pixels": 1274
+     },
+     "colour": {
+      "gain": [
+       0.904661,
+       0.893643,
+       0.883741
+      ],
+      "offset": [
+       2.815013,
+       4.980123,
+       5.61745
+      ],
+      "slope_x": [
+       5.868847,
+       4.74626,
+       3.870095
+      ],
+      "slope_y": [
+       1.927234,
+       1.78576,
+       1.464066
+      ],
+      "shift": 21.852062
+     },
+     "ring_pixels": 12625,
+     "ring": {
+      "raw": {
+       "mean": 13.934307,
+       "p95": 35.309196,
+       "max": 63.126003,
+       "worst_cell": 31.103861,
+       "worst_cell_at": [
+        487,
+        51
+       ]
+      },
+      "aligned": {
+       "mean": 11.417664,
+       "p95": 25.864286,
+       "max": 41.661934,
+       "worst_cell": 25.232207,
+       "worst_cell_at": [
+        487,
+        211
+       ]
+      },
+      "corrected": {
+       "mean": 7.405564,
+       "p95": 18.854366,
+       "max": 37.78212,
+       "worst_cell": 15.355035,
+       "worst_cell_at": [
+        487,
+        211
+       ]
+      }
+     },
+     "sharpness": {
+      "round_trip_rms": 1.403432,
+      "resampled_detail": 1.007283,
+      "ring_vs_base": 0.885858
+     },
+     "outside_face": {
+      "near_silhouette": {
+       "mean": 0.0,
+       "p95": 0.0,
+       "max": 0.0,
+       "changed_share": 0.0,
+       "pixels": 0
+      },
+      "face_not_replaced": {
+       "mean": 0.0,
+       "p95": 0.0,
+       "max": 0.0,
+       "changed_share": 0.0,
+       "pixels": 0
+      },
+      "blend_band": {
+       "mean": 16.813284,
+       "p95": 56.91507,
+       "max": 103.600296,
+       "changed_share": 0.657677,
+       "pixels": 1817
+      },
+      "beside_face": {
+       "mean": 9.208951,
+       "p95": 26.410851,
+       "max": 97.931305,
+       "changed_share": 0.403864,
+       "pixels": 10506
+      },
+      "around_head": {
+       "mean": 9.371102,
+       "p95": 24.758173,
+       "max": 59.761059,
+       "changed_share": 0.45197,
+       "pixels": 17541
+      },
+      "body": {
+       "mean": 21.404922,
+       "p95": 63.851715,
+       "max": 200.497223,
+       "changed_share": 0.807721,
+       "pixels": 442888
+      }
+     },
+     "outside_face_worst_cells": [
+      {
+       "mean": 101.961829,
+       "x": 320,
+       "y": 864
+      },
+      {
+       "mean": 97.404976,
+       "x": 320,
+       "y": 848
+      },
+      {
+       "mean": 93.862229,
+       "x": 528,
+       "y": 1424
+      },
+      {
+       "mean": 92.492845,
+       "x": 416,
+       "y": 1440
+      },
+      {
+       "mean": 84.502374,
+       "x": 560,
+       "y": 1472
+      },
+      {
+       "mean": 80.897592,
+       "x": 336,
+       "y": 848
+      },
+      {
+       "mean": 80.746283,
+       "x": 320,
+       "y": 832
+      },
+      {
+       "mean": 78.643294,
+       "x": 576,
+       "y": 1488
+      }
+     ],
+     "stray_pixels": 4267,
+     "face_changed_share": 0.7571
+    }
+   },
+   "context": "b1e03c02c4f1fb9c096f2b00a6a2b334ebf2e1b54e7e4d0fb7195a8fbfa4d669",
+   "confirm": {},
+   "state": "rejected",
+   "review": {
+    "sha256": "ca40c050feb2f8182347520acd2202a84cfe28d67cb69d2c781d4bec59164527",
+    "context": "b1e03c02c4f1fb9c096f2b00a6a2b334ebf2e1b54e7e4d0fb7195a8fbfa4d669",
+    "status": "PENDING",
+    "reviewer": "",
+    "date": "",
+    "note": "",
+    "history": []
+   }
+  },
+  {
+   "path": "characters/tang/default/troubled.png",
+   "body": "tang/default",
+   "name": "troubled",
+   "sha256": "c478d9faa3bd051fd4c26bfe77606b16d6b377b9cd9e61021bb6078b45635541",
+   "decision": "reject",
+   "notes": [
+    {
+     "level": "review",
+     "code": "side-outline",
+     "message": "五官碰到人物輪廓，請放大確認遠側：遠側輪廓沒有色暈、沒有殘留原本的五官、沒有白邊、沒有黑邊、五官沒有被輪廓截斷"
+    },
+    {
+     "level": "reject",
+     "code": "uncertain",
+     "message": "兩半像素估計的位置不一致（0.416，上限或下限 0.35）"
+    },
+    {
+     "level": "reject",
+     "code": "ring_mismatch",
+     "message": "臉部外圍的髮絲或頸部對不上（8.66，上限或下限 5.5）"
+    },
+    {
+     "level": "reject",
+     "code": "ring_mismatch",
+     "message": "臉部外圍有一處對不上（29.1，上限或下限 22.0）"
+    },
+    {
+     "level": "reject",
+     "code": "colour_out_of_range",
+     "message": "色偏過大（13.8，上限或下限 12.0）"
+    }
+   ],
+   "values": {
+    "overlay": {
+     "alpha_pixels": 32955,
+     "alpha": 255.0,
+     "changed_area": [
+      464,
+      208,
+      144,
+      176
+     ],
+     "changed_pixels": 103479,
+     "outside_area": [
+      272,
+      112,
+      624,
+      1552
+     ],
+     "outside_max": 240.1,
+     "face_mean": 35.74,
+     "outside_pixels": 97248.0,
+     "outside_mean": 10.151,
+     "beside_mean": 14.061,
+     "beside_p99": 113.665,
+     "uncovered_pixels": 0.0,
+     "clearance": 9,
+     "ring_mean": 55.554,
+     "ring_p99": 172.0,
+     "side_pixels": 601,
+     "human_review": true,
+     "exposed_ring_mean": 18.791,
+     "exposed_ring_p99": 45.53,
+     "side_drift": 0.0,
+     "skin_drift": 8.0
+    },
+    "direct_problems": [
+     "輪廓改變，頭部或身體可能移動，不能只換臉：255，上限 2",
+     "臉部以外有改變的像素：9.725e+04，上限 0",
+     "臉部以外的平均色差：10.15，上限 1.8",
+     "臉旁的頭髮、耳朵或配件的平均色差：14.06，上限 1.8",
+     "臉旁的頭髮、耳朵或配件 99% 像素的色差：113.7，上限 8.0",
+     "羽化帶與立繪的平均色差：55.55，上限 1.8",
+     "羽化帶 99% 像素的色差：172，上限 8.0",
+     "有改變但沒有完全蓋住的像素，原本的五官會透出來：201，上限 0",
+     "輪廓旁不應改變的像素，色差 18.8 階，上限 1.8",
+     "輪廓旁不應改變的像素，色差 45.5 階，上限 8.0",
+     "臉部的膚色偏移：8，上限 1.8"
+    ],
+    "aligned": true,
+    "alignment": {
+     "transform": {
+      "dx": 0.120924,
+      "dy": 0.215735,
+      "scale": 0.999982,
+      "rotation_deg": 0.124233
+     },
+     "last_step_px": 0.017584,
+     "correlation": 0.970293,
+     "margin": 0.985378,
+     "head_vs_shoulders_px": 0.582353,
+     "disagreement_px": 0.415732,
+     "outside_canvas_share": 0.0,
+     "face_transparent_pixels": 0,
+     "ghost": {
+      "pixels": 0,
+      "max": 9.921569
+     },
+     "outline": {
+      "mean_shift_px": 0.561532,
+      "thickness_px": 3,
+      "pixels": 689
+     },
+     "colour": {
+      "gain": [
+       1.029485,
+       1.045175,
+       1.039422
+      ],
+      "offset": [
+       -0.068345,
+       0.999249,
+       1.015711
+      ],
+      "slope_x": [
+       -7.660605,
+       -7.999406,
+       -7.343343
+      ],
+      "slope_y": [
+       -1.129013,
+       -1.331055,
+       -1.170373
+      ],
+      "shift": 13.834906
+     },
+     "ring_pixels": 8410,
+     "ring": {
+      "raw": {
+       "mean": 11.184226,
+       "p95": 33.974533,
+       "max": 67.518982,
+       "worst_cell": 33.573069,
+       "worst_cell_at": [
+        484,
+        92
+       ]
+      },
+      "aligned": {
+       "mean": 10.656386,
+       "p95": 30.624903,
+       "max": 55.930523,
+       "worst_cell": 33.802188,
+       "worst_cell_at": [
+        484,
+        92
+       ]
+      },
+      "corrected": {
+       "mean": 8.655587,
+       "p95": 25.812819,
+       "max": 50.816265,
+       "worst_cell": 29.135262,
+       "worst_cell_at": [
+        484,
+        92
+       ]
+      }
+     },
+     "sharpness": {
+      "round_trip_rms": 0.519563,
+      "resampled_detail": 1.061976,
+      "ring_vs_base": 0.810084
+     },
+     "outside_face": {
+      "near_silhouette": {
+       "mean": 34.670624,
+       "p95": 104.988014,
+       "max": 168.498459,
+       "changed_share": 0.901768,
+       "pixels": 1018
+      },
+      "face_not_replaced": {
+       "mean": 0.0,
+       "p95": 0.0,
+       "max": 0.0,
+       "changed_share": 0.0,
+       "pixels": 0
+      },
+      "blend_band": {
+       "mean": 18.602858,
+       "p95": 49.35154,
+       "max": 147.316605,
+       "changed_share": 0.644538,
+       "pixels": 1657
+      },
+      "beside_face": {
+       "mean": 11.387918,
+       "p95": 33.566029,
+       "max": 61.62714,
+       "changed_share": 0.50256,
+       "pixels": 9764
+      },
+      "around_head": {
+       "mean": 8.602915,
+       "p95": 22.154079,
+       "max": 88.566734,
+       "changed_share": 0.399376,
+       "pixels": 24691
+      },
+      "body": {
+       "mean": 11.905542,
+       "p95": 25.750952,
+       "max": 98.391708,
+       "changed_share": 0.621952,
+       "pixels": 475199
+      }
+     },
+     "outside_face_worst_cells": [
+      {
+       "mean": 53.527127,
+       "x": 464,
+       "y": 224
+      },
+      {
+       "mean": 44.376409,
+       "x": 656,
+       "y": 1360
+      },
+      {
+       "mean": 40.258782,
+       "x": 624,
+       "y": 1424
+      },
+      {
+       "mean": 35.865615,
+       "x": 432,
+       "y": 224
+      },
+      {
+       "mean": 33.365956,
+       "x": 640,
+       "y": 1408
+      },
+      {
+       "mean": 32.556872,
+       "x": 672,
+       "y": 800
+      },
+      {
+       "mean": 30.731302,
+       "x": 304,
+       "y": 1216
+      },
+      {
+       "mean": 30.004431,
+       "x": 672,
+       "y": 1328
+      }
+     ],
+     "stray_pixels": 9,
+     "face_changed_share": 0.702247
+    }
+   },
+   "context": "08fea9a8eff7434180d07effd53c8cb95779798f43c9f41ca4ad11389d969238",
+   "confirm": {
+    "halo": "遠側輪廓沒有色暈",
+    "ghost": "沒有殘留原本的五官",
+    "white-edge": "沒有白邊",
+    "black-edge": "沒有黑邊",
+    "truncation": "五官沒有被輪廓截斷"
+   },
+   "state": "rejected",
+   "review": {
+    "sha256": "c478d9faa3bd051fd4c26bfe77606b16d6b377b9cd9e61021bb6078b45635541",
+    "context": "08fea9a8eff7434180d07effd53c8cb95779798f43c9f41ca4ad11389d969238",
+    "status": "PENDING",
+    "reviewer": "",
+    "date": "",
+    "note": "",
+    "checks": {
+     "halo": "",
+     "ghost": "",
+     "white-edge": "",
+     "black-edge": "",
+     "truncation": ""
+    },
+    "history": []
+   }
+  },
+  {
+   "path": "characters/zhou/default/smile.png",
+   "body": "zhou/default",
+   "name": "smile",
+   "sha256": "3a9fc828d060d4b8388a25f87627e543dfc23091678bc624d6cae0e00cc307c2",
+   "decision": "reject",
+   "notes": [
+    {
+     "level": "review",
+     "code": "locked",
+     "message": "圓框眼鏡在臉部輪廓以內，工具無法與五官分開，請確認與立繪相同"
+    },
+    {
+     "level": "reject",
+     "code": "ring_mismatch",
+     "message": "臉部外圍的髮絲或頸部對不上（8.9，上限或下限 5.5）"
+    }
+   ],
+   "values": {
+    "overlay": {
+     "alpha_pixels": 14052,
+     "alpha": 255.0,
+     "changed_area": [
+      528,
+      192,
+      160,
+      176
+     ],
+     "changed_pixels": 150028,
+     "outside_area": [
+      352,
+      112,
+      512,
+      1552
+     ],
+     "outside_max": 252.5,
+     "face_mean": 16.84,
+     "outside_pixels": 145573.0,
+     "outside_mean": 12.126,
+     "beside_mean": 16.004,
+     "beside_p99": 104.0,
+     "uncovered_pixels": 0.0,
+     "clearance": 13,
+     "ring_mean": 15.006,
+     "ring_p99": 86.17,
+     "side_pixels": 0,
+     "human_review": false,
+     "exposed_ring_mean": 0.0,
+     "exposed_ring_p99": 0.0,
+     "side_drift": 0.0,
+     "skin_drift": 2.0
+    },
+    "direct_problems": [
+     "輪廓改變，頭部或身體可能移動，不能只換臉：255，上限 2",
+     "臉部以外有改變的像素：1.456e+05，上限 0",
+     "臉部以外的平均色差：12.13，上限 1.8",
+     "臉旁的頭髮、耳朵或配件的平均色差：16，上限 1.8",
+     "臉旁的頭髮、耳朵或配件 99% 像素的色差：104，上限 8.0",
+     "羽化帶與立繪的平均色差：15.01，上限 1.8",
+     "羽化帶 99% 像素的色差：86.17，上限 8.0",
+     "臉部的膚色偏移：2，上限 1.8"
+    ],
+    "aligned": true,
+    "alignment": {
+     "transform": {
+      "dx": -0.141574,
+      "dy": -0.014293,
+      "scale": 1.000757,
+      "rotation_deg": -0.029495
+     },
+     "last_step_px": 0.001925,
+     "correlation": 0.919968,
+     "margin": 0.97727,
+     "head_vs_shoulders_px": 0.112644,
+     "disagreement_px": 0.155018,
+     "outside_canvas_share": 0.0,
+     "face_transparent_pixels": 0,
+     "ghost": {
+      "pixels": 0,
+      "max": 10.913726
+     },
+     "outline": {
+      "mean_shift_px": 0.605676,
+      "thickness_px": 3,
+      "pixels": 811
+     },
+     "colour": {
+      "gain": [
+       0.969579,
+       0.947419,
+       0.936446
+      ],
+      "offset": [
+       3.304912,
+       3.317247,
+       2.346022
+      ],
+      "slope_x": [
+       -4.052083,
+       -3.523556,
+       -2.009772
+      ],
+      "slope_y": [
+       -2.541656,
+       -1.935717,
+       -0.583825
+      ],
+      "shift": 7.23533
+     },
+     "ring_pixels": 10433,
+     "ring": {
+      "raw": {
+       "mean": 9.780816,
+       "p95": 26.590982,
+       "max": 70.924599,
+       "worst_cell": 19.347192,
+       "worst_cell_at": [
+        507,
+        238
+       ]
+      },
+      "aligned": {
+       "mean": 9.654501,
+       "p95": 26.470182,
+       "max": 72.478333,
+       "worst_cell": 19.555348,
+       "worst_cell_at": [
+        443,
+        238
+       ]
+      },
+      "corrected": {
+       "mean": 8.904767,
+       "p95": 24.801691,
+       "max": 75.803719,
+       "worst_cell": 20.438569,
+       "worst_cell_at": [
+        443,
+        238
+       ]
+      }
+     },
+     "sharpness": {
+      "round_trip_rms": 0.827638,
+      "resampled_detail": 1.015322,
+      "ring_vs_base": 0.898766
+     },
+     "outside_face": {
+      "near_silhouette": {
+       "mean": 0.0,
+       "p95": 0.0,
+       "max": 0.0,
+       "changed_share": 0.0,
+       "pixels": 0
+      },
+      "face_not_replaced": {
+       "mean": 0.0,
+       "p95": 0.0,
+       "max": 0.0,
+       "changed_share": 0.0,
+       "pixels": 0
+      },
+      "blend_band": {
+       "mean": 8.270705,
+       "p95": 20.100082,
+       "max": 48.264271,
+       "changed_share": 0.361096,
+       "pixels": 1825
+      },
+      "beside_face": {
+       "mean": 9.885738,
+       "p95": 26.060192,
+       "max": 81.501572,
+       "changed_share": 0.467935,
+       "pixels": 8779
+      },
+      "around_head": {
+       "mean": 9.533624,
+       "p95": 25.324228,
+       "max": 75.803719,
+       "changed_share": 0.452165,
+       "pixels": 16881
+      },
+      "body": {
+       "mean": 8.082396,
+       "p95": 16.668135,
+       "max": 60.176933,
+       "changed_share": 0.440553,
+       "pixels": 414699
+      }
+     },
+     "outside_face_worst_cells": [
+      {
+       "mean": 33.215972,
+       "x": 592,
+       "y": 1520
+      },
+      {
+       "mean": 27.54863,
+       "x": 576,
+       "y": 1520
+      },
+      {
+       "mean": 27.32935,
+       "x": 608,
+       "y": 1520
+      },
+      {
+       "mean": 26.654028,
+       "x": 304,
+       "y": 1344
+      },
+      {
+       "mean": 23.576923,
+       "x": 720,
+       "y": 480
+      },
+      {
+       "mean": 22.771453,
+       "x": 720,
+       "y": 464
+      },
+      {
+       "mean": 21.627043,
+       "x": 320,
+       "y": 1424
+      },
+      {
+       "mean": 20.567618,
+       "x": 672,
+       "y": 336
+      }
+     ],
+     "stray_pixels": 5,
+     "face_changed_share": 0.519183
+    }
+   },
+   "context": "12a9ed6bdae7f85aa3a7a74afeeca8a69bd7f6378eb5abdd525037d5bf131f3f",
+   "confirm": {
+    "locked-1": "圓框眼鏡的位置、形狀與反光和立繪相同"
+   },
+   "state": "rejected",
+   "review": {
+    "sha256": "3a9fc828d060d4b8388a25f87627e543dfc23091678bc624d6cae0e00cc307c2",
+    "context": "12a9ed6bdae7f85aa3a7a74afeeca8a69bd7f6378eb5abdd525037d5bf131f3f",
+    "status": "PENDING",
+    "reviewer": "",
+    "date": "",
+    "note": "",
+    "checks": {
+     "locked-1": ""
+    },
+    "history": []
+   }
+  }
+ ],
+ "bodies": {
+  "mu/default": {
+   "registered": true,
+   "trial": false,
+   "patches": [],
+   "problems": [],
+   "confirm": []
+  },
+  "tang/default": {
+   "registered": false,
+   "trial": true,
+   "patches": [],
+   "problems": [],
+   "confirm": []
+  },
+  "zhou/default": {
+   "registered": false,
+   "trial": true,
+   "patches": [],
+   "problems": [],
+   "confirm": []
+  }
+ },
+ "coverage": {
+  "table": {
+   "mu/default": {
+    "neutral": "existing",
+    "smile": "missing",
+    "happy": "missing",
+    "confident": "missing",
+    "determined": "missing",
+    "tired": "missing",
+    "disappointed": "missing",
+    "troubled": "missing",
+    "surprised": "reject"
+   },
+   "mu/growth2": {
+    "neutral": "missing",
+    "smile": "missing",
+    "happy": "missing",
+    "confident": "missing",
+    "determined": "missing",
+    "tired": "missing",
+    "disappointed": "missing",
+    "troubled": "missing",
+    "surprised": "missing"
+   },
+   "mu/growth3": {
+    "neutral": "missing",
+    "smile": "missing",
+    "happy": "missing",
+    "confident": "missing",
+    "determined": "missing",
+    "tired": "missing",
+    "disappointed": "missing",
+    "troubled": "missing",
+    "surprised": "missing"
+   },
+   "mu/growth4": {
+    "neutral": "missing",
+    "smile": "missing",
+    "happy": "missing",
+    "confident": "missing",
+    "determined": "missing",
+    "tired": "missing",
+    "disappointed": "missing",
+    "troubled": "missing",
+    "surprised": "missing"
+   },
+   "mu/growth5": {
+    "neutral": "missing",
+    "smile": "missing",
+    "happy": "missing",
+    "confident": "missing",
+    "determined": "missing",
+    "tired": "missing",
+    "disappointed": "missing",
+    "troubled": "missing",
+    "surprised": "missing"
+   },
+   "yuan/default": {
+    "neutral": "existing",
+    "smile": "missing",
+    "happy": "missing",
+    "confident": "missing",
+    "determined": "missing",
+    "tired": "missing",
+    "disappointed": "missing",
+    "troubled": "missing",
+    "surprised": "missing"
+   },
+   "yuan/growth2": {
+    "neutral": "missing",
+    "smile": "missing",
+    "happy": "missing",
+    "confident": "missing",
+    "determined": "missing",
+    "tired": "missing",
+    "disappointed": "missing",
+    "troubled": "missing",
+    "surprised": "missing"
+   },
+   "yuan/growth3": {
+    "neutral": "missing",
+    "smile": "missing",
+    "happy": "missing",
+    "confident": "missing",
+    "determined": "missing",
+    "tired": "missing",
+    "disappointed": "missing",
+    "troubled": "missing",
+    "surprised": "missing"
+   },
+   "yuan/growth4": {
+    "neutral": "missing",
+    "smile": "missing",
+    "happy": "missing",
+    "confident": "missing",
+    "determined": "missing",
+    "tired": "missing",
+    "disappointed": "missing",
+    "troubled": "missing",
+    "surprised": "missing"
+   },
+   "yuan/growth5": {
+    "neutral": "missing",
+    "smile": "missing",
+    "happy": "missing",
+    "confident": "missing",
+    "determined": "missing",
+    "tired": "missing",
+    "disappointed": "missing",
+    "troubled": "missing",
+    "surprised": "missing"
+   },
+   "tang/default": {
+    "neutral": "trial",
+    "smile": "missing",
+    "happy": "missing",
+    "confident": "missing",
+    "determined": "missing",
+    "tired": "missing",
+    "disappointed": "missing",
+    "troubled": "reject",
+    "surprised": "missing"
+   },
+   "tang/growth2": {
+    "neutral": "missing",
+    "smile": "missing",
+    "happy": "missing",
+    "confident": "missing",
+    "determined": "missing",
+    "tired": "missing",
+    "disappointed": "missing",
+    "troubled": "missing",
+    "surprised": "missing"
+   },
+   "tang/growth3": {
+    "neutral": "missing",
+    "smile": "missing",
+    "happy": "missing",
+    "confident": "missing",
+    "determined": "missing",
+    "tired": "missing",
+    "disappointed": "missing",
+    "troubled": "missing",
+    "surprised": "missing"
+   },
+   "tang/growth4": {
+    "neutral": "missing",
+    "smile": "missing",
+    "happy": "missing",
+    "confident": "missing",
+    "determined": "missing",
+    "tired": "missing",
+    "disappointed": "missing",
+    "troubled": "missing",
+    "surprised": "missing"
+   },
+   "tang/growth5": {
+    "neutral": "missing",
+    "smile": "missing",
+    "happy": "missing",
+    "confident": "missing",
+    "determined": "missing",
+    "tired": "missing",
+    "disappointed": "missing",
+    "troubled": "missing",
+    "surprised": "missing"
+   },
+   "zhou/default": {
+    "neutral": "trial",
+    "smile": "reject",
+    "happy": "missing",
+    "confident": "missing",
+    "determined": "missing",
+    "tired": "missing",
+    "disappointed": "missing",
+    "troubled": "missing",
+    "surprised": "missing"
+   },
+   "zhou/growth2": {
+    "neutral": "missing",
+    "smile": "missing",
+    "happy": "missing",
+    "confident": "missing",
+    "determined": "missing",
+    "tired": "missing",
+    "disappointed": "missing",
+    "troubled": "missing",
+    "surprised": "missing"
+   },
+   "zhou/growth3": {
+    "neutral": "missing",
+    "smile": "missing",
+    "happy": "missing",
+    "confident": "missing",
+    "determined": "missing",
+    "tired": "missing",
+    "disappointed": "missing",
+    "troubled": "missing",
+    "surprised": "missing"
+   },
+   "zhou/growth4": {
+    "neutral": "missing",
+    "smile": "missing",
+    "happy": "missing",
+    "confident": "missing",
+    "determined": "missing",
+    "tired": "missing",
+    "disappointed": "missing",
+    "troubled": "missing",
+    "surprised": "missing"
+   },
+   "zhou/growth5": {
+    "neutral": "missing",
+    "smile": "missing",
+    "happy": "missing",
+    "confident": "missing",
+    "determined": "missing",
+    "tired": "missing",
+    "disappointed": "missing",
+    "troubled": "missing",
+    "surprised": "missing"
+   }
+  },
+  "total": 180,
+  "missing": 173
+ },
+ "summary": {
+  "accepted": 0,
+  "pending": 0,
+  "rejected": 3,
+  "simulated": 0
+ },
+ "result": "rejected"
+}

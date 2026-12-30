@@ -36,6 +36,11 @@ func explain() -> String:
 	return LedgerWords.interruption(reason, course.cost, course, value, weekly_limit)
 
 
+## 能力還沒達到門檻。已經沒有成長空間時不算，否則會告訴玩家一個永遠達不到的門檻。
+func is_locked() -> bool:
+	return missing() > 0 and not is_capped()
+
+
 ## 能力離這門課的門檻還差多少。已經達到時為 0。與 reason 無關，因此這週已經上滿時也看得出來。
 func missing() -> int:
 	return maxi(course.requires - value, 0)

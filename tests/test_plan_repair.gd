@@ -666,6 +666,71 @@ func test_replacing_problem_slots_in_either_order() -> void:
 	check(results[0] == results[1], "先後不同，結果相同")
 
 
+## 畫面修改行程一律經過 SlotTrial。它與選項、set_slot 的判斷一致，還有其他問題時也能逐格修正，而且不改變任何狀態。
+func test_slot_trial_agrees_with_offers_and_set_slot() -> void:
+	for item: Array in _broken_plans():
+		var session: GameSession = _broken(item)
+		var plan: WeekPlan = session.current_plan()
+		var state_before: Variant = dump(session.state)
+		var rng_before: Dictionary = session.rng.to_save()
+		var accepted: int = 0
+		for slot: int in WeekPlan.SLOT_COUNT:
+			for offer: ActivityOffer in session.activities_at(plan, slot):
+				var trial: SlotTrial = SlotTrial.of(session, slot, offer.id)
+				if trial.is_unchanged:
+					continue
+				var is_usable: bool = offer.can_plan() and offer.reason == LedgerEntry.Reason.PLANNED
+				check_eq(trial.refusal.is_empty(), is_usable, "%s：第 %d 格的 %s，試排與選項一致（%s）" % [item[0], slot, offer.id, trial.refusal])
+				check_eq(_broken(item).set_slot(slot, offer.id) == OK, offer.can_plan(), "%s：第 %d 格的 %s，set_slot 與選項一致" % [item[0], slot, offer.id])
+				if is_usable:
+					accepted += 1
+					check_eq([trial.entry.income, trial.entry.fatigue_before, trial.entry.fatigue_after], [offer.income, offer.fatigue_before, offer.fatigue_after], "%s：第 %d 格的 %s，試排與選項的數字相同" % [item[0], slot, offer.id])
+			for offer: CourseOffer in session.courses_at(plan, slot):
+				var trial: SlotTrial = SlotTrial.of(session, slot, offer.course.id)
+				if trial.is_unchanged:
+					continue
+				check_eq(trial.refusal.is_empty(), offer.can_join(), "%s：第 %d 格的課程 %s，試排與選項一致（%s）" % [item[0], slot, offer.course.id, trial.refusal])
+				if offer.can_join():
+					accepted += 1
+					check_eq(trial.entry.ability_after - trial.entry.ability_before, offer.gain, "%s：第 %d 格的課程 %s，試排與選項的成長相同" % [item[0], slot, offer.course.id])
+			for id: String in ["joint", "rehearse", "nope"]:
+				if plan.action_at(slot) != id:
+					check(not SlotTrial.of(session, slot, id).refusal.is_empty(), "%s：第 %d 格不能試排 %s" % [item[0], slot, id])
+		check(accepted > 40, "%s：有可以排入的選項（%d 項）" % [item[0], accepted])
+		check(dump(session.state) == state_before and session.rng.to_save() == rng_before, "%s：試排不改變狀態與亂數" % item[0])
+		check_eq(_problems(session).size(), item[3], "%s：試排之後問題照舊" % item[0])
+
+
+## 經過 SlotTrial 逐格修正：每一格都能改成休息，途中標示為估算，修完後與正式試算相同。
+func test_slot_trial_fixes_one_slot_at_a_time() -> void:
+	for item: Array in _broken_plans():
+		var session: GameSession = _broken(item)
+		for step: int in item[3]:
+			var left: Array = _problems(session)
+			var slot: int = left[left.size() - 1][0]
+			var plan: WeekPlan = session.current_plan()
+			check(session.outlook(plan) == null and session.commit_week(plan) != OK, "%s：還有 %d 格時正式試算與結算都不放行" % [item[0], left.size()])
+			var same: SlotTrial = SlotTrial.of(session, slot, plan.action_at(slot))
+			check(same.is_unchanged and same.refusal.is_empty() and same.outlook == null and same.entry == null, "%s：第 %d 格原本不能執行的活動沒有試算" % [item[0], slot])
+			var repaired: GameSession = _reloaded(session, item[2])
+			repaired.repair_plan()
+			var estimated: WeekOutlook = session.estimate(plan)
+			check(dump(estimated) == dump(repaired.outlook(repaired.current_plan())), "%s：估算等於把有問題的格子改成休息後的正式試算" % item[0])
+			check_eq(_slots_of(session), plan.slots, "%s：估算不改變行程" % item[0])
+			var trial: SlotTrial = SlotTrial.put(session, slot, Catalog.REST)
+			check_eq(trial.refusal, "", "%s：第 %d 格可以改成休息，還有 %d 格有問題" % [item[0], slot, left.size()])
+			check(dump(trial.current) == dump(estimated), "%s：修改前的處境也是估算" % item[0])
+			check_eq(trial.is_estimate, left.size() > 1, "%s：還有其他問題時標示為估算" % item[0])
+			check_eq(_problems(session), left.slice(0, -1), "%s：只少了剛修正的那一格" % item[0])
+		var plan: WeekPlan = session.current_plan()
+		check_eq(session.check_plan(plan), OK, "%s：修完後可以結算" % item[0])
+		var trial: SlotTrial = SlotTrial.of(session, 20, "drama")
+		var changed: WeekPlan = plan.copy()
+		changed.slots[20] = "drama"
+		check(dump(session.estimate(plan)) == dump(session.outlook(plan)) and session.estimate(WeekPlan.new(session.state.week + 1)) == null, "%s：沒有問題時估算就是正式試算，別週的行程沒有估算" % item[0])
+		check(not trial.is_estimate and dump(trial.outlook) == dump(session.outlook(changed)) and dump(trial.current) == dump(session.outlook(plan)), "%s：修完後試排就是正式試算" % item[0])
+
+
 ## 以下為與簽約後保存的整合。
 
 func _service(content: Catalog, files: SaveFiles = SaveFiles.new()) -> GameService:

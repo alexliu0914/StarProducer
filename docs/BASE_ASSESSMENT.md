@@ -109,6 +109,8 @@ MEASURED，ART-OPT-004B 當時的結果。唐心妍 V4 與 V3 往下平移 1 像
 唐心妍 V4 由 V2 放大約 1.12 倍而來，細節是否偏軟也請一併確認。
 ## 江沐禾的驚訝表情
 V3 是已核准的**設計參考**，還沒有正式的全身表情素材，因此沒有驗收。V1 已退件：以正式工具實測，把原檔或重新存檔的 V1 當成正式素材交付都會被退件，包含會改變少許色階的重新存檔。重新裁切、平移或修改過的圖仍要由人辨認。
+
+**2026-12-30 補充**：江沐禾 `surprised` V2、唐心妍 `troubled` V1 與周以辰 `smile` V1 的正式全身圖已驗收，全部 REJECT，見 [驗收紀錄](progress/ART-REAL-P14A.md)。
 ## 重現
 立繪在 `art/source-archive` 分支，不在這個分支。
 ```bash
@@ -118,5 +120,5 @@ python3 tools/art/assess_base.py tang/default /tmp/tang.png --output build/art/b
 結束碼 0 為沒有問題，1 為有 WARNING，2 為有 ERROR，3 為無法執行。
 原始數據：[唐心妍](images/art-opt-004b/base-tang-default.json)、[周以辰](images/art-opt-004b/base-zhou-default.json)。
 ## 尚未驗證
-* 真正的表情圖：NOT VERIFIED。
+* 合格的正式表情圖：NOT VERIFIED。
 * 手機實機：PENDING DEVICE VALIDATION。
