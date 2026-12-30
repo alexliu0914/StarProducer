@@ -94,7 +94,7 @@ func test_rejects_a_missing_or_malformed_frame() -> void:
 func test_frame_values_must_be_within_fixed_bounds() -> void:
 	# [欄位, 值, 是否接受]。範圍是固定的常數，與目前的遊戲資料無關。
 	var cases: Array[Array] = [
-		["starting_cash", 0, true], ["starting_cash", GameFrame.MAX_STARTING_CASH, true], ["starting_cash", GameFrame.MAX_STARTING_CASH + 1, false],
+		["starting_cash", -1, false], ["starting_cash", 0, true], ["starting_cash", GameFrame.MAX_STARTING_CASH, true], ["starting_cash", GameFrame.MAX_STARTING_CASH + 1, false],
 		["final_week", 0, false], ["final_week", 1, true], ["final_week", GameFrame.MAX_WEEKS, true], ["final_week", GameFrame.MAX_WEEKS + 1, false],
 		["debt_grace_weeks", 0, true], ["debt_grace_weeks", GameFrame.MAX_WEEKS, true], ["debt_grace_weeks", GameFrame.MAX_WEEKS + 1, false],
 	]
@@ -110,6 +110,9 @@ func test_frame_values_must_be_within_fixed_bounds() -> void:
 		else:
 			var body: Dictionary = body_of(Baseline.new_game(content, 42))
 			body["frame"][case[0]] = case[1]
+			if case[0] == "starting_cash":
+				# 現金跟著改，帳本仍然對得上：被拒絕的原因只能是超出範圍。
+				body["cash"] = case[1]
 			check_eq(_decode(body).status, DAMAGED, "%s = %d 超出範圍" % [case[0], case[1]])
 	check_eq([GameFrame.MAX_STARTING_CASH, GameFrame.MAX_WEEKS], [1000000000000, 5200], "範圍是固定的常數")
 	# 遊戲資料的上限比存檔的範圍小也不影響：存檔只看自己的範圍。
