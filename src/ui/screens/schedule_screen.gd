@@ -217,23 +217,17 @@ func _show_outlook(outlook: WeekOutlook) -> void:
 	%GrowthLabel.add_theme_color_override("font_color", UiTokens.SUCCESS if gains else UiTokens.MUTED)
 
 
-## 沒有任何成長時說明原因：沒有排課、排了但都停掉，或上了課但不足 1 點。
+## 沒有任何成長時說明原因，判定來自 WeekSummary。
 func _explain_no_growth(outlook: WeekOutlook) -> String:
-	var planned: int = 0
-	var held: int = 0
-	for count: Vector2i in _session.weekly_lessons(_session.current_plan()).values():
-		planned += count.x
-		held += count.y
-	if planned == 0:
-		return "這週沒有安排課程"
-	if held > 0:
-		return "上了 %d 堂，不足 1 點%s" % [held, "" if outlook.is_final else "，會累積到之後"]
-	var reasons: Dictionary[LedgerEntry.Reason, bool] = {}
-	for entry: LedgerEntry in outlook.report.interrupted:
-		if _session.catalog.ability_of(entry.planned_id):
-			reasons[entry.reason] = true
+	var summary: WeekSummary = _session.summary_of(outlook.report)
+	match summary.no_growth:
+		WeekSummary.NoGrowth.NO_LESSONS:
+			return "這週沒有安排課程"
+		WeekSummary.NoGrowth.TOO_SMALL:
+			return "上了 %d 堂，不足 1 點%s" % [summary.held_lessons, "" if outlook.is_final else "，會累積到之後"]
 	# 原因不只一種時不挑其中一個說，每一格的原因點開就看得到。
-	return "排了 %d 堂課，%s會改成休息" % [planned, "都因為%s" % STOPPED_BY[reasons.keys()[0]] if reasons.size() == 1 else "全部"]
+	var stops: Array[WeekSummary.Stop] = summary.stops.filter(func(stop: WeekSummary.Stop) -> bool: return stop.lessons > 0)
+	return "排了 %d 堂課，%s會改成休息" % [summary.planned_lessons, "都因為%s" % STOPPED_BY[stops[0].reason] if stops.size() == 1 else "全部"]
 
 
 ## 一行說明：連續填入的結果、第一個問題，或一句提示。
@@ -396,7 +390,9 @@ func _describe_cost(id: String, course: CourseOffer, activity: ActivityOffer, tr
 		pass
 	elif course:
 		var lessons: Dictionary[String, Vector2i] = _session.weekly_lessons(_session.current_plan())
-		parts.append("%s這週排了 %d 堂，最多 %d 堂" % [Abilities.NAMES[course.course.ability], lessons[course.course.ability].x, course.weekly_limit])
+		# 行程還有不能執行的格子時沒有整週的堂數，不顯示這一項。
+		if lessons.has(course.course.ability):
+			parts.append("%s這週排了 %d 堂，最多 %d 堂" % [Abilities.NAMES[course.course.ability], lessons[course.course.ability].x, course.weekly_limit])
 	elif activity and activity.weekly_limit:
 		parts.append("這週其他時間排了 %d 格，最多 %d 格" % [activity.used, activity.weekly_limit])
 	return ("以%s為例　" % ScheduleWords.slot_name(_example_slot()) if _is_picking_brush else "") + "　".join(parts)

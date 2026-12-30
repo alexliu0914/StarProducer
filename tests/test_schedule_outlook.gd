@@ -102,6 +102,10 @@ func test_lessons_that_only_accumulate() -> void:
 	check_eq([_outlook(shell).report.interrupted.size(), _outlook(shell).report.ability_gains["sing"]], [0, 0], "正式規則：有上課，成長不足 1 點")
 	var shown: String = _text(shell, "GrowthLabel")
 	check(not shown.contains("沒有安排") and shown.contains("不足 1 點") and shown.contains("會累積"), "會累積：%s" % shown)
+	# 另一堂還沒解鎖而停掉，只說實際上了幾堂。
+	_week(shell, {"scene_acting": [3]})
+	_reopen(shell)
+	check(_text(shell, "GrowthLabel").contains("上了 1 堂"), "排 2 堂上 1 堂：%s" % _text(shell, "GrowthLabel"))
 	_session(shell).state.week = 4
 	_session(shell).state.plan = WeekPlan.new(4)
 	_week(shell, {"vocal": [0]})

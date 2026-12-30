@@ -804,6 +804,7 @@ func _outlook_of(settled: GameState) -> WeekOutlook:
 	result.debt_weeks = settled.debt_weeks
 	result.is_bankrupt = _is_bankrupt(settled)
 	result.is_final = _is_final(settled)
+	result.is_next_debt_fatal = not result.is_final and _exceeds_grace(settled, settled.debt_weeks + 1)
 	return result
 
 
@@ -916,6 +917,11 @@ func growth_of(report: WeekReport) -> Array[AbilityGrowth]:
 	return result
 
 
+## 一週的重點：標題的情境、沒有成長的原因與停掉的格子。report 可以是預覽或週報，兩者相同。report 為 null 時回傳 null。
+func summary_of(report: WeekReport) -> WeekSummary:
+	return WeekSummary.of(catalog, report, growth_of(report)) if report else null
+
+
 ## 這一週在訓練中發現的天賦。內容是副本。存檔沒有記錄是哪一週發現的，因此由帳本重新推算。
 ## 推算到最後必須與現在知道的完全相同，否則無法確定是哪一週，一律為空。日後調整天賦資料的舊進度就是這種情況。
 ## 產生版本為 0 的天賦是升級舊存檔時才補上的，不知道從哪一堂課開始計算，也一律為空。
@@ -1022,7 +1028,12 @@ func is_bankrupt() -> bool:
 
 ## 破產與遊戲結束的唯一判斷，預告與實際結果都使用這裡。
 func _is_bankrupt(settled: GameState) -> bool:
-	return settled.debt_weeks > settled.frame.debt_grace_weeks
+	return _exceeds_grace(settled, settled.debt_weeks)
+
+
+## 連續負債 weeks 週是否超過這一局的寬限。
+func _exceeds_grace(settled: GameState, weeks: int) -> bool:
+	return weeks > settled.frame.debt_grace_weeks
 
 
 func _is_final(settled: GameState) -> bool:
