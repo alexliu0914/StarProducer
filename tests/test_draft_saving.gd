@@ -247,9 +247,100 @@ func test_archiving_the_only_copy_makes_the_game_unsaved() -> void:
 	check(_restarted() == null, "玩家自己刪除的存檔不會被寫回來")
 
 
+## 主檔由不相容的資料寫成，因此受保護。備份仍然可以讀取。
+func _protect(slot: SaveStore.Slot, backup: GameSession, incompatible: GameSession = session_at(1, catalog(70000))) -> void:
+	store.save(slot, incompatible)
+	var newer: PackedByteArray = read_bytes(store.path(slot))
+	store.delete(slot)
+	store.save(slot, backup)
+	write_bytes(store.path(slot, SaveStore.BACKUP), read_bytes(store.path(slot)))
+	write_bytes(store.path(slot), newer)
+
+
+## 手動欄位的備份也一樣。之後再封存其他欄位，不可讓這件事被忘記。
+func test_the_only_copy_can_come_from_any_slot() -> void:
+	for source: SaveStore.Slot in [AUTO, ONE]:
+		tear_down()
+		_protect(source, _draft(2, {0: "shift"}))
+		_protect(TWO, _draft(2, {0: "drama"}))
+		var service: GameService = _service()
+		service.load_confirmed_backup(source, service.inspect_backup(source).session)
+		service.archive_save(TWO)
+		check(not service.has_unsaved_progress(), "欄位 %d：備份還在" % source)
+		_protect(TWO, _draft(2, {0: "drama"}))
+		service.archive_save(source)
+		check(service.has_unsaved_progress(), "欄位 %d：已經沒有可以讀取的一份" % source)
+		service.archive_save(TWO)
+		check(service.has_unsaved_progress(), "欄位 %d：封存其他欄位之後仍然要寫入" % source)
+		service.flush_progress()
+		check_same(_restarted(), service.session, "欄位 %d：寫入自動槽" % source)
+
+
+func _is_readable(session: GameSession) -> bool:
+	for slot: SaveStore.Slot in [AUTO, ONE, TWO]:
+		for found: LoadResult in [store.load_slot(slot, session.catalog), store.load_backup(slot, session.catalog)]:
+			if found.session and GameService.is_same_save(found.session, session):
+				return true
+	return false
+
+
+## 任意順序的讀取、修改、覆蓋、封存與刪除之後，只要遊戲認為不必保存，就一定有一個欄位讀得到這一份。
+## 玩家自己刪除的除外。
+func test_nothing_is_forgotten_in_any_order() -> void:
+	var lost: int = 0
+	var drafts: Array = ["shift", "vocal", "drama"].map(func(activity: String) -> GameSession: return _draft(1, {0: activity}))
+	var incompatible: GameSession = session_at(1, catalog(70000))
+	var content: Catalog = catalog()
+	for sample: int in 300:
+		tear_down()
+		var rng: SeededRng = SeededRng.new(sample)
+		var pick: Callable = func(options: Array) -> Variant: return options[rng.roll(0, options.size() - 1)]
+		for slot: SaveStore.Slot in [AUTO, ONE, TWO]:
+			match rng.roll(0, 3):
+				1:
+					store.save(slot, pick.call(drafts))
+				2, 3:
+					_protect(slot, pick.call(drafts), incompatible)
+		var service: GameService = GameService.new(content, store, _content.story)
+		var is_deleted: bool = false
+		var steps: PackedStringArray = []
+		for step: int in 12:
+			var slot: SaveStore.Slot = pick.call([AUTO, ONE, TWO])
+			var action: String = pick.call(["load", "backup", "backup", "edit", "edit", "save", "save", "archive", "archive", "delete", "flush"])
+			steps.append("%s %d" % [action, slot])
+			match action:
+				"load":
+					if service.load_game(slot).session:
+						is_deleted = false
+				"backup":
+					var backup: GameSession = service.inspect_backup(slot).session
+					if backup:
+						service.load_confirmed_backup(slot, backup)
+						is_deleted = false
+				"edit":
+					if service.session:
+						service.session.set_slot(0, pick.call(["shift", "vocal", "drama"]))
+				"save":
+					if slot != AUTO:
+						service.save_game(slot)
+				"archive":
+					service.archive_save(slot)
+				"delete":
+					service.delete_save(slot)
+					is_deleted = true
+				"flush":
+					service.flush_progress()
+			if service.session == null or is_deleted:
+				continue
+			if service.has_unsaved_progress():
+				lost += 1
+			else:
+				check(_is_readable(service.session), "種子 %d：沒有任何欄位讀得到，卻認為不必保存。%s" % [sample, "、".join(steps)])
+	check(lost > 100, "有測到需要保存的情況：%d 次" % lost)
+
+
 ## 封存與這一局無關的欄位，不影響這一局，也不可因此寫入自動槽取代另一局。
 func test_archiving_another_slot_changes_nothing() -> void:
-	const TWO: SaveStore.Slot = SaveStore.Slot.MANUAL_2
 	store.save(TWO, session_at(2, catalog(70000)))
 	var newer: PackedByteArray = read_bytes(store.path(TWO))
 	store.delete(TWO)

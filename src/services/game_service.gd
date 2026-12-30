@@ -16,6 +16,8 @@ var session: GameSession
 var _store: SaveStore
 ## 最近一次讀出或自動寫入這一局的欄位。讀取備份、開新遊戲或那個欄位被刪除之後為 NOWHERE。只用來告訴玩家進度是否已保存。
 var _kept_in: int = NOWHERE
+## 這一局由哪個受保護欄位的備份讀取。不是時為 NOWHERE。
+var _backup_in: int = NOWHERE
 ## 最近一次成功寫入或讀出時的進度，用來判斷有沒有新進展。
 var _saved_progress: int = 0
 ## 這一局已經沒有任何一份可以讀取，即使沒有新進展，下一個保存點也要寫入。
@@ -41,6 +43,7 @@ func close_game() -> void:
 		session.close_story()
 	session = null
 	_kept_in = NOWHERE
+	_backup_in = NOWHERE
 
 
 func save_game(slot: SaveStore.Slot) -> SaveResult:
@@ -86,7 +89,10 @@ func load_confirmed(slot: SaveStore.Slot, shown: GameSession) -> ConfirmedLoad:
 
 ## 同上，讀取的是受保護的槽裡較舊的備份。槽仍然受保護，之後不能寫入，直到玩家封存或刪除。
 func load_confirmed_backup(slot: SaveStore.Slot, shown: GameSession) -> ConfirmedLoad:
-	return _adopt(inspect_backup(slot), shown, NOWHERE)
+	var result: ConfirmedLoad = _adopt(inspect_backup(slot), shown, NOWHERE)
+	if result.outcome == ConfirmedLoad.Outcome.LOADED:
+		_backup_in = slot
+	return result
 
 
 class ConfirmedLoad extends RefCounted:
@@ -119,9 +125,9 @@ func _adopt(found: LoadResult, shown: GameSession, source: int) -> ConfirmedLoad
 func archive_save(slot: SaveStore.Slot) -> SaveStore.ArchiveResult:
 	var result: SaveStore.ArchiveResult = _store.archive(slot)
 	if result.outcome == SaveStore.ArchiveResult.Outcome.CLEARED:
+		# 封存的欄位裡有這一局唯一可以讀取的一份。玩家自己刪除時不同，那時不寫回來。
+		_has_lost_copy = _has_lost_copy or slot in [_kept_in, _backup_in]
 		_forget(slot)
-		# 欄位已經清空，自動存檔又寫得進去了。玩家自己刪除時不同，那時不寫回來。
-		_has_lost_copy = session != null and _kept_in == NOWHERE and slot == _automatic_slot()
 	return result
 
 
@@ -134,6 +140,8 @@ func delete_save(slot: SaveStore.Slot) -> Error:
 func _forget(slot: SaveStore.Slot) -> void:
 	if _kept_in == slot:
 		_kept_in = NOWHERE
+	if _backup_in == slot:
+		_backup_in = NOWHERE
 
 
 func is_exploring() -> bool:
@@ -207,6 +215,7 @@ func autosave() -> SaveResult:
 	var result: SaveResult = save_game(slot)
 	if result.status == SaveResult.Status.SAVED:
 		_kept_in = slot
+		_backup_in = NOWHERE
 		_saved_progress = _progress_of(session)
 		_has_lost_copy = false
 		if slot == SaveStore.Slot.AUTO:
