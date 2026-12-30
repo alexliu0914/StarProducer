@@ -97,6 +97,8 @@ const NAMES: Dictionary[String, String] = {
 	"15e-schedule-tired": "本週行程：疲勞過高",
 	"15f-schedule-debt": "本週行程：公司會欠錢",
 	"15g-schedule-bankrupt": "本週行程：公司會撐不下去",
+	"15j-schedule-stopped": "本週行程：課程全部因資金不足停課",
+	"15k-schedule-full": "本週行程：21 格都有活動",
 	"15h-fill": "連續填入：選好活動",
 	"15i-fill-refused": "連續填入：不能排入",
 	"16-pick": "選活動",
@@ -105,6 +107,8 @@ const NAMES: Dictionary[String, String] = {
 	"16d-pick-over": "選活動：第 4 堂的限制",
 	"16e-pick-fill": "選活動：連續填入",
 	"16f-pick-disrupts": "選活動：會影響後面的格子",
+	"16g-pick-debt": "選活動：打工改成休息會欠錢",
+	"16h-pick-bankrupt": "選活動：打工改成休息會撐不下去",
 	"14-saves": "存檔與讀檔",
 	"14b-load-problems": "讀檔（各種狀態）",
 	"14c-recover-backup": "從備份恢復",
@@ -442,6 +446,12 @@ func show(screen_name: String) -> void:
 			service.session.state.cash = -2000
 			service.session.state.debt_weeks = 1
 			_open_schedule("yuan", {"shift": [0]})
+		"15j-schedule-stopped":
+			sign_with("mu")
+			service.session.state.cash = 900
+			_open_schedule("mu", {"vocal": [1, 4], "idea_sparks": [7]})
+		"15k-schedule-full":
+			_open_schedule("yuan", {"shift": [0, 3, 6, 9, 12, 15], "drama": [1, 7, 13], "speech_basics": [4, 10, 16], "posture": [2, 8, 18], "vocal": [5, 11, 19], "rhythm_basics": [14, 17, 20]})
 		"15h-fill", "15i-fill-refused":
 			_open_schedule("mu", WEEK)
 			_press("%FillButton", 1)
@@ -472,6 +482,13 @@ func show(screen_name: String) -> void:
 			_open_schedule("mu", {"vocal": [4, 7, 10]})
 			_press("%Board/Slot1", 1)
 			_press("%Picker/Card_vocal", 1)
+		"16g-pick-debt", "16h-pick-bankrupt":
+			sign_with("mu")
+			service.session.state.cash = 5000
+			service.session.state.debt_weeks = int(screen_name == "16h-pick-bankrupt")
+			_open_schedule("mu", {"shift": [0]})
+			_press("%Board/Slot0", 1)
+			_press("%Picker/Card_rest", 1)
 		"14-saves":
 			play("mu")
 			shell.open(Routes.SAVES, {"saving": true})

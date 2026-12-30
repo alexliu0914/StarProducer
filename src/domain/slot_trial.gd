@@ -5,6 +5,14 @@ extends RefCounted
 
 const NOT_AVAILABLE: String = "現在不能安排這個活動"
 
+## 這次修改讓公司資金變糟到什麼程度。
+enum Risk {
+	NONE, ## 沒有負債，或這次修改沒有讓資金變少
+	DEBT, ## 原本不會負債，修改之後會
+	DEEPER, ## 原本就會負債，修改之後欠更多
+	BANKRUPT, ## 修改之後公司會撐不下去
+}
+
 var slot: int
 var action_id: String
 ## 不能排入的原因。可以排入時為空字串。
@@ -19,6 +27,8 @@ var is_unchanged: bool
 var interruption: String
 ## 排入之後這一週的處境。整份行程不能使用時為 null。
 var outlook: WeekOutlook
+## 還沒排入時這一週的處境。整份行程不能使用時為 null。
+var current: WeekOutlook
 
 
 ## 不改變任何狀態。新排入的活動必須真的會進行：排了也只會改成休息的，一律拒絕並說明原因。
@@ -45,10 +55,21 @@ static func of(session: GameSession, target: int, id: String) -> SlotTrial:
 	trial.interruption = session.explain_interruption(after, target)
 	if not trial.is_unchanged:
 		trial.refusal = trial.interruption
-	var before: WeekReport = session.preview(plan)
-	var stopped: Array = before.interrupted.map(func(other: LedgerEntry) -> int: return other.slot) if before else []
+	trial.current = session.outlook(plan)
+	var stopped: Array = trial.current.report.interrupted.map(func(other: LedgerEntry) -> int: return other.slot) if trial.current else []
 	trial.disrupted = after.interrupted.filter(func(other: LedgerEntry) -> bool: return other.slot != target and not other.slot in stopped)
 	return trial
+
+
+## 只比較修改前後兩份正式的試算。換成休息、打工或課程都一樣，只有讓資金變少才算風險。
+func risk() -> Risk:
+	if outlook == null or not outlook.is_in_debt():
+		return Risk.NONE
+	if current and current.report.cash_end <= outlook.report.cash_end:
+		return Risk.NONE
+	if outlook.is_bankrupt:
+		return Risk.BANKRUPT
+	return Risk.DEEPER if current and current.is_in_debt() else Risk.DEBT
 
 
 ## 可以排入時才修改行程。

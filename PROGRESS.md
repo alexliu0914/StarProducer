@@ -28,9 +28,11 @@ xvfb-run -s "-screen 0 1280x720x24" .toolchain/godot-*/godot --path . --renderin
 |---|---|---|
 |實作前|RED|畫面 22 項中 21 項失敗，`SlotTrial` 6 項中 4 項失敗|
 |實作後|GREEN|`test_schedule_screens` 35 項、`test_slot_trial` 7 項。獨立審查找到的問題也先以測試重現|
-|版面檢查|PASS|15 個新畫面 × 全部解析度、大字模式、大字加兩側瀏海|
-|`tools/verify.sh`|PASS|本機 Linux，723 項測試（main 681 項）與 18 項金鑰測試|
-|變異檢查|PASS|本機 Linux，新增與受影響的 12 個檔案共 104 項，未抓到 0 項。分批執行，抓到的項目遇到第一個失敗就停止|
+|成長與資金說明 RED|已取得|第一輪審查的 ISSUE-001、002：以修正前的程式執行 `test_schedule_outlook`，當時 10 項中 8 項失敗。修正後 12 項通過|
+|與 SAVE-005B 的整合|PASS|`test_schedule_saves` 7 項：第 10 版升級、第 11 版草稿、這一局自己的前提、升級失敗後補存、受保護的自動槽、不合法的舊行程仍安全拒絕|
+|版面檢查|PASS|19 個新畫面 × 全部解析度、大字模式、大字加兩側瀏海|
+|`tools/verify.sh`|PASS|本機 Linux，785 項測試（main 724 項）與 18 項金鑰測試|
+|變異檢查|進行中|分批執行，抓到的項目遇到第一個失敗就停止|
 |實機|未執行|PENDING DEVICE VALIDATION|
 ### 畫面位置
 截圖不加入版本庫，以上面的指令重新產生。

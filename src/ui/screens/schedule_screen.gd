@@ -6,6 +6,11 @@ extends GameScreen
 ## 修改一律經過 SlotTrial，數字一律來自 GameSession 的查詢。排好的行程由外殼在離開畫面、進入背景與關閉時保存。
 ## 執行這一週還沒有開放。行程含有不能執行的安排時仍會原樣顯示，一次修正的按鈕等 SAVE-005C 完成後加在訊息那一列。
 
+## 整週的課都因為同一個原因停掉時的簡短說法。
+const STOPPED_BY: Dictionary[LedgerEntry.Reason, String] = {
+	LedgerEntry.Reason.EXHAUSTED: "太累", LedgerEntry.Reason.NO_CASH: "資金不足", LedgerEntry.Reason.LOCKED: "還沒解鎖",
+	LedgerEntry.Reason.CAPPED: "沒有成長空間", LedgerEntry.Reason.WEEKLY_LIMIT: "這週已滿",
+}
 ## 還沒有選擇任何活動。
 const NOTHING: String = ""
 ## 高度不到這個值時，例如大字模式，收起疲勞走勢並縮短文字。
@@ -209,8 +214,27 @@ func _show_outlook(outlook: WeekOutlook) -> void:
 	for ability: String in Abilities.IDS:
 		if report.ability_gains.get(ability, 0) > 0:
 			gains.append("%s +%d" % [_short(ability), report.ability_gains[ability]])
-	%GrowthLabel.text = "成長　%s" % ("　".join(gains) if gains else "這週沒有安排課程")
+	%GrowthLabel.text = "成長　%s" % ("　".join(gains) if gains else _explain_no_growth(report))
 	%GrowthLabel.add_theme_color_override("font_color", UiTokens.SUCCESS if gains else UiTokens.MUTED)
+
+
+## 沒有任何成長時說明原因：沒有排課、排了但都停掉，或上了課但不足 1 點。
+func _explain_no_growth(report: WeekReport) -> String:
+	var planned: int = 0
+	var held: int = 0
+	for count: Vector2i in _session.weekly_lessons(_session.current_plan()).values():
+		planned += count.x
+		held += count.y
+	if planned == 0:
+		return "這週沒有安排課程"
+	if held > 0:
+		return "上了 %d 堂，不足 1 點，會累積到之後" % held
+	var reasons: Dictionary[LedgerEntry.Reason, bool] = {}
+	for entry: LedgerEntry in report.interrupted:
+		if _session.catalog.ability_of(entry.planned_id):
+			reasons[entry.reason] = true
+	# 原因不只一種時不挑其中一個說，每一格的原因點開就看得到。
+	return "排了 %d 堂課，%s會改成休息" % [planned, "都因為%s" % STOPPED_BY[reasons.keys()[0]] if reasons.size() == 1 else "全部"]
 
 
 ## 一行說明：連續填入的結果、第一個問題，或一句提示。
@@ -268,9 +292,11 @@ func _fill(slot: int) -> void:
 	elif trial.interruption:
 		_reply_color = UiTokens.CORAL
 		_reply = "%s會改成休息：%s" % [where, trial.interruption]
-	elif trial.disrupted:
-		_reply_color = UiTokens.AMBER_LIGHT
-		_reply = "已填入%s，但%s會改成休息%s" % [where, ScheduleWords.slot_name(trial.disrupted[0].slot), _others(trial.disrupted.size() - 1)]
+	elif _side_effects(trial, true):
+		_reply_color = UiTokens.CORAL if trial.risk() != SlotTrial.Risk.NONE else UiTokens.AMBER_LIGHT
+		# 大字模式只放得下最重要的一件，其他的格子上也有標示。
+		var effects: Array[String] = _side_effects(trial, true)
+		_reply = "已填入%s，但%s" % [where, "；".join(effects) if _is_roomy() else effects[0]]
 	else:
 		_reply = "已把%s填入%s。" % [_session.catalog.name_of(_brush), where]
 	_refresh_board()
@@ -381,11 +407,11 @@ func _describe_note(id: String, course: CourseOffer, trial: SlotTrial) -> void:
 		return
 	# 原本就排在這裡、後來因為其他格子而停掉的，也在這裡說明。
 	var problem: String = trial.interruption if trial.interruption else trial.refusal
-	var effects: Array[String] = _side_effects(id, trial)
+	var effects: Array[String] = _side_effects(trial)
 	if problem:
 		_note(problem, UiTokens.CORAL)
 	elif effects:
-		_note("排入後，%s" % "；".join(effects), UiTokens.CORAL)
+		_note("%s後，%s" % ["改成休息" if id == Catalog.REST else "排入", "；".join(effects)], UiTokens.CORAL)
 	elif course and course.is_tired:
 		_note("這時已經累了，成長只剩 %d%%。先休息會更有效。" % course.course.tired_percent, UiTokens.AMBER_LIGHT)
 	elif course:
@@ -394,17 +420,20 @@ func _describe_note(id: String, course: CourseOffer, trial: SlotTrial) -> void:
 		_note("休息也是安排，恢復之後上課更有效。" if id == Catalog.REST else "", UiTokens.PAPER)
 
 
-## 排入之後對其他格子與公司資金的影響。沒有改變行程，或只是休息與打工時，不提資金。
-func _side_effects(id: String, trial: SlotTrial) -> Array[String]:
+## 排入之後對公司資金與其他格子的影響，最重要的在前面。is_brief 時不寫其他格子的活動名稱。
+func _side_effects(trial: SlotTrial, is_brief: bool = false) -> Array[String]:
 	var effects: Array[String] = []
-	if trial.is_unchanged:
-		return effects
+	match trial.risk():
+		SlotTrial.Risk.BANKRUPT:
+			effects.append("公司會撐不下去")
+		SlotTrial.Risk.DEBT:
+			effects.append("這週結算會欠 %s 元" % UiTokens.money(-trial.outlook.report.cash_end))
+		SlotTrial.Risk.DEEPER:
+			effects.append("欠款增加到 %s 元" % UiTokens.money(-trial.outlook.report.cash_end))
 	if trial.disrupted:
 		var first: LedgerEntry = trial.disrupted[0]
-		var name: String = "的%s" % ScheduleWords.activity_name(_session.catalog, first.planned_id) if _is_roomy() else ""
+		var name: String = "的%s" % ScheduleWords.activity_name(_session.catalog, first.planned_id) if _is_roomy() and not is_brief else ""
 		effects.append("%s%s會改成休息%s" % [ScheduleWords.slot_name(first.slot), name, _others(trial.disrupted.size() - 1)])
-	if trial.outlook and trial.outlook.is_in_debt() and _session.catalog.actions[id].cost > 0:
-		effects.append("公司會撐不下去" if trial.outlook.is_bankrupt else "這週結算會欠 %s 元" % UiTokens.money(-trial.outlook.report.cash_end))
 	return effects
 
 
