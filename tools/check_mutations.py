@@ -72,6 +72,8 @@ RADAR = "src/ui/components/radar_chart.gd"
 METER = "src/ui/components/stat_meter.gd"
 OFFICE = "src/ui/screens/office_screen.gd"
 SCHEDULE = "src/ui/screens/schedule_screen.gd"
+WEEK_SUMMARY = "src/domain/week_summary.gd"
+WEEK_OUTLOOK = "src/domain/week_outlook.gd"
 SLOT_TRIAL = "src/domain/slot_trial.gd"
 WEEK_BOARD = "src/ui/components/week_board.gd"
 ACTIVITY_PICKER = "src/ui/components/activity_picker.gd"
@@ -130,8 +132,8 @@ MUTATIONS = [
     (RULES, "\tentries.make_read_only()\n", ""),
     # 首次負債與休息規則
     (SESSION, "return _is_bankrupt(settled) or settled.week", "return settled.debt_weeks > 0 or settled.week"),
-    (SESSION, "return settled.debt_weeks > settled.frame.debt_grace_weeks", "return settled.cash < 0"),
-    (SESSION, "return settled.debt_weeks > settled.frame.debt_grace_weeks", "return settled.debt_weeks > catalog.debt_grace_weeks"),
+    (SESSION, "return weeks > settled.frame.debt_grace_weeks", "return settled.cash < 0"),
+    (SESSION, "return weeks > settled.frame.debt_grace_weeks", "return weeks > catalog.debt_grace_weeks"),
     (SESSION, "settled.week >= settled.frame.final_week", "settled.week >= catalog.final_week"),
     (SESSION, "initial.frame = GameFrame.of(game_catalog)\n\tinitial.cash = initial.frame.starting_cash", "initial.frame = GameFrame.of(game_catalog)\n\tinitial.cash = 60000"),
     (FRAME, "return _starting_cash\n", "return 60000\n"),
@@ -1124,10 +1126,6 @@ MUTATIONS = [
     (SLOT_TRIAL, "Risk.DEEPER if current and current.is_in_debt() else Risk.DEBT", "Risk.DEBT"),
     (SCHEDULE, "\"；\".join(effects) if _is_roomy() else effects[0]", "\"；\".join(effects)"),
     (SCHEDULE, "\"改成休息\" if id == Catalog.REST else \"排入\"", "\"排入\""),
-    (SCHEDULE, "\tif planned == 0:\n", "\tif true:\n"),
-    (SCHEDULE, "\tif held > 0:\n", "\tif false:\n"),
-    (SCHEDULE, "\t\tif _session.catalog.ability_of(entry.planned_id):\n\t\t\treasons", "\t\tif true:\n\t\t\treasons"),
-    (SCHEDULE, "if reasons.size() == 1 else \"全部\"", "if true else \"全部\""),
     (SCHEDULE, "\tif not trial.is_unchanged or trial.interruption or _filled == null:\n", "\tif true:\n"),
     (SCHEDULE, "\tif not trial.is_unchanged or trial.interruption or _filled == null:\n", "\tif not trial.is_unchanged or _filled == null:\n"),
     (SCHEDULE, "\tif _filled.refusal:\n", "\tif false:\n"),
@@ -1135,6 +1133,41 @@ MUTATIONS = [
     (SCHEDULE, "\tif effects:\n\t\t# 大字", "\tif false:\n\t\t# 大字"),
     (SCHEDULE, "\"\" if is_brief and effects else _others(trial.disrupted.size() - 1)", "_others(trial.disrupted.size() - 1)"),
     (SCHEDULE, "\"\" if outlook.is_final else \"，會累積到之後\"", "\"，會累積到之後\""),
+    (WEEK_SUMMARY, "\t\tif entry.slot == LedgerEntry.NO_SLOT:\n\t\t\tcontinue\n\t\tis_blank", "\t\tis_blank"),
+    (WEEK_SUMMARY, "is_blank and entry.planned_id == Catalog.REST", "is_blank and entry.action_id == Catalog.REST"),
+    (WEEK_SUMMARY, "planned_lessons += int(ability != \"\")", "planned_lessons += int(entry.stat != \"\")"),
+    (WEEK_SUMMARY, "held_lessons += int(entry.stat != \"\")", "held_lessons += int(ability != \"\")"),
+    (WEEK_SUMMARY, "shifts += int(entry.income > 0)", "shifts += int(ability == \"\" and entry.planned_id != Catalog.REST)"),
+    (WEEK_SUMMARY, "\t\tstop.abilities.assign(Abilities.IDS.filter(func(id: String) -> bool: return id in stop.abilities))\n", "\t\tpass\n"),
+    (WEEK_SUMMARY, "a.slots.size() > b.slots.size() if", "a.slots.size() < b.slots.size() if"),
+    (WEEK_SUMMARY, "else a.slots[0] < b.slots[0])", "else a.slots[0] > b.slots[0])"),
+    (WEEK_SUMMARY, "return stop.reason == entry.reason)", "return true)"),
+    (WEEK_SUMMARY, "\tif ability:\n\t\tstop.lessons += 1\n", "\tif true:\n\t\tstop.lessons += 1\n"),
+    (WEEK_SUMMARY, "return each.is_promoted())", "return false)"),
+    (WEEK_SUMMARY, "\t\thighlights.sort_custom(func(a: AbilityGrowth, b: AbilityGrowth) -> bool: return _comes_first(rules, a, b))\n", ""),
+    (WEEK_SUMMARY, "\tif most > 0:\n", "\tif true:\n"),
+    (WEEK_SUMMARY, "return each.gain() == most)", "return each.gain() > 0)"),
+    (WEEK_SUMMARY, "\tif a.grade_after != b.grade_after:\n", "\tif false:\n"),
+    (WEEK_SUMMARY, "return _rank(rules, a) > _rank(rules, b)", "return a.grade_after > b.grade_after"),
+    (WEEK_SUMMARY, "\tif a.gain() != b.gain():\n", "\tif false:\n"),
+    (WEEK_SUMMARY, "Abilities.IDS.find(a.ability) < Abilities.IDS.find(b.ability)", "Abilities.IDS.find(a.ability) > Abilities.IDS.find(b.ability)"),
+    (WEEK_SUMMARY, "\tif planned_lessons == 0:\n", "\tif false:\n"),
+    (WEEK_SUMMARY, "NoGrowth.TOO_SMALL if held_lessons > 0 else NoGrowth.ALL_STOPPED", "NoGrowth.ALL_STOPPED"),
+    (WEEK_SUMMARY, "NoGrowth.TOO_SMALL if held_lessons > 0 else", "NoGrowth.TOO_SMALL if stops.is_empty() else"),
+    (WEEK_SUMMARY, "Headline.PROMOTED if highlights[0].is_promoted() else Headline.IMPROVED", "Headline.IMPROVED"),
+    (WEEK_SUMMARY, "Headline.WORKED if shifts > 0 else Headline.RESTED", "Headline.RESTED if is_blank else Headline.WORKED"),
+    (WEEK_OUTLOOK, "\tif is_bankrupt:\n\t\treturn Standing.BANKRUPT\n", ""),
+    (WEEK_OUTLOOK, "Standing.ENDED_IN_DEBT if is_in_debt() else Standing.ENDED", "Standing.ENDED"),
+    (WEEK_OUTLOOK, "Standing.LAST_CHANCE if is_next_debt_fatal else Standing.IN_DEBT", "Standing.LAST_CHANCE"),
+    (SESSION, "not result.is_final and _exceeds_grace(settled, settled.debt_weeks + 1)", "_exceeds_grace(settled, settled.debt_weeks + 1)"),
+    (SESSION, "_exceeds_grace(settled, settled.debt_weeks + 1)", "_exceeds_grace(settled, settled.debt_weeks)"),
+    (SESSION, "_exceeds_grace(settled, settled.debt_weeks + 1)", "result.is_in_debt()"),
+    (SESSION, "return WeekSummary.of(catalog, report, growth_of(report)) if report else null", "return WeekSummary.of(catalog, report, []) if report else null"),
+    (SCHEDULE, "\tmatch summary.no_growth:\n\t\tWeekSummary.NoGrowth.NO_LESSONS:\n", "\tmatch summary.no_growth:\n\t\tWeekSummary.NoGrowth.NONE:\n"),
+    (SCHEDULE, "return stop.lessons > 0)", "return true)"),
+    (SCHEDULE, "if stops.size() == 1 else \"全部\"", "if true else \"全部\""),
+    (SCHEDULE, "% [summary.held_lessons, ", "% [summary.planned_lessons, "),
+    (WEEK_SUMMARY, "NoGrowth.TOO_SMALL if held_lessons > 0 else", "NoGrowth.TOO_SMALL if held_lessons == planned_lessons else"),
 ]
 
 
@@ -1158,11 +1191,12 @@ FOCUSED = {
     RULES: "test_courses,test_traits,test_week_rules,test_abilities,test_game_session,test_negotiation",
     REPORT: "test_week_queries,test_courses,test_week_rules,test_game_session",
     ENTRY: "test_courses,test_save_codec,test_week_rules,test_game_session",
-    SESSION: "test_frame_integration,test_save_frame,test_rule_changes,test_week_queries,test_story_isolation,test_courses,test_traits,test_abilities,test_radar_chart,test_negotiation,test_contract_terms,test_loyalty,test_talks_screens,test_week_rules,test_game_session,test_game_service,test_scouting,test_story,test_relationships,test_full_story",
+    SESSION: "test_week_summary,test_frame_integration,test_save_frame,test_rule_changes,test_week_queries,test_story_isolation,test_courses,test_traits,test_abilities,test_radar_chart,test_negotiation,test_contract_terms,test_loyalty,test_talks_screens,test_week_rules,test_game_session,test_game_service,test_scouting,test_story,test_relationships,test_full_story",
     **dict.fromkeys([STATE, CANDIDATE, STORY, PLAYER, STORY_VALIDATOR, DAY_WORDS], "test_week_queries,test_story_isolation,test_abilities,test_scouting,test_story,test_relationships,test_full_story,test_scouting_flow"),
     **dict.fromkeys([PEOPLE, RELATIONSHIP, RELATIONSHIP_RULES, PEOPLE_VALIDATOR, PEOPLE_DATA], "test_story_isolation,test_relationships,test_negotiation,test_contract_terms,test_loyalty,test_full_story"),
     **dict.fromkeys([ABILITY_RULES, ABILITIES_VALIDATOR, ABILITIES_DATA, RNG], "test_rng_continuation,test_courses,test_abilities,test_seeded_rng,test_week_rules"),
     **dict.fromkeys([CANDIDATES, PROLOGUE, MAP, OFFICE], "test_schedule_screens,test_progress_screens,test_scouting_flow"),
+    **dict.fromkeys([WEEK_SUMMARY, WEEK_OUTLOOK], "test_week_summary"),
     SLOT_TRIAL: "test_slot_trial,test_schedule_outlook,test_schedule_screens",
     **dict.fromkeys([SCHEDULE, WEEK_BOARD, ACTIVITY_PICKER, ACTIVITY_TILE, SCHEDULE_WORDS, FATIGUE_LINE], "test_schedule_outlook,test_schedule_screens,test_screen_layout_large,test_screen_layout_cutouts"),
     **dict.fromkeys([CONTRACT_RULES, TALKS, REVENUE], "test_negotiation,test_contract_terms,test_save_codec,test_game_service"),

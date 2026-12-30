@@ -39,6 +39,7 @@ func _ask_everything(session: GameSession, plan: WeekPlan) -> Array:
 	for report: WeekReport in [session.preview(plan), session.report(session.state.week)]:
 		if report:
 			results.append(session.growth_of(report))
+			results.append(session.summary_of(report))
 			for entry: LedgerEntry in report.interrupted:
 				results.append(session.explain_interruption(report, entry.slot))
 	results.append(session.discoveries(session.state.week))
