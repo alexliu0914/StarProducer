@@ -324,7 +324,7 @@ def score(task: tuple[str, str, str]) -> tuple[str, dict]:
 def own_jump(shown: np.ndarray, old: np.ndarray, plain: np.ndarray, skin: np.ndarray, ratio: float) -> float:
     """新羽化帶內側的跳動，只看與現行遮罩在同一張畫面、同一個位置不同的地方。其餘是立繪原有的壓縮雜訊。"""
     pairs = zip(*(study.edge_segments(picture - plain, skin, ratio, edge.INSET) for picture in (shown, old)))
-    return round(max((float(new[np.abs(new - before) > SAME].max(initial=0)) for (new, _), (before, _) in pairs), default=0.0), 3)
+    return round(max((float(np.abs(new[np.abs(new - before) > SAME]).max(initial=0)) for (new, _), (before, _) in pairs), default=0.0), 3)
 
 
 def checks_of(character: str, archive: pathlib.Path) -> tuple[str, dict]:

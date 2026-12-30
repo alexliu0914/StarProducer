@@ -268,7 +268,7 @@ class Verdict(unittest.TestCase):
                     self.assertIn(f"{key} imported_{name}", listed)
 
     def test_noise_is_compared_position_by_position(self):
-        """最大值相同但位置不同時，是新的瑕疵，不是既有的雜訊。"""
+        """最大值相同但位置或方向不同時，是新的瑕疵，不是既有的雜訊。"""
         size, columns = 200, np.arange(200)
         skin, plain = np.ones((size, size), bool), np.zeros((size, size, 3))
 
@@ -282,6 +282,7 @@ class Verdict(unittest.TestCase):
         self.assertEqual(measure(step(first, 3), step(first, 3)), 0)
         self.assertEqual(measure(step(second, 3), step(first, 3)), 3)
         self.assertEqual(measure(step(first, 2.5), step(first, 3)), 2.5)
+        self.assertEqual(measure(step(first, -3), step(first, 3)), 3)
 
 
 if __name__ == "__main__":
