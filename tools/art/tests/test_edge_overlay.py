@@ -254,17 +254,34 @@ class Verdict(unittest.TestCase):
         self.assertIn("沒有退件", self.failures(lambda report: report["characters"]["tang"]["faults"]["整圈白邊 1 像素"].update(smile=[])))
 
     def test_compression_noise_never_raises_the_limit(self):
-        """品質 95 的內側：只有與現行遮罩在同一張畫面相同時才放行，並且一定列出來。"""
+        """品質 95 的內側：只放行遊戲匯入檔裡，與現行遮罩在同一個位置相同的跳動，並且一定列出來。"""
         for key in ("zhou-q95-bust720", "zhou-q95-small", "tang-q95-full720"):
-            self.assertIn(key, self.failures(lambda report: report["display"][key]["new"]["tired"].update(inner_jump=2.05 + report["display"][key]["old"]["tired"]["inner_jump"])))
-        # 比門檻差、但比現行遮罩好的數字也不放行，否則舊遮罩的瑕疵會變成新的上限。
-        for key, scheme, value in (("zhou-q95-bust720", "new", 2.8), ("zhou-q95-small", "imported_new", 3.8), ("tang-q95-full720", "imported_new", 2.5)):
-            self.assertIn(key, self.failures(lambda report: report["display"][key][scheme]["tired"].update(inner_jump=value)))
+            # 現行遮罩在這些畫面有 2.6～3.9 的瑕疵，不可以變成新的上限。各種背景合併的數字沒有例外。
+            self.assertIn(key, self.failures(lambda report: report["display"][key]["new"]["tired"].update(inner_jump=2.1)))
+            self.assertIn(key, self.failures(lambda report: report["display"][key]["imported_new"]["tired"].update(inner_jump_own=2.1)))
+            for scheme in ("new", "imported_new"):
+                self.assertIn(key, self.failures(lambda report: report["display"][key][scheme]["tired"].update(inner_offset=1.9)))
         listed = "\n".join(self.report["compression_noise"])
         for key, value in self.report["display"].items():
-            for name, limit in (("inner_jump", 2.0), ("inner_offset", 1.8)):
-                if any(item[name] > limit for scheme in ("new", "imported_new") for item in value[scheme].values()):
-                    self.assertIn(key, listed)
+            for name, item in value["imported_new"].items():
+                if item["inner_jump"] > 2.0:
+                    self.assertIn(f"{key} imported_{name}", listed)
+
+    def test_noise_is_compared_position_by_position(self):
+        """最大值相同但位置不同時，是新的瑕疵，不是既有的雜訊。"""
+        size, columns = 200, np.arange(200)
+        skin, plain = np.ones((size, size), bool), np.zeros((size, size, 3))
+
+        def step(row: int, height: float) -> np.ndarray:
+            picture = plain.copy()
+            picture[row:row + 16, columns >= edge_acceptance.study.MARGIN + 8] = height
+            return picture
+
+        first, second = edge_acceptance.study.MARGIN, edge_acceptance.study.MARGIN + 48
+        measure = lambda shown, old: edge_acceptance.own_jump(shown, old, plain, skin, 1.0)
+        self.assertEqual(measure(step(first, 3), step(first, 3)), 0)
+        self.assertEqual(measure(step(second, 3), step(first, 3)), 3)
+        self.assertEqual(measure(step(first, 2.5), step(first, 3)), 2.5)
 
 
 if __name__ == "__main__":

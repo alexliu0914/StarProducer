@@ -313,10 +313,18 @@ def score(task: tuple[str, str, str]) -> tuple[str, dict]:
             shown = shot(character, f"{prefix}-real_{scheme}_{name}")
             moved = np.abs(shown - neutral).max(axis=-1)
             keep(rows, name, {"switch": int(moved[skin[name]].max(initial=0)), "switch_edge": int(moved[still[name] & ring].max(initial=0))} | edges(shown - real, name))
+            if scheme == "new":
+                rows[name]["inner_jump_own"] = own_jump(shown, shot(character, f"{prefix}-real_old_{name}"), real, skin[name], layout[2])
     if quality == "q95":
         prefix = f"{view}-riverside-q95"
         result["fade"] = {kind: int(np.abs(shot(character, f"{prefix}-{kind}") - shot(character, f"{prefix}-true_{kind}")).max()) for kind in (*(f"fade{percent}" for percent in FADES), "dim")}
     return f"{character}-{quality}-{view}", result
+
+
+def own_jump(shown: np.ndarray, old: np.ndarray, plain: np.ndarray, skin: np.ndarray, ratio: float) -> float:
+    """新羽化帶內側的跳動，只看與現行遮罩在同一張畫面、同一個位置不同的地方。其餘是立繪原有的壓縮雜訊。"""
+    pairs = zip(*(study.edge_segments(picture - plain, skin, ratio, edge.INSET) for picture in (shown, old)))
+    return round(max((float(new[np.abs(new - before) > SAME].max(initial=0)) for (new, _), (before, _) in pairs), default=0.0), 3)
 
 
 def checks_of(character: str, archive: pathlib.Path) -> tuple[str, dict]:
@@ -367,7 +375,10 @@ def verdict(report: dict) -> list[str]:
         if quality == "lossless":
             limits |= {f"{prefix}{name}": DISPLAY_LIMITS[source] for prefix in ("", "inner_") for name, source in EDGES.items()}
         else:
-            failures += [f"{key} {row} {name} {new} 超過 {DISPLAY_LIMITS[EDGES[name]]}，而且與現行遮罩的 {old} 不同" for name, row, new, old in inner_over(value) if abs(new - old) > SAME]
+            # 內側只有一個例外：遊戲的匯入檔原有的跳動。必須是同一張畫面、同一個位置，而且與現行遮罩相同。偏移沒有例外。
+            limits["inner_offset"] = DISPLAY_LIMITS["edge_offset"]
+            failures += [f"{key} {row} inner_jump {item['inner_jump']} 超過 {DISPLAY_LIMITS['edge_jump']}" for row, item in value["new"].items() if item["inner_jump"] > DISPLAY_LIMITS["edge_jump"]]
+            failures += [f"{key} 匯入檔 {row} inner_jump {item['inner_jump_own']} 超過 {DISPLAY_LIMITS['edge_jump']}，與現行遮罩在同一個位置不同" for row, item in value["imported_new"].items() if item["inner_jump_own"] > DISPLAY_LIMITS["edge_jump"]]
         failures += [f"{key} {name} {top(name)} 超過 {allowed}" for name, allowed in limits.items() if top(name) > allowed]
         failures += [f"{key} {name} {found} 超過 {limit}" for name, found in value["fade"].items() if found > limit]
         for fault, item in value["broken"].items():
@@ -459,19 +470,10 @@ def pictures(archive: pathlib.Path) -> None:
     sheet(rows, ["舊方案", "新方案", "正確的完整立繪", f"新與正確的差異 {HEAT_GAIN} 倍", f"新與舊的差異 {HEAT_GAIN} 倍"], OUT / "regression.jpg")
 
 
-def inner_over(value: dict) -> list[tuple[str, str, float, float]]:
-    """新羽化帶內側超過門檻的每一張畫面，以及現行遮罩在同一張畫面的數字。"""
-    rows = []
-    for scheme in ("", "imported_"):
-        old = value[f"{scheme}old" if scheme else "old"]
-        for row, item in value[f"{scheme}new" if scheme else "new"].items():
-            rows += [(name, f"{scheme}{row}", item[f"inner_{name}"], old[row][f"inner_{name}"]) for name in ("jump", "offset") if item[f"inner_{name}"] > DISPLAY_LIMITS[EDGES[name]]]
-    return rows
-
-
 def compression_noise(report: dict) -> list[str]:
-    """品質 95 的立繪在內側超過門檻的畫面，新舊遮罩並列。要讓人看到，不可只說全部符合。"""
-    return [f"{key} {row} {name} 新 {new}、舊 {old}" for key, value in report["display"].items() if "-q95-" in key for name, row, new, old in inner_over(value)]
+    """品質 95 的匯入檔在內側超過門檻的畫面，新舊遮罩並列。要讓人看到，不可只說全部符合。"""
+    return [f"{key} imported_{name} jump 新 {item['inner_jump']}、舊 {value['imported_old'][name]['inner_jump']}" for key, value in report["display"].items() if "-q95-" in key
+            for name, item in value["imported_new"].items() if item["inner_jump"] > DISPLAY_LIMITS["edge_jump"]]
 
 
 def main() -> int:
