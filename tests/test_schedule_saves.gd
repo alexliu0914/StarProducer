@@ -45,6 +45,13 @@ func _packed(session: GameSession) -> PackedByteArray:
 	return SaveEnvelope.pack(SaveMigrations.CURRENT_SCHEMA, SaveCodec.encode(session, 1000, "0.0.1"))
 
 
+## 升級時保留的原檔不屬於任何欄位，畫廊不會清除，留著會影響下一項測試。
+func tear_down() -> void:
+	for file: String in _files(".v10.") if DirAccess.dir_exists_absolute(ScreenGallery.DIRECTORY) else []:
+		DirAccess.remove_absolute(ScreenGallery.DIRECTORY.path_join(file))
+	super()
+
+
 func _files(pattern: String) -> Array:
 	return Array(DirAccess.get_files_at(ScreenGallery.DIRECTORY)).filter(func(file: String) -> bool: return file.contains(pattern))
 
@@ -98,7 +105,7 @@ func test_a_schema_11_draft_is_restored() -> void:
 
 # ---- 這一局的前提
 
-## 目前的資料是 4 週與寬限 1 週。讀取的舊局使用自己的前提，畫面的預告、選活動的警告與真正的結算都相同。
+## 目前的資料是 4 週與寬限 1 週。讀取的舊局使用自己的前提，畫面的預告與選活動的警告都依照它，並與之後真正的結算相同。
 func test_forecasts_use_the_premises_of_the_loaded_game() -> void:
 	# [最後一週, 寬限, 週次, 是否為最後一週]
 	for sample: Array in [[6, 1, 4, false], [6, 1, 6, true], [4, 1, 4, true], [2, 1, 2, true]]:
@@ -107,6 +114,9 @@ func test_forecasts_use_the_premises_of_the_loaded_game() -> void:
 		check_eq(_session(shell).state.week, sample[2], "週次")
 		check_eq(_text(shell, "FatigueLabel").contains("帶到下週"), not sample[3], "%s：%s" % [sample, _text(shell, "FatigueLabel")])
 		check_eq(_session(shell).outlook(_session(shell).current_plan()).is_final, sample[3], "%s：正式的判斷" % [sample])
+		_session(shell).commit_week(_session(shell).current_plan())
+		_session(shell).close_report()
+		check_eq(_session(shell).state.phase == GameState.Phase.FINISHED, sample[3], "%s：結算之後" % [sample])
 		tear_down()
 		await tree.process_frame
 
@@ -126,30 +136,45 @@ func test_bankruptcy_uses_the_premises_of_the_loaded_game() -> void:
 		_tap(shell, _card("rest"))
 		var note: String = _text(shell, "NoteLabel")
 		check_eq([note.contains("撐不下去"), note.contains("欠")], [sample[1], not sample[1]], "寬限 %d 週，選活動：%s" % [sample[0], note])
+		_tap(shell, "ConfirmButton")
+		_session(shell).commit_week(_session(shell).current_plan())
+		check_eq(_session(shell).is_bankrupt(), sample[1], "寬限 %d 週：結算之後" % sample[0])
 		tear_down()
 		await tree.process_frame
 
 
 # ---- 保存
 
-## 升級途中寫入失敗時草稿仍在，下一個保存點補存，而且原檔不變。
+## 自動槽裡是第 10 版的進度。安排行程後第一次以第 11 版寫入時失敗：原檔逐位元組不變，草稿仍待保存。
+## 下一個保存點補存，並留下一份相同的原檔。
 func test_a_draft_survives_a_failed_upgrade() -> void:
 	var files: SwitchableFiles = SwitchableFiles.new()
 	var original: PackedByteArray = _sample("schema_10_planning_mu.json")
-	var shell: AppShell = await _load(original, files)
+	var shell: AppShell = await _signed("mu", files)
+	_gallery.store.delete(AUTO)
+	_write(AUTO, original)
+	shell.open(Routes.SAVES, {}, true)
+	(shell.screen.get_node("%%Tickets/Ticket%d" % AUTO) as Button).pressed.emit()
+	if shell.screen.modal.is_open():
+		_tap(shell, "NoticeConfirmButton")
 	if shell.current_route() == Routes.OFFICE:
 		_tap(shell, "ScheduleButton")
 	files.is_broken = true
 	_choose(shell, 20, "idea_sparks")
 	await _back(shell)
 	await tree.process_frame
-	check(shell.screen.modal.is_open() and _stored() == null, "提醒沒有存到")
+	check(shell.screen.modal.is_open(), "提醒沒有存到")
+	check(FileAccess.get_file_as_bytes(_gallery.store.path(AUTO)) == original, "原檔逐位元組不變")
 	_tap(shell, "NoticeCloseButton")
 	check(shell.context.service.has_unsaved_progress(), "仍然待保存")
 	files.is_broken = false
 	_tap(shell, "ScheduleButton")
 	check_eq(_stored().current_plan().action_at(20), "idea_sparks", "下一個保存點補存")
-	check(FileAccess.get_file_as_bytes(_gallery.store.path(ONE)) == original, "讀取的原檔不變")
+	check(SaveEnvelope.unpack(FileAccess.get_file_as_bytes(_gallery.store.path(AUTO)), SaveMigrations.CURRENT_SCHEMA).body.has("frame"), "已是第 11 版")
+	var kept: Array = _files("auto.json.v10.")
+	check_eq(kept.size(), 1, "留下一份原檔")
+	for file: String in kept:
+		check(FileAccess.get_file_as_bytes(ScreenGallery.DIRECTORY.path_join(file)) == original, "內容等於原檔")
 
 
 ## 自動槽是讀不出來而受保護的存檔時，怎麼安排都不會覆寫它，並且提醒玩家。

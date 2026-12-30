@@ -101,7 +101,13 @@ func test_lessons_that_only_accumulate() -> void:
 	_reopen(shell)
 	check_eq([_outlook(shell).report.interrupted.size(), _outlook(shell).report.ability_gains["sing"]], [0, 0], "正式規則：有上課，成長不足 1 點")
 	var shown: String = _text(shell, "GrowthLabel")
-	check(not shown.contains("沒有安排") and shown.contains("不足 1 點"), "會累積：%s" % shown)
+	check(not shown.contains("沒有安排") and shown.contains("不足 1 點") and shown.contains("會累積"), "會累積：%s" % shown)
+	_session(shell).state.week = 4
+	_session(shell).state.plan = WeekPlan.new(4)
+	_week(shell, {"vocal": [0]})
+	_reopen(shell)
+	shown = _text(shell, "GrowthLabel")
+	check(_outlook(shell).is_final and shown.contains("不足 1 點") and not shown.contains("會累積"), "最後一週沒有之後：%s" % shown)
 
 
 func test_some_courses_stop_and_others_grow() -> void:
@@ -219,3 +225,27 @@ func test_the_longest_reply_fits() -> void:
 		check_eq((_node(shell, "Rows") as Control).size.x, width, "%s：%s" % [canvas, shown])
 		tear_down()
 		await tree.process_frame
+
+
+## 填入後才切換大字模式，回覆要跟著換成短句。這一局連上兩週課，第 3 週填入後欠錢，而且停掉不只一格。
+func test_the_reply_follows_the_text_size() -> void:
+	var shell: AppShell = await _signed()
+	for week: int in 2:
+		_week(shell, {"vocal": [0, 3, 6], "drama": [1, 4, 7], "posture": [9, 12, 15], "rhythm_basics": [10, 13, 16], "speech_basics": [18, 19], "idea_sparks": [20]})
+		_finish_week(shell)
+	_week(shell, {"shift": [1, 2, 16], "vocal": [3], "drama": [5], "rhythm_basics": [10], "posture": [11], "speech_basics": [12]})
+	_reopen(shell)
+	await tree.process_frame
+	_fill_with(shell, "vocal")
+	_tap(shell, _slot(0))
+	var trial: SlotTrial = (shell.screen as ScheduleScreen)._filled
+	check(trial.risk() != SlotTrial.Risk.NONE and trial.disrupted.size() > 1, "資金變糟，又停掉 %d 格" % trial.disrupted.size())
+	for layout: Array in [[Vector2i(1280, 720), 0], [Vector2i(1113, 626), 56], [Vector2i(1280, 720), 0]]:
+		SafeFrame.simulated_insets = Vector4(layout[1], 0, layout[1], 0)
+		_viewport.size = layout[0]
+		(shell.screen as ScheduleScreen).safe_area.refresh()
+		await tree.process_frame
+		await tree.process_frame
+		var rows: Rect2 = (_node(shell, "Rows") as Control).get_global_rect()
+		check_eq([rows.position.x, rows.size.x], [40.0 + layout[1], layout[0].x - 80.0 - layout[1] * 2], "%s：%s" % [layout[0], _text(shell, "MessageLabel")])
+		check(_text(shell, "MessageLabel").contains("欠"), "資金最重要，一定要說")

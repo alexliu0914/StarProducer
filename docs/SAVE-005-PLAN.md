@@ -1,5 +1,5 @@
 # SAVE-005 存檔第 11 版 ｜ 技術設計
-**架構已核准，尚未實作。** 2026-12-29 專案擁有者核准九項設計決策（見「正式決策」），並要求兩項技術補強，已寫入本文：第 10 版升級時開局前提的來源（「V10 遷移對照表」），以及舊行程逐格修正的判斷規則（「舊行程與目前規則不相容」）。**沒有任何內容已經實作**，目前的正式存檔是第 10 版，最低支援第 10 版。SAVE-005A、B、C 的實作要另外核准才開始。
+**架構已核准。SAVE-005A（PR #33）與 SAVE-005B（PR #36）已合併，正式存檔為第 11 版，最低支援第 10 版；SAVE-005C 尚未開始。** 2026-12-29 專案擁有者核准九項設計決策（見「正式決策」），並要求兩項技術補強，已寫入本文：第 10 版升級時開局前提的來源（「V10 遷移對照表」），以及舊行程逐格修正的判斷規則（「舊行程與目前規則不相容」）。文中描述第 10 版現況的段落是設計當時的紀錄。SAVE-005C 要另外核准才開始。
 
 分析以 main `66e12e597351648857a21bbbcddea1c3071406a5`（SAVE-004 與 P1.4-PRE 合併後）的程式為準，之後合入的美術工作線沒有修改存檔與規則的程式。上層計畫見 [P1-DELIVERY-PLAN](P1-DELIVERY-PLAN.md)，現行格式見 [SAVE_FORMAT](SAVE_FORMAT.md)，現行流程見 [SAVE_SYSTEM](SAVE_SYSTEM.md)。
 
@@ -118,7 +118,7 @@ SAVE-001 之後這些存檔會受到保護而不是被毀掉，但玩家仍然�
 ```json
 {"schema":11,"checksum":"…","frame":{"starting_cash":60000,"final_week":4,"debt_grace_weeks":1},"cash":61000, "…":"其餘與第 10 版相同"}
 ```
-程式的對應修改（屬於 SAVE-005B 的實作，尚未進行）：
+程式的對應修改（屬於 SAVE-005B 的實作，已完成）：
 * `GameState` 新增前提，`GameSession.new_game` 由 `Catalog` 複製一次。
 * `GameSession.close_report`、`is_bankrupt` 改讀前提。
 * `LedgerAudit` 與 `SaveCodec._decode`、`_check_phase` 改讀存檔的前提，不再讀 `catalog.starting_cash`、`final_week`、`debt_grace_weeks`。

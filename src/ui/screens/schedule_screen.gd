@@ -26,9 +26,8 @@ var _brush: String = NOTHING
 var _is_picking_brush: bool = false
 ## 選活動時目前看的那一項。
 var _choice: String = NOTHING
-## 連續填入最近一次的結果。
-var _reply: String = ""
-var _reply_color: Color = UiTokens.PAPER
+## 連續填入最近一次的結果。還沒填過時為 null。文字在顯示時才決定，切換大字模式才會跟著換成短句。
+var _filled: SlotTrial
 ## 切換區塊之後，在這個時刻之前不接受操作，連點的第二下才不會落在剛出現的按鈕上。
 var _ready_at: int = 0
 
@@ -214,12 +213,12 @@ func _show_outlook(outlook: WeekOutlook) -> void:
 	for ability: String in Abilities.IDS:
 		if report.ability_gains.get(ability, 0) > 0:
 			gains.append("%s +%d" % [_short(ability), report.ability_gains[ability]])
-	%GrowthLabel.text = "成長　%s" % ("　".join(gains) if gains else _explain_no_growth(report))
+	%GrowthLabel.text = "成長　%s" % ("　".join(gains) if gains else _explain_no_growth(outlook))
 	%GrowthLabel.add_theme_color_override("font_color", UiTokens.SUCCESS if gains else UiTokens.MUTED)
 
 
 ## 沒有任何成長時說明原因：沒有排課、排了但都停掉，或上了課但不足 1 點。
-func _explain_no_growth(report: WeekReport) -> String:
+func _explain_no_growth(outlook: WeekOutlook) -> String:
 	var planned: int = 0
 	var held: int = 0
 	for count: Vector2i in _session.weekly_lessons(_session.current_plan()).values():
@@ -228,9 +227,9 @@ func _explain_no_growth(report: WeekReport) -> String:
 	if planned == 0:
 		return "這週沒有安排課程"
 	if held > 0:
-		return "上了 %d 堂，不足 1 點，會累積到之後" % held
+		return "上了 %d 堂，不足 1 點%s" % [held, "" if outlook.is_final else "，會累積到之後"]
 	var reasons: Dictionary[LedgerEntry.Reason, bool] = {}
-	for entry: LedgerEntry in report.interrupted:
+	for entry: LedgerEntry in outlook.report.interrupted:
 		if _session.catalog.ability_of(entry.planned_id):
 			reasons[entry.reason] = true
 	# 原因不只一種時不挑其中一個說，每一格的原因點開就看得到。
@@ -242,8 +241,9 @@ func _show_message(plan: WeekPlan, report: WeekReport, problems: Array[PlanProbl
 	var text: String = ""
 	var color: Color = UiTokens.PAPER
 	if _brush != NOTHING:
-		text = _reply if _reply else "點格子填入「%s」。" % _session.catalog.name_of(_brush)
-		color = _reply_color
+		var reply: Array = _describe_fill()
+		text = reply[0]
+		color = reply[1]
 	elif report == null:
 		text = "%s的%s不能執行%s" % [ScheduleWords.slot_name(problems[0].slot), ScheduleWords.activity_name(_session.catalog, problems[0].action_id), _others(problems.size() - 1)]
 		color = UiTokens.CORAL
@@ -282,24 +282,25 @@ func _stop_filling() -> void:
 ## 不能排入時行程不變，只說明原因。再點一次已經填好的格子時沒有新的消息，保留上一句，警告才不會被連點蓋掉。
 func _fill(slot: int) -> void:
 	var trial: SlotTrial = SlotTrial.put(_session, slot, _brush)
-	if trial.is_unchanged and trial.interruption.is_empty() and _reply:
-		return
-	var where: String = ScheduleWords.slot_name(slot)
-	_reply_color = UiTokens.PAPER
-	if trial.refusal:
-		_reply_color = UiTokens.CORAL
-		_reply = "%s沒有排入：%s" % [where, trial.refusal]
-	elif trial.interruption:
-		_reply_color = UiTokens.CORAL
-		_reply = "%s會改成休息：%s" % [where, trial.interruption]
-	elif _side_effects(trial, true):
-		_reply_color = UiTokens.CORAL if trial.risk() != SlotTrial.Risk.NONE else UiTokens.AMBER_LIGHT
-		# 大字模式只放得下最重要的一件，其他的格子上也有標示。
-		var effects: Array[String] = _side_effects(trial, true)
-		_reply = "已填入%s，但%s" % [where, "；".join(effects) if _is_roomy() else effects[0]]
-	else:
-		_reply = "已把%s填入%s。" % [_session.catalog.name_of(_brush), where]
+	if not trial.is_unchanged or trial.interruption or _filled == null:
+		_filled = trial
 	_refresh_board()
+
+
+## 最近一次填入的結果，依序為文字與顏色。
+func _describe_fill() -> Array:
+	if _filled == null:
+		return ["點格子填入「%s」。" % _session.catalog.name_of(_brush), UiTokens.PAPER]
+	var where: String = ScheduleWords.slot_name(_filled.slot)
+	if _filled.refusal:
+		return ["%s沒有排入：%s" % [where, _filled.refusal], UiTokens.CORAL]
+	if _filled.interruption:
+		return ["%s會改成休息：%s" % [where, _filled.interruption], UiTokens.CORAL]
+	var effects: Array[String] = _side_effects(_filled, true)
+	if effects:
+		# 大字模式只放得下最重要的一件，其他的格子上也有標示。
+		return ["已填入%s，但%s" % [where, "；".join(effects) if _is_roomy() else effects[0]], UiTokens.CORAL if _filled.risk() != SlotTrial.Risk.NONE else UiTokens.AMBER_LIGHT]
+	return ["已把%s填入%s。" % [_session.catalog.name_of(_brush), where], UiTokens.PAPER]
 
 
 # ---- 選活動
@@ -433,7 +434,8 @@ func _side_effects(trial: SlotTrial, is_brief: bool = false) -> Array[String]:
 	if trial.disrupted:
 		var first: LedgerEntry = trial.disrupted[0]
 		var name: String = "的%s" % ScheduleWords.activity_name(_session.catalog, first.planned_id) if _is_roomy() and not is_brief else ""
-		effects.append("%s%s會改成休息%s" % [ScheduleWords.slot_name(first.slot), name, _others(trial.disrupted.size() - 1)])
+		# 連續填入時已經先說了資金，其他格數就不再列，否則一行放不下。
+		effects.append("%s%s會改成休息%s" % [ScheduleWords.slot_name(first.slot), name, "" if is_brief and effects else _others(trial.disrupted.size() - 1)])
 	return effects
 
 
@@ -458,8 +460,7 @@ func _note(text: String, color: Color) -> void:
 func _confirm() -> void:
 	if _is_picking_brush:
 		_brush = _choice
-		_reply = ""
-		_reply_color = UiTokens.PAPER
+		_filled = null
 		_show_board()
 		return
 	# 查看時已經確認排得進去。萬一這時不行，就留在原處並說明。

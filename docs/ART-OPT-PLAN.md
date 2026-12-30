@@ -31,7 +31,7 @@
 |004 規格與研究|[交付規格](CHARACTER_DELIVERY.md)、[自動對齊](EXPRESSION_ALIGNMENT.md)|PR #23，已合併|
 |004B|整批驗收工具，串接 003 的檢查與自動對齊|PR #31，已合併，見 [DELIVERY_ACCEPTANCE](DELIVERY_ACCEPTANCE.md)|
 |005|側臉覆蓋圖原型：顏色延伸到人物輪廓|PR #34，已合併，見 [EDGE_OVERLAY](EDGE_OVERLAY.md)|
-|006|正式工具導入新的覆蓋方案、零殘影、試作登記、個別品質與異常基準|獨立的 PR，待審查，見 [ART-OPT-006 紀錄](progress/ART-OPT-006.md)|
+|006|正式工具導入新的覆蓋方案、零殘影、試作登記、個別品質與異常基準|獨立的 PR，已合併（PR #38），見 [ART-OPT-006 紀錄](progress/ART-OPT-006.md)|
 |正式整合|修改 `CharacterView`、`ArtLibrary` 與美術清單|未核准|
 ## 九種表情的相容性
 ### 現況
