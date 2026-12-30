@@ -543,6 +543,23 @@ func _offer(session: GameSession, course: String, slot: int = 0) -> CourseOffer:
 	return null
 
 
+## 疲勞以排完前面的格子之後為準，剛好等於門檻時成長就已經減少。
+func test_tired_is_judged_when_the_lesson_starts() -> void:
+	var seen: Dictionary[int, bool] = {}
+	for fatigue: int in range(30, 60, 5):
+		for slot: int in 3:
+			var session: GameSession = _session([], "sing", 100)
+			session.state.artist.fatigue = fatigue
+			for earlier: int in slot:
+				session.set_slot(earlier, "vocal")
+			var offer: CourseOffer = _offer(session, "vocal", slot)
+			session.set_slot(slot, "vocal")
+			var started: int = session.preview(session.current_plan()).entries[slot].fatigue_before
+			check_eq(offer.is_tired, started >= 50, "開始疲勞 %d，第 %d 格開始時 %d" % [fatigue, slot, started])
+			seen[started] = true
+	check(seen.has(50) and seen.has(45), "測到剛好等於門檻：%s" % [seen.keys()])
+
+
 func test_offers_explain_every_course() -> void:
 	var session: GameSession = _session([], "sing", 450)
 	session.state.candidates["mu"].potential.caps["dance"] = session.state.artist.abilities["dance"]
@@ -562,6 +579,7 @@ func test_offers_explain_every_course() -> void:
 	check(_offer(session, "vocal").is_tired and _offer(session, "vocal").gain == 4, "疲勞減半：4.5")
 	session.state.artist.fatigue = 80
 	check_eq(_offer(session, "vocal").explain(), "太累了，需要先休息", "強制休息")
+	check(not _offer(session, "vocal").is_partial, "不能上的課不是「不足 1 點」")
 
 
 ## 查詢的結果與真的排入這一格完全相同，而且不改變正式狀態。

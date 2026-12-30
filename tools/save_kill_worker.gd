@@ -52,18 +52,32 @@ func _write(catalog: Catalog) -> void:
 	if service.load_game(SLOT).session == null:
 		service.start_new_game(42)
 		Scout.sign(service.session, "mu")
+	# 每週有三個保存點：排好的草稿、結算、關閉週報。
 	while true:
 		for slot: int in [0, 3, 6, 9, 12, 15]:
 			service.session.set_slot(slot, "shift")
-		service.session.commit_week(service.session.state.plan)
+		service.flush_progress()
+		_acknowledge(service)
+		service.session.commit_week(service.session.current_plan())
+		_acknowledge(service)
 		service.session.close_report()
-		_acknowledge(service.session.state.week)
+		_acknowledge(service)
 
 
-## 確認存檔成功後才記錄週次。先寫新檔再改名，避免紀錄本身被截斷。
-func _acknowledge(week: int) -> void:
+## 第幾個保存點，只會增加。
+static func _point(session: GameSession) -> int:
+	if session.state.phase == GameState.Phase.REPORT:
+		return session.state.week * 3 + 2
+	return session.state.week * 3 + int(not session.current_plan().slots.is_empty())
+
+
+## 確認存檔成功後才記錄保存點。先寫新檔再改名，避免紀錄本身被截斷。
+func _acknowledge(service: GameService) -> void:
+	if not service.is_progress_saved():
+		push_error("這個保存點沒有寫入")
+		return
 	var file: FileAccess = FileAccess.open(ACKNOWLEDGED + ".new", FileAccess.WRITE)
-	file.store_string(str(week))
+	file.store_string(str(_point(service.session)))
 	file.close()
 	DirAccess.rename_absolute(ACKNOWLEDGED + ".new", ACKNOWLEDGED)
 
@@ -77,10 +91,11 @@ func _check(catalog: Catalog) -> void:
 	if DirAccess.dir_exists_absolute(SaveStore.DEFAULT_DIRECTORY):
 		files = DirAccess.get_files_at(SaveStore.DEFAULT_DIRECTORY)
 	var result: LoadResult = store.load_slot(SLOT, catalog)
-	var week: int = result.session.state.week if result.session else 0
-	print("已確認第 %d 週，讀到第 %d 週，%s，%s，檔案 %s" % [
-		acknowledged, week, LoadResult.Status.keys()[result.status], LoadResult.Source.keys()[result.source], ",".join(files)])
-	quit(0 if week >= acknowledged and (result.session or acknowledged == 0) else 1)
+	var point: int = _point(result.session) if result.session else 0
+	@warning_ignore("integer_division")
+	print("已確認第 %d 週的第 %d 個保存點，讀到第 %d 週的第 %d 個，%s，%s，檔案 %s" % [
+		acknowledged / 3, acknowledged % 3, point / 3, point % 3, LoadResult.Status.keys()[result.status], LoadResult.Source.keys()[result.source], ",".join(files)])
+	quit(0 if point >= acknowledged and (result.session or acknowledged == 0) else 1)
 
 
 ## 第 10 版的遊戲都以 60000、4、1 開始。

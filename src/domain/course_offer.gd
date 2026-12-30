@@ -33,15 +33,9 @@ func is_capped() -> bool:
 
 ## 不能上課的原因。可以上課時為空字串。
 func explain() -> String:
-	match reason:
-		LedgerEntry.Reason.LOCKED:
-			return "%s需要 %d，目前 %d" % [Abilities.NAMES[course.ability], course.requires, value]
-		LedgerEntry.Reason.CAPPED:
-			return "%s已經沒有成長空間" % Abilities.NAMES[course.ability]
-		LedgerEntry.Reason.WEEKLY_LIMIT:
-			return "%s這週已經上滿 %d 堂" % [Abilities.NAMES[course.ability], weekly_limit]
-		LedgerEntry.Reason.NO_CASH:
-			return "公司資金不足 %d 元" % course.cost
-		LedgerEntry.Reason.EXHAUSTED:
-			return "太累了，需要先休息"
-	return ""
+	return LedgerWords.interruption(reason, course.cost, course, value, weekly_limit)
+
+
+## 能力離這門課的門檻還差多少。已經達到時為 0。與 reason 無關，因此這週已經上滿時也看得出來。
+func missing() -> int:
+	return maxi(course.requires - value, 0)

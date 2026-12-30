@@ -5,6 +5,8 @@ extends RefCounted
 ## 每次自動存檔後發出，包含探索槽。失敗時畫面應提醒玩家。
 signal autosaved(result: SaveResult)
 
+const NOWHERE: int = -1
+
 var catalog: Catalog
 ## 開局或讀檔時交給遊戲的正式劇情。沒有時遊戲不能播放劇情，只供不需要劇情的工具與測試使用。
 var story: Story
@@ -12,10 +14,14 @@ var story: Story
 var session: GameSession
 
 var _store: SaveStore
-## 探索槽目前的內容是否就是這一局。只用來告訴玩家進度是否已保存。
-var _is_in_exploration_slot: bool = false
-## 最近一次成功寫入或讀出時的探索內容，用來判斷有沒有新進展。
+## 最近一次讀出或自動寫入這一局的欄位。讀取備份、開新遊戲或那個欄位被刪除之後為 NOWHERE。只用來告訴玩家進度是否已保存。
+var _kept_in: int = NOWHERE
+## 這一局由哪個受保護欄位的備份讀取。不是時為 NOWHERE。
+var _backup_in: int = NOWHERE
+## 最近一次成功寫入或讀出時的進度，用來判斷有沒有新進展。
 var _saved_progress: int = 0
+## 這一局已經沒有任何一份可以讀取，即使沒有新進展，下一個保存點也要寫入。
+var _has_lost_copy: bool = false
 
 
 func _init(game_catalog: Catalog, store: SaveStore = SaveStore.new(), game_story: Story = null) -> void:
@@ -36,13 +42,20 @@ func close_game() -> void:
 		# 還開著的舊畫面不能再改變任何內容。
 		session.close_story()
 	session = null
-	_is_in_exploration_slot = false
+	_kept_in = NOWHERE
+	_backup_in = NOWHERE
 
 
 func save_game(slot: SaveStore.Slot) -> SaveResult:
 	if session == null:
 		return SaveResult.new(SaveResult.Status.NO_GAME)
-	return _store.save(slot, session)
+	var is_changed: bool = has_unsaved_progress()
+	var result: SaveResult = _store.save(slot, session)
+	# 讀取時的那一份已經換成較新的內容。之後改回原樣，也沒有任何欄位有那一份，因此下一個保存點一定要寫入。
+	if result.status == SaveResult.Status.SAVED and slot == _kept_in and is_changed:
+		_kept_in = NOWHERE
+		_has_lost_copy = true
+	return result
 
 
 ## 讀檔成功才替換目前遊戲，否則目前遊戲完全不變。沒有先讓玩家確認內容，供啟動流程與工具使用；
@@ -51,7 +64,7 @@ func load_game(slot: SaveStore.Slot) -> LoadResult:
 	var result: LoadResult = inspect(slot)
 	if result.session:
 		_use(result.session)
-		_is_in_exploration_slot = slot == SaveStore.Slot.EXPLORE
+		_kept_in = slot
 	return result
 
 
@@ -71,12 +84,15 @@ func inspect_backup(slot: SaveStore.Slot) -> LoadResult:
 ## 比對與套用用的是同一份，中間不再讀取，因此不會套用玩家沒看過的內容，也不必解碼兩次。
 ## 沒有套用時目前遊戲完全不變。
 func load_confirmed(slot: SaveStore.Slot, shown: GameSession) -> ConfirmedLoad:
-	return _adopt(inspect(slot), shown, slot == SaveStore.Slot.EXPLORE)
+	return _adopt(inspect(slot), shown, slot)
 
 
 ## 同上，讀取的是受保護的槽裡較舊的備份。槽仍然受保護，之後不能寫入，直到玩家封存或刪除。
 func load_confirmed_backup(slot: SaveStore.Slot, shown: GameSession) -> ConfirmedLoad:
-	return _adopt(inspect_backup(slot), shown, false)
+	var result: ConfirmedLoad = _adopt(inspect_backup(slot), shown, NOWHERE)
+	if result.outcome == ConfirmedLoad.Outcome.LOADED:
+		_backup_in = slot
+	return result
 
 
 class ConfirmedLoad extends RefCounted:
@@ -91,7 +107,7 @@ class ConfirmedLoad extends RefCounted:
 	var found: LoadResult
 
 
-func _adopt(found: LoadResult, shown: GameSession, is_from_exploration_slot: bool) -> ConfirmedLoad:
+func _adopt(found: LoadResult, shown: GameSession, source: int) -> ConfirmedLoad:
 	var result: ConfirmedLoad = ConfirmedLoad.new()
 	result.found = found
 	if found.session == null:
@@ -101,31 +117,51 @@ func _adopt(found: LoadResult, shown: GameSession, is_from_exploration_slot: boo
 	else:
 		result.outcome = ConfirmedLoad.Outcome.LOADED
 		_use(found.session)
-		_is_in_exploration_slot = is_from_exploration_slot
+		_kept_in = source
 	return result
 
 
 ## 把槽內的檔案原樣封存後清出這個槽。封存沒有完成時槽內完全不變；封存完成而清除失敗時，結果會指出，再執行一次即可。
 func archive_save(slot: SaveStore.Slot) -> SaveStore.ArchiveResult:
 	var result: SaveStore.ArchiveResult = _store.archive(slot)
-	if result.outcome == SaveStore.ArchiveResult.Outcome.CLEARED and slot == SaveStore.Slot.EXPLORE:
-		_is_in_exploration_slot = false
+	# 只清除了一部分時，讀取的那一份可能已經移除，一律當成不在。最多多寫入一次。
+	if result.outcome != SaveStore.ArchiveResult.Outcome.NOT_KEPT:
+		# 封存的欄位裡有這一局唯一可以讀取的一份。玩家自己刪除時不同，那時不寫回來。
+		_has_lost_copy = _has_lost_copy or slot in [_kept_in, _backup_in]
+		_forget(slot)
 	return result
 
 
 func delete_save(slot: SaveStore.Slot) -> Error:
-	if slot == SaveStore.Slot.EXPLORE:
-		_is_in_exploration_slot = false
+	_forget(slot)
 	return _store.delete(slot)
+
+
+## 這個欄位的內容已經不在了，不可再說這一局保存在那裡。
+func _forget(slot: SaveStore.Slot) -> void:
+	if _kept_in == slot:
+		_kept_in = NOWHERE
+	if _backup_in == slot:
+		_backup_in = NOWHERE
 
 
 func is_exploring() -> bool:
 	return session != null and session.state.phase == GameState.Phase.SCOUTING
 
 
-## 探索進度是否已全部寫入探索槽。
-func is_exploration_saved() -> bool:
-	return is_exploring() and _is_in_exploration_slot and _saved_progress == _progress_of(session)
+## 目前的進度是否已全部寫入自動欄位：簽約前為探索槽，之後為自動槽。
+func is_progress_saved() -> bool:
+	return session != null and _kept_in == _automatic_slot() and not has_unsaved_progress()
+
+
+## 目前的進度在某個欄位裡有一份相同的，離開也不會失去任何東西。例如剛由手動欄位讀取，還沒有任何變動。
+func is_progress_kept() -> bool:
+	return session != null and _kept_in != NOWHERE and not has_unsaved_progress()
+
+
+## 這一局目前自動寫入哪個欄位。
+func _automatic_slot() -> SaveStore.Slot:
+	return SaveStore.Slot.EXPLORE if is_exploring() else SaveStore.Slot.AUTO
 
 
 ## 以這一局繼續探索，是否會蓋掉探索槽裡另一份還沒簽約的進度。
@@ -149,6 +185,8 @@ class AutosaveRisk extends RefCounted:
 	var stored: GameSession
 	## 種子相同：同一局較晚的進度，或由同一個開局走上不同的路。種子不同就是另一局。
 	var is_same_seed: bool = false
+	## 已經發生的事 next 都有，只有排好但還沒結算的行程會被取代。只有 REPLACES 時有意義。
+	var is_only_draft: bool = false
 
 
 ## 讀取或開始 next 之前呼叫。不修改任何檔案，也不影響目前遊戲。
@@ -157,10 +195,13 @@ func autosave_risk(next: GameSession) -> AutosaveRisk:
 	var found: LoadResult = inspect(SaveStore.Slot.AUTO)
 	if found.status in SaveStore.PROTECTED:
 		risk.kind = AutosaveRisk.Kind.BLOCKED
-	elif found.session and not _continues(next, found.session):
-		risk.kind = AutosaveRisk.Kind.REPLACES
-		risk.stored = found.session
-		risk.is_same_seed = _seed_of(next) == _seed_of(found.session)
+	elif found.session:
+		var is_continued: bool = _continues(next, found.session)
+		risk.is_only_draft = is_continued and _drops_draft(next, found.session)
+		if not is_continued or risk.is_only_draft:
+			risk.kind = AutosaveRisk.Kind.REPLACES
+			risk.stored = found.session
+			risk.is_same_seed = _seed_of(next) == _seed_of(found.session)
 	return risk
 
 
@@ -171,35 +212,37 @@ static func is_same_save(first: GameSession, second: GameSession) -> bool:
 
 ## 規則推進時自動呼叫。簽約前寫入探索槽，之後寫入自動槽。
 func autosave() -> SaveResult:
-	var exploring: bool = is_exploring()
-	var result: SaveResult = save_game(SaveStore.Slot.EXPLORE if exploring else SaveStore.Slot.AUTO)
+	var slot: SaveStore.Slot = _automatic_slot()
+	var result: SaveResult = save_game(slot)
 	if result.status == SaveResult.Status.SAVED:
-		if exploring:
-			_is_in_exploration_slot = true
-			_saved_progress = _progress_of(session)
-		else:
+		_kept_in = slot
+		_backup_in = NOWHERE
+		_saved_progress = _progress_of(session)
+		_has_lost_copy = false
+		if slot == SaveStore.Slot.AUTO:
 			_clear_finished_exploration()
 	autosaved.emit(result)
 	return result
 
 
-## 離開遊戲或進入背景前呼叫。只在探索有尚未保存的內容時寫入。
-func flush_exploration() -> void:
-	if has_unsaved_exploration():
+## 在安全保存點呼叫：進入背景、關閉遊戲，以及簽約後的每一次換頁。只在有尚未保存的變動時寫入，
+## 因此讀檔後還沒有任何變動時，不會取代自動槽裡的另一局。先前寫入失敗的內容也由這裡補存。
+func flush_progress() -> void:
+	if has_unsaved_progress():
 		autosave()
 
 
-func has_unsaved_exploration() -> bool:
-	return is_exploring() and _saved_progress != _progress_of(session)
+func has_unsaved_progress() -> bool:
+	return session != null and (_has_lost_copy or _saved_progress != _progress_of(session))
 
 
 ## 結束今日探索。先確保今天的進度已保存，換日後再存一次。
 func end_day() -> GameSession.Outcome:
-	flush_exploration()
+	flush_progress()
 	return session.end_day()
 
 
-## 簽約後仍會播放劇情，那時不寫入探索槽，也不額外寫入自動槽。
+## 簽約後仍會播放劇情，那時不在每次進展時寫入，由 flush_progress 在換頁與離開遊戲時一併保存。
 func _on_explored() -> void:
 	if is_exploring():
 		autosave()
@@ -210,6 +253,7 @@ func _use(next: GameSession) -> void:
 	session = next
 	session.use_story(story)
 	_saved_progress = _progress_of(session)
+	_has_lost_copy = false
 	session.progressed.connect(autosave)
 	session.explored.connect(_on_explored)
 
@@ -219,7 +263,6 @@ func _use(next: GameSession) -> void:
 func _clear_finished_exploration() -> void:
 	var stored: GameSession = inspect(SaveStore.Slot.EXPLORE).session
 	if stored and _includes(session, stored):
-		_is_in_exploration_slot = false
 		_store.clear(SaveStore.Slot.EXPLORE, catalog)
 
 
@@ -227,7 +270,7 @@ func _clear_finished_exploration() -> void:
 ##
 ## 存檔沒有獨立的遊戲識別碼，同一局只能由種子加上經過來判斷：種子不同一定是另一局；
 ## 種子相同時，earlier 的探索經過、簽約與每一週的帳本，later 都必須一模一樣地擁有。
-## 藝人、週次、金額與能力都可能在不同的局重複，因此不拿來當作依據。排到一半的行程不算已經發生的事。
+## 藝人、週次、金額與能力都可能在不同的局重複，因此不拿來當作依據。排到一半的行程不算已經發生的事，見 _drops_draft。
 static func _continues(later: GameSession, earlier: GameSession) -> bool:
 	if not _includes(later, earlier):
 		return false
@@ -241,11 +284,19 @@ static func _continues(later: GameSession, earlier: GameSession) -> bool:
 	var kept: Contract = after.artist.contract
 	if [kept.terms, kept.company_share, kept.signed_day] != [signed.terms, signed.company_share, signed.signed_day]:
 		return false
-	# 週次與階段不必另外比較：較晚的週次或已經結算的那一週，帳本一定多出一頁。
+	# 週次與階段不必另外比較：已經結算的每一週，帳本都多出一頁。關閉週報不會多出一頁，但那時只可能失去草稿，見 _drops_draft。
 	for week: int in before.ledger:
 		if not after.ledger.has(week) or not _same_week(after.ledger[week], before.ledger[week]):
 			return false
 	return true
+
+
+## 同一局，但 stored 有排好而還沒結算的行程，next 沒有相同的一份。取代之後，那份草稿就沒有了。
+## next 可能停在同一週的排程，也可能停在前一週的週報，兩者的帳本相同。next 已經結算那一週，或 stored 還沒排任何活動時，沒有東西可以失去。
+static func _drops_draft(next: GameSession, stored: GameSession) -> bool:
+	var draft: Dictionary[int, String] = stored.current_plan().slots
+	var kept: WeekPlan = next.current_plan()
+	return not draft.is_empty() and not next.state.ledger.has(stored.state.week) and (kept.week != stored.state.week or kept.slots != draft)
 
 
 ## 兩週的帳本逐筆相同。現金逐筆連續，因此任何一格不同，之後的每一筆都會不同。
@@ -281,7 +332,12 @@ static func _includes(later: GameSession, earlier: GameSession) -> bool:
 				and later.state.candidates[id].talks.continues(earlier.state.candidates[id].talks))
 
 
-## 探索內容的摘要。選擇可以在已讀過的節點改變，因此不能只看讀過幾句。
+## 進度的摘要。選擇可以在已讀過的節點改變，因此不能只看讀過幾句。
+## 金額、能力與帳本只會隨週次與階段改變，不必另外列入。少了週次，下一週的空行程會被當成已經保存的這一週。
 static func _progress_of(game: GameSession) -> int:
-	return hash([game.state.prep_day, game.state.story.read.keys(), game.state.story.choices, game.state.story.skipped.keys(),
+	# 字典的摘要受加入順序影響，因此依格子排列。
+	var plan: Array[String] = []
+	for slot: int in WeekPlan.SLOT_COUNT:
+		plan.append(game.state.plan.action_at(slot))
+	return hash([game.state.week, game.state.phase, plan, game.state.prep_day, game.state.story.read.keys(), game.state.story.choices, game.state.story.skipped.keys(),
 		game.state.candidates.values().map(func(candidate: CandidateState) -> Array: return [candidate.visits, candidate.relationship.events.size(), candidate.talks.moves.size()])])

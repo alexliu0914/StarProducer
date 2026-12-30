@@ -74,6 +74,19 @@ func test_rejects_missing_or_paid_rest() -> void:
 	_check_rejected(content, "缺少必要動作 rest")
 
 
+## 玩家看得到的名稱與能不能新排入，都寫在資料裡。
+func test_actions_need_a_name_and_a_valid_offered_flag() -> void:
+	var content: Dictionary = _opening()
+	content["actions"][1].erase("name")
+	content["actions"][2]["offered"] = "no"
+	content["actions"][3]["event_only"] = 1
+	content["actions"][0]["offered"] = false
+	_check_rejected(content, "actions[shift]：name 必須是非空字串")
+	_check_rejected(content, "actions[rehearse]：offered 必須是布林值")
+	_check_rejected(content, "actions[joint]：event_only 必須是布林值")
+	_check_rejected(content, "actions[rest]：不可設定 offered")
+
+
 func test_rejects_rest_that_cannot_break_exhaustion() -> void:
 	for fatigue: int in [0, 5]:
 		var content: Dictionary = _opening()

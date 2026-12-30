@@ -717,7 +717,7 @@ func test_failed_confirmation_keeps_the_game_the_history_and_the_exploration_sta
 	var before: Dictionary = _encoded(playing)
 	shell.context.history.add("", "讀檔失敗時這一句要留著")
 	var screens: Array = shell._history.duplicate(true)
-	var was_saved: bool = service.is_exploration_saved()
+	var was_saved: bool = service.is_progress_saved()
 	var files: Dictionary = _all_files()
 	for failure: String in ["改變", "讀不到"]:
 		var picky: PickyFiles = _ask_to_load_with_picky_files(shell, ONE)
@@ -731,7 +731,7 @@ func test_failed_confirmation_keeps_the_game_the_history_and_the_exploration_sta
 		check(_encoded(service.session) == before, "%s：目前遊戲的內容不變" % failure)
 		check_eq(shell._history, screens, "%s：畫面歷史不變" % failure)
 		check_eq(shell.context.history.lines.size(), 1, "%s：對話紀錄沒有被清掉" % failure)
-		check_eq(service.is_exploration_saved(), was_saved, "%s：探索欄位的狀態不變" % failure)
+		check_eq(service.is_progress_saved(), was_saved, "%s：探索欄位的狀態不變" % failure)
 		check(service.is_exploring(), "%s：仍在探索" % failure)
 		check_eq(shell.current_route(), Routes.SAVES, "%s：留在原畫面" % failure)
 		check(_all_files() == files, "%s：沒有檔案被改動" % failure)
@@ -816,3 +816,24 @@ func test_title_offers_loading_only_when_a_save_exists() -> void:
 	_gallery.clean()
 	_gallery.show("01-title")
 	check(shell.screen.get_node("%LoadButton").disabled, "沒有存檔")
+
+
+## 主檔正常、備份是升級不了的舊版時，畫面看到的是一般的欄位，存檔也確實成功，那份備份原樣封存。
+func test_slot_with_a_backup_that_cannot_be_upgraded_saves_as_shown() -> void:
+	var shell: AppShell = await _open("14-saves")
+	var body: Dictionary = SaveEnvelope.unpack(FileAccess.get_file_as_bytes("res://tests/fixtures/saves/schema_10_planning_mu.json"), 10).body
+	body["cash"] = int(body["cash"]) + 1
+	var illegal: PackedByteArray = SaveEnvelope.pack(10, body)
+	var file: FileAccess = FileAccess.open(_gallery.store.path(ONE, SaveStore.BACKUP), FileAccess.WRITE)
+	file.store_buffer(illegal)
+	file.close()
+	shell.screen.refresh()
+	check_eq(_text(shell, ONE), "第 3 週 許知遠 68,000 元", "畫面顯示一般的欄位")
+	_ticket(shell, ONE).pressed.emit()
+	check_eq(shell.screen.get_node("%NoticeTitle").text, "覆蓋存檔？", "與一般欄位相同的確認")
+	_press(shell, "NoticeConfirmButton")
+	check_eq(shell.screen.get_node("%NoticeTitle").text, "存好了", "存檔成功")
+	check_eq(_week(ONE), 1, "寫入檔案")
+	var directory: String = _gallery.store.path(ONE).get_base_dir()
+	var kept: Array = Array(_kept_files()).filter(func(name: String) -> bool: return name.begins_with(SaveStore.FILE_NAMES[ONE] + SaveStore.BACKUP + SaveStore.KEPT))
+	check_eq(kept.map(func(name: String) -> bool: return FileAccess.get_file_as_bytes(directory.path_join(name)) == illegal), [true], "升級不了的備份原樣封存一份")
