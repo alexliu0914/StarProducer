@@ -227,38 +227,42 @@ def quiet_skin(calm: np.ndarray, layout: list[float], shape: tuple[int, int]) ->
     return shrunk[rows][:, columns] == 255
 
 
-def edge_scores(change: np.ndarray, calm: np.ndarray, ratio: float) -> tuple[float, float]:
-    """邊界的跳動與偏移。
+def edge_segments(change: np.ndarray, calm: np.ndarray, ratio: float, inset: int = 0) -> list[tuple[np.ndarray, float]]:
+    """邊界每一段的跳動（相鄰兩行，保留正負號，不能量的位置為 0）與偏移。
 
     change 是有表情減去普通的畫面。沿著邊界每 16 個立繪像素取一段平均，壓縮雜訊會互相抵銷，只留下成片的落差。
-    跳動是平均後相鄰兩行的差，偏移是羽化帶內側的平均差。四個邊取最大值。
+    跳動是平均後相鄰兩行的差，偏移是羽化帶內側的平均差。段的順序只由畫面大小與 calm 決定，因此兩張畫面可以逐一位置比較。inset 是羽化由矩形邊緣往內移的距離，單位為立繪像素，量測範圍跟著移動而不加寬。
     """
     signal = change.astype(np.float64).mean(axis=-1)
-    segment, feather = max(6, round(16 * ratio)), max(2, round(overlays.FEATHER * ratio))
-    jumps, offsets = [0.0], [0.0]
+    segment, feather, start_at = max(6, round(16 * ratio)), max(2, round(overlays.FEATHER * ratio)), round(inset * ratio)
+    segments = []
     for turn in range(4):
         plane, valid = np.rot90(signal, turn), np.rot90(calm, turn)
         # 由畫面外緣往內看，涵蓋邊界外 4 像素到羽化帶內側。
-        band = slice(MARGIN - 4, MARGIN + feather + max(3, feather // 2))
+        band = slice(MARGIN - 4, MARGIN + start_at + feather + max(3, feather // 2))
         for start in range(MARGIN, plane.shape[0] - MARGIN - segment + 1, segment):
             part, usable = plane[start:start + segment, band], valid[start:start + segment, band]
             enough = usable.sum(axis=0) >= max(4, segment * 0.6)
             if not enough.any():
                 continue
             profile = np.where(usable, part, 0).sum(axis=0) / np.maximum(usable.sum(axis=0), 1)
-            steps = np.abs(np.diff(profile))[enough[1:] & enough[:-1]]
-            jumps.append(float(steps.max()) if steps.size else 0.0)
+            steps = np.where(enough[1:] & enough[:-1], np.diff(profile), 0.0)
             inner = enough.copy()
-            inner[:4 + feather] = False
-            if inner.any():
-                offsets.append(abs(float(profile[inner].mean())))
-    return max(jumps), max(offsets)
+            inner[:4 + start_at + feather] = False
+            segments.append((steps, abs(float(profile[inner].mean())) if inner.any() else 0.0))
+    return segments
 
 
-def all_edge_scores(change: np.ndarray, calm: np.ndarray, ratio: float) -> tuple[float, float, float, float]:
+def edge_scores(change: np.ndarray, calm: np.ndarray, ratio: float, inset: int = 0) -> tuple[float, float]:
+    """邊界的跳動與偏移，四個邊的每一段取最大值。"""
+    segments = edge_segments(change, calm, ratio, inset)
+    return max((float(np.abs(steps).max()) for steps, _ in segments), default=0.0), max((offset for _, offset in segments), default=0.0)
+
+
+def all_edge_scores(change: np.ndarray, calm: np.ndarray, ratio: float, inset: int = 0) -> tuple[float, float, float, float]:
     """跳動與偏移，先以三個色版的平均量，再逐色版量並取最大值。"""
-    channels = [edge_scores(np.repeat(change[..., [index]], 3, axis=-1), calm, ratio) for index in range(3)]
-    return (*edge_scores(change, calm, ratio), max(jump for jump, _ in channels), max(offset for _, offset in channels))
+    channels = [edge_scores(np.repeat(change[..., [index]], 3, axis=-1), calm, ratio, inset) for index in range(3)]
+    return (*edge_scores(change, calm, ratio, inset), max(jump for jump, _ in channels), max(offset for _, offset in channels))
 
 
 def score(task: tuple) -> dict:

@@ -228,10 +228,10 @@ def compose(base: np.ndarray, patch: np.ndarray, area: list[int]) -> np.ndarray:
     return result
 
 
-def check_expression(base: np.ndarray, full: np.ndarray, area: list[int], face: np.ndarray) -> Check:
+def check_expression(base: np.ndarray, full: np.ndarray, area: list[int], face: np.ndarray, masks=patch_masks) -> Check:
     """face 是 face_mask 的結果，輪廓以外的改變一律不允許，即使在覆蓋範圍內。
 
-    完整表情圖能不能安全地做成覆蓋圖。每一項都量測並回報，不因為前面失敗就跳過後面。"""
+    完整表情圖能不能安全地做成覆蓋圖。每一項都量測並回報，不因為前面失敗就跳過後面。masks 只供實驗比較其他遮罩。"""
     check = Check()
     if base.shape != full.shape:
         check.problems.append(Problem("size", f"尺寸不同：{base.shape[1]}×{base.shape[0]} 與 {full.shape[1]}×{full.shape[0]}"))
@@ -241,7 +241,7 @@ def check_expression(base: np.ndarray, full: np.ndarray, area: list[int], face: 
     check.limit("alpha", outline.max(), "silhouette", "輪廓改變，頭部或身體可能移動，不能只換臉")
     changed = changed_pixels(base, full)
     weight = np.zeros(changed.shape, np.uint8)
-    weight[region(area)] = patch_masks(base[region(area)][..., 3])[1]
+    weight[region(area)] = masks(base[region(area)][..., 3])[1]
     check.values["changed_area"] = suggest_area(changed & face)
     check.values["changed_pixels"] = int(changed.sum())
     outside = changed & ~face
