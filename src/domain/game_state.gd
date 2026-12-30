@@ -4,6 +4,8 @@ extends RefCounted
 
 enum Phase { SCOUTING, PLANNING, REPORT, FINISHED }
 
+## 這一局的前提，開新遊戲或讀檔時決定，之後不變。
+var frame: GameFrame
 var phase: Phase = Phase.SCOUTING
 var week: int = 1
 ## 開業準備期的第幾天。簽約後停在簽約那天。
@@ -25,6 +27,8 @@ var ledger: Dictionary[int, Array] = {}
 
 func copy() -> GameState:
 	var other: GameState = GameState.new()
+	# 前提無法修改，因此共用同一個。
+	other.frame = frame
 	other.phase = phase
 	other.week = week
 	other.prep_day = prep_day

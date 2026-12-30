@@ -59,7 +59,8 @@ func _init(game_catalog: Catalog, game_state: GameState, game_rng: SeededRng) ->
 
 static func new_game(game_catalog: Catalog, seed_value: int) -> GameSession:
 	var initial: GameState = GameState.new()
-	initial.cash = game_catalog.starting_cash
+	initial.frame = GameFrame.of(game_catalog)
+	initial.cash = initial.frame.starting_cash
 	for id: String in game_catalog.artists:
 		initial.candidates[id] = CandidateState.new()
 		initial.candidates[id].potential = AbilityRules.generate(game_catalog.abilities, game_catalog.artists[id].template, seed_value, id)
@@ -971,8 +972,8 @@ func is_bankrupt() -> bool:
 
 ## 破產與遊戲結束的唯一判斷，預告與實際結果都使用這裡。
 func _is_bankrupt(settled: GameState) -> bool:
-	return settled.debt_weeks > catalog.debt_grace_weeks
+	return settled.debt_weeks > settled.frame.debt_grace_weeks
 
 
 func _is_final(settled: GameState) -> bool:
-	return _is_bankrupt(settled) or settled.week >= catalog.final_week
+	return _is_bankrupt(settled) or settled.week >= settled.frame.final_week

@@ -45,6 +45,7 @@ func test_saved_layout_uses_stable_text_ids() -> void:
 	body.erase("rng_state")
 	check_eq(body, {
 		"catalog": 1, "game_version": "9.9.9", "saved_at": 1700000000, "seed": "42",
+		"frame": {"starting_cash": 60000, "final_week": 4, "debt_grace_weeks": 1},
 		"week": 1, "phase": "planning", "cash": 60000, "debt_weeks": 0,
 		"roster": [{"id": "mu", "sing": 320, "act": 180, "dance": 160, "charm": 270, "speech": 180, "create": 350, "rests": {"sing": 0, "act": 0, "dance": 0, "charm": 0, "speech": 0, "create": 0}, "fatigue": 0, "contract": {"terms": "trial", "company_share": 40, "signed_day": 1, "promises": []}, "loyalty": 50}],
 		"plan": {"0": "shift", "20": "vocal"}, "ledger": [],
@@ -357,9 +358,13 @@ func test_rejects_a_game_that_continued_after_bankruptcy() -> void:
 	session.set_slot(0, "shift")
 	session.commit_week(session.state.plan)
 	check_eq(session.state.debt_weeks, 0, "第 3 週已還清")
-	check_eq(_decode(body_of(session), generous).status, LOADED, "放寬救援期時合法")
-	var result: LoadResult = _decode(body_of(session), catalog(5000))
-	check_eq(result.status, LoadResult.Status.DAMAGED, "正式規則下第 2 週就已結束")
+	check_eq(_decode(body_of(session), generous).status, LOADED, "這一局的救援期是五週，合法")
+	check_eq(_decode(body_of(session), catalog(5000)).status, LOADED, "資料的救援期不同也不影響這一局")
+	# 同樣的帳本，若這一局的救援期只有一週，第 2 週就已經破產。
+	var body: Dictionary = body_of(session)
+	body["frame"]["debt_grace_weeks"] = 1
+	var result: LoadResult = _decode(body, generous)
+	check_eq(result.status, LoadResult.Status.DAMAGED, "救援期一週時第 2 週就已結束")
 	check("；".join(result.errors).contains("破產"), "說明原因")
 
 

@@ -20,6 +20,15 @@ func _samples() -> PackedStringArray:
 	return names
 
 
+func _samples_11() -> PackedStringArray:
+	var names: PackedStringArray = []
+	for file: String in DirAccess.get_files_at(DIRECTORY):
+		if file.begins_with("schema_11_") and file.ends_with(".json"):
+			names.append(file.trim_suffix(".json"))
+	names.sort()
+	return names
+
+
 func _bytes(sample: String) -> PackedByteArray:
 	return read_bytes("%s/%s.json" % [DIRECTORY, sample])
 
@@ -46,9 +55,9 @@ func test_samples_are_exactly_the_frozen_files() -> void:
 	var expected: Dictionary[String, String] = {}
 	for line: String in FileAccess.get_file_as_string(DIRECTORY.path_join("SHA256SUMS")).split("\n", false):
 		expected[line.get_slice("  ", 1)] = line.get_slice("  ", 0)
-	check_eq(expected.size(), 104, "32 份第 10 版、63 份由舊版升級，以及 9 份退役版本的樣本")
+	check_eq(expected.size(), 124, "32 份第 10 版、63 份由舊版升級、9 份退役版本，以及 20 份第 11 版的樣本")
 	var found: PackedStringArray = []
-	for sample: String in _samples():
+	for sample: String in _samples() + _samples_11():
 		found.append(sample + ".json")
 	for file: String in DirAccess.get_files_at(DIRECTORY.path_join("retired")):
 		if file.ends_with(".json"):
@@ -67,10 +76,101 @@ func test_every_sample_loads_and_writes_back_the_same_content() -> void:
 			continue
 		check_eq(loaded.schema, 10, "%s 的格式版本" % sample)
 		var original: Dictionary = SaveEnvelope.unpack(_bytes(sample), 10).body
-		var again: Dictionary = JSON.parse_string(JSON.stringify(SaveCodec.encode(loaded.session, loaded.saved_at, loaded.game_version)))
-		check(again == original, "%s：讀取後再寫出的內容相同" % sample)
+		var encoded: Dictionary = SaveCodec.encode(loaded.session, loaded.saved_at, loaded.game_version)
+		# 升級只加入 frame。拿掉它之後，每一個欄位都必須與原檔相同，連編碼出來的位元組也相同。
+		check_eq(encoded.get("frame"), SaveMigrations.SCHEMA_10_FRAME, "%s：升級時補上第 10 版的前提" % sample)
+		encoded.erase("frame")
+		var again: Dictionary = JSON.parse_string(JSON.stringify(encoded))
+		check(again == original, "%s：讀取後再寫出，除了 frame 以外內容相同" % sample)
 		check_eq(loaded.session.rng.to_save(), {"seed": original["seed"], "rng_state": original["rng_state"]}, "%s：亂數的種子與狀態" % sample)
-		check(SaveEnvelope.pack(10, SaveCodec.encode(loaded.session, loaded.saved_at, loaded.game_version)) == _bytes(sample), "%s：相同的內容編碼出相同的位元組" % sample)
+		check(SaveEnvelope.pack(10, encoded) == _bytes(sample), "%s：除了 frame 以外編碼出相同的位元組" % sample)
+
+
+func _short_hash(body: Dictionary) -> String:
+	return JSON.stringify(body).sha256_text().left(16)
+
+
+## 預期的結果由升級之前的程式（第 10 版，main 5bef671）產生，記錄在 expected_from_schema_10.json：
+## 每一份樣本讀取後的完整狀態，以及已簽約的樣本接著玩到結束的狀態與之後抽出的三個亂數。
+## 升級到第 11 版之後，除了新增的 frame，這些都必須完全相同。
+func test_upgraded_samples_match_what_schema_10_produced() -> void:
+	var expected: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIRECTORY.path_join("expected_from_schema_10.json")))
+	check_eq(expected.size(), 95, "每一份第 10 版樣本都有紀錄")
+	var played: int = 0
+	for sample: String in _samples():
+		write_bytes(store.path(ONE), _bytes(sample))
+		var loaded: LoadResult = store.load_slot(ONE, catalog())
+		var record: Dictionary = expected.get(sample + ".json", {})
+		if loaded.session == null or record.is_empty():
+			check(false, "%s 讀不出來，或沒有紀錄" % sample)
+			continue
+		var session: GameSession = loaded.session
+		var state: Dictionary = SaveCodec.encode(session, loaded.saved_at, loaded.game_version)
+		state.erase("frame")
+		check_eq(_short_hash(state), record["state"], "%s：讀取後的狀態" % sample)
+		check_eq(record.has("end"), session.state.phase != GameState.Phase.SCOUTING, "%s：已簽約的樣本才有結束的紀錄" % sample)
+		if not record.has("end"):
+			continue
+		played += 1
+		while session.state.phase != GameState.Phase.FINISHED:
+			if session.state.phase == GameState.Phase.REPORT:
+				session.close_report()
+			else:
+				session.commit_week(session.state.plan)
+		var ended: Dictionary = SaveCodec.encode(session, 0, "")
+		ended.erase("frame")
+		check_eq(_short_hash(ended), record["end"], "%s：接著玩到結束的狀態" % sample)
+		check_eq(range(3).map(func(_index: int) -> float: return float(session.rng.roll(1, 1000000))), record["rolls"], "%s：結束後抽出的亂數" % sample)
+	check_eq(played, 63, "已簽約的樣本")
+
+
+## 第 11 版的凍結樣本：15 份由第 10 版樣本升級後寫出，5 份以不同的前提開始。
+func test_schema_11_samples_load_and_write_back_the_same_bytes() -> void:
+	var frames: Dictionary[String, Array] = {
+		"schema_11_frame_scouting": [70000, 6, 2], "schema_11_frame_report_week_4": [70000, 6, 2], "schema_11_frame_planning_week_5": [70000, 6, 2],
+		"schema_11_frame_finished_week_6": [70000, 6, 2], "schema_11_frame_bankrupt_week_1": [5000, 4, 0],
+	}
+	check_eq(_samples_11().size(), 20, "第 11 版樣本的數量")
+	# 目前的資料與這些樣本的前提都不同，仍然必須讀得出來。
+	for content: Catalog in [catalog(), catalog(123456, 9)]:
+		for sample: String in _samples_11():
+			write_bytes(store.path(ONE), _bytes(sample))
+			var loaded: LoadResult = store.load_slot(ONE, content)
+			check_eq(loaded.status, LOADED, "%s：%s" % [sample, "；".join(loaded.errors)])
+			if loaded.session == null:
+				continue
+			check_eq(loaded.schema, 11, "%s 的格式版本" % sample)
+			check(SaveEnvelope.pack(11, SaveCodec.encode(loaded.session, loaded.saved_at, loaded.game_version)) == _bytes(sample), "%s：讀取後編碼出相同的位元組" % sample)
+			var frame: GameFrame = loaded.session.state.frame
+			check_eq([frame.starting_cash, frame.final_week, frame.debt_grace_weeks], frames.get(sample, [60000, 4, 1]), "%s 的前提" % sample)
+			store.delete(TWO)
+			check_eq(store.save(TWO, loaded.session).status, SAVED, "%s：再存檔" % sample)
+			check_same(store.load_slot(TWO, content).session, loaded.session, "%s：再存檔後讀取相同" % sample)
+			check(not Array(DirAccess.get_files_at(directory)).any(func(file: String) -> bool: return file.contains(".v1")), "%s：第 11 版存檔不產生升級前的副本" % sample)
+	check_eq(_load_11("schema_11_frame_finished_week_6").state.week, 6, "六週的遊戲在第 6 週結束")
+	check(_load_11("schema_11_frame_bankrupt_week_1").is_bankrupt(), "沒有寬限的遊戲第 1 週破產")
+	check(not _load_11("schema_11_frame_report_week_4").is_bankrupt(), "六週的遊戲第 4 週還沒結束")
+	var continuing: GameSession = _load_11("schema_11_frame_report_week_4")
+	continuing.close_report()
+	check_eq([continuing.state.phase, continuing.state.week], [GameState.Phase.PLANNING, 5], "看完第 4 週的週報後進入第 5 週")
+
+
+func _load_11(sample: String) -> GameSession:
+	write_bytes(store.path(ONE), _bytes(sample))
+	return store.load_slot(ONE, catalog()).session
+
+
+## 由第 10 版樣本升級而成的第 11 版樣本，就是「讀取第 10 版、存成第 11 版」的結果。之後這段路徑寫出的位元組不可改變。
+func test_upgrading_a_schema_10_sample_writes_the_frozen_schema_11_bytes() -> void:
+	var count: int = 0
+	for sample: String in _samples_11():
+		if not sample.begins_with("schema_11_from_10_"):
+			continue
+		count += 1
+		write_bytes(store.path(ONE), _bytes(sample.replace("schema_11_from_10_", "schema_10_")))
+		var loaded: LoadResult = store.load_slot(ONE, catalog())
+		check(SaveEnvelope.pack(11, SaveCodec.encode(loaded.session, loaded.saved_at, loaded.game_version)) == _bytes(sample), "%s：升級後寫出的位元組" % sample)
+	check_eq(count, 15, "由第 10 版升級的樣本")
 
 
 func test_every_sample_saves_and_reloads_to_the_same_game() -> void:
@@ -175,7 +275,7 @@ func _last_lesson(body: Dictionary) -> Dictionary:
 func _check_rejected(body: Dictionary, label: String) -> void:
 	write_bytes(store.path(ONE), SaveEnvelope.pack(10, body))
 	var result: LoadResult = store.load_slot(ONE, catalog())
-	check_eq(result.status, LoadResult.Status.REJECTED, "%s：不合法的內容受保護而不載入" % label)
+	check_eq(result.status, LoadResult.Status.MIGRATION_FAILED, "%s：不合法的第 10 版內容升級後通不過檢查，受保護而不載入" % label)
 
 
 ## 舊公式的帳本仍然逐筆核對：只記得結果的（第 7 版以前），以及整堂課只用一個階段的（第 8 版）。
@@ -289,6 +389,7 @@ func test_samples_from_old_progress_are_protected_when_rules_change() -> void:
 	for sample: String in ["schema_10_from_1_planning", "schema_10_from_4_open", "schema_10_from_8_mixed"]:
 		write_bytes(store.path(ONE), _bytes(sample))
 		var before: PackedByteArray = read_bytes(store.path(ONE))
-		check_eq(store.load_slot(ONE, catalog(70000)).status, LoadResult.Status.REJECTED, "%s：開局現金改變後受保護" % sample)
-		check_eq(store.save(ONE, new_session(catalog(70000))).status, SaveResult.Status.PROTECTED, "%s：拒絕覆寫" % sample)
+		check_eq(store.load_slot(ONE, catalog(70000)).status, LOADED, "%s：開局現金改變不影響既有的存檔" % sample)
+		check_eq(store.load_slot(ONE, other_rules()).status, LoadResult.Status.MIGRATION_FAILED, "%s：新增固定人物後受保護" % sample)
+		check_eq(store.save(ONE, new_session(other_rules())).status, SaveResult.Status.PROTECTED, "%s：拒絕覆寫" % sample)
 		check(read_bytes(store.path(ONE)) == before, "%s：原檔不變" % sample)

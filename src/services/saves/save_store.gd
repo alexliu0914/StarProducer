@@ -46,8 +46,9 @@ const PROTECTED: Array[LoadResult.Status] = [
 	LoadResult.Status.REJECTED,
 ]
 ## 內容已經確定這個版本不會使用的檔案。主檔可以使用時，它們先封存再讓出備份的位置，不擋住之後的存檔。
+## 升級不了的舊版檔案也在內：升級的步驟是固定的，同一個檔案再試也是相同的結果，而主檔正常時畫面上看不出槽內有它，玩家沒有地方可以封存。
 ## 其餘受保護的檔案可能只是暫時讀不到，或要等遊戲更新，留在原處。
-const SET_ASIDE: Array[LoadResult.Status] = [LoadResult.Status.REJECTED, LoadResult.Status.RETIRED_SCHEMA]
+const SET_ASIDE: Array[LoadResult.Status] = [LoadResult.Status.REJECTED, LoadResult.Status.RETIRED_SCHEMA, LoadResult.Status.MIGRATION_FAILED]
 
 ## 記住的已驗證檔案數。五個槽各有正式檔與備份，其餘為替換中的檔案。
 const VERIFIED_LIMIT: int = 20
@@ -106,7 +107,7 @@ func save(slot: Slot, session: GameSession) -> SaveResult:
 	var statuses: Dictionary[String, LoadResult.Status] = {}
 	for suffix: String in SOURCES:
 		var existing: LoadResult = _examine(path(slot, suffix), session.catalog, true)
-		# 主檔可以使用時，規則讀不出來或版本太舊的備份先封存再讓出位置，不可直接丟棄。主檔不能用時整個槽受保護。
+		# 主檔可以使用時，規則讀不出來、版本太舊或升級不了的備份先封存再讓出位置，不可直接丟棄。主檔不能用時整個槽受保護。
 		if existing.status in SET_ASIDE and suffix != MAIN and statuses[MAIN] == LoadResult.Status.LOADED:
 			if _set_aside(path(slot, suffix)) != OK:
 				return SaveResult.new(SaveResult.Status.IO_ERROR, "無法封存受保護的備份")

@@ -433,6 +433,11 @@ func test_discoveries_match_what_was_learned_that_week() -> void:
 	check(Baseline.new_game(catalog(), 42).discoveries(1).is_empty(), "還沒簽約")
 
 
+## 第 10 版的凍結樣本，經正式的步驟升級成目前的格式。
+func _upgraded(file: String) -> Dictionary:
+	return SaveMigrations.new().upgrade(SaveEnvelope.unpack(FileAccess.get_file_as_bytes(file), SaveMigrations.CURRENT_SCHEMA).body, 10)
+
+
 ## 由舊版升級的進度接著玩。第 6 版以前的天賦是升級時才補上的，無法確定是哪一週發現，因此不回答，不可猜錯。
 func test_discoveries_in_upgraded_saves_are_right_or_silent() -> void:
 	var found: int = 0
@@ -440,7 +445,7 @@ func test_discoveries_in_upgraded_saves_are_right_or_silent() -> void:
 	for file: String in DirAccess.get_files_at("res://tests/fixtures/saves"):
 		if not file.begins_with("schema_10_") or not file.ends_with(".json"):
 			continue
-		var session: GameSession = SaveCodec.decode(SaveEnvelope.unpack(FileAccess.get_file_as_bytes("res://tests/fixtures/saves/" + file), 10).body, catalog()).session
+		var session: GameSession = SaveCodec.decode(_upgraded("res://tests/fixtures/saves/" + file), catalog()).session
 		if session.state.artist == null:
 			continue
 		var known_traits: Dictionary = session.state.candidates[session.active_artist_id()].known_traits
@@ -461,7 +466,7 @@ func test_discoveries_in_upgraded_saves_are_right_or_silent() -> void:
 
 ## 第 7 版以前的帳本沒有記錄疲勞倍率，但有記錄疲勞，不可說成沒有受到影響。
 func test_slowed_lessons_in_an_old_ledger() -> void:
-	var body: Dictionary = SaveEnvelope.unpack(FileAccess.get_file_as_bytes("res://tests/fixtures/saves/schema_10_from_7_report.json"), 10).body
+	var body: Dictionary = _upgraded("res://tests/fixtures/saves/schema_10_from_7_report.json")
 	var report: WeekReport = SaveCodec.decode(body, catalog()).session.report(1)
 	check_eq(report.slowed.size(), report.entries.filter(func(entry: LedgerEntry) -> bool: return entry.stat != "" and entry.fatigue_before >= 50).size(), "成長減半的課")
 	check_eq(report.slowed.size(), 10, "這份存檔有 10 堂")

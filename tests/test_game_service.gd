@@ -617,7 +617,7 @@ func test_same_history_but_signed_on_another_day_would_replace_the_autosave() ->
 
 
 func test_protected_autosave_slot_is_blocked_not_replaced() -> void:
-	var content: Catalog = catalog(70000)
+	var content: Catalog = other_rules()
 	store.save(AUTO, _game(1, "mu", 3))
 	var before: PackedByteArray = read_bytes(store.path(AUTO))
 	var risk: GameService.AutosaveRisk = _service(content).autosave_risk(Baseline.new_game(content, 2))
@@ -707,7 +707,7 @@ func test_confirmed_load_tracks_the_exploration_slot() -> void:
 
 
 func test_confirmed_backup_load_applies_only_what_was_shown() -> void:
-	var content: Catalog = catalog(70000)
+	var content: Catalog = other_rules()
 	var service: GameService = _service(content)
 	store.save(ONE, session_at(2, content))
 	store.save(ONE, session_at(3, content))

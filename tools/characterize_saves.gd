@@ -3,7 +3,8 @@ extends SceneTree
 ## 用法：tools/characterize_saves.sh <輸出檔>，或 tools/characterize_saves.sh --time
 ## 直接執行時：godot --headless --path . --script res://tools/characterize_saves.gd -- <輸出檔的絕對路徑> [--only=樣本|--only=samples]
 ##
-## 在修改之前與之後各執行一次，兩份輸出必須逐位元組相同。只使用 SaveStore 與 SaveCodec 的公開介面，
+## 在修改之前與之後各執行一次。純重構時兩份輸出必須逐位元組相同；改變格式時，以 tools/compare_characterizations.py 比較，
+## 只允許版本造成的差異。只使用 SaveStore 與 SaveCodec 的公開介面，
 ## 因此內部怎麼拆分都不影響這支工具。輸入是 tests/fixtures/saves 的凍結樣本，以及由它們逐欄改壞的內容。
 ## 加上 --time 時只量測讀取時間，不寫出判定。
 
@@ -66,7 +67,8 @@ func _initialize() -> void:
 func _files() -> PackedStringArray:
 	var files: PackedStringArray = []
 	for file: String in DirAccess.get_files_at(DIRECTORY):
-		if file.ends_with(".json"):
+		# 只取存檔樣本。目錄中還有預期結果的紀錄（expected_from_schema_10.json），它不是存檔。
+		if file.begins_with("schema_") and file.ends_with(".json"):
 			files.append(file)
 	for file: String in DirAccess.get_files_at(DIRECTORY.path_join("retired")):
 		if file.ends_with(".json"):
@@ -91,6 +93,14 @@ func _sha(text: String) -> String:
 	return text.sha256_text().left(16)
 
 
+## 第 10 版的樣本升級後多出 frame。拿掉它之後，其餘的內容才能與升級之前的紀錄直接比較，
+## 而且重新以第 10 版包裝的位元組必須與原檔相同。前提的值是否正確由測試另外確認。
+func _comparable(encoded: Dictionary, schema: int) -> Dictionary:
+	if schema == 10:
+		encoded.erase("frame")
+	return encoded
+
+
 ## 每一份樣本：判定、解碼後的完整狀態、再次編碼的位元組、亂數，以及接著玩到結束的結果。
 func _record_samples() -> void:
 	for file: String in _files():
@@ -99,7 +109,7 @@ func _record_samples() -> void:
 		var line: String = "樣本\t%s\t%s" % [file, _verdict(result)]
 		if result.session:
 			var session: GameSession = result.session
-			var encoded: Dictionary = SaveCodec.encode(session, result.saved_at, result.game_version)
+			var encoded: Dictionary = _comparable(SaveCodec.encode(session, result.saved_at, result.game_version), result.schema)
 			line += "\t狀態 %s\t位元組 %s\t亂數 %s" % [_sha(JSON.stringify(encoded)),
 				"相同" if SaveEnvelope.pack(result.schema, encoded) == bytes else "不同", session.rng.to_save()]
 			if session.state.phase != GameState.Phase.SCOUTING:
@@ -108,7 +118,7 @@ func _record_samples() -> void:
 						session.close_report()
 					else:
 						session.commit_week(session.state.plan)
-				line += "\t結束 %s\t之後的亂數 %s" % [_sha(JSON.stringify(SaveCodec.encode(session, 0, ""))),
+				line += "\t結束 %s\t之後的亂數 %s" % [_sha(JSON.stringify(_comparable(SaveCodec.encode(session, 0, ""), result.schema))),
 					range(3).map(func(_index: int) -> int: return session.rng.roll(1, 1000000))]
 				# 結束後的狀態存檔再讀取，必須被接受而且相同。
 				var again: LoadResult = _load(SaveEnvelope.pack(SaveMigrations.CURRENT_SCHEMA, SaveCodec.encode(session, 0, "")))
@@ -128,7 +138,7 @@ func _record_tampering(sample: String) -> void:
 		var result: LoadResult = _load(SaveEnvelope.pack(10, copy))
 		var line: String = "改壞\t%s\t%s\t%s\t%s" % [sample, "/".join(change[0].map(func(key: Variant) -> String: return str(key))), change[3], _verdict(result)]
 		if result.session:
-			line += "\t狀態 %s" % _sha(JSON.stringify(SaveCodec.encode(result.session, 0, "")))
+			line += "\t狀態 %s" % _sha(JSON.stringify(_comparable(SaveCodec.encode(result.session, 0, ""), result.schema)))
 		_lines.append(line)
 
 
@@ -193,9 +203,16 @@ func _time() -> void:
 	for file: String in _files():
 		if not file.begins_with("retired/"):
 			samples.append(FileAccess.get_file_as_bytes(DIRECTORY.path_join(file)))
+	# 舊版的內容先升級，量測的才是成功讀取的時間。任何一份讀不出來就停止，不回報沒有意義的數字。
 	var bodies: Array[Dictionary] = []
 	for bytes: PackedByteArray in samples:
-		bodies.append(SaveEnvelope.unpack(bytes, 10).body)
+		var envelope: SaveEnvelope = SaveEnvelope.unpack(bytes, SaveMigrations.CURRENT_SCHEMA)
+		var body: Dictionary = SaveMigrations.new().upgrade(envelope.body, envelope.schema)
+		if SaveCodec.decode(body, _catalog).status != LoadResult.Status.LOADED:
+			printerr("第 %d 份樣本讀不出來，無法量測" % bodies.size())
+			quit(1)
+			return
+		bodies.append(body)
 	var times: Array[int] = []
 	for round: int in 31:
 		var start: int = Time.get_ticks_usec()
@@ -203,4 +220,4 @@ func _time() -> void:
 			SaveCodec.decode(body, _catalog)
 		times.append(Time.get_ticks_usec() - start)
 	times.sort()
-	print("解碼並驗證 %d 份第 10 版樣本：中位數 %.2f 毫秒，最快 %.2f，最慢 %.2f（31 次）" % [bodies.size(), times[15] / 1000.0, times[0] / 1000.0, times[-1] / 1000.0])
+	print("解碼並驗證 %d 份樣本：中位數 %.2f 毫秒，最快 %.2f，最慢 %.2f（31 次）" % [bodies.size(), times[15] / 1000.0, times[0] / 1000.0, times[-1] / 1000.0])
