@@ -113,10 +113,17 @@ func test_frozen_samples_are_written_back_unchanged() -> void:
 		check(again == original, "%s：讀取後再寫出，除了新增的 frame 以外內容相同" % sample)
 
 
-func test_lower_shift_limit_protects_a_plan_that_exceeds_it() -> void:
-	_arrange({"": _bytes_of(_six_shifts_planned())})
+## SAVE-005C 之前，這份存檔會受保護而讀不出來。還沒執行的行程不符合新的上限不是存檔的錯誤。
+func test_lower_shift_limit_no_longer_protects_a_plan_that_exceeds_it() -> void:
+	var bytes: PackedByteArray = _bytes_of(_six_shifts_planned())
+	_arrange({"": bytes})
 	check_eq(store.load_slot(ONE, catalog()).status, LOADED, "規則改動之前可以讀取")
-	_check_protected(_with_shift_limit(5), "打工上限由 6 改為 5")
+	var found: LoadResult = store.load_slot(ONE, _with_shift_limit(5))
+	check_eq(found.status, LOADED, "打工上限由 6 改為 5 之後仍然可以讀取")
+	check(read_bytes(store.path(ONE)) == bytes, "讀取不改寫檔案")
+	if found.session:
+		check_eq(found.session.current_plan().slots.size(), 6, "六格打工原樣保留")
+		check_eq(found.session.check_plan(found.session.current_plan()), GameSession.Outcome.WEEKLY_LIMIT, "修正前不能結算")
 
 
 func test_changed_shift_limit_still_loads_a_plan_within_it() -> void:

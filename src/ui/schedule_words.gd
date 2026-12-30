@@ -4,6 +4,8 @@ extends RefCounted
 
 const DAYS: Array[String] = ["週一", "週二", "週三", "週四", "週五", "週六", "週日"]
 const PERIODS: Array[String] = ["早", "午", "晚"]
+## 行程還有不能執行的格子時，選項的數字是把它們當成休息算出來的。
+const ESTIMATE: String = "未修正的行程暫以休息估算"
 
 
 ## 例如「週五晚」。

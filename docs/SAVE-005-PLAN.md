@@ -1,5 +1,5 @@
 # SAVE-005 存檔第 11 版 ｜ 技術設計
-**架構已核准。SAVE-005A（PR #33）與 SAVE-005B（PR #36）已合併，正式存檔為第 11 版，最低支援第 10 版；SAVE-005C 已由 PR #39 實作但還沒合併，並且還缺 `SlotTrial` 的逐格修正，見「交接：SlotTrial 的逐格修正」。** 2026-12-29 專案擁有者核准九項設計決策（見「正式決策」），並要求兩項技術補強，已寫入本文：第 10 版升級時開局前提的來源（「V10 遷移對照表」），以及舊行程逐格修正的判斷規則（「舊行程與目前規則不相容」）。文中描述第 10 版現況的段落是設計當時的紀錄。SAVE-005C 要另外核准才開始。
+**架構已核准。SAVE-005A（PR #33）與 SAVE-005B（PR #36）已合併，正式存檔為第 11 版，最低支援第 10 版；SAVE-005C 已由 PR #39 實作，包含 `SlotTrial` 的逐格修正（見「交接：SlotTrial 的逐格修正」），待審查。** 2026-12-29 專案擁有者核准九項設計決策（見「正式決策」），並要求兩項技術補強，已寫入本文：第 10 版升級時開局前提的來源（「V10 遷移對照表」），以及舊行程逐格修正的判斷規則（「舊行程與目前規則不相容」）。文中描述第 10 版現況的段落是設計當時的紀錄。SAVE-005C 要另外核准才開始。
 
 分析以 main `66e12e597351648857a21bbbcddea1c3071406a5`（SAVE-004 與 P1.4-PRE 合併後）的程式為準，之後合入的美術工作線沒有修改存檔與規則的程式。上層計畫見 [P1-DELIVERY-PLAN](P1-DELIVERY-PLAN.md)，現行格式見 [SAVE_FORMAT](SAVE_FORMAT.md)，現行流程見 [SAVE_SYSTEM](SAVE_SYSTEM.md)。
 
@@ -234,7 +234,7 @@ SAVE-001 之後這些存檔會受到保護而不是被毀掉，但玩家仍然�
 
 **限制必須說清楚**：第 10 版沒有足夠的資料可靠地分辨種子相同的兩局，任何方案都無法在升級時補上。日後若有實際需要（例如多個存檔目錄或匯出匯入），可以在當時新增，方式與現在加入 `frame` 相同。
 ## 舊行程與目前規則不相容
-已核准的原則見 [P1-DELIVERY-PLAN](P1-DELIVERY-PLAN.md) 的「不符合新規則的行程」。以下是判斷規則與分工，屬於 SAVE-005C，**規格，尚未實作**。
+已核准的原則見 [P1-DELIVERY-PLAN](P1-DELIVERY-PLAN.md) 的「不符合新規則的行程」。以下是判斷規則與分工，屬於 SAVE-005C，**已實作**，與規格不同之處見本節最後的「實作結果（SAVE-005C）」。
 
 ### 目前的行為（程式分析與實測）
 * 讀檔時 `save_codec.gd:466` 以 `check_plan` 檢查，不通過就整份 `REJECTED`（**實測**：打工上限調低 13 份、關閉課程 10 份）。
@@ -298,10 +298,10 @@ SAVE-001 之後這些存檔會受到保護而不是被毀掉，但玩家仍然�
 |---|---|
 |列出有問題的格子、修改一格的規則、一次修正、讀檔放行|SAVE-005C|
 |顯示原本的安排、標示格子與原因、一次修正的按鈕與確認、有問題時不能執行並說明|P1.4，使用下一節的介面|
-|預覽與課程查詢在行程有問題時的行為|SAVE-005C 決定：`preview`、`courses_at`、`weekly_lessons` 維持「行程不合法時回傳空值」，P1.4 以 `plan_problems` 說明原因|
+|預覽與課程查詢在行程有問題時的行為|`preview`、`outlook`、`weekly_lessons` 維持「行程不合法時回傳空值」，P1.4 以 `plan_problems` 說明原因。`courses_at` 與 `activities_at` 仍然回答（2026-12-30 核准的規格變更，取代原本的「回傳空值」），見「實作結果（SAVE-005C）」|
 
 ### 舊行程的測試矩陣
-**都還沒有寫。** 判斷方式：每一項先以 `plan_problems` 的結果確認起始狀態，再執行動作，比較回傳值、`plan_problems` 與行程的內容。
+**已寫在 `tests/test_plan_repair.gd`。** 判斷方式：每一項先以 `plan_problems` 的結果確認起始狀態，再執行動作，比較回傳值、`plan_problems` 與行程的內容。
 
 |情況|動作|預期|
 |---|---|---|
@@ -309,6 +309,7 @@ SAVE-001 之後這些存檔會受到保護而不是被毀掉，但玩家仍然�
 |同上|把第 2 格打工改成休息|接受。沒有問題的格子了|
 |同上|把一格休息改成打工|拒絕，行程不變|
 |同上|把第 6 格打工改成合法的課程|接受，問題消失|
+|同上|清掉第 6 格打工之後，在另一格排入打工|拒絕：打工剛好 5 格，再排就超過。要再清掉一格才能排入|
 |同上|把一格合法的課程改成另一門合法的課程|接受，問題仍然是第 6 格打工|
 |兩格已關閉的課程|把其中一格改成休息|**接受**（目前會被拒絕），剩下一格有問題|
 |兩格已關閉的課程|把其中一格改成另一門已關閉的課程|拒絕|
@@ -326,8 +327,17 @@ SAVE-001 之後這些存檔會受到保護而不是被毀掉，但玩家仍然�
 |讀取之後不修改就存到另一個槽|存檔|成功，行程原樣寫出|
 |已結算的週次|以上任何動作之後|帳本逐筆不變|
 
+### 實作結果（SAVE-005C）
+* 讀檔：`SaveCodec` 不再以 `check_plan` 檢查排程階段的行程，也不檢查行程的 ID 是否存在。ID 必須是 1 到 64 個字元的文字（目前最長的不到 20 個字元）。週報與結束階段的行程仍然必須與帳本相同，帳本的 ID 仍然必須存在，探索階段仍然不可有行程。第 10 版經正式的步驟升級後走同一條路。
+* `set_slot` 與選項的查詢共用 `GameSession._placement`，沒有第二套規則。`check_plan` 仍然是能不能結算的唯一來源，`plan_problems` 沒有修改。
+* `repair_plan` 清掉 `plan_problems` 列出的每一格。休息仍然以空格表示。
+* **規格變更（2026-12-30 核准）**：`courses_at` 與 `activities_at` 在行程有問題時仍然回答，正式取代原本「行程有問題時回傳空值」的規格。理由：玩家需要在行程還沒完全合法時取得活動與課程的選項，才能逐格修正；回傳空值時打開任何一格都沒有選項。核准的十項條件、做法與測試見 [P1.4B-QUERIES](P1.4B-QUERIES.md) 的「行程有不符合限制的格子時」。行程沒有問題時的結果不變，`preview`、`outlook`、`weekly_lessons`、`commit_week` 沒有放寬。
+* **與 P1.4C 的整合**（合入 main `1fd110a` 之後）：P1.4C 的 `SlotTrial` 原本以正式的 `outlook` 判斷能不能排入，行程有任何一格有問題時拒絕所有修改，畫面上無法逐格修正。新增 `GameSession.check_slot`（`set_slot` 會不會接受）與 `GameSession.estimate`（未修正的格子當成休息的估算），`SlotTrial` 改用這兩個查詢並以 `is_estimate` 標示，選活動畫面加上一句說明。P1.4C 的 `test_schedule_saves` 有一項斷言「不合法的行程要等 SAVE-005C 才放行」，改為斷言照常讀取、原樣保留。
+* 「由較晚的格子移到較早的格子需要兩步」的說明不夠精確：清掉超過的那一格之後剛好到上限，仍然不能再排，要再清掉一格。測試矩陣已補上這一項。
+* 沒有修改存檔版本、遊戲數值、資料與凍結樣本。
+
 ## SAVE-005C 與 P1.4 共用的介面
-`current_plan` 與 `plan_problems` 已由 P1.4B 依這份規格加入，見 [P1.4B-QUERIES](P1.4B-QUERIES.md)。`set_slot` 的新規則、讀檔放行與 `repair_plan` **尚未實作**。P1.4 與 SAVE-005C 都依照這一份，不各自定義。全部在 `GameSession`，沿用現有的名稱與做法：查詢不改變狀態，回傳的物件是副本。
+`current_plan` 與 `plan_problems` 已由 P1.4B 依這份規格加入，見 [P1.4B-QUERIES](P1.4B-QUERIES.md)。`set_slot` 的新規則、讀檔放行與 `repair_plan` 由 SAVE-005C 實作。P1.4 與 SAVE-005C 都依照這一份，不各自定義。全部在 `GameSession`，沿用現有的名稱與做法：查詢不改變狀態，回傳的物件是副本。
 
 |函式|輸入|回傳|修改狀態|失敗時|
 |---|---|---|---|---|
@@ -336,8 +346,11 @@ SAVE-001 之後這些存檔會受到保護而不是被毀掉，但玩家仍然�
 |`check_plan(plan: WeekPlan)`（既有）|同上|`Outcome`。`OK` 代表可以結算；否則是第一個問題的原因，或 `WRONG_PHASE`、`STALE_WEEK`、`SLOT_OUT_OF_RANGE`|否|—|
 |`set_slot(slot: int, action_id: String)`（既有，規則改變）|格子與行程 ID，休息為 `Catalog.REST`|`Outcome`。`OK` 代表已修改|只在 `OK` 時修改這一格|回傳原因，行程完全不變|
 |`repair_plan()`（新增）|無|`int`，改為休息的格數|有問題的格子改為休息|不在排程階段時回傳 0，不修改|
-|`preview(plan)`、`courses_at(plan, slot)`、`weekly_lessons(plan)`（既有）|不變|不變。行程有問題時為空|否|—|
+|`preview(plan)`、`outlook(plan)`、`weekly_lessons(plan)`（既有）|不變|不變。行程有問題時為空|否|—|
+|`courses_at(plan, slot)`、`activities_at(plan, slot)`（既有）|不變|行程有問題時仍然回答，只在查詢用的副本上把有問題的格子當成休息來試算（2026-12-30 核准）|否，傳入的行程、正式狀態與亂數都不變|整份行程不能使用時為空|
 |`commit_week(plan)`（既有）|不變|`Outcome`|只在 `OK` 時結算|有問題時回傳第一個問題的原因，不結算|
+|`check_slot(slot, action_id)`（新增，2026-12-30）|同 `set_slot`|`Outcome`，`set_slot` 會不會接受|否|不在排程階段時為 `WRONG_PHASE`|
+|`estimate(plan)`（新增，2026-12-30）|要估算的行程|`WeekOutlook`，未修正的格子當成休息。沒有問題時與 `outlook` 相同|否|整份行程不能使用時為 null。不代表可以結算|
 
 `PlanProblem`（新增，`RefCounted`）：
 
@@ -484,7 +497,14 @@ SAVE-005C 需要完成：
 4. 測試包含兩格以上不合法的行程，由 `ScheduleScreen` 逐格修正到可以執行，以及以連續填入修正。
 5. P1.4D 不修改 `SlotTrial` 與 `set_slot`，只保證預覽與執行入口遇到不合法的行程時不當掉、不給錯誤預覽、不能執行，見 [P1.4D-DESIGN](P1.4D-DESIGN.md)。
 
-現況：PR #39 已實作 `set_slot`、讀檔放行與 `repair_plan`，但建立時還沒有 P1.4C，尚未包含這一項。
+現況（2026-12-30，PR #39 合入 main `4aa572e` 之後）：五項都已完成。
+1. `SlotTrial` 先問新增的 `GameSession.check_slot`，它就是 `set_slot` 使用的判斷。
+2. 其他格子還有問題時以 `GameSession.estimate` 試算（那些格子當成休息），`SlotTrial.is_estimate` 為真，選活動的說明列顯示「未修正的行程暫以休息估算」。`current` 也使用同一個估算，`risk()` 與 `disrupted` 不再把原本的狀況算成這次修改造成的。
+3. 逐格安排與連續填入都經過 `SlotTrial.put`。
+4. `tests/test_schedule_screens.gd` 的 `test_problem_slots_can_be_fixed_one_by_one_on_the_screen` 與 `test_problem_slots_can_be_fixed_by_filling`，以及 `tests/test_plan_repair.gd` 的兩項 `test_slot_trial_*`。
+5. 沒有修改預覽與執行的入口。
+
+寫測試時另外發現：行程有問題時在選活動畫面點任何一門課會出錯（`weekly_lessons` 為空，畫面直接取值）。已改為沒有整週堂數時不顯示那一項。
 
 ## 明確不做的事項
 * 不把 `Catalog` 或任何一整份規則寫入存檔。

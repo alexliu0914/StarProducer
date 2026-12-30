@@ -370,6 +370,58 @@ func test_unusual_plans_can_still_be_shown() -> void:
 	await _back(shell)
 
 
+## 行程有不能執行的格子時仍然可以逐格修改，並說明數字是暫時的估算。全部修正後不再提示。
+func test_problem_slots_can_be_fixed_one_by_one_on_the_screen() -> void:
+	var shell: AppShell = await _board()
+	var session: GameSession = _session(shell)
+	for slot: int in 7:
+		session.state.plan.slots[slot] = "shift"
+	session.state.plan.slots[20] = "removed_course"
+	shell.open(Routes.SCHEDULE, {}, true)
+	check_eq(session.plan_problems(session.current_plan()).size(), 2, "兩格不能執行")
+	for step: Array in [[20, 1], [6, 0]]:
+		_tap(shell, _slot(step[0]))
+		_tap(shell, _card(Catalog.REST))
+		check_eq(_text(shell, "NoteLabel").contains(ScheduleWords.ESTIMATE), step[1] > 0, "還有其他問題時說明是估算：%s" % _text(shell, "NoteLabel"))
+		check(not (_node(shell, "ConfirmButton") as Button).disabled, "%s可以改成休息" % ScheduleWords.slot_name(step[0]))
+		_tap(shell, "ConfirmButton")
+		check_eq(session.plan_problems(session.current_plan()).size(), step[1], "修正%s後剩下的問題" % ScheduleWords.slot_name(step[0]))
+	check_eq(session.check_plan(session.current_plan()), GameSession.Outcome.OK, "逐格修完後可以結算")
+	_tap(shell, _slot(12))
+	_tap(shell, _card("vocal"))
+	check(not _text(shell, "NoteLabel").contains(ScheduleWords.ESTIMATE), "沒有問題時不提示：%s" % _text(shell, "NoteLabel"))
+	await _back(shell)
+
+
+## 連續填入也能修正不能執行的格子，接受與拒絕的結果與逐格安排相同，拒絕時行程不變。
+func test_problem_slots_can_be_fixed_by_filling() -> void:
+	var shell: AppShell = await _board()
+	var session: GameSession = _session(shell)
+	for slot: int in 7:
+		session.state.plan.slots[slot] = "shift"
+	for slot: int in [8, 9, 10]:
+		session.state.plan.slots[slot] = "vocal"
+	session.state.plan.slots[20] = "removed_course"
+	shell.open(Routes.SCHEDULE, {}, true)
+	check_eq(session.plan_problems(session.current_plan()).size(), 2, "兩格不能執行")
+	_fill_with(shell, "vocal")
+	var before: Dictionary = _plan(shell)
+	var expected: String = SlotTrial.of(session, 20, "vocal").refusal
+	_tap(shell, _slot(20))
+	check(_plan(shell) == before and not expected.is_empty(), "第 4 堂歌藝填不進去，行程不變")
+	check_eq(_text(shell, "MessageLabel"), "週日晚沒有排入：%s" % expected, "原因與逐格安排相同")
+	await _back(shell)
+	_fill_with(shell, "drama")
+	_tap(shell, _slot(20))
+	check_eq(session.current_plan().action_at(20), "drama", "還有其他問題時可以把停辦的活動換成課程：%s" % _text(shell, "MessageLabel"))
+	check_eq(session.plan_problems(session.current_plan()).size(), 1, "剩下一格")
+	await _back(shell)
+	_fill_with(shell, Catalog.REST)
+	_tap(shell, _slot(6))
+	check_eq(session.check_plan(session.current_plan()), GameSession.Outcome.OK, "以連續填入修完後可以結算：%s" % _text(shell, "MessageLabel"))
+	await _back(shell)
+
+
 func test_the_screen_never_touches_the_state_directly() -> void:
 	for path: String in ["res://src/ui/screens/schedule_screen.gd", "res://src/ui/components/week_board.gd", "res://src/ui/components/activity_tile.gd", "res://src/ui/components/activity_picker.gd", "res://src/ui/components/fatigue_line.gd"]:
 		check(FileAccess.file_exists(path), "%s 存在" % path)

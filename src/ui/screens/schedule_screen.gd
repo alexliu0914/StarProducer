@@ -390,7 +390,9 @@ func _describe_cost(id: String, course: CourseOffer, activity: ActivityOffer, tr
 		pass
 	elif course:
 		var lessons: Dictionary[String, Vector2i] = _session.weekly_lessons(_session.current_plan())
-		parts.append("%s這週排了 %d 堂，最多 %d 堂" % [Abilities.NAMES[course.course.ability], lessons[course.course.ability].x, course.weekly_limit])
+		# 行程還有不能執行的格子時沒有整週的堂數，不顯示這一項。
+		if lessons.has(course.course.ability):
+			parts.append("%s這週排了 %d 堂，最多 %d 堂" % [Abilities.NAMES[course.course.ability], lessons[course.course.ability].x, course.weekly_limit])
 	elif activity and activity.weekly_limit:
 		parts.append("這週其他時間排了 %d 格，最多 %d 格" % [activity.used, activity.weekly_limit])
 	return ("以%s為例　" % ScheduleWords.slot_name(_example_slot()) if _is_picking_brush else "") + "　".join(parts)
@@ -407,6 +409,8 @@ func _describe_note(id: String, course: CourseOffer, trial: SlotTrial) -> void:
 		_note(problem, UiTokens.CORAL)
 	elif effects:
 		_note("%s後，%s" % ["改成休息" if id == Catalog.REST else "排入", "；".join(effects)], UiTokens.CORAL)
+	elif trial.is_estimate:
+		_note("%s。" % ScheduleWords.ESTIMATE, UiTokens.AMBER_LIGHT)
 	elif course and course.is_tired:
 		_note("這時已經累了，成長只剩 %d%%。先休息會更有效。" % course.course.tired_percent, UiTokens.AMBER_LIGHT)
 	elif course:
