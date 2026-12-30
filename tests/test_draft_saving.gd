@@ -276,6 +276,26 @@ func test_the_only_copy_can_come_from_any_slot() -> void:
 		check_same(_restarted(), service.session, "欄位 %d：寫入自動槽" % source)
 
 
+## 清除時先移除備份，主檔移除不了就停下。備份已經不在，不能等到全部清除才算。
+## 封存沒有完成時欄位完全不變，備份仍然讀得到，不必補存。
+func test_a_partly_cleared_slot_no_longer_holds_the_copy() -> void:
+	for is_kept: bool in [true, false]:
+		tear_down()
+		var files: PickyFiles = PickyFiles.new()
+		store = SaveStore.new(directory, files)
+		_protect(ONE, _draft(2, {0: "shift"}))
+		var service: GameService = _service()
+		service.load_confirmed_backup(ONE, service.inspect_backup(ONE).session)
+		var main: String = store.path(ONE).get_file()
+		(files.unremovable if is_kept else files.unreadable).append(main)
+		var expected: SaveStore.ArchiveResult.Outcome = SaveStore.ArchiveResult.Outcome.KEPT_NOT_CLEARED if is_kept else SaveStore.ArchiveResult.Outcome.NOT_KEPT
+		check_eq(service.archive_save(ONE).outcome, expected, "封存的結果")
+		check_eq(_is_readable(service.session), not is_kept, "備份是否還在")
+		check_eq(service.has_unsaved_progress(), is_kept, "備份不在了才需要補存")
+		service.flush_progress()
+		check(_is_readable(service.session), "保存點之後一定讀得到")
+
+
 ## 沒有套用的備份和目前這一局無關，封存那個欄位不必補存。
 func test_a_backup_that_was_not_loaded_does_not_count() -> void:
 	store.save(AUTO, _draft(2, {0: "vocal"}))

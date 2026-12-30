@@ -26,10 +26,10 @@ tools/check_mutations.py services/game_service   # 其他受影響的檔案見 P
 |項目|狀態|證據|
 |---|---|---|
 |實作前|RED|查詢 23 項中 19 項失敗，保存 9 項中 8 項失敗，畫面 6 項全部失敗。審查找到的缺陷也都先以測試重現|
-|實作後|GREEN|`test_week_queries` 27 項、`test_draft_saving` 17 項、`test_progress_screens` 6 項、`test_content` 新增 1 項|
-|`tools/verify.sh`|PASS|本機 Linux，680 項測試（main 628 項）與 18 項金鑰測試|
+|實作後|GREEN|`test_week_queries` 27 項、`test_draft_saving` 18 項、`test_progress_screens` 6 項、`test_content` 新增 1 項|
+|`tools/verify.sh`|PASS|本機 Linux，681 項測試（main 628 項）與 18 項金鑰測試|
 |`tools/test_save_kill.sh`|PASS|本機 Linux，每週三個保存點（草稿、結算、關閉週報），48 次強制終止全部可以接續，其中 3 次由備份或中斷的新檔恢復。升級途中 48 次，原檔沒有遺失|
-|變異檢查|PASS|本機 Linux，受影響的 14 個檔案共 320 項，未抓到 0 項。分批執行，抓到的項目遇到第一個失敗就停止|
+|變異檢查|PASS|本機 Linux，受影響的 14 個檔案共 322 項，未抓到 0 項。分批執行，抓到的項目遇到第一個失敗就停止|
 |實機|未執行|PENDING DEVICE VALIDATION|
 ### 畫面位置
 沒有新畫面。工作室返回標題的說明與存讀檔的提醒文字有修改。

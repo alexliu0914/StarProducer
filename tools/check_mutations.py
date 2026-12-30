@@ -991,6 +991,8 @@ MUTATIONS = [
     (SERVICE, "(kept.week != stored.state.week or kept.slots != draft)", "true"),
     (SERVICE, "_has_lost_copy or slot in [_kept_in, _backup_in]", "_has_lost_copy"),
     (SERVICE, "_has_lost_copy or slot in [_kept_in, _backup_in]", "true"),
+    (SERVICE, "result.outcome != SaveStore.ArchiveResult.Outcome.NOT_KEPT", "result.outcome == SaveStore.ArchiveResult.Outcome.CLEARED"),
+    (SERVICE, "result.outcome != SaveStore.ArchiveResult.Outcome.NOT_KEPT", "true"),
     (SERVICE, "_has_lost_copy or slot in [_kept_in, _backup_in]", "slot in [_kept_in, _backup_in]"),
     (SERVICE, "\t\t_backup_in = slot\n", "\t\tpass\n"),
     (SERVICE, "\tif result.outcome == ConfirmedLoad.Outcome.LOADED:\n\t\t_backup_in", "\tif true:\n\t\t_backup_in"),

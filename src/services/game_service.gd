@@ -124,7 +124,8 @@ func _adopt(found: LoadResult, shown: GameSession, source: int) -> ConfirmedLoad
 ## 把槽內的檔案原樣封存後清出這個槽。封存沒有完成時槽內完全不變；封存完成而清除失敗時，結果會指出，再執行一次即可。
 func archive_save(slot: SaveStore.Slot) -> SaveStore.ArchiveResult:
 	var result: SaveStore.ArchiveResult = _store.archive(slot)
-	if result.outcome == SaveStore.ArchiveResult.Outcome.CLEARED:
+	# 只清除了一部分時，讀取的那一份可能已經移除，一律當成不在。最多多寫入一次。
+	if result.outcome != SaveStore.ArchiveResult.Outcome.NOT_KEPT:
 		# 封存的欄位裡有這一局唯一可以讀取的一份。玩家自己刪除時不同，那時不寫回來。
 		_has_lost_copy = _has_lost_copy or slot in [_kept_in, _backup_in]
 		_forget(slot)
