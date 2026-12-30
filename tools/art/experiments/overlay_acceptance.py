@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""表情覆蓋圖的驗收實驗：把壓縮、重組與邊界三種誤差分開量測，並以反例確認門檻抓得到問題。
+"""ART-OPT-003 舊遮罩的驗收實驗，只用來重現當時的結果與反例。正式的覆蓋圖由 edge_acceptance.py 驗收。
+
+把壓縮、重組與邊界三種誤差分開量測，並以反例確認門檻抓得到問題。
 
 A 壓縮：品質 95 的立繪與無損立繪的差異。與覆蓋圖無關，由 ART-OPT-002 的條件把關。
 B 重組：以著色器即時疊圖，與「先合成再匯入的單張圖」的差異。兩邊用同一份立繪，因此壓縮誤差互相抵銷。
@@ -29,11 +31,14 @@ from compression import GODOT, LOSSLESS, LOSSY, PROJECT, ROOT, current_parameter
 from asset_formats import ctex_payloads  # noqa: E402
 from compare_image_quality import compare_pixels, finite, over  # noqa: E402
 from compression_sheets import HEAT_GAIN, OUT as IMAGES_ROOT, TILE, heat, sheet  # noqa: E402
+import legacy_overlay  # noqa: E402
 from layering import CHARACTERS, warp  # noqa: E402
 import overlays  # noqa: E402
 
 WORK = ROOT / "build/art/overlay"
-OUT = IMAGES_ROOT.parent / "art-opt-003"
+# 核准當時的結果。重跑只寫到建置目錄，不覆寫。
+EVIDENCE = IMAGES_ROOT.parent / "art-opt-003"
+OUT = WORK / "evidence"
 # 眉毛上移、眼睛高度倍率、嘴角上揚、嘴部高度倍率。
 FACES = {"smile": (0.5, 0.95, 2, 1), "happy": (1.5, 0.8, 3, 1.25), "confident": (-1, 0.9, 1.5, 1), "determined": (-2, 0.9, 0, 0.95),
          "tired": (-1.5, 0.6, -1, 0.95), "disappointed": (1, 0.75, -3, 0.95), "troubled": (2, 0.95, -2, 0.9), "surprised": (4, 1.25, 0, 1.5)}
@@ -77,14 +82,14 @@ def drifted(full: np.ndarray, levels: int | tuple[int, int, int]) -> np.ndarray:
 
 def hard_patch(base: np.ndarray, full: np.ndarray, area: list[int]) -> np.ndarray:
     crop = overlays.region(area)
-    return np.dstack([full[crop][..., :3], overlays.patch_masks(base[crop][..., 3])[0]])
+    return np.dstack([full[crop][..., :3], overlays.silhouette_masks(base[crop][..., 3])[0]])
 
 
 def ghost_patch(base: np.ndarray, full: np.ndarray, area: list[int]) -> np.ndarray:
     """只有五官、周圍透明的錯誤做法，遮罩的不透明度跟著差異大小。"""
     crop = overlays.region(area)
     strength = np.clip(overlays.difference(base, full)[crop] * 3, 0, 255).astype(np.uint8)
-    return np.dstack([full[crop][..., :3], np.minimum(strength, overlays.patch_masks(base[crop][..., 3])[1])])
+    return np.dstack([full[crop][..., :3], np.minimum(strength, overlays.silhouette_masks(base[crop][..., 3])[1])])
 
 
 def log(step: str) -> None:
@@ -133,7 +138,7 @@ def build() -> tuple[Project, list[dict], dict]:
         area = records[character]["patch"]
         face = overlays.face_mask(records[character]["face"], body.shape[:2])
         full = {name: expression_of(body, character, name, face) for name in FACES} | {"neutral": body}
-        patches = {name: overlays.build_patch(body, image, area, face) for name, image in full.items()}
+        patches = {name: legacy_overlay.build_patch(body, image, area, face) for name, image in full.items()}
         for name, patch in patches.items():
             project.save(f"{character}_patch_{name}", patch, LOSSLESS, fix_border=False)
         people[character] = {"base": body, "area": area, "face": face, "full": full, "patches": patches}
@@ -160,15 +165,15 @@ def build() -> tuple[Project, list[dict], dict]:
         # 反例的名稱、覆蓋圖、範圍與匯入時是否修補透明邊緣。
         person["broken"] = {
             "shifted-1px": (person["patches"]["surprised"], [area[0] + 1, *area[1:]], False),
-            "off-grid": (overlays.build_patch(base, surprised, loose), loose, False),
+            "off-grid": (legacy_overlay.build_patch(base, surprised, loose), loose, False),
             "alpha-border": (person["patches"]["surprised"], area, True),
             "ghost": (ghost_patch(base, surprised, area), area, False),
             "hard-drift-6": (hard_patch(base, drifted(surprised, 6), area), area, False),
-            "feather-drift-6": (overlays.build_patch(base, drifted(surprised, 6), area), area, False),
-            "feather-drift-2": (overlays.build_patch(base, drifted(surprised, 2), area), area, False),
+            "feather-drift-6": (legacy_overlay.build_patch(base, drifted(surprised, 6), area), area, False),
+            "feather-drift-2": (legacy_overlay.build_patch(base, drifted(surprised, 2), area), area, False),
             "chroma-hard": (hard_patch(base, drifted(surprised, CHROMA), area), area, False),
-            "chroma-feather": (overlays.build_patch(base, drifted(surprised, CHROMA), area), area, False),
-            "feather-drift-3": (overlays.build_patch(base, drifted(surprised, 3), area), area, False),
+            "chroma-feather": (legacy_overlay.build_patch(base, drifted(surprised, CHROMA), area), area, False),
+            "feather-drift-3": (legacy_overlay.build_patch(base, drifted(surprised, 3), area), area, False),
         }
         for name, (patch, _, border) in person["broken"].items():
             project.save(f"{character}_broken_{name}", patch, LOSSLESS, fix_border=border)
@@ -227,38 +232,42 @@ def quiet_skin(calm: np.ndarray, layout: list[float], shape: tuple[int, int]) ->
     return shrunk[rows][:, columns] == 255
 
 
-def edge_scores(change: np.ndarray, calm: np.ndarray, ratio: float) -> tuple[float, float]:
-    """邊界的跳動與偏移。
+def edge_segments(change: np.ndarray, calm: np.ndarray, ratio: float, inset: int = 0) -> list[tuple[int, int, np.ndarray, float]]:
+    """邊界的每一段：第幾次旋轉、第幾段、跳動（相鄰兩行，保留正負號，不能量的位置為 0）與偏移（保留正負號）。
 
     change 是有表情減去普通的畫面。沿著邊界每 16 個立繪像素取一段平均，壓縮雜訊會互相抵銷，只留下成片的落差。
-    跳動是平均後相鄰兩行的差，偏移是羽化帶內側的平均差。四個邊取最大值。
+    跳動是平均後相鄰兩行的差，偏移是羽化帶內側的平均差。段的位置只由畫面大小決定，因此兩張畫面可以逐一位置比較。inset 是羽化由矩形邊緣往內移的距離，單位為立繪像素，量測範圍跟著移動而不加寬。
     """
     signal = change.astype(np.float64).mean(axis=-1)
-    segment, feather = max(6, round(16 * ratio)), max(2, round(overlays.FEATHER * ratio))
-    jumps, offsets = [0.0], [0.0]
+    segment, feather, start_at = max(6, round(16 * ratio)), max(2, round(overlays.FEATHER * ratio)), round(inset * ratio)
+    segments = []
     for turn in range(4):
         plane, valid = np.rot90(signal, turn), np.rot90(calm, turn)
         # 由畫面外緣往內看，涵蓋邊界外 4 像素到羽化帶內側。
-        band = slice(MARGIN - 4, MARGIN + feather + max(3, feather // 2))
-        for start in range(MARGIN, plane.shape[0] - MARGIN - segment + 1, segment):
+        band = slice(MARGIN - 4, MARGIN + start_at + feather + max(3, feather // 2))
+        for index, start in enumerate(range(MARGIN, plane.shape[0] - MARGIN - segment + 1, segment)):
             part, usable = plane[start:start + segment, band], valid[start:start + segment, band]
             enough = usable.sum(axis=0) >= max(4, segment * 0.6)
             if not enough.any():
                 continue
             profile = np.where(usable, part, 0).sum(axis=0) / np.maximum(usable.sum(axis=0), 1)
-            steps = np.abs(np.diff(profile))[enough[1:] & enough[:-1]]
-            jumps.append(float(steps.max()) if steps.size else 0.0)
+            steps = np.where(enough[1:] & enough[:-1], np.diff(profile), 0.0)
             inner = enough.copy()
-            inner[:4 + feather] = False
-            if inner.any():
-                offsets.append(abs(float(profile[inner].mean())))
-    return max(jumps), max(offsets)
+            inner[:4 + start_at + feather] = False
+            segments.append((turn, index, steps, float(profile[inner].mean()) if inner.any() else 0.0))
+    return segments
 
 
-def all_edge_scores(change: np.ndarray, calm: np.ndarray, ratio: float) -> tuple[float, float, float, float]:
+def edge_scores(change: np.ndarray, calm: np.ndarray, ratio: float, inset: int = 0) -> tuple[float, float]:
+    """邊界的跳動與偏移，四個邊的每一段取最大值。"""
+    segments = edge_segments(change, calm, ratio, inset)
+    return max((float(np.abs(steps).max()) for *_, steps, _ in segments), default=0.0), max((abs(offset) for *_, offset in segments), default=0.0)
+
+
+def all_edge_scores(change: np.ndarray, calm: np.ndarray, ratio: float, inset: int = 0) -> tuple[float, float, float, float]:
     """跳動與偏移，先以三個色版的平均量，再逐色版量並取最大值。"""
-    channels = [edge_scores(np.repeat(change[..., [index]], 3, axis=-1), calm, ratio) for index in range(3)]
-    return (*edge_scores(change, calm, ratio), max(jump for jump, _ in channels), max(offset for _, offset in channels))
+    channels = [edge_scores(np.repeat(change[..., [index]], 3, axis=-1), calm, ratio, inset) for index in range(3)]
+    return (*edge_scores(change, calm, ratio, inset), max(jump for jump, _ in channels), max(offset for _, offset in channels))
 
 
 def score(task: tuple) -> dict:
@@ -310,7 +319,7 @@ def compression_error(person: dict, imported: str = "q95") -> dict:
 
 def checked(character: str, person: dict, name: str) -> dict:
     """reverted_pixels 是模擬工具原本會動到、而被還原的輪廓以外像素。真正的交付圖若有這些改變會退件。"""
-    check = overlays.check_expression(person["base"], person["full"][name], person["area"], person["face"])
+    check = legacy_overlay.check_expression(person["base"], person["full"][name], person["area"], person["face"])
     raw = warp(person["base"], CHARACTERS[character], FACES[name]) if name in FACES else person["base"]
     reverted = int((overlays.changed_pixels(person["base"], raw) & ~person["face"]).sum())
     return check.values | {"problems": [problem.code for problem in check.problems], "reverted_pixels": reverted}

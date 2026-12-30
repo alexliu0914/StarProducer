@@ -30,6 +30,21 @@ func catalog(starting_cash: int = 60000, final_week: int = 4) -> Catalog:
 	return result
 
 
+## 多了第三位固定人物的資料。既有的存檔在這套資料下都讀不出來（必須提高格式版本才能新增人物），
+## 用來準備「規則改變後受保護」的檔案。這套資料自己開始的遊戲可以正常存讀。
+func other_rules() -> Catalog:
+	var content: Catalog = catalog()
+	var third: Catalog.Artist = Catalog.Artist.new()
+	third.id = "third"
+	third.name = "第三位"
+	third.age = 20
+	third.template = content.artists["mu"].template
+	third.core_traits = content.artists["mu"].core_traits.duplicate()
+	content.artists["third"] = third
+	content.people.persons["third"] = content.people.persons["mu"]
+	return content
+
+
 func new_session(content: Catalog = catalog(), artist_id: String = "mu") -> GameSession:
 	var session: GameSession = Baseline.new_game(content, 42)
 	Scout.sign(session, artist_id)
@@ -129,30 +144,20 @@ func finish(session: GameSession) -> void:
 		rest_one_week(session)
 
 
-## 只供測試升級流程的舊格式，從未發布：目前格式的前一版，現金的欄位叫做 money。
-const OLDER_SCHEMA: int = SaveMigrations.CURRENT_SCHEMA - 1
+## 前一版的正式格式：第 10 版，沒有 frame。升級的流程以它和正式的升級步驟驗證。
+const OLDER_SCHEMA: int = 10
 
 
-## 把一局遊戲寫成測試用的舊格式。
+## 把一局遊戲寫成第 10 版。只適用於以第 10 版的前提（60000、4、1）開始的遊戲，其他的前提第 10 版無法表示。
 func older_bytes(session: GameSession) -> PackedByteArray:
 	var body: Dictionary = SaveCodec.encode(session, 1000, "0.0.1")
-	body["money"] = body["cash"]
-	body.erase("cash")
+	body.erase("frame")
 	return SaveEnvelope.pack(OLDER_SCHEMA, body)
 
 
-## 升級測試用舊格式的步驟。
-static func upgrade_older(body: Dictionary) -> Dictionary:
-	if not body.has("money"):
-		return {}
-	body["cash"] = body["money"]
-	body.erase("money")
-	return body
-
-
-## 認得測試用舊格式的存檔槽。正式的升級步驟目前沒有任何一步。
+## 使用正式升級步驟的存檔槽，可以換掉檔案操作來注入錯誤。
 func older_store(files: SaveFiles = SaveFiles.new()) -> SaveStore:
-	return SaveStore.new(directory, files, SaveMigrations.new({OLDER_SCHEMA: upgrade_older}))
+	return SaveStore.new(directory, files)
 
 
 ## 換成第 7 版以前的公式會有的結果：每堂 12 點，疲勞達 50 時 6 點，沒有能力階段、天賦與零頭。用來核對舊存檔。

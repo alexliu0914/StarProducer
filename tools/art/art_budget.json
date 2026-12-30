@@ -16,6 +16,10 @@
   {"id": "story_cg", "label": "劇情 CG", "paths": ["assets/art/cg/*"], "max_kib": 800, "max_size": [1672, 941], "import": {}},
   {"id": "ui_icon", "label": "UI 圖示", "paths": ["assets/art/icons/*", "assets/placeholder/icons/*", "assets/icon.svg"], "max_kib": 20, "max_size": [256, 256], "import": {}}
  ],
+ "body_quality": [
+  {"path": "assets/art/characters/zhou/default/body", "source": "art/source/characters/zhou-neutral-v1.png", "sha256": "950c23f891fc55fff02eb2d03dfdccca59cbec2ca225211f27843ee0df1cb534",
+   "approved": "2026-12-30", "quality": 0.98, "face_db": {"0.95": 39.276, "0.96": 39.674, "0.97": 39.878, "0.98": 40.05}}
+ ],
  "project_settings": {
   "rendering/textures/webp_compression/compression_method": 6,
   "rendering/textures/webp_compression/lossless_compression_factor": 100.0

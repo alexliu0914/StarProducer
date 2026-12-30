@@ -1,0 +1,325 @@
+{
+ "note": "立繪是核准的真實素材（REAL），表情與變形是模擬（SIMULATED）。真正的表情圖：NOT VERIFIED。",
+ "batches": {
+  "只改臉部": {
+   "evidence": "SIMULATED",
+   "pictures": {
+    "tang-troubled": {
+     "decision": "review",
+     "state": "simulated",
+     "confirm": {
+      "halo": "遠側輪廓沒有色暈",
+      "ghost": "沒有殘留原本的五官",
+      "white-edge": "沒有白邊",
+      "black-edge": "沒有黑邊",
+      "truncation": "五官沒有被輪廓截斷"
+     },
+     "codes": [
+      "side-outline"
+     ],
+     "ghost_after_alignment": null,
+     "recomposition": {
+      "1": 0,
+      "outside": 0,
+      "ghost": 0,
+      "alpha": 0,
+      "2": 1,
+      "4": 0,
+      "8": 0
+     }
+    },
+    "zhou-confident": {
+     "decision": "review",
+     "state": "simulated",
+     "confirm": {
+      "locked-1": "圓框眼鏡的位置、形狀與反光和立繪相同"
+     },
+     "codes": [
+      "locked"
+     ],
+     "ghost_after_alignment": null,
+     "recomposition": {
+      "1": 0,
+      "outside": 0,
+      "ghost": 0,
+      "alpha": 0,
+      "2": 1,
+      "4": 1,
+      "8": 1
+     }
+    },
+    "zhou-determined": {
+     "decision": "review",
+     "state": "simulated",
+     "confirm": {
+      "locked-1": "圓框眼鏡的位置、形狀與反光和立繪相同"
+     },
+     "codes": [
+      "locked"
+     ],
+     "ghost_after_alignment": null,
+     "recomposition": {
+      "1": 0,
+      "outside": 0,
+      "ghost": 0,
+      "alpha": 0,
+      "2": 1,
+      "4": 1,
+      "8": 1
+     }
+    },
+    "zhou-disappointed": {
+     "decision": "review",
+     "state": "simulated",
+     "confirm": {
+      "locked-1": "圓框眼鏡的位置、形狀與反光和立繪相同"
+     },
+     "codes": [
+      "locked"
+     ],
+     "ghost_after_alignment": null,
+     "recomposition": {
+      "1": 0,
+      "outside": 0,
+      "ghost": 0,
+      "alpha": 0,
+      "2": 1,
+      "4": 1,
+      "8": 1
+     }
+    },
+    "zhou-happy": {
+     "decision": "review",
+     "state": "simulated",
+     "confirm": {
+      "locked-1": "圓框眼鏡的位置、形狀與反光和立繪相同"
+     },
+     "codes": [
+      "locked"
+     ],
+     "ghost_after_alignment": null,
+     "recomposition": {
+      "1": 0,
+      "outside": 0,
+      "ghost": 0,
+      "alpha": 0,
+      "2": 1,
+      "4": 1,
+      "8": 1
+     }
+    },
+    "zhou-smile": {
+     "decision": "review",
+     "state": "simulated",
+     "confirm": {
+      "locked-1": "圓框眼鏡的位置、形狀與反光和立繪相同"
+     },
+     "codes": [
+      "locked"
+     ],
+     "ghost_after_alignment": null,
+     "recomposition": {
+      "1": 0,
+      "outside": 0,
+      "ghost": 0,
+      "alpha": 0,
+      "2": 1,
+      "4": 1,
+      "8": 1
+     }
+    },
+    "zhou-surprised": {
+     "decision": "review",
+     "state": "simulated",
+     "confirm": {
+      "locked-1": "圓框眼鏡的位置、形狀與反光和立繪相同"
+     },
+     "codes": [
+      "locked"
+     ],
+     "ghost_after_alignment": null,
+     "recomposition": {
+      "1": 0,
+      "outside": 0,
+      "ghost": 0,
+      "alpha": 0,
+      "2": 1,
+      "4": 1,
+      "8": 1
+     }
+    },
+    "zhou-tired": {
+     "decision": "review",
+     "state": "simulated",
+     "confirm": {
+      "locked-1": "圓框眼鏡的位置、形狀與反光和立繪相同"
+     },
+     "codes": [
+      "locked"
+     ],
+     "ghost_after_alignment": null,
+     "recomposition": {
+      "1": 0,
+      "outside": 0,
+      "ghost": 0,
+      "alpha": 0,
+      "2": 1,
+      "4": 1,
+      "8": 1
+     }
+    },
+    "zhou-troubled": {
+     "decision": "review",
+     "state": "simulated",
+     "confirm": {
+      "locked-1": "圓框眼鏡的位置、形狀與反光和立繪相同"
+     },
+     "codes": [
+      "locked"
+     ],
+     "ghost_after_alignment": null,
+     "recomposition": {
+      "1": 0,
+      "outside": 0,
+      "ghost": 0,
+      "alpha": 0,
+      "2": 1,
+      "4": 1,
+      "8": 1
+     }
+    }
+   }
+  },
+  "整張平移 5 像素": {
+   "evidence": "SIMULATED",
+   "pictures": {
+    "tang-troubled": {
+     "decision": "review",
+     "state": "simulated",
+     "confirm": {
+      "halo": "遠側輪廓沒有色暈",
+      "ghost": "沒有殘留原本的五官",
+      "white-edge": "沒有白邊",
+      "black-edge": "沒有黑邊",
+      "truncation": "五官沒有被輪廓截斷"
+     },
+     "codes": [
+      "aligned",
+      "ignored_near_silhouette",
+      "side-outline"
+     ],
+     "ghost_after_alignment": 0,
+     "recomposition": {
+      "1": 0,
+      "outside": 0,
+      "ghost": 0,
+      "alpha": 0,
+      "2": 1,
+      "4": 0,
+      "8": 0
+     }
+    },
+    "zhou-surprised": {
+     "decision": "review",
+     "state": "simulated",
+     "confirm": {
+      "locked-1": "圓框眼鏡的位置、形狀與反光和立繪相同"
+     },
+     "codes": [
+      "aligned",
+      "ignored_beside_face",
+      "locked"
+     ],
+     "ghost_after_alignment": 0,
+     "recomposition": {
+      "1": 0,
+      "outside": 0,
+      "ghost": 0,
+      "alpha": 0,
+      "2": 1,
+      "4": 1,
+      "8": 1
+     }
+    },
+    "zhou-troubled": {
+     "decision": "review",
+     "state": "simulated",
+     "confirm": {
+      "locked-1": "圓框眼鏡的位置、形狀與反光和立繪相同"
+     },
+     "codes": [
+      "aligned",
+      "locked"
+     ],
+     "ghost_after_alignment": 0,
+     "recomposition": {
+      "1": 0,
+      "outside": 0,
+      "ghost": 0,
+      "alpha": 0,
+      "2": 1,
+      "4": 1,
+      "8": 1
+     }
+    }
+   }
+  },
+  "平移、縮小與旋轉": {
+   "evidence": "SIMULATED",
+   "pictures": {
+    "tang-troubled": {
+     "decision": "review",
+     "state": "simulated",
+     "confirm": {
+      "halo": "遠側輪廓沒有色暈",
+      "ghost": "沒有殘留原本的五官",
+      "white-edge": "沒有白邊",
+      "black-edge": "沒有黑邊",
+      "truncation": "五官沒有被輪廓截斷"
+     },
+     "codes": [
+      "aligned",
+      "ignored_near_silhouette",
+      "side-outline"
+     ],
+     "ghost_after_alignment": 0,
+     "recomposition": {
+      "1": 0,
+      "outside": 0,
+      "ghost": 0,
+      "alpha": 0,
+      "2": 1,
+      "4": 0,
+      "8": 0
+     }
+    }
+   }
+  },
+  "還沒有核准的表情": {
+   "evidence": "SIMULATED",
+   "pictures": {
+    "tang-smile": {
+     "decision": "reject",
+     "state": "rejected",
+     "confirm": {},
+     "codes": [
+      "trial-expression"
+     ],
+     "ghost_after_alignment": null,
+     "recomposition": null
+    },
+    "tang-surprised": {
+     "decision": "reject",
+     "state": "rejected",
+     "confirm": {},
+     "codes": [
+      "trial-expression"
+     ],
+     "ghost_after_alignment": null,
+     "recomposition": null
+    }
+   }
+  }
+ },
+ "unexpected": []
+}

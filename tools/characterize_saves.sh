@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 記錄讀檔對凍結樣本與逐欄改壞的內容的每一項判定，用來確認重構沒有改變行為。
 # 用法：tools/characterize_saves.sh <輸出檔>      在修改之前與之後各執行一次，兩份輸出必須完全相同
-#       tools/characterize_saves.sh --time        只量測讀取並驗證全部第 10 版樣本的時間
+#       tools/characterize_saves.sh --time        只量測讀取並驗證全部樣本的時間（舊版的先升級）
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 require_godot
 export GODOT_TIMEOUT=3600

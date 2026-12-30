@@ -1,5 +1,5 @@
 extends SaveTestCase
-## 升級前原檔的保留（SAVE-005A）。以測試專用的舊格式驗證，見 SaveTestCase.older_bytes：正式的升級步驟目前沒有任何一步。
+## 升級前原檔的保留。以第 10 版的存檔與正式的升級步驟驗證，見 SaveTestCase.older_bytes。
 ## 要求與封存副本相同：既有的檔案一律不移除不覆寫，新的副本必須重讀無誤而且逐位元組相同，否則不可寫入新格式。
 
 const SAVED: SaveResult.Status = SaveResult.Status.SAVED

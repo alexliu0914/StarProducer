@@ -115,6 +115,17 @@ class Audit(support.FolderCase):
                     self.write(f"{path}.import", good.replace(line, other))
                     self.assertEqual(len(self.run_audit()[1][path]["import_mismatches"]), 1)
 
+    def test_the_quality_of_each_portrait_is_checked(self):
+        """周以辰核准使用 0.98，其他藝人是 0.95。用錯任何一邊都要被發現。"""
+        good = (support.TOOLS.parents[1] / "assets/art/characters/mu/default/body.webp.import").read_text(encoding="utf-8")
+        self.assertIn("compress/lossy_quality=0.95", good)
+        for character, quality, expected in (("zhou", "0.98", 0), ("zhou", "0.95", 1), ("mu", "0.95", 0), ("mu", "0.98", 1), ("tang", "0.9", 1)):
+            path = f"assets/art/characters/{character}/default/body.webp"
+            self.write(path, support.webp(4, 4))
+            self.write(f"{path}.import", good.replace("lossy_quality=0.95", f"lossy_quality={quality}"))
+            with self.subTest(character=character, quality=quality):
+                self.assertEqual(len(self.run_audit()[1][path]["import_mismatches"]), expected)
+
     def test_platform_overrides_of_the_encoder_are_found(self):
         text = "[rendering]\ntextures/webp_compression/compression_method=6\ntextures/webp_compression/lossless_compression_factor=100.0\n"
         self.write("project.godot", text + "textures/webp_compression/compression_method.editor=0\n")

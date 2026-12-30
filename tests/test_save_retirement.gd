@@ -51,11 +51,12 @@ func _check_retired(label: String, slot: SaveStore.Slot = ONE) -> void:
 
 
 func test_migration_chain_starts_at_the_current_schema() -> void:
-	check_eq(SaveMigrations.CURRENT_SCHEMA, 10, "目前的格式")
-	check(SaveMigrations.released_steps().is_empty(), "沒有任何已發布的升級步驟")
+	check_eq(SaveMigrations.CURRENT_SCHEMA, 11, "目前的格式")
+	check_eq(SaveMigrations.released_steps().keys(), [10], "只有第 10 版到第 11 版一步")
 	for version: int in range(0, 10):
 		check(not SaveMigrations.new().can_upgrade(version), "第 %d 版沒有升級路徑" % version)
-	check(SaveMigrations.new().can_upgrade(10), "目前的格式不需要升級")
+	check(SaveMigrations.new().can_upgrade(10), "第 10 版可以升級")
+	check(SaveMigrations.new().can_upgrade(11), "目前的格式不需要升級")
 
 
 func test_real_saves_of_every_retired_version_are_protected_not_upgraded() -> void:
@@ -78,11 +79,15 @@ func test_other_problems_are_still_told_apart() -> void:
 	var body: Dictionary = SaveEnvelope.unpack(read_bytes(SAMPLE), 10).body
 	_arrange({"": read_bytes(SAMPLE)})
 	check_eq(_status(store.load_slot(ONE, catalog())), "LOADED", "第 10 版正常讀取")
-	_arrange({"": SaveEnvelope.pack(11, body)})
-	check_eq(_status(store.load_slot(ONE, catalog())), "NEWER_SCHEMA", "較新的版本")
+	for newer: int in [12, 13, 99]:
+		_arrange({"": SaveEnvelope.pack(newer, body)})
+		check_eq(_status(store.load_slot(ONE, catalog())), "NEWER_SCHEMA", "較新的第 %d 版" % newer)
 	body["cash"] = int(body["cash"]) + 1
 	_arrange({"": SaveEnvelope.pack(10, body)})
-	check_eq(_status(store.load_slot(ONE, catalog())), "REJECTED", "第 10 版內容不合法")
+	check_eq(_status(store.load_slot(ONE, catalog())), "MIGRATION_FAILED", "第 10 版內容不合法，升級後通不過檢查")
+	body["frame"] = SaveMigrations.SCHEMA_10_FRAME.duplicate()
+	_arrange({"": SaveEnvelope.pack(11, body)})
+	check_eq(_status(store.load_slot(ONE, catalog())), "REJECTED", "第 11 版內容不合法")
 	var files: PickyFiles = PickyFiles.new()
 	files.unreadable.append(SaveStore.FILE_NAMES[ONE])
 	_arrange({"": _retired(4)})

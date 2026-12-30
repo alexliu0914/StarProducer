@@ -1,0 +1,394 @@
+{
+ "schema": 1,
+ "report": "base-assessment",
+ "body": "zhou/default",
+ "source": "art/source/characters/zhou-neutral-v1.png",
+ "sha256": "950c23f891fc55fff02eb2d03dfdccca59cbec2ca225211f27843ee0df1cb534",
+ "base": {
+  "empty": false,
+  "left": 274,
+  "right": 749,
+  "top": 17,
+  "bottom": 1527,
+  "height": 1510,
+  "foot_center": 472.5,
+  "transparent_share": 0.7141,
+  "noise_share": 0.0001,
+  "stray_pixels": 0
+ },
+ "proposal": {
+  "status": "PROPOSED",
+  "foot": [
+   473,
+   1524
+  ],
+  "patch": [
+   512,
+   192,
+   192,
+   192
+  ],
+  "face": [
+   [
+    460,
+    118
+   ],
+   [
+    472,
+    104
+   ],
+   [
+    500,
+    102
+   ],
+   [
+    514,
+    106
+   ],
+   [
+    524,
+    99
+   ],
+   [
+    552,
+    99
+   ],
+   [
+    562,
+    112
+   ],
+   [
+    568,
+    134
+   ],
+   [
+    566,
+    158
+   ],
+   [
+    563,
+    180
+   ],
+   [
+    556,
+    200
+   ],
+   [
+    540,
+    214
+   ],
+   [
+    522,
+    223
+   ],
+   [
+    504,
+    222
+   ],
+   [
+    486,
+    212
+   ],
+   [
+    470,
+    200
+   ],
+   [
+    462,
+    188
+   ],
+   [
+    460,
+    165
+   ],
+   [
+    460,
+    140
+   ]
+  ],
+  "offset": [
+   95,
+   118
+  ],
+  "face_on_canvas": [
+   [
+    555,
+    236
+   ],
+   [
+    567,
+    222
+   ],
+   [
+    595,
+    220
+   ],
+   [
+    609,
+    224
+   ],
+   [
+    619,
+    217
+   ],
+   [
+    647,
+    217
+   ],
+   [
+    657,
+    230
+   ],
+   [
+    663,
+    252
+   ],
+   [
+    661,
+    276
+   ],
+   [
+    658,
+    298
+   ],
+   [
+    651,
+    318
+   ],
+   [
+    635,
+    332
+   ],
+   [
+    617,
+    341
+   ],
+   [
+    599,
+    340
+   ],
+   [
+    581,
+    330
+   ],
+   [
+    565,
+    318
+   ],
+   [
+    557,
+    306
+   ],
+   [
+    555,
+    283
+   ],
+   [
+    555,
+    258
+   ]
+  ],
+  "patch_in_source": [
+   417,
+   74,
+   192,
+   192
+  ]
+ },
+ "alpha": {
+  "max": 254,
+  "opaque_pixels": 437040,
+  "soft_share": 0.0283,
+  "enclosed_pixels": 66
+ },
+ "coverage": {
+  "texture_pixels": 36864,
+  "drawn_pixels": 31684,
+  "feather_pixels": 6084,
+  "face_pixels": 11364,
+  "face_not_covered": 0,
+  "face_never_drawn": 0
+ },
+ "features": {
+  "brow_l": {
+   "label": "畫面左側的眉",
+   "box": [
+    474,
+    106,
+    510,
+    115
+   ],
+   "pixels": 324,
+   "covered_share": 1.0,
+   "never_drawn_share": 0.0,
+   "touches_silhouette": false,
+   "silhouette_share": 0.0,
+   "outside_outline": 0
+  },
+  "brow_r": {
+   "label": "畫面右側的眉",
+   "box": [
+    528,
+    112,
+    560,
+    120
+   ],
+   "pixels": 256,
+   "covered_share": 1.0,
+   "never_drawn_share": 0.0,
+   "touches_silhouette": false,
+   "silhouette_share": 0.0,
+   "outside_outline": 0
+  },
+  "eye_l": {
+   "label": "畫面左側的眼",
+   "box": [
+    472,
+    120,
+    502,
+    136
+   ],
+   "pixels": 480,
+   "covered_share": 1.0,
+   "never_drawn_share": 0.0,
+   "touches_silhouette": false,
+   "silhouette_share": 0.0,
+   "outside_outline": 0
+  },
+  "eye_r": {
+   "label": "畫面右側的眼",
+   "box": [
+    526,
+    128,
+    558,
+    142
+   ],
+   "pixels": 448,
+   "covered_share": 1.0,
+   "never_drawn_share": 0.0,
+   "touches_silhouette": false,
+   "silhouette_share": 0.0,
+   "outside_outline": 0
+  },
+  "mouth": {
+   "label": "嘴",
+   "box": [
+    488,
+    178,
+    534,
+    197
+   ],
+   "pixels": 874,
+   "covered_share": 1.0,
+   "never_drawn_share": 0.0,
+   "touches_silhouette": false,
+   "silhouette_share": 0.0,
+   "outside_outline": 0
+  }
+ },
+ "side_face": false,
+ "simulated": {
+  "smile": {
+   "problems": [],
+   "uncovered_pixels": 0.0,
+   "clipped_pixels": 14,
+   "clearance": 14,
+   "side_pixels": 0,
+   "human_review": false,
+   "largest_error": 3
+  },
+  "happy": {
+   "problems": [],
+   "uncovered_pixels": 0.0,
+   "clipped_pixels": 53,
+   "clearance": 14,
+   "side_pixels": 0,
+   "human_review": false,
+   "largest_error": 3
+  },
+  "confident": {
+   "problems": [],
+   "uncovered_pixels": 0.0,
+   "clipped_pixels": 26,
+   "clearance": 13,
+   "side_pixels": 0,
+   "human_review": false,
+   "largest_error": 3
+  },
+  "determined": {
+   "problems": [],
+   "uncovered_pixels": 0.0,
+   "clipped_pixels": 56,
+   "clearance": 13,
+   "side_pixels": 0,
+   "human_review": false,
+   "largest_error": 3
+  },
+  "tired": {
+   "problems": [],
+   "uncovered_pixels": 0.0,
+   "clipped_pixels": 44,
+   "clearance": 13,
+   "side_pixels": 0,
+   "human_review": false,
+   "largest_error": 3
+  },
+  "disappointed": {
+   "problems": [],
+   "uncovered_pixels": 0.0,
+   "clipped_pixels": 36,
+   "clearance": 14,
+   "side_pixels": 0,
+   "human_review": false,
+   "largest_error": 3
+  },
+  "troubled": {
+   "problems": [],
+   "uncovered_pixels": 0.0,
+   "clipped_pixels": 67,
+   "clearance": 13,
+   "side_pixels": 0,
+   "human_review": false,
+   "largest_error": 3
+  },
+  "surprised": {
+   "problems": [],
+   "uncovered_pixels": 0.0,
+   "clipped_pixels": 115,
+   "clearance": 13,
+   "side_pixels": 0,
+   "human_review": false,
+   "largest_error": 3
+  }
+ },
+ "findings": [
+  {
+   "level": "HUMAN",
+   "code": "look",
+   "message": "神情、長相與方向必須由人確認"
+  },
+  {
+   "level": "WARNING",
+   "code": "enclosed",
+   "message": "人物範圍內有 66 個透明像素被人物圍住，請確認是手臂與身體之間的空隙，不是去背的破洞"
+  },
+  {
+   "level": "HUMAN",
+   "code": "locked",
+   "message": "圓框眼鏡：鏡框在臉部輪廓以內，每種表情的位置與形狀都必須相同，工具無法與眼睛分開"
+  },
+  {
+   "level": "WARNING",
+   "code": "clipped",
+   "message": "模擬表情有像素超出臉部輪廓，已還原為立繪，最多 115 個（surprised）。眉毛上方的空間有限，蓋在眉毛上的頭髮必須保持原樣"
+  }
+ ],
+ "count": {
+  "ERROR": 0,
+  "WARNING": 2,
+  "HUMAN": 2
+ },
+ "base_result": "PASS",
+ "expression_result": "READY",
+ "human_review": "PENDING"
+}

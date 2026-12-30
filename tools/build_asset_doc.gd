@@ -60,7 +60,7 @@ const INTRO: String = """# 美術素材需求清單
 * 所有比例座標以圖片左上角為 (0, 0)、右下角為 (1, 1)。
 * 副檔名可用 `.webp` 或 `.png`，檔名其餘部分必須與下表完全相同。檔名不在清單內時，`tools/verify.sh` 會失敗。
 * 圖片中不可有文字、商標、簽名或浮水印。文字全部由程式顯示。
-* 匯入設定已寫入專案預設，放入檔案後會自動套用。背景與人物的 Lossy 0.95、頭像的 Size Limit 512 需手動設定，並隨 `.import` 檔提交。設定不符時 `tools/verify.sh` 會失敗。
+* 匯入設定已寫入專案預設，放入檔案後會自動套用。背景與人物的 Lossy 0.95（`tools/art/art_budget.json` 的 `body_quality` 另外列出的立繪依核准的品質，只能調高）、頭像的 Size Limit 512 需手動設定，並隨 `.import` 檔提交。設定不符時 `tools/verify.sh` 會失敗。
 * 交付檔一律無損。有損的檔案匯入時會再壓縮一次，`tools/verify.sh` 會擋下。
 * 核准的原圖保存在 `art_sources/`，不會打包。`assets/art/` 的檔案由 `tools/art/build_official_art.py` 產生。
 """

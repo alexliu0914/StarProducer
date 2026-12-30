@@ -28,7 +28,8 @@ from layering import CHARACTERS, warp  # noqa: E402
 from overlay_acceptance import FACES  # noqa: E402
 
 WORK = checks.ROOT / "build/art/rehearsal"
-EVIDENCE = checks.ROOT / "docs/images/art-opt-004b"
+# ART-OPT-004B 當時的結果保留在 docs/images/art-opt-004b，不再覆寫。
+EVIDENCE = checks.ROOT / "docs/images/art-opt-006"
 # 角色: (代替用的核准立繪, 是否翻轉)。翻轉同時確認座標不依賴朝向。
 STAND_IN = {"mu": ("mu", False), "yuan": ("yuan", False), "tang": ("mu", True), "zhou": ("yuan", True)}
 # 已知的錯誤與預期的結果。沒有列出的表情都應該是「符合」。
@@ -124,14 +125,17 @@ def registry(bodies: list[str]) -> tuple[dict, dict]:
         source, flipped = STAND_IN[body.split("/")[0]]
         name = f"char_{source}_default_body"
         record = next(item for item in real["sets"] if name in item["bodies"])
-        area, face, foot = record["patch"], record["face"], record["bodies"][name]["foot"]
+        area, face, foot, features = record["patch"], record["face"], record["bodies"][name]["foot"], record["features"]
         asset = dict(next(item for item in manifest if item["id"] == name))
         if flipped:
             width = overlays.CANVAS[0]
             area, face, foot = [width - area[0] - area[2], *area[1:]], [[width - 1 - x, y] for x, y in face], [checks.SIZE[0] - foot[0], foot[1]]
+            # 翻轉後左右的五官也要對調。
+            names = {"brow_l": "brow_r", "brow_r": "brow_l", "eye_l": "eye_r", "eye_r": "eye_l", "mouth": "mouth"}
+            features = {key: [width - features[other][2], features[other][1], width - features[other][0], features[other][3]] for key, other in names.items()}
             asset["face"] = [1 - asset["face"][0] - asset["face"][2], *asset["face"][1:]]
         reference = str(WORK / "approved" / f"{body.replace('/', '-')}.png")
-        sets.append({"id": body.replace("/", "_"), "patch": area, "face": face, "patches": [], "full": {}, "bodies": {checks.body_id(body): {"reference": reference, "foot": foot}}})
+        sets.append({"id": body.replace("/", "_"), "patch": area, "face": face, "features": features, "patches": [], "full": {}, "bodies": {checks.body_id(body): {"reference": reference, "foot": foot}}})
         assets.append(asset | {"id": checks.body_id(body)})
     return real | {"sets": sets}, {"assets": assets}
 
@@ -169,10 +173,11 @@ def main() -> int:
                 expected = "reject"
             if actual != expected:
                 wrong.append(f"{body} {name} {fault}：預期 {expected}，實際 {actual}")
-    worst = {level: max(item["values"]["recomposition"][level] for item in report["items"] if "recomposition" in item["values"]) for level in ("1", "2", "4", "outside", "alpha")}
+    worst = {level: max(item["values"]["recomposition"][level] for item in report["items"] if "recomposition" in item["values"]) for level in ("1", "2", "4", "8", "outside", "alpha", "ghost")}
     summary = {"note": accept_delivery.SIMULATED, "bodies": len(bodies), "pictures": len(report["items"]), "coverage": {key: report["coverage"][key] for key in ("total", "missing")},
                "decisions": {state: sum(item["decision"] == state for item in report["items"]) for state in ("pass", "review", "reject", "waiting")},
                "result": report["result"], "recomposition_worst": worst, "recomposed": sum("recomposition" in item["values"] for item in report["items"]),
+               "aligned_ghost_worst": max(item["values"]["alignment"]["ghost"]["pixels"] for item in report["items"] if item["decision"] != "reject" and "alignment" in item["values"]),
                "faults": [{"body": body, "picture": name, "fault": fault, "decision": items[body, name]["decision"] if (body, name) in items else "missing",
                            "codes": sorted({note["code"] for note in items[body, name]["notes"] if note["level"] != "info"}) if (body, name) in items else []} for (body, name), (fault, _) in FAULTS.items()],
                "unexpected": wrong}

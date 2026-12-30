@@ -53,6 +53,42 @@ class Budget(support.FolderCase):
         with self.assertRaises(InvalidBudget):
             load_budget(self.folder / "沒有這個檔案.json")
 
+    def test_a_single_figure_may_only_raise_its_quality(self):
+        """2026-12-30 核准：預設 0.95，臉部未達 40 dB 才可調高，而且必須是達標的最低品質。"""
+        good = json.loads(BUDGET.read_text(encoding="utf-8"))
+        zhou, tang = "assets/art/characters/zhou/default/body", "assets/art/characters/tang/default/body"
+        self.assertEqual([(record["path"], record["quality"]) for record in load_budget()["body_quality"]], [(zhou, 0.98)])
+        self.assertEqual(source_checksums(load_budget())[good["body_quality"][0]["sha256"]], good["body_quality"][0]["source"])
+
+        def with_record(**changes):
+            budget = copy.deepcopy(good)
+            budget["body_quality"][0].update(changes)
+            return json.dumps(budget)
+
+        cases = {
+            "替已達標的唐心妍降低品質": with_record(path=tang, quality=0.90, face_db={"0.90": 40.8}),
+            "與預設相同": with_record(quality=0.95, face_db={"0.95": 40.1}),
+            "已達標卻調高": with_record(path=tang, quality=0.96, face_db={"0.95": 43.7, "0.96": 44.4}),
+            "不是最低的品質": with_record(quality=0.99, face_db={"0.95": 39.2, "0.96": 39.6, "0.97": 39.8, "0.98": 40.05, "0.99": 40.1}),
+            "仍未達標": with_record(quality=0.96, face_db={"0.95": 39.2, "0.96": 39.6}),
+            "跳過中間的量測": with_record(face_db={"0.95": 39.2, "0.98": 40.05}),
+            "超過最高品質": with_record(quality=1.01), "不是立繪": with_record(path="assets/art/backgrounds/office"),
+            "沒有核准日期": with_record(approved=""), "不存在的日期": with_record(approved="2026-99-99"), "沒有校驗碼": with_record(sha256=""), "不是十六進位": with_record(sha256="z" * 64), "沒有來源": with_record(source=""),
+            "無法比較的數值": with_record(quality=0.96, face_db={"0.95": float("nan"), "0.96": 44.4}), "跳出目錄": with_record(path="assets/art/characters/../characters/zhou/default/body"), "未知欄位": with_record(note="x"),
+            "重複": json.dumps(good | {"body_quality": good["body_quality"] * 2}),
+        }
+        for label, text in cases.items():
+            with self.subTest(label), self.assertRaises(InvalidBudget):
+                load_budget(self.write("budget.json", text))
+
+    def test_the_raised_quality_applies_to_that_figure_only(self):
+        budget = load_budget()
+        kind = next(kind for kind in budget["kinds"] if kind["id"] == "character_body")
+        for path, quality in (("assets/art/characters/zhou/default/body.webp", 0.98), ("assets/art/characters/mu/default/body.webp", 0.95), ("assets/art/characters/zhou/growth2/body.webp", 0.95)):
+            with self.subTest(path):
+                self.assertEqual(check_art_budget.expected_import(path, kind, budget)["compress/lossy_quality"], quality)
+        self.assertEqual(kind["import"]["compress/lossy_quality"], 0.95, "共用的設定沒有被改掉")
+
     def test_missing_source_checksums_stop_the_check(self):
         with self.assertRaises(InvalidBudget):
             source_checksums(load_budget(), self.folder)

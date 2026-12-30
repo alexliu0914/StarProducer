@@ -14,10 +14,11 @@ const PHASES: Dictionary[GameState.Phase, String] = {
 	GameState.Phase.FINISHED: "finished",
 }
 const BODY_FIELDS: Array[String] = [
-	"catalog", "game_version", "saved_at", "seed", "rng_state",
+	"catalog", "game_version", "saved_at", "seed", "rng_state", "frame",
 	"week", "phase", "cash", "debt_weeks", "roster", "plan", "ledger",
 	"rival_id", "scouting", "story", "prep_day",
 ]
+const FRAME_FIELDS: Array[String] = ["starting_cash", "final_week", "debt_grace_weeks"]
 ## 這些步驟之後，對方同意的條件不變。
 const KEEPS_OFFER: Array[ContractTalks.Kind] = [
 	ContractTalks.Kind.HEARD, ContractTalks.Kind.HELD, ContractTalks.Kind.STRAINED, ContractTalks.Kind.BROKE, ContractTalks.Kind.ENDED, ContractTalks.Kind.REOPENED,
@@ -64,6 +65,7 @@ static func encode(session: GameSession, saved_at: int, game_version: String) ->
 		"saved_at": saved_at,
 		"seed": random["seed"],
 		"rng_state": random["rng_state"],
+		"frame": {"starting_cash": state.frame.starting_cash, "final_week": state.frame.final_week, "debt_grace_weeks": state.frame.debt_grace_weeks},
 		"week": state.week,
 		"phase": PHASES[state.phase],
 		"cash": state.cash,
@@ -156,7 +158,8 @@ func _decode(body: Dictionary) -> LoadResult:
 	_check(body.get("game_version") is String, "game_version 必須是文字")
 	_int(body, "catalog", 1, MAX_INT)
 	result.saved_at = _int(body, "saved_at", 0, MAX_INT)
-	state.week = _int(body, "week", 1, _catalog.final_week)
+	state.frame = _read_frame(body.get("frame"))
+	state.week = _int(body, "week", 1, state.frame.final_week)
 	state.prep_day = _int(body, "prep_day", 1, MAX_INT)
 	state.cash = _int(body, "cash", -MAX_INT, MAX_INT)
 	state.debt_weeks = _int(body, "debt_weeks", 0, MAX_INT)
@@ -177,6 +180,18 @@ func _decode(body: Dictionary) -> LoadResult:
 	result.game_version = body["game_version"]
 	result.session = GameSession.new(_catalog, state, random)
 	return result
+
+
+## 這一局的前提。範圍是 GameFrame 的固定常數，不與目前的遊戲資料比較。
+## 讀不出來時回傳最小的前提，讓後面的讀取可以繼續；第一個錯誤已經記下，結果不會被採用。
+func _read_frame(value: Variant) -> GameFrame:
+	if not _check(value is Dictionary, "frame 必須是物件"):
+		return GameFrame.new(0, 1, 0)
+	_check_fields(value, FRAME_FIELDS, "frame ")
+	return GameFrame.new(
+		_int(value, "starting_cash", 0, GameFrame.MAX_STARTING_CASH),
+		_int(value, "final_week", 1, GameFrame.MAX_WEEKS),
+		_int(value, "debt_grace_weeks", 0, GameFrame.MAX_WEEKS))
 
 
 func _read_roster(value: Variant, state: GameState) -> void:
@@ -466,7 +481,7 @@ func _check_phase(state: GameState) -> void:
 			_check(session.check_plan(state.plan) == GameSession.Outcome.OK, "plan 違反排程限制")
 		_:
 			if state.phase == GameState.Phase.FINISHED:
-				_check(state.week == _catalog.final_week or session.is_bankrupt(), "尚未達到結束條件")
+				_check(state.week == state.frame.final_week or session.is_bankrupt(), "尚未達到結束條件")
 			for entry: LedgerEntry in state.ledger[state.week]:
 				if entry.slot != LedgerEntry.NO_SLOT:
 					_check(state.plan.action_at(entry.slot) == entry.planned_id, "plan 與已執行的帳本不同")

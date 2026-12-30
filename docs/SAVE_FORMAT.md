@@ -1,9 +1,9 @@
 # 存檔格式
-目前版本為 10。實作在 `src/services/saves/save_envelope.gd` 與 `save_codec.gd`，各版的正式樣本在 `tests/fixtures/saves/`。
+目前版本為 11。實作在 `src/services/saves/save_envelope.gd` 與 `save_codec.gd`，各版的正式樣本在 `tests/fixtures/saves/`。
 ## 外層
 每個存檔是一份 UTF-8 JSON 物件，開頭固定為：
 ```json
-{"schema":10,"checksum":"<64 個十六進位字元>","cash":60000, ...}
+{"schema":11,"checksum":"<64 個十六進位字元>","cash":60000, ...}
 ```
 * `{"schema":數字,` 永久不變。其他任何部分改版後，舊版遊戲仍能認出這是新版存檔。若換成支援的版本號後校驗碼完全吻合，代表損壞的是版本號本身，視為一般損壞。
 * `checksum` 是移除 `"checksum":"…",` 之後整個檔案的 SHA-256。用來發現意外損壞，不是防竄改機制。
@@ -15,7 +15,8 @@
 |`game_version`|文字|存檔時的遊戲版本，只供顯示|
 |`saved_at`|整數|UTC Unix 秒數，只供顯示。來自裝置時鐘，不用來判斷新舊|
 |`seed`、`rng_state`|文字|64 位元整數的十進位寫法|
-|`week`|整數|1 到最後一週|
+|`frame`|物件|這一局的前提，見下方「這一局的前提」。第 11 版新增|
+|`week`|整數|1 到 `frame.final_week`|
 |`phase`|文字|`scouting`、`planning`、`report`、`finished`|
 |`cash`|整數|公司現金，可為負|
 |`debt_weeks`|整數|連續負債週數|
@@ -69,6 +70,22 @@
 `formula` 為成長公式的版本：`segmented` 為目前的公式，`staged` 為第 8 版，`legacy` 為第 7 版以前，不是課程時為空字串。`crossed` 為途中跨進的能力階段，每一筆是起點與效率，例如 `[[400,75]]`。只有 `segmented` 會有內容。`gain` 為課程的基礎成長，`stage`、`effect`、`condition` 為能力階段、天賦與疲勞的百分比，`rest` 為結算後這項能力的零頭。`legacy` 只有 `effect` 與 `rest`。不是課程時都是 0。規則見 [COURSE_SYSTEM](COURSE_SYSTEM.md)。
 
 `reason` 為 `planned`、`exhausted`、`capped`、`weekly_limit`、`locked`、`no_cash`、`rent`。週報不另外儲存，讀檔後由帳本重建。
+## 這一局的前提
+`frame` 記錄一局遊戲開始時決定、之後不再改變的三件事。開新遊戲時取當時 `data/opening.json` 的值；之後資料怎麼調整，這一局都照自己的 `frame`。
+```json
+"frame":{"starting_cash":60000,"final_week":4,"debt_grace_weeks":1}
+```
+|欄位|型別|合法範圍|用途|
+|---|---|---|---|
+|`starting_cash`|整數|0 到 1,000,000,000,000|開局現金。探索階段的 `cash` 必須等於它，帳本由它開始推算|
+|`final_week`|整數|1 到 5200，而且不小於 `week`|最後一週。這一週的週報看完後遊戲結束；已結束的存檔必須在這一週或已破產|
+|`debt_grace_weeks`|整數|0 到 5200|連續以負現金結束超過這個週數就破產|
+
+* 必須剛好是這三個欄位。缺少、多出、型別不對或超出範圍都是不合法的內容。
+* 範圍是 `GameFrame` 的固定常數，**不引用遊戲資料**：資料的上限日後可以調整，已經存檔的遊戲不應該因此讀不出來。範圍只用來擋住明顯不合理的值，上限遠低於整數可以精確表示的範圍，金額的加減不會溢位。
+* 把 `final_week` 寫得很大不會讓讀檔多做任何事：帳本的筆數必須等於已經結算的週數乘以 22，讀檔依實際的筆數處理。
+* 程式中是 `GameState.frame`（`src/domain/game_frame.gd`），建立後無法修改。
+* 租金、收入、費用與其他數值不在這裡：它們隨時使用最新的資料。理由與完整的設計見 [SAVE-005-PLAN](SAVE-005-PLAN.md)。
 ## 數字
 Godot 的 JSON 解析器把所有數字讀成浮點數，超過 9007199254740991 會失去精度。整數欄位只接受此範圍內沒有小數的值，64 位元數值一律存成文字。
 ## 讀檔檢查
@@ -107,21 +124,33 @@ Godot 的 JSON 解析器把所有數字讀成浮點數，超過 9007199254740991
 |8|P1.3F-4|零頭改為百萬分之一點，帳本新增 `formula`、`gain`、`stage`、`condition`，`reason` 新增 `locked` 與 `capped`|
 |9|P1.3F-4 修訂 1|帳本新增 `crossed`，`formula` 新增 `segmented`|
 |10|P1.3F-4 修訂 2|`reason` 新增 `weekly_limit`，沒有新增欄位|
+|11|SAVE-005B|頂層新增 `frame`|
 ### 支援的版本
 **第 10 版是最低支援的版本。** 第 1 到 9 版的升級步驟已於 2026-12-29 退役（SAVE-003），當時的規則保存在 [progress/SAVE-UPGRADES-1-9](progress/SAVE-UPGRADES-1-9.md)。
 
 * 第 1 到 9 版的存檔不再升級，也不解讀內容。讀取時辨識為 `RETIRED_SCHEMA`，受到保護，見 [SAVE_SYSTEM](SAVE_SYSTEM.md) 的「受保護的存檔」。
 * 升級後已經存成第 10 版的進度仍然是合法的第 10 版存檔。它們帶有新遊戲不會產生的內容，本文件的欄位說明與「讀檔時的核對」都仍然適用：`formula` 為 `legacy` 或 `staged` 的帳本、舊條款的合約與談判、沒有談判紀錄的 40% 合約，以及 `generation` 為 0 的潛力與天賦。
-* 下一次改變格式必須提供由第 10 版升級的步驟。
+* 下一次改變格式必須提供由第 11 版升級的步驟。
+### 由第 10 版升級
+第 10 版的存檔讀取時在記憶體中升級為第 11 版（`SaveMigrations._add_frame`），唯一的改動是加入：
+```json
+"frame":{"starting_cash":60000,"final_week":4,"debt_grace_weeks":1}
+```
+* 這三個值是第 10 版當時的事實，寫死在步驟中。**不讀取目前的遊戲資料，也不由存檔的現金或帳本推算。** 由內容推算會讓被改過金額的存檔得到與自己相符的開局現金，通過原本通不過的檢查。
+* 升級後的內容交給第 11 版完整的讀檔檢查。通不過時結果是 `MIGRATION_FAILED`，原檔受保護。第 10 版原本拒絕的內容，升級後仍然拒絕。
+* 第 10 版的內容已經有 `frame` 欄位時不升級，結果同樣是 `MIGRATION_FAILED`。
+* 步驟不使用時間與亂數，不修改傳入的內容。同一份存檔升級多少次都得到相同的結果，`seed` 與 `rng_state` 不變。
+* 讀取、瀏覽與預覽都不改動檔案。第一次存檔時才寫成第 11 版，之前先把第 10 版的原檔另存一份，見 [SAVE_SYSTEM](SAVE_SYSTEM.md) 的「升級前的原檔」。
+* 由第 1 到 9 版升級而來的第 10 版內容（舊公式的帳本、舊條款的合約、產生版本 0 的潛力、沒有上限時排的行程）原樣保留，第 11 版繼續接受。
 ## 讀檔時依賴目前資料的項目
-2026-12-29 由 SAVE-004 盤點，對照 `save_codec.gd` 與 `ledger_audit.gd` 的每一處。**只是盤點，行為沒有改變。** 供 SAVE-005 決定哪些要改為使用存檔自己保存的值。
+2026-12-29 由 SAVE-004 盤點，對照 `save_codec.gd` 與 `ledger_audit.gd` 的每一處。SAVE-005B 之後，開局現金、最後一週與負債寬限改為使用存檔自己的 `frame`，下表已經更新。
 
 「目前的資料」指 `data/` 載入的 `Catalog`。調整左欄的資料，就可能讓原本合法的存檔變成受保護（`REJECTED`）。
 ### 歷史帳本（`LedgerAudit`）
 |檢查|依賴的目前資料|調整資料的後果|帳本自己是否保存|
 |---|---|---|---|
-|探索階段的現金必須是開局現金；推算由開局現金開始|`opening.json` 的 `cash`|所有存檔的現金都對不上|否。SAVE-005 評估寫入 `starting_cash`|
-|還沒到最後一週就連續負債超過寬限，不應有之後的帳本|`rules.debt_grace_weeks`|放寬後不受影響；縮短後，曾經靠寬限撐過的存檔對不上|否|
+|探索階段的現金必須是開局現金；推算由開局現金開始|**不依賴資料。** 使用存檔的 `frame.starting_cash`|調整開局現金只影響新的遊戲|是，第 11 版起|
+|還沒到最後一週就連續負債超過寬限，不應有之後的帳本|**不依賴資料。** 使用存檔的 `frame.debt_grace_weeks`|調整寬限只影響新的遊戲|是，第 11 版起|
 |`planned_id`、`action_id` 必須是存在的行程|`actions` 與 `courses.json` 的 ID|移除或改名一個行程，用過它的存檔都對不上|保存了 ID，沒有保存它是不是課程|
 |`stat` 必須等於 `action_id` 訓練的能力；因門檻、上限或每週堂數停課的 `planned_id` 必須是課程|課程對應的能力（`Catalog.ability_of`）|改變一門課訓練的能力，上過它的存檔都對不上|`stat` 保存了結果，可以改為只核對前後一致|
 |每週 21 格加一筆租金|程式常數 `WeekPlan.SLOT_COUNT`，不是資料|—|—|
@@ -134,8 +163,8 @@ Godot 的 JSON 解析器把所有數字讀成浮點數，超過 9007199254740991
 |檢查|依賴的目前資料|調整資料的後果|
 |---|---|---|
 |內容版本必須相同|`opening.json` 的 `version`|提高就讓所有存檔成為 `INCOMPATIBLE_CATALOG`，沒有升級路徑|
-|`week` 不超過最後一週；已結束的存檔必須在最後一週或已破產|`rules.final_week`|縮短：週次超過的存檔對不上。延長：已正常結束的存檔對不上。SAVE-005 評估寫入 `final_week`|
-|已破產的存檔不可停在排程階段|`rules.debt_grace_weeks`|同帳本|
+|`week` 不超過最後一週；已結束的存檔必須在最後一週或已破產|**不依賴資料。** 使用存檔的 `frame.final_week`|調整期限只影響新的遊戲|
+|已破產的存檔不可停在排程階段|**不依賴資料。** 使用存檔的 `frame.debt_grace_weeks`|同帳本|
 |尚未結算的行程必須通過 `GameSession.check_plan`|行程的每週次數上限（`weekly_limit`）、`event_only`、課程是否開放|調低上限或關閉課程，排了它的存檔對不上。處理方式見 [P1-DELIVERY-PLAN](P1-DELIVERY-PLAN.md) 的「不符合新規則的行程」|
 |行程的每一格必須是存在的行程|`actions` 與 `courses.json` 的 ID|同帳本|
 |`scouting` 必須剛好包含所有人物；`roster` 的人必須存在|`opening.json` 的 `artists`|新增或移除固定人物，所有存檔都對不上。依決策必須提高 `schema`|
@@ -146,33 +175,16 @@ Godot 的 JSON 解析器把所有數字讀成浮點數，超過 9007199254740991
 
 刻意不依賴資料的：潛力的數值不與 `abilities.json` 的範圍比較；天賦不與人物的核心天賦比較，也不檢查互斥；關係事件的做法、情報與約定不檢查是否仍存在；劇情的節點不檢查是否仍存在。
 ### SAVE-005 的決定
-2026-12-29 核准，**尚未實作，以上的表格仍然是現行行為**。完整內容見 [SAVE-005-PLAN](SAVE-005-PLAN.md)。
-1. 第 11 版新增 `frame`，包含 `starting_cash`、`final_week`、`debt_grace_weeks`。上表中依賴 `cash`、`rules.final_week`、`rules.debt_grace_weeks` 的檢查改為使用存檔自己的值。由第 10 版升級時使用凍結的 60000、4、1。
+2026-12-29 核准，完整內容見 [SAVE-005-PLAN](SAVE-005-PLAN.md)。
+1. **已實作（SAVE-005B）**：第 11 版新增 `frame`，上表中原本依賴開局現金、最後一週與負債寬限的檢查改為使用存檔自己的值。由第 10 版升級時使用凍結的 60000、4、1。
 2. `rent` 不寫入。歷史帳本使用當時保存的實際收支，不以現行數值重算；現有的檢查全部保留，不降低強度，也不新增金額的核對。
-3. 行程 ID、課程對應的能力、條款、資質、天賦與有效果的劇情 ID 屬於「已發布的持久化 ID」，以自動化測試保護，不寫入存檔。
-4. 尚未執行的行程違反排程限制時不再拒絕整份存檔（SAVE-005C）。帳本中的 ID 仍然必須存在。
-5. 保留 `data_version` 與「不同就拒絕」的行為。只有專案擁有者明確決定停止支援既有的內容版本時才提高。
+3. **已實作（SAVE-005A）**：已發布的持久化 ID 以自動化測試保護，不寫入存檔。
+4. **尚未實作（SAVE-005C）**：尚未執行的行程違反排程限制時不再拒絕整份存檔。目前仍然拒絕。帳本中的 ID 仍然必須存在。
+5. 保留內容版本與「不同就拒絕」的行為。只有專案擁有者明確決定停止支援既有的內容版本時才提高。
 6. 不新增 `game_id`。
 ## 擴充方式
 任何欄位的新增、移除或改義都要：
 1. 把 `SaveMigrations.CURRENT_SCHEMA` 加 1，並在 `SaveMigrations.released_steps()` 加入「前一版 → 新版」的步驟。
 2. 更新 `SaveCodec`、本文件，並新增該版的正式樣本。第 10 版以後的樣本永久保留在測試中，規則見 `tests/fixtures/saves/README.md`。
-3. 升級的流程（逐步執行、失敗時保護原檔、升級前的原檔另存一份）由 `test_save_store.gd` 以測試專用的舊格式驗證，新增步驟時不必重寫。
-
-2026-12-28 核准、尚未實作的變更，見 [P1-DELIVERY-PLAN](P1-DELIVERY-PLAN.md) 的「存檔」：
-* 下一版評估寫入開局條件 `starting_cash`、`final_week`、`rent`，讓調整這些數值不影響舊存檔。
-* 維持 `schema` 與 `catalog` 兩個版本號，不新增規則版本。
-
-預定的擴充位置如下，目前都不寫入檔案：
-|系統|位置|
-|---|---|
-|人物名冊|所有人物的能力、零頭、疲勞與先天條件，未實作，見 [P1.3G-1-PLAN](P1.3G-1-PLAN.md) 的「縮減後的範圍」。版本號以實作時為準。公司、`company_id` 與帳本的 `artist_id` 在 P1.3G-2 以後加入|
-|徵選|帳本新增 `reason` 與來源 ID，現金推算方式不變|
-|待選事件|新增 `phase` 值 `choice` 與頂層 `pending_event`|
-|NPC 公司、設施|未來規劃。加入 `companies` 的公司，由當時的升級步驟建立，不以 0 或空值佔位|
-|生涯紀錄|未來規劃。加入 `artists` 的人物|
-|作品|未來規劃，位置待設計|
-
-調整 `data/abilities.json` 的範圍只影響新遊戲，見 [ABILITY_SYSTEM](ABILITY_SYSTEM.md)，但不可移除已發布的資質。`data/traits.json` 也相同，已發布的天賦 ID 不可移除或改變種類。`data/courses.json` 的課程 ID 不可移除，也不可改成訓練別的能力，已發布的課程不可改為不開放。調整課程的數值不影響既有的帳本。調整 `data/opening.json` 時，若只改平衡數值且舊存檔仍合理，`version` 不變。移除 ID，或改變開局現金、`final_week`、`debt_grace_weeks`，都會讓部分舊存檔無法核對。這些改動須提高 `version`，並先決定舊存檔的處理方式。例如把遊戲延長到 4 週以後，已在第 4 週結束的存檔會不符合新的結束條件。
-
-新增固定人物會改變存檔必須包含的名冊，因此必須提高存檔版本並提供升級步驟。只改美術、名稱或台詞不影響存檔結構，不需要升版（2026-12-28 決定）。
+3. 升級的流程（逐步執行、失敗時保護原檔、升級前的原檔另存一份）由 `test_save_store.gd`、`test_original_keeping.gd` 與 `tools/test_save_kill.sh` 以前一版的格式與正式的步驟驗證。新增版本時，把 `SaveTestCase.older_bytes` 改為寫出新的前一版。
+4. 改變格式之前與之後各執行一次 `tools/characterize_saves.sh`，以 `tools/compare_characterizations.py` 比較：接受與拒絕、接受後的狀態、接著玩到結束的結果與之後的亂數都不可以改變。

@@ -67,11 +67,11 @@ func _read_ledger(value: Variant, state: GameState) -> void:
 		return
 	if state.artist == null:
 		_check(state.phase == GameState.Phase.SCOUTING, "roster 沒有藝人，但遊戲已開始")
-		_check(state.cash == _catalog.starting_cash and state.debt_weeks == 0, "探索階段的現金與 debt_weeks 必須是開局狀態")
+		_check(state.cash == state.frame.starting_cash and state.debt_weeks == 0, "探索階段的現金與 debt_weeks 必須是開局狀態")
 		return
 
 	var expected: GameState = GameState.new()
-	expected.cash = _catalog.starting_cash
+	expected.cash = state.frame.starting_cash
 	# 只讀取潛力上限，不會修改。
 	expected.candidates = state.candidates
 	expected.artist = ArtistState.begin(state.artist.id, state.candidates[state.artist.id].potential, state.artist.contract, state.artist.loyalty)
@@ -90,7 +90,7 @@ func _read_ledger(value: Variant, state: GameState) -> void:
 		page.make_read_only()
 		state.ledger[week] = page
 		expected.debt_weeks = expected.debt_weeks + 1 if expected.cash < 0 else 0
-		if week < settled and expected.debt_weeks > _catalog.debt_grace_weeks:
+		if week < settled and expected.debt_weeks > state.frame.debt_grace_weeks:
 			_check(false, "第 %d 週已破產，不應有之後的帳本" % week)
 			return
 	_check(expected.cash == state.cash, "現金 %d 與帳本 %d 不符" % [state.cash, expected.cash])

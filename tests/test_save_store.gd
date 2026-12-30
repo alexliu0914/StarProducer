@@ -160,7 +160,7 @@ func test_incompatible_catalog_is_protected() -> void:
 	check_eq(read_bytes(store.path(ONE)), before, "原檔不變")
 
 
-## 升級的流程以測試專用的舊格式驗證，見 SaveTestCase.older_bytes。正式的升級步驟目前沒有任何一步。
+## 升級的流程以第 10 版與正式的升級步驟驗證，見 SaveTestCase.older_bytes。
 func test_migrates_an_older_schema_in_memory() -> void:
 	var expected: GameSession = session_at(2)
 	var fixture: PackedByteArray = older_bytes(expected)
@@ -170,7 +170,7 @@ func test_migrates_an_older_schema_in_memory() -> void:
 	check_eq(result.errors, PackedStringArray(), "遷移")
 	check_eq(result.status, LOADED, "遷移後可讀")
 	check_eq(result.schema, OLDER_SCHEMA, "記得原本的格式")
-	check_same(result.session, expected, "money 改名為 cash，其餘不變")
+	check_same(result.session, expected, "補上前提，其餘不變")
 	check_eq(read_bytes(store.path(ONE)), fixture, "讀檔不改原檔")
 	check_eq(store.save(ONE, result.session).status, SAVED, "之後以新版存檔")
 	check(read_bytes(store.path(ONE)).get_string_from_utf8().begins_with("{\"schema\":%d," % SaveMigrations.CURRENT_SCHEMA), "以目前版本寫入")
@@ -194,7 +194,7 @@ func test_failed_migration_leaves_everything_untouched() -> void:
 		check_eq(store.save(ONE, session_at(3)).status, SaveResult.Status.PROTECTED, "%s：拒絕覆寫" % label)
 		check_eq(read_bytes(store.path(ONE)), fixture, "%s：原檔不變" % label)
 	# 沒有對應的步驟不是升級失敗：這個版本已經不再支援。
-	store = SaveStore.new(directory)
+	store = SaveStore.new(directory, SaveFiles.new(), SaveMigrations.new({}))
 	write_bytes(store.path(ONE), fixture)
 	check_eq(store.load_slot(ONE, catalog()).status, LoadResult.Status.RETIRED_SCHEMA, "沒有對應步驟")
 	check_eq(store.save(ONE, session_at(3)).status, SaveResult.Status.PROTECTED, "沒有對應步驟：拒絕覆寫")
