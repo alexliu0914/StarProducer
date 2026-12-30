@@ -3,6 +3,7 @@ import contextlib
 import dataclasses
 import hashlib
 import io
+import itertools
 import json
 import os
 import pathlib
@@ -16,7 +17,7 @@ import support
 sys.path.insert(0, str(support.TOOLS / "experiments"))
 try:
     import numpy as np
-    from PIL import Image
+    from PIL import Image, ImageFilter
 
     import accept_delivery
     import align_expression
@@ -29,6 +30,15 @@ except ImportError:
     raise unittest.SkipTest("未驗證：沒有 Pillow 與 numpy，略過整批驗收的測試")
 
 APPROVED = {name: overlays.ROOT / f"art_sources/p13b/characters/{name}/reference.png" for name in ("mu", "yuan")}
+
+
+FEATURES = ["brow-left", "brow-right", "eye-left", "eye-right", "mouth"]
+OK = dict.fromkeys(FEATURES, "OK")
+
+
+def approve(record: dict, **changes) -> None:
+    """模擬人看過每一項之後核准。只填審核表已經列出的欄位。"""
+    record.update({"status": "APPROVED", "reviewer": "擁有者", "date": "2026-12-30", "checks": dict.fromkeys(record.get("checks", {}), "OK")} | changes)
 
 
 def codes(item, level=None):
@@ -338,7 +348,7 @@ class Reviews(support.FolderCase):
         return checks.Item("characters/mu/default/smile.png", "mu/default", "smile", digest, decision)
 
     def review(self, status="APPROVED", digest="a" * 64, context="", note=""):
-        return {"sha256": digest, "context": context, "status": status, "reviewer": "擁有者", "date": "2026-12-29", "note": note, "history": []}
+        return {"sha256": digest, "context": context, "status": status, "reviewer": "擁有者", "date": "2026-12-29", "note": note, "checks": dict(OK), "history": []}
 
     def test_an_approval_belongs_to_one_exact_file(self):
         item, approved = self.item(), self.review()
@@ -360,6 +370,41 @@ class Reviews(support.FolderCase):
         self.assertEqual([old["note"] for old in kept["history"]], ["眉毛再低一點"], "還沒決定時留下的意見")
         restored = accept_delivery.merge_reviews([self.item()], records)[self.item().path]
         self.assertEqual((restored["status"], restored["note"]), ("REJECTED", "嘴巴不對"))
+
+        # 只先填了不合格，還沒填審核者就換圖。
+        item = self.item(digest="e" * 64)
+        item.confirm = dict(checks.FEATURE_CHECKS)
+        unfinished = self.review("PENDING") | {"reviewer": "", "date": "", "checks": {"mouth": "NG"}}
+        record = accept_delivery.merge_reviews([item], {item.path: unfinished})[item.path]
+        self.assertEqual((record["history"][0]["checks"], record["checks"]), ({"mouth": "NG"}, dict.fromkeys(FEATURES, "")))
+
+    def test_an_approval_never_comes_back_by_itself(self):
+        """換過圖或依據之後一律重新確認。反例：較早的核准原本會蓋過後來的退件，也會讓撤回的核准復活。"""
+        first, other = self.item(), self.item(digest="b" * 64)
+        records = {first.path: self.review()}
+        for item in (other, first):
+            records = accept_delivery.merge_reviews([item], records)
+            self.assertEqual(records[first.path]["status"], "PENDING")
+        self.assertEqual([old["status"] for old in records[first.path]["history"]], ["APPROVED"])
+        # 核准之後改變依據，人在新的依據退件，再換回原本的依據。
+        changed = self.item()
+        changed.context = "new"
+        records = accept_delivery.merge_reviews([changed], {first.path: self.review()})
+        records[first.path].update(self.review("REJECTED", context="new", note="左眉不見") | {"history": records[first.path]["history"]})
+        record = accept_delivery.merge_reviews([first], records)[first.path]
+        self.assertEqual((record["status"], [old["status"] for old in record["history"]]), ("PENDING", ["APPROVED", "REJECTED"]))
+
+    def test_blanks_added_by_the_tool_are_not_a_conflict(self):
+        """以 --reviews 指定舊格式的審核表，同一個指令執行第二次仍可使用。"""
+        output = self.folder / "out"
+        output.mkdir()
+        old = {key: value for key, value in self.review("REJECTED").items() if key != "checks"}
+        given = self.write("given.json", json.dumps({"schema": 1, "items": {"x.png": old}}))
+        (output / "reviews.json").write_text(json.dumps({"schema": 1, "items": {"x.png": old | {"checks": dict.fromkeys(FEATURES, "")}}}), encoding="utf-8")
+        self.assertEqual(accept_delivery.read_reviews(output, given)[0], {"x.png": old})
+        (output / "reviews.json").write_text(json.dumps({"schema": 1, "items": {"x.png": old | {"checks": {"mouth": "NG"}}}}), encoding="utf-8")
+        with self.assertRaises(checks.InvalidBatch):
+            accept_delivery.read_reviews(output, given)
 
     def test_an_approval_ends_when_the_base_figure_changes(self):
         item = self.item()
@@ -405,11 +450,107 @@ class Reviews(support.FolderCase):
             with self.subTest(decision=decision, status=status, simulated=simulated):
                 self.assertEqual(accept_delivery.final_state(self.item(decision), self.review(status), simulated), expected)
 
+    def test_every_feature_must_be_confirmed(self):
+        """五項各自沒填、缺漏或不合格時都不能核准，自動檢查符合的圖也一樣。只看最後的結果，不看圖走過哪些檢查。"""
+        item = self.item()
+        item.confirm = dict(checks.FEATURE_CHECKS)
+        # 說明寫死，標錯左右時才抓得到。順序與登記的五官框相同。
+        self.assertEqual(checks.FEATURE_CHECKS, {"brow-left": "畫面左眉完整", "brow-right": "畫面右眉完整", "eye-left": "畫面左眼完整", "eye-right": "畫面右眼完整", "mouth": "嘴巴完整"})
+        self.assertEqual((list(checks.FEATURE_CHECKS), overlays.FEATURES), (FEATURES, ("brow_l", "brow_r", "eye_l", "eye_r", "mouth")))
+        self.assertEqual(accept_delivery.unanswered(item, self.review()), {})
+        for decision in ("pass", "review"):
+            for name in FEATURES:
+                for label, answers in (("沒填", OK | {name: ""}), ("不合格", OK | {name: "NG"}), ("缺漏", {key: "OK" for key in FEATURES if key != name})):
+                    review = self.review() | {"checks": answers}
+                    item.decision = decision
+                    with self.subTest(decision=decision, name=name, label=label):
+                        self.assertEqual(accept_delivery.final_state(self.item(decision), review, False), "pending", "沒有列出確認項目的圖也不能放行")
+                        with self.assertRaisesRegex(checks.InvalidBatch, f"{name}（{checks.FEATURE_CHECKS[name]}）"):
+                            accept_delivery.merge_reviews([item], {item.path: review})
+        for status in ("PENDING", "REJECTED"):
+            kept = self.review(status) | {"checks": OK | {"mouth": "NG"}}
+            self.assertEqual(accept_delivery.merge_reviews([item], {item.path: kept})[item.path], kept, "還沒核准或退件時可以留下不合格")
+
+    def test_the_tool_never_fills_in_an_answer(self):
+        """新的圖、換過的圖與舊格式的紀錄，補上的欄位都是空白。"""
+        item = self.item()
+        item.confirm = checks.FEATURE_CHECKS | checks.SIDE_CHECKS
+        blank = dict.fromkeys(item.confirm, "")
+        opinion = {key: value for key, value in self.review("PENDING", note="再看一次").items() if key != "checks"}
+        for label, previous in (("新的圖", {}), ("換過的圖", {item.path: self.review(digest="b" * 64)}), ("沒有欄位的紀錄", {item.path: opinion}), ("歷史沒有欄位", {item.path: self.review(digest="b" * 64) | {"history": [opinion]}})):
+            with self.subTest(label):
+                record = accept_delivery.merge_reviews([item], previous)[item.path]
+                self.assertEqual((record["status"], record["checks"]), ("PENDING", blank))
+        partly = self.review("PENDING") | {"checks": {"mouth": "OK"}}
+        self.assertEqual(accept_delivery.merge_reviews([item], {item.path: partly})[item.path]["checks"], blank | {"mouth": "OK"}, "人填過的不變")
+
+    def test_reviews_written_before_the_features_were_asked(self):
+        """ART-OPT-007A 之前的審核表仍可讀取，不會中斷，內容保留在 history，但不能當成核准。"""
+        real = json.loads((checks.ROOT / "docs/images/p14a/acceptance-report.json").read_text(encoding="utf-8"))
+        records = accept_delivery.load_reviews(self.write("p14a.json", json.dumps({"schema": 1, "items": {item["path"]: item["review"] for item in real["items"]}})))
+        self.assertEqual(len(records), 3, "p14a 的真實紀錄")
+        body = checks.registered_bodies(overlays.load_sets())["char_mu_default_body"]
+        self.assertIn(FEATURES, checks.RULES)
+        old_rules = [rule for rule in checks.RULES if rule != FEATURES]
+        expression = self.item()
+        expression.context, expression.confirm = body.context(), dict(checks.FEATURE_CHECKS)
+        reference = checks.Item("characters/zhou/growth2/reference.png", "zhou/growth2", "reference", "a" * 64, context=checks.fingerprint("reference"), confirm=dict(checks.FEATURE_CHECKS))
+        with mock.patch.object(checks, "RULES", old_rules):
+            before = body.context()
+        for (item, context), status in itertools.product(((expression, before), (reference, "")), ("APPROVED", "REJECTED")):
+            approved = {key: value for key, value in self.review(status, context=context, note="意見").items() if key != "checks"}
+            with self.subTest(item.path, status=status):
+                record = accept_delivery.merge_reviews([item], {item.path: approved})[item.path]
+                self.assertEqual((record["status"], record["checks"], [(old["status"], old["note"]) for old in record["history"]]), ("PENDING", dict.fromkeys(FEATURES, ""), [(status, "意見")]))
+                self.assertEqual(accept_delivery.final_state(item, record, False), "pending")
+
     def test_incomplete_reviews_are_refused(self):
-        cases = ["{", "[]", '{"schema":2,"items":{}}', json.dumps({"schema": 1, "items": {"x": {"status": "OK"}}}), json.dumps({"schema": 1, "items": {"x": self.review() | {"reviewer": ""}}})]
+        cases = ["{", "[]", '{"schema":2,"items":{}}', json.dumps({"schema": 1, "items": {"x": {"status": "OK"}}}), json.dumps({"schema": 1, "items": {"x": self.review() | {"reviewer": ""}}}),
+                 json.dumps({"schema": 1, "items": {"x": self.review() | {"checks": OK | {"mouth": "ok"}}}}), json.dumps({"schema": 1, "items": {"x": self.review() | {"checks": OK | {"nose": "OK"}}}}),
+                 # 只有空白的審核人、先寫的 NG 或退件被後面相同的鍵蓋掉、歷史沒有審核人或格式不符。
+                 json.dumps({"schema": 1, "items": {"x": self.review() | {"reviewer": " "}}}), json.dumps({"schema": 1, "items": {"x": self.review()}}).replace('"mouth"', '"mouth": "NG", "mouth"'),
+                 '{"schema": 1, "items": {"x": %s, "x": %s}}' % (json.dumps(self.review("REJECTED")), json.dumps(self.review())),
+                 *(json.dumps({"schema": 1, "items": {"x": self.review() | {"history": [old]}}}) for old in (self.review() | {"reviewer": ""}, "核准", None, self.review() | {"checks": None})),
+                 json.dumps({"schema": 1, "items": {"x": self.review() | {"checks": OK | {"mouth": True}}}}), json.dumps({"schema": 1, "items": {"x": self.review() | {"checks": FEATURES}}})]
         for text in cases:
             with self.subTest(text), self.assertRaises(checks.InvalidBatch):
                 accept_delivery.load_reviews(self.write("reviews.json", text))
+
+
+class Enlarged(support.FolderCase):
+    """人工確認五官時看的放大圖。畫錯位置或順序時，人會對著錯的圖填 OK。"""
+
+    def test_every_feature_is_shown_in_the_order_of_the_questions(self):
+        prepared = checks.Prepared.load(checks.registered_bodies(overlays.load_sets())["char_mu_default_body"])
+        full, path = prepared.canvas.copy(), self.folder / "features.jpg"
+        middles = [((left + right) // 2, (top + bottom) // 2) for left, top, right, bottom in prepared.body.boxes]
+        colours = [(255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 0), (255, 0, 255)]
+        for (x, y), colour in zip(middles, colours):
+            full[y - 4:y + 4, x - 4:x + 4] = (*colour, 255)
+        accept_delivery.picture_features(prepared, full, path, False)
+        sheet, at = np.asarray(Image.open(path)).astype(int), 0
+        width = sheet.shape[1] // 5 // 2 + 2
+        for name, (left, top, right, bottom), (x, y), colour in zip(FEATURES, prepared.body.boxes, middles, colours):
+            row, column = (at + y - (top - 14)) * 5, (x - (left - 14)) * 5
+            with self.subTest(name):
+                self.assertLess(np.abs(sheet[row, column + width * 5] - colour).max(), 30, "右欄是這個表情")
+                self.assertLess(np.abs(sheet[row, column] - prepared.canvas[y, x, :3]).max(), 40, "左欄是普通")
+            at += bottom - top + 28 + 4
+
+    def test_the_head_of_a_portrait_includes_every_feature(self):
+        """反例：原本以人物的中央裁切，唐心妍的馬尾讓左眉與左眼落在圖外，江沐禾的左眉也被切掉。"""
+        for name in APPROVED:
+            body = checks.registered_bodies(overlays.load_sets())[f"char_{name}_default_body"]
+            portrait = np.asarray(Image.open(APPROVED[name]))
+            for mirrored in (False, True):
+                rows, columns = accept_delivery.head_area(portrait[:, ::-1] if mirrored else portrait)
+                for feature, box in zip(FEATURES, body.boxes):
+                    left, top, right, bottom = (value - body.offset[index % 2] for index, value in enumerate(box))
+                    if mirrored:
+                        left, right = checks.SIZE[0] - right, checks.SIZE[0] - left
+                    with self.subTest(name, feature=feature, mirrored=mirrored):
+                        self.assertTrue(columns.start <= left and right <= columns.stop and rows.start <= top and bottom <= rows.stop)
+        self.assertIsNone(accept_delivery.head_area(np.zeros((40, 30, 4), np.uint8)))
 
 
 class Batch(support.FolderCase):
@@ -463,13 +604,23 @@ class Batch(support.FolderCase):
             picture = f"images/{item['body']}/{item['name']}.jpg"
             self.assertEqual(f'src="{picture}"' in page, (self.output / picture).exists(), picture)
 
+        # 每一張檢查過的圖都有五官的放大圖與空白的欄位，包含自動檢查符合的圖與基礎立繪。
+        reviews = json.loads((self.output / "reviews.json").read_text(encoding="utf-8"))["items"]
+        for name in ("mu/default/smile", "mu/default/tired", "zhou/default/reference"):
+            self.assertEqual(reviews[f"characters/{name}.png"]["checks"], dict.fromkeys(FEATURES, ""))
+            self.assertTrue((self.output / f"images/{name}-features.jpg").exists() and f'src="images/{name}-features.jpg"' in page, name)
+
+        for question, label in checks.FEATURE_CHECKS.items():
+            self.assertIn(f"<li>{label}（<code>{question}</code>）：尚未確認</li>", page)
+        self.assertIn("畫面左眉完整、畫面右眉完整、畫面左眼完整、畫面右眼完整、嘴巴完整", page)
+
         # 退件的重交，其餘由人核准。
         for name in ("characters/mu/default/troubled.png", "characters/mu/default/happy.png", "characters/zhou/default/smile.png"):
             (self.batch / name).unlink()
         reviews = json.loads((self.output / "reviews.json").read_text(encoding="utf-8"))
         for review in reviews["items"].values():
             self.assertEqual(review["status"], "PENDING")
-            review.update(status="APPROVED", reviewer="擁有者", date="2026-12-29")
+            approve(review)
         (self.output / "reviews.json").write_text(json.dumps(reviews), encoding="utf-8")
         before = {path: path.read_bytes() for path in self.batch.rglob("*") if path.is_file()}
         report = self.run_batch({})
@@ -490,6 +641,86 @@ class Batch(support.FolderCase):
         report = self.run_batch({})
         self.assertEqual((report["result"], report["coverage"]["table"]["mu/default"]["surprised"], folder.exists()), ("rejected", "reject", False))
 
+    def test_an_automatic_pass_still_needs_every_feature(self):
+        """反例：真實素材的試算圖少了一條眉毛，自動檢查仍判定符合。沒有逐項確認就不能核准，換圖後要重新確認。"""
+        name = "characters/mu/default/surprised.png"
+        item = self.run_batch({name: self.without_a_brow()})["items"][0]
+        self.assertEqual((item["decision"], item["state"], list(item["confirm"])), ("pass", "pending", FEATURES))
+        path = self.output / "reviews.json"
+
+        def write(**changes):
+            reviews = json.loads(path.read_text(encoding="utf-8"))
+            approve(reviews["items"][name], **changes)
+            path.write_text(json.dumps(reviews), encoding="utf-8")
+
+        write(checks=OK | {"brow-left": "NG"})
+        before = path.read_bytes()
+        with self.assertRaisesRegex(checks.InvalidBatch, "brow-left（畫面左眉完整）"):
+            self.run_batch({})
+        self.assertEqual(path.read_bytes(), before, "人填寫的內容不可改寫")
+        self.assertEqual([name for name in ("report.json", "report.html", "overlays") if (self.output / name).exists()], [], "拒絕執行時不可留下先前的報告與沒有核對過的覆蓋圖")
+        self.assertTrue((self.output / "images/mu/default/surprised-features.jpg").exists(), "填寫審核表時還要看")
+        write(status="REJECTED", checks=OK | {"brow-left": "NG"})
+        # 換成完整的圖：先前的答案不可沿用。
+        report = self.run_batch({name: self.surprised})
+        review = report["items"][0]["review"]
+        self.assertEqual((report["result"], review["status"], review["checks"], review["history"][0]["checks"]["brow-left"]), ("pending", "PENDING", dict.fromkeys(FEATURES, ""), "NG"))
+        write()
+        self.assertEqual(self.run_batch({})["result"], "accepted")
+        changed = self.surprised.copy()
+        changed[150, 510, 0] ^= 1
+        self.assertEqual(self.run_batch({name: changed})["result"], "pending", "只差一個像素也要重新審核")
+
+    def test_the_known_blind_spots_are_left_to_a_person(self):
+        """研究時正式檢查放行的另外兩種缺陷，以模擬圖重現：右眉的上半部被切斷，右眼的上半部被切掉。"""
+        yuan = align_expression.expression_of(align_expression.approved()["yuan"], "yuan", "surprised")
+        report = self.run_batch({"characters/mu/default/surprised.png": self.erased(self.surprised, "mu", "brow_r", 0.5), "characters/yuan/default/surprised.png": self.erased(yuan, "yuan", "eye_r", 0.5)})
+        self.assertEqual([(item["decision"], item["state"], list(item["confirm"])) for item in report["items"]], [("pass", "pending", FEATURES)] * 2)
+
+    def without_a_brow(self):
+        return self.erased(self.surprised, "mu", "brow_l", 1)
+
+    def erased(self, picture, name, feature, share):
+        """以皮膚的顏色蓋掉一個五官，由上往下 share 的比例，邊緣漸層。"""
+        body = checks.registered_bodies(overlays.load_sets())[f"char_{name}_default_body"]
+        left, top, right, bottom = (value - body.offset[index % 2] for index, value in enumerate(body.boxes[overlays.FEATURES.index(feature)]))
+        picture = picture.astype(np.float64)
+        allowed = align_expression.inside_outline(body.outline, picture.shape[:2])
+        spot = np.zeros(picture.shape[:2], np.uint8)
+        spot[top - 2:round(top + (bottom - top) * share) + 2, left:right] = 255
+        weight = np.asarray(Image.fromarray(spot).filter(ImageFilter.GaussianBlur(2)))[..., None] / 255 * allowed[..., None]
+        picture[..., :3] = picture[..., :3] * (1 - weight) + np.median(picture[..., :3][allowed], axis=0) * weight
+        return np.rint(picture).astype(np.uint8)
+
+    def test_old_reviews_of_a_portrait_are_asked_again(self):
+        """ART-OPT-007A 之前的審核表由頭到尾：基礎立繪的核准與退件都回到待審核，報告寫出先前的結果。"""
+        name = "characters/zhou/growth2/reference.png"
+        path = self.output / "reviews.json"
+        self.run_batch({name: figure()})
+        digest = json.loads(path.read_text(encoding="utf-8"))["items"][name]["sha256"]
+        for status, word in (("APPROVED", "核准過"), ("REJECTED", "退件過")):
+            old = {"sha256": digest, "context": "", "status": status, "reviewer": "擁有者", "date": "2026-12-29", "note": "<b>左眉不見</b>", "history": []}
+            path.write_text(json.dumps({"schema": 1, "items": {name: old}}), encoding="utf-8")
+            report = self.run_batch({})
+            review, page = report["items"][0]["review"], (self.output / "report.html").read_text(encoding="utf-8")
+            with self.subTest(status):
+                self.assertEqual((report["result"], review["status"], review["checks"], review["history"][0]["status"]), ("pending", "PENDING", dict.fromkeys(FEATURES, ""), status))
+                self.assertTrue(word in page and "&lt;b&gt;左眉不見&lt;/b&gt;" in page)
+
+    def test_a_picture_replaced_during_the_run_is_refused(self):
+        name = "characters/zhou/growth2/reference.png"
+        place(self.batch, {name: figure()})
+        process = accept_delivery.process_body
+
+        def meanwhile(*task):
+            other = figure()
+            other[20, 400, 0] ^= 1
+            Image.fromarray(other).save(self.batch / name)
+            return process(*task)
+
+        with mock.patch.object(accept_delivery, "process_body", meanwhile), self.assertRaisesRegex(checks.InvalidBatch, "執行期間"):
+            accept_delivery.run(self.batch, self.output, workers=1)
+
     def test_a_new_base_figure_stops_the_expressions_drawn_on_the_old_one(self):
         other = self.mu.copy()
         other[600:700, 400:500, :3] = 30
@@ -500,7 +731,7 @@ class Batch(support.FolderCase):
         name = "characters/zhou/growth2/reference.png"
         self.run_batch({name: figure()})
         reviews = json.loads((self.output / "reviews.json").read_text(encoding="utf-8"))
-        reviews["items"][name].update(status="APPROVED", reviewer="擁有者", date="2026-12-29")
+        approve(reviews["items"][name])
         (self.output / "reviews.json").write_text(json.dumps(reviews), encoding="utf-8")
         real = overlays.load_sets()
 
@@ -546,10 +777,9 @@ class Batch(support.FolderCase):
             return process(*task)
 
         process = accept_delivery.process_body
-        before = (self.output / "report.json").read_bytes()
         with mock.patch.object(accept_delivery, "process_body", meanwhile), self.assertRaises(checks.InvalidBatch):
             accept_delivery.run(self.batch, self.output, workers=1)
-        self.assertEqual(before, (self.output / "report.json").read_bytes())
+        self.assertFalse((self.output / "report.json").exists(), "沒有完成時不留下先前的報告")
         self.assertTrue(path.read_text(encoding="utf-8").endswith("\n\n"))
 
     def test_simulated_material_can_never_be_approved(self):
@@ -572,7 +802,7 @@ class Batch(support.FolderCase):
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(accept_delivery.main(arguments), 1)
             reviews = json.loads((self.output / "reviews.json").read_text(encoding="utf-8"))
-            reviews["items"][name].update(status="APPROVED", reviewer="擁有者", date="2026-12-29")
+            approve(reviews["items"][name])
             path = self.write("審核.json", json.dumps(reviews))
             for wrong in ([str(self.batch)], [*arguments, "--unknown"]):
                 with self.assertRaises(SystemExit) as stopped:
@@ -652,7 +882,7 @@ class SideFace(support.FolderCase):
     def test_a_trial_expression_from_start_to_finish(self):
         report = self.run_batch({self.TROUBLED: self.expression, self.SMILE: np.roll(self.expression, 1, axis=0)}, {"simulated": False})
         item, smile = self.item(report), self.item(report, self.SMILE)
-        self.assertEqual((item["decision"], item["state"], item["confirm"]), ("review", "pending", checks.SIDE_CHECKS))
+        self.assertEqual((item["decision"], item["state"], item["confirm"]), ("review", "pending", checks.FEATURE_CHECKS | checks.SIDE_CHECKS))
         self.assertIn("side-outline", [note["code"] for note in item["notes"]])
         self.assertEqual((smile["decision"], [note["code"] for note in smile["notes"] if note["level"] == "reject"]), ("reject", ["trial-expression"]), "通過 troubled 之前不收其他表情")
         self.assertEqual((report["evidence"], report["bodies"]["tang/default"]["registered"], report["bodies"]["tang/default"]["trial"]), ("REAL", False, True))
@@ -666,14 +896,16 @@ class SideFace(support.FolderCase):
         path = self.output / "reviews.json"
         reviews = json.loads(path.read_text(encoding="utf-8"))
         record = reviews["items"][self.TROUBLED]
-        self.assertEqual(record["checks"], dict.fromkeys(checks.SIDE_CHECKS, ""))
+        asked = [*FEATURES, *checks.SIDE_CHECKS]
+        self.assertEqual(record["checks"], dict.fromkeys(asked, ""))
         record.update(status="APPROVED", reviewer="擁有者", date="2026-12-30")
-        for answers in ({}, dict.fromkeys(checks.SIDE_CHECKS, "") | {"halo": "OK"}, dict.fromkeys(checks.SIDE_CHECKS, "OK") | {"ghost": "NG"}, dict.fromkeys(checks.SIDE_CHECKS, "OK") | {"ghost": "也許"}):
+        good = dict.fromkeys(asked, "OK")
+        for answers in ({}, dict.fromkeys(asked, "") | {"halo": "OK"}, good | {"ghost": "NG"}, good | {"ghost": "也許"}, dict.fromkeys(checks.SIDE_CHECKS, "OK"), dict(OK)):
             record["checks"] = answers
             path.write_text(json.dumps(reviews), encoding="utf-8")
             with self.subTest(answers=answers), self.assertRaises(checks.InvalidBatch):
                 self.run_batch({})
-        record["checks"] = dict.fromkeys(checks.SIDE_CHECKS, "OK")
+        record["checks"] = good
         path.write_text(json.dumps(reviews), encoding="utf-8")
         self.assertEqual(self.run_batch({})["result"], "accepted")
 
@@ -737,9 +969,14 @@ class SideFace(support.FolderCase):
         path = self.output / "reviews.json"
         reviews = json.loads(path.read_text(encoding="utf-8"))
         self.assertTrue(reviews["items"][name]["context"])
-        reviews["items"][name].update(status="APPROVED", reviewer="擁有者", date="2026-12-30")
+        approve(reviews["items"][name])
         path.write_text(json.dumps(reviews), encoding="utf-8")
         self.assertEqual(accept_delivery.run(self.batch, self.output, workers=1, trials=self.trials)["result"], "accepted")
+        # 舊格式的依據是立繪的校驗碼，沒有逐項確認。
+        old = {key: value for key, value in reviews["items"][name].items() if key != "checks"} | {"context": self.trials["tang/default"]["base"]["sha256"]}
+        path.write_text(json.dumps({"schema": 1, "items": {name: old}}), encoding="utf-8")
+        self.assertEqual(self.item(accept_delivery.run(self.batch, self.output, workers=1, trials=self.trials), name)["review"]["status"], "PENDING")
+        path.write_text(json.dumps(reviews), encoding="utf-8")
         self.trials["tang/default"]["base"]["sha256"] = "1" * 64
         self.assertEqual(accept_delivery.run(self.batch, self.output, workers=1, trials=self.trials)["result"], "pending")
 
@@ -753,12 +990,12 @@ class SideFace(support.FolderCase):
         self.trials["tang/default"]["base"]["locked"] = [{"label": "圓框眼鏡", "reason": "x"}]
         report = self.run_batch({self.TROUBLED: self.expression}, {"simulated": False})
         item = self.item(report)
-        self.assertEqual(list(item["confirm"]), [*checks.SIDE_CHECKS, "locked-1"])
+        self.assertEqual(list(item["confirm"]), [*FEATURES, *checks.SIDE_CHECKS, "locked-1"])
         self.assertIn("locked", [note["code"] for note in item["notes"] if note["level"] == "review"])
         self.assertIn("圓框眼鏡", (self.output / "report.html").read_text(encoding="utf-8"))
         path = self.output / "reviews.json"
         reviews = json.loads(path.read_text(encoding="utf-8"))
-        reviews["items"][self.TROUBLED].update(status="APPROVED", reviewer="擁有者", date="2026-12-30", checks=dict.fromkeys(checks.SIDE_CHECKS, "OK"))
+        reviews["items"][self.TROUBLED].update(status="APPROVED", reviewer="擁有者", date="2026-12-30", checks=OK | dict.fromkeys(checks.SIDE_CHECKS, "OK"))
         path.write_text(json.dumps(reviews), encoding="utf-8")
         with self.assertRaisesRegex(checks.InvalidBatch, "locked-1"):
             self.run_batch({})
@@ -773,7 +1010,7 @@ class SideFace(support.FolderCase):
                 (self.batch / "SHA256SUMS").write_text(sums, encoding="utf-8")
             report = accept_delivery.run(self.batch, self.output, workers=1, trials=self.trials, archive=self.archive)
             self.assertEqual(self.item(report)["decision"], decision)
-        self.assertEqual(json.loads((self.output / "reviews.json").read_text(encoding="utf-8"))["items"][self.TROUBLED]["checks"], dict.fromkeys(checks.SIDE_CHECKS, ""))
+        self.assertEqual(json.loads((self.output / "reviews.json").read_text(encoding="utf-8"))["items"][self.TROUBLED]["checks"], dict.fromkeys([*FEATURES, *checks.SIDE_CHECKS], ""))
 
     def test_the_figure_must_be_the_approved_one(self):
         place(self.batch, {self.TROUBLED: self.expression}, {"simulated": True})

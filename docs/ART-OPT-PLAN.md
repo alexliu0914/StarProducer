@@ -33,7 +33,8 @@
 |005|側臉覆蓋圖原型：顏色延伸到人物輪廓|PR #34，已合併，見 [EDGE_OVERLAY](EDGE_OVERLAY.md)|
 |006|正式工具導入新的覆蓋方案、零殘影、試作登記、個別品質與異常基準|PR #38，已合併，見 [ART-OPT-006 紀錄](progress/ART-OPT-006.md)|
 |真實素材|第一次驗收，三張|全部 REJECT，見 [p14a 紀錄](progress/ART-REAL-P14A.md)|
-|007|局部五官合成工具|只做可行性研究與設計，核准後才實作|
+|007A|五個必填的五官審核欄位|獨立的 PR，待審查，見 [ART-OPT-007A 紀錄](progress/ART-OPT-007A.md)|
+|007B|局部五官合成工具|暫不實作，等第一張真實素材重新驗收，見 [計畫](ART-OPT-007-PLAN.md)|
 |正式整合|修改 `CharacterView`、`ArtLibrary` 與美術清單|未核准|
 ## 九種表情的相容性
 ### 現況
