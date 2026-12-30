@@ -35,49 +35,57 @@ func _setup() -> void:
 	(%Character as CharacterView).show_character(artist_id, "smile")
 	setup_top_bar(%TopBar)
 	%NameLabel.text = _session.catalog.artists[artist_id].name
-	_fit_person()
-	%Character.resized.connect(_fit_person)
-	var label_width: float = _label_width()
-	(%Board as WeekBoard).setup(label_width)
+	(%Board as WeekBoard).setup()
 	%Board.slot_pressed.connect(_on_slot_pressed)
-	(%Picker as ActivityPicker).setup(_session.catalog, _other_activities(), label_width)
+	(%Picker as ActivityPicker).setup(_session.catalog, _other_activities())
 	%Picker.picked.connect(_look_at)
 	for ability: String in Abilities.IDS:
 		var label: Label = Label.new()
 		label.name = ability
 		label.theme_type_variation = "CaptionLabel"
-		# 寬度固定，數字變長時右邊的格子才不會跟著移動。
-		label.custom_minimum_size.x = 105.0 if _is_roomy() else 44.0
 		%Lessons.add_child(label)
-	%Lessons.columns = 2 if _is_roomy() else 3
-	%FatigueChart.visible = _is_roomy()
-	if not _is_roomy():
-		_tighten()
+	_arrange()
+	get_viewport().size_changed.connect(_on_canvas_changed)
 	for entry: Array in [[%FillButton, _pick_brush], [%ChangeButton, _pick_brush], [%StopButton, _stop_filling], [%ConfirmButton, _confirm]]:
 		(entry[0] as Button).pressed.connect(_when_ready.bind(entry[1]))
 	_show_board()
 	_ready_at = 0
 
 
-## 大字模式的高度剛好放得下 21 格，因此縮小間距與兩行重點的字級。
-func _tighten() -> void:
-	%Rows.add_theme_constant_override("separation", 3)
-	%Week.add_theme_constant_override("separation", 2)
+## 設定可以在這個畫面切換大字模式，因此畫布改變時整個重排一次。
+func _on_canvas_changed() -> void:
+	_arrange()
+	if _is_picking():
+		_look_at(_choice, true)
+	else:
+		_refresh_board()
+
+
+## 大字模式的高度剛好放得下 21 格，因此收起疲勞走勢、縮小間距與兩行重點的字級。
+func _arrange() -> void:
+	var is_roomy: bool = _is_roomy()
+	%FatigueChart.visible = is_roomy
+	%Rows.add_theme_constant_override("separation", 6 if is_roomy else 3)
+	%Week.add_theme_constant_override("separation", 5 if is_roomy else 2)
 	for label: Label in [%CashLabel, %TitleLabel]:
-		label.add_theme_font_size_override("font_size", UiTokens.SIZE_BODY)
+		label.add_theme_font_size_override("font_size", UiTokens.SIZE_EMPHASIS if is_roomy else UiTokens.SIZE_BODY)
+	%NameLabel.add_theme_font_size_override("font_size", UiTokens.SIZE_HEADING if is_roomy else 32)
+	%NowLabel.theme_type_variation = "EmphasisLabel" if is_roomy else "Label"
 	for bar: Control in [%BoardBar, %PickerBar]:
-		bar.custom_minimum_size.y = 102
+		bar.custom_minimum_size.y = 105.0 if is_roomy else 102.0
+	# 寬度固定，數字變長時右邊的格子才不會跟著移動。
+	for label: Label in %Lessons.get_children():
+		label.custom_minimum_size.x = 105.0 if is_roomy else 78.0
+	(%Board as WeekBoard).set_label_width(_label_width())
+	(%Picker as ActivityPicker).set_label_width(_label_width())
+	# 人物欄至少要到臉部右側，較寬的螢幕人物會跟著往右。
+	var face: Rect2 = (%Character as CharacterView).face_rect()
+	%Person.custom_minimum_size.x = maxf(214.0 if is_roomy else 160.0, face.end.x - safe_area.get_theme_constant("margin_left"))
 
 
 ## 畫布夠高，放得下全部的資訊。
 func _is_roomy() -> bool:
 	return get_viewport_rect().size.y >= FULL_HEIGHT
-
-
-## 人物欄至少要到臉部右側，較寬的螢幕人物會跟著往右。
-func _fit_person() -> void:
-	var left: float = safe_area.get_theme_constant("margin_left")
-	%Person.custom_minimum_size.x = maxf(214.0 if _is_roomy() else 142.0, (%Character as CharacterView).face_rect().end.x - left)
 
 
 func _label_width() -> float:
@@ -104,6 +112,8 @@ func _when_ready(command: Callable) -> void:
 
 ## 返回鍵依序離開選活動、連續填入，最後才離開畫面。
 func _on_back() -> void:
+	if Time.get_ticks_msec() < _ready_at:
+		return
 	if _is_picking():
 		_show_board()
 	elif _brush != NOTHING:
@@ -158,17 +168,20 @@ func _refresh_board() -> void:
 		%ChangeButton.text = "%s\n換活動" % catalog.name_of(_brush)
 
 
-## 整週各排了幾堂。超過每週上限時加上驚嘆號。
+## 整週各排了幾堂。有課上不成時改寫實際上到幾堂。
 func _show_lessons(plan: WeekPlan) -> void:
 	var lessons: Dictionary[String, Vector2i] = _session.weekly_lessons(plan)
 	var limit: int = _session.catalog.courses.weekly_limit
 	for ability: String in Abilities.IDS:
 		var label: Label = %Lessons.get_node(ability)
-		var planned: int = lessons[ability].x if lessons else 0
-		label.text = "%s %d/%d" % [Abilities.NAMES[ability], planned, limit] if _is_roomy() else "%s%d" % [Abilities.NAMES[ability].left(1), planned]
-		if planned > limit:
-			label.text += "!"
-		label.add_theme_color_override("font_color", UiTokens.CORAL if planned > limit else (UiTokens.PAPER if planned else UiTokens.MUTED))
+		var count: Vector2i = lessons.get(ability, Vector2i.ZERO)
+		label.text = "%s %s" % [_short(ability), ScheduleWords.lessons(count, limit)]
+		label.add_theme_color_override("font_color", UiTokens.CORAL if count.y < count.x else Color(UiTokens.PAPER, 1.0 if count.x else 0.8))
+
+
+## 大字模式只寫能力的第一個字，六項的第一個字都不同。
+func _short(ability: String) -> String:
+	return Abilities.NAMES[ability] if _is_roomy() else Abilities.NAMES[ability].left(1)
 
 
 func _show_outlook(outlook: WeekOutlook) -> void:
@@ -189,13 +202,13 @@ func _show_outlook(outlook: WeekOutlook) -> void:
 	%CashLabel.add_theme_color_override("font_color", UiTokens.CORAL if warning else UiTokens.PAPER)
 	%CashDetailLabel.text = "收入 %s・課程 %s・租金 %s" % [UiTokens.money(report.income), UiTokens.money(report.action_cost), UiTokens.money(report.rent)]
 	%CashDetailLabel.visible = _is_roomy() and warning.is_empty()
-	%FatigueLabel.text = "疲勞　開始 %d → 最高 %d → 週末 %d，帶到下週" % [report.fatigue_start, report.fatigue_peak, report.fatigue_end]
+	%FatigueLabel.text = "疲勞　開始 %d → 最高 %d → 週末 %d%s" % [report.fatigue_start, report.fatigue_peak, report.fatigue_end, "" if outlook.is_final else "，帶到下週"]
 	var is_heavy: bool = report.fatigue_peak >= _session.catalog.exhausted_fatigue
 	%FatigueLabel.add_theme_color_override("font_color", UiTokens.CORAL if is_heavy else (UiTokens.AMBER_LIGHT if report.fatigue_peak >= _session.catalog.tired_fatigue else UiTokens.PAPER))
 	var gains: Array[String] = []
 	for ability: String in Abilities.IDS:
 		if report.ability_gains.get(ability, 0) > 0:
-			gains.append(("%s +%d" if _is_roomy() else "%s+%d") % [Abilities.NAMES[ability] if _is_roomy() else Abilities.NAMES[ability].left(1), report.ability_gains[ability]])
+			gains.append("%s +%d" % [_short(ability), report.ability_gains[ability]])
 	%GrowthLabel.text = "成長　%s" % ("　".join(gains) if gains else "這週沒有安排課程")
 	%GrowthLabel.add_theme_color_override("font_color", UiTokens.SUCCESS if gains else UiTokens.MUTED)
 
@@ -242,14 +255,19 @@ func _stop_filling() -> void:
 	_show_board()
 
 
-## 不能排入時行程不變，只說明原因。
+## 不能排入時行程不變，只說明原因。再點一次已經填好的格子時沒有新的消息，保留上一句，警告才不會被連點蓋掉。
 func _fill(slot: int) -> void:
 	var trial: SlotTrial = SlotTrial.put(_session, slot, _brush)
+	if trial.is_unchanged and trial.interruption.is_empty() and _reply:
+		return
 	var where: String = ScheduleWords.slot_name(slot)
 	_reply_color = UiTokens.PAPER
 	if trial.refusal:
 		_reply_color = UiTokens.CORAL
 		_reply = "%s沒有排入：%s" % [where, trial.refusal]
+	elif trial.interruption:
+		_reply_color = UiTokens.CORAL
+		_reply = "%s會改成休息：%s" % [where, trial.interruption]
 	elif trial.disrupted:
 		_reply_color = UiTokens.AMBER_LIGHT
 		_reply = "已填入%s，但%s會改成休息%s" % [where, ScheduleWords.slot_name(trial.disrupted[0].slot), _others(trial.disrupted.size() - 1)]
@@ -303,14 +321,15 @@ func _look_at(id: String, is_opening: bool = false) -> void:
 	%FactsLabel.text = _describe_cost(id, course, activity, trial)
 	_describe_note(id, course, trial)
 	if _is_picking_brush:
-		# 上滿、太累或沒錢只和例子的那一格有關，換一格可能就可以，因此只擋還沒解鎖與已經排滿的。
-		_offer_confirm("開始填入", not _is_locked(course) and (activity == null or activity.can_plan()))
+		# 上滿、太累或沒錢只和例子的那一格有關，換一格可能就可以。只擋整週都達不到門檻與已經排滿的。
+		_offer_confirm("開始填入", not (course and course.is_locked() and _is_locked_all_week(id)) and (activity == null or activity.can_plan()))
 	else:
 		_offer_confirm("改成休息" if id == Catalog.REST else "排入%s" % ScheduleWords.slot_name(_slot), trial.refusal.is_empty())
 
 
-static func _is_locked(course: CourseOffer) -> bool:
-	return course != null and course.missing() > 0
+## 能力只會增加，因此到了最後一格仍然沒有解鎖，就是整週都沒有。
+func _is_locked_all_week(id: String) -> bool:
+	return _session.courses_at(_session.current_plan(), WeekPlan.SLOT_COUNT - 1).any(func(offer: CourseOffer) -> bool: return offer.course.id == id and offer.is_locked())
 
 
 func _offer_confirm(text: String, is_allowed: bool) -> void:
@@ -323,13 +342,13 @@ func _describe_result(id: String, course: CourseOffer, trial: SlotTrial) -> Stri
 	if course:
 		parts.append(Courses.LEVELS[course.course.level])
 		var ability: String = Abilities.NAMES[course.course.ability]
-		if _is_locked(course):
+		if course.is_locked():
 			parts.append("提升%s・還沒解鎖" % ability)
 		elif course.can_join():
 			parts.append("%s %d → %d" % [ability, course.value, course.value + course.gain])
 		else:
 			parts.append("%s %d" % [ability, course.value])
-	elif trial.entry and trial.entry.income:
+	elif trial.entry and trial.entry.income > 0:
 		parts.append("公司收入 +%s 元" % UiTokens.money(trial.entry.income))
 	return "　".join(parts)
 
@@ -341,11 +360,14 @@ func _describe_cost(id: String, course: CourseOffer, activity: ActivityOffer, tr
 	var parts: Array[String] = []
 	if action.cost:
 		parts.append("費用 %s 元" % UiTokens.money(action.cost))
-	if trial.entry and trial.refusal.is_empty():
+	if trial.entry and trial.interruption.is_empty():
 		parts.append("疲勞 %d → %d" % [trial.entry.fatigue_before, trial.entry.fatigue_after])
 	else:
 		parts.append("疲勞 %s" % ScheduleWords.signed(action.fatigue))
-	if course:
+	if not _is_roomy():
+		# 大字模式放不下，堂數改看欄頭。
+		pass
+	elif course:
 		var lessons: Dictionary[String, Vector2i] = _session.weekly_lessons(_session.current_plan())
 		parts.append("%s這週排了 %d 堂，最多 %d 堂" % [Abilities.NAMES[course.course.ability], lessons[course.course.ability].x, course.weekly_limit])
 	elif activity and activity.weekly_limit:
@@ -354,17 +376,16 @@ func _describe_cost(id: String, course: CourseOffer, activity: ActivityOffer, tr
 
 
 func _describe_note(id: String, course: CourseOffer, trial: SlotTrial) -> void:
-	if _is_locked(course):
-		var easier: String = _easier_course(course)
-		_note("%s需要 %d，目前 %d，還差 %d。%s" % [Abilities.NAMES[course.course.ability], course.course.requires, course.value, course.missing(), "可以先上「%s」。" % easier if easier else ""], UiTokens.CORAL)
-	elif trial.refusal:
-		_note(trial.refusal, UiTokens.CORAL)
-	elif course and not course.can_join():
-		# 原本就排在這裡，後來因為其他格子而停掉。
-		_note(course.explain(), UiTokens.CORAL)
-	elif trial.disrupted:
-		var first: LedgerEntry = trial.disrupted[0]
-		_note("排入之後，%s的%s會改成休息%s" % [ScheduleWords.slot_name(first.slot), ScheduleWords.activity_name(_session.catalog, first.planned_id), _others(trial.disrupted.size() - 1)], UiTokens.CORAL)
+	if course and course.is_locked():
+		_note("%s需要 %d，目前 %d，還差 %d。%s" % [Abilities.NAMES[course.course.ability], course.course.requires, course.value, course.missing(), _advice(course)], UiTokens.CORAL)
+		return
+	# 原本就排在這裡、後來因為其他格子而停掉的，也在這裡說明。
+	var problem: String = trial.interruption if trial.interruption else trial.refusal
+	var effects: Array[String] = _side_effects(id, trial)
+	if problem:
+		_note(problem, UiTokens.CORAL)
+	elif effects:
+		_note("排入後，%s" % "；".join(effects), UiTokens.CORAL)
 	elif course and course.is_tired:
 		_note("這時已經累了，成長只剩 %d%%。先休息會更有效。" % course.course.tired_percent, UiTokens.AMBER_LIGHT)
 	elif course:
@@ -373,13 +394,31 @@ func _describe_note(id: String, course: CourseOffer, trial: SlotTrial) -> void:
 		_note("休息也是安排，恢復之後上課更有效。" if id == Catalog.REST else "", UiTokens.PAPER)
 
 
-## 同一項能力中，現在就能上的最高等級課程。
-func _easier_course(locked: CourseOffer) -> String:
+## 排入之後對其他格子與公司資金的影響。沒有改變行程，或只是休息與打工時，不提資金。
+func _side_effects(id: String, trial: SlotTrial) -> Array[String]:
+	var effects: Array[String] = []
+	if trial.is_unchanged:
+		return effects
+	if trial.disrupted:
+		var first: LedgerEntry = trial.disrupted[0]
+		var name: String = "的%s" % ScheduleWords.activity_name(_session.catalog, first.planned_id) if _is_roomy() else ""
+		effects.append("%s%s會改成休息%s" % [ScheduleWords.slot_name(first.slot), name, _others(trial.disrupted.size() - 1)])
+	if trial.outlook and trial.outlook.is_in_debt() and _session.catalog.actions[id].cost > 0:
+		effects.append("公司會撐不下去" if trial.outlook.is_bankrupt else "這週結算會欠 %s 元" % UiTokens.money(-trial.outlook.report.cash_end))
+	return effects
+
+
+## 怎麼解鎖：同一項能力中已經達到門檻的最高等級課程，並且只說現在真的做得到的事。
+func _advice(locked: CourseOffer) -> String:
 	var best: CourseOffer = null
 	for offer: CourseOffer in (%Picker as ActivityPicker).courses.values():
 		if offer.course.ability == locked.course.ability and offer.missing() == 0 and (best == null or offer.course.requires > best.course.requires):
 			best = offer
-	return best.course.name if best else ""
+	if best == null:
+		return ""
+	if best.can_join():
+		return "可以先上「%s」。" % best.course.name
+	return "這週已經上滿，下週再上「%s」。" % best.course.name if best.reason == LedgerEntry.Reason.WEEKLY_LIMIT else ""
 
 
 func _note(text: String, color: Color) -> void:

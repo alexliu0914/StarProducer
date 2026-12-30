@@ -13,6 +13,12 @@ var refusal: String
 var entry: LedgerEntry
 ## 本來可以照常進行，排入之後會改成休息的其他格子。
 var disrupted: Array[LedgerEntry] = []
+## 原本就是同一項活動，行程不會改變。
+var is_unchanged: bool
+## 這一格會改成休息的原因。照常進行時為空字串。
+var interruption: String
+## 排入之後這一週的處境。整份行程不能使用時為 null。
+var outlook: WeekOutlook
 
 
 ## 不改變任何狀態。新排入的活動必須真的會進行：排了也只會改成休息的，一律拒絕並說明原因。
@@ -22,21 +28,23 @@ static func of(session: GameSession, target: int, id: String) -> SlotTrial:
 	trial.slot = target
 	trial.action_id = id
 	var plan: WeekPlan = session.current_plan()
-	var is_same: bool = plan.action_at(target) == id
+	trial.is_unchanged = plan.action_at(target) == id
 	var action: Catalog.Action = session.catalog.actions.get(id)
-	if session.check_plan(plan) == GameSession.Outcome.WRONG_PHASE or not is_same and (action == null or not action.is_offered):
+	if session.check_plan(plan) == GameSession.Outcome.WRONG_PHASE or not trial.is_unchanged and (action == null or not action.is_offered):
 		trial.refusal = NOT_AVAILABLE
 		return trial
 	var changed: WeekPlan = plan.copy()
 	changed.slots[target] = id
-	var after: WeekReport = session.preview(changed)
-	if after == null:
-		if not is_same:
+	trial.outlook = session.outlook(changed)
+	if trial.outlook == null:
+		if not trial.is_unchanged:
 			trial.refusal = _explain_illegal(session, plan, target, id)
 		return trial
+	var after: WeekReport = trial.outlook.report
 	trial.entry = after.entries[target]
-	if not is_same:
-		trial.refusal = session.explain_interruption(after, target)
+	trial.interruption = session.explain_interruption(after, target)
+	if not trial.is_unchanged:
+		trial.refusal = trial.interruption
 	var before: WeekReport = session.preview(plan)
 	var stopped: Array = before.interrupted.map(func(other: LedgerEntry) -> int: return other.slot) if before else []
 	trial.disrupted = after.interrupted.filter(func(other: LedgerEntry) -> bool: return other.slot != target and not other.slot in stopped)
@@ -46,7 +54,7 @@ static func of(session: GameSession, target: int, id: String) -> SlotTrial:
 ## 可以排入時才修改行程。
 static func put(session: GameSession, target: int, id: String) -> SlotTrial:
 	var trial: SlotTrial = of(session, target, id)
-	if trial.refusal.is_empty() and session.current_plan().action_at(target) != id and session.set_slot(target, id) != GameSession.Outcome.OK:
+	if trial.refusal.is_empty() and not trial.is_unchanged and session.set_slot(target, id) != GameSession.Outcome.OK:
 		trial.refusal = NOT_AVAILABLE
 	return trial
 

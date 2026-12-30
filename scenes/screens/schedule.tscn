@@ -54,11 +54,11 @@ script = ExtResource("4")
 layout_mode = 1
 anchors_preset = -1
 anchor_left = 0.0
-anchor_top = 0.42
+anchor_top = 0.36
 anchor_right = 1.0
 anchor_bottom = 1.0
 from_side = "bottom"
-strength = 0.95
+strength = 1.0
 
 [node name="TopScrim" type="Control" parent="."]
 script = ExtResource("4")
@@ -114,6 +114,11 @@ theme_type_variation = &"HeadingLabel"
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"EmphasisLabel"
+
+[node name="LessonsTitle" type="Label" parent="SafeArea/Rows/Body/Person"]
+layout_mode = 2
+theme_type_variation = &"CaptionLabel"
+text = "本週堂數"
 
 [node name="Lessons" type="GridContainer" parent="SafeArea/Rows/Body/Person"]
 unique_name_in_owner = true

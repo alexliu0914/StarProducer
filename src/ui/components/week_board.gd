@@ -8,6 +8,8 @@ const GAP: int = 5
 
 var cells: Array[ActivityTile] = []
 
+var _periods: Array[Label] = []
+
 
 func _init() -> void:
 	columns = 1 + WeekPlan.DAYS
@@ -15,14 +17,14 @@ func _init() -> void:
 	add_theme_constant_override("v_separation", GAP)
 
 
-func setup(label_width: float) -> void:
+func setup() -> void:
 	add_child(title(""))
 	for day: String in ScheduleWords.DAYS:
 		add_child(title(day))
 	cells.resize(WeekPlan.SLOT_COUNT)
 	for period: int in WeekPlan.PERIODS:
 		var label: Label = title(ScheduleWords.PERIODS[period])
-		label.custom_minimum_size.x = label_width
+		_periods.append(label)
 		add_child(label)
 		for day: int in WeekPlan.DAYS:
 			var slot: int = day * WeekPlan.PERIODS + period
@@ -31,6 +33,11 @@ func setup(label_width: float) -> void:
 			cell.pressed.connect(slot_pressed.emit.bind(slot))
 			add_child(cell)
 			cells[slot] = cell
+
+
+func set_label_width(width: float) -> void:
+	for label: Label in _periods:
+		label.custom_minimum_size.x = width
 
 
 ## report 為 null 代表行程含有不能執行的安排，此時仍原樣畫出 21 格，並依 problems 標示。

@@ -69,6 +69,19 @@ func test_repeating_the_same_choice_is_harmless() -> void:
 	check(not session.current_plan().slots.has(9), "已清空")
 
 
+## 已經排好但會停掉的格子，另外提供停掉的原因，不影響能不能保留。
+func test_a_stopped_choice_reports_the_reason() -> void:
+	var session: GameSession = new_session()
+	for slot: int in [3, 6, 9]:
+		SlotTrial.put(session, slot, "vocal")
+	SlotTrial.put(session, 0, "vocal")
+	var stopped: SlotTrial = SlotTrial.of(session, 9, "vocal")
+	check_eq([stopped.refusal, stopped.interruption, stopped.is_unchanged], ["", "歌藝這週已經上滿 3 堂", true], "停掉的格子")
+	var running: SlotTrial = SlotTrial.of(session, 0, "vocal")
+	check_eq([running.refusal, running.interruption, running.is_unchanged], ["", "", true], "照常進行的格子")
+	check_eq(SlotTrial.of(session, 1, "drama").outlook.report.cash_end, session.preview(session.current_plan()).cash_end - 1500, "排入之後的處境")
+
+
 ## 存檔中已有的排練照常保留，只是不能新增。
 func test_planned_rehearsals_stay() -> void:
 	var session: GameSession = new_session()
@@ -85,6 +98,7 @@ func test_later_slots_that_would_stop_are_listed() -> void:
 		SlotTrial.put(session, slot, "vocal")
 	var trial: SlotTrial = SlotTrial.of(session, 0, "vocal")
 	check_eq([trial.refusal, trial.disrupted.map(func(entry: LedgerEntry) -> int: return entry.slot)], ["", [9]], "第 4 堂在週四早")
+	check_eq(SlotTrial.of(session, 12, "vocal").disrupted.size(), 0, "被拒絕的這一格不算其他格子")
 	SlotTrial.put(session, 0, "vocal")
 	check_eq(session.current_plan().action_at(9), "vocal", "後面的安排不會被偷偷刪除")
 	check_eq(SlotTrial.of(session, 1, "drama").disrupted.size(), 0, "本來就停掉的不重複列出")

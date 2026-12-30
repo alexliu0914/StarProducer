@@ -26,5 +26,10 @@ static func counts(session: GameSession) -> String:
 	return "・".join(parts)
 
 
+## 一項能力這週的堂數，count 為安排與實際會上的堂數。全部上得到時寫每週上限，例如「2/3」，否則寫「4上3」。
+static func lessons(count: Vector2i, limit: int) -> String:
+	return "%d上%d" % [count.x, count.y] if count.y < count.x else "%d/%d" % [count.x, limit]
+
+
 static func signed(amount: int) -> String:
 	return ("+" if amount > 0 else "") + UiTokens.money(amount)

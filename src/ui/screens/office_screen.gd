@@ -63,7 +63,7 @@ func _show_artist_status(session: GameSession) -> void:
 		numbers.append("%s %d" % [Abilities.NAMES[ability], artist.abilities[ability]])
 	%StatusLabel.text = "%s\n%s　疲勞 %d／100" % ["　".join(numbers.slice(0, 3)), "　".join(numbers.slice(3)), artist.fatigue]
 	%RivalLabel.text = "對手　%s簽下了%s" % [context.world.rival, catalog.artists[session.state.rival_id].name]
-	%HintLabel.text = "這週行程　%s" % ScheduleWords.counts(session)
+	%HintLabel.text = "這週行程　%s" % ScheduleWords.counts(session) if session.state.phase == GameState.Phase.PLANNING else "這週已經結束，週報還沒有開放。"
 
 
 ## 依探索進度提示下一步。

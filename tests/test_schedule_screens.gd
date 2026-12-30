@@ -189,7 +189,7 @@ func test_a_cell_can_be_filled_changed_and_cleared() -> void:
 	check(_text(shell, "Board/Slot4/Lines/Name").contains("休息"), "顯示休息")
 
 
-## 畫面的每一個數字都等於正式查詢的結果。
+## 這一週的預估、收支、疲勞與堂數都等於正式查詢的結果。
 func test_the_summary_matches_the_rules() -> void:
 	for id: String in ["mu", "yuan"]:
 		var shell: AppShell = await _board(id)
@@ -208,6 +208,10 @@ func test_the_summary_matches_the_rules() -> void:
 		for ability: String in Abilities.IDS:
 			check(_text(shell, "Lessons/%s" % ability).contains("%d/%d" % [lessons[ability].x, session.catalog.courses.weekly_limit]), "%s 的堂數：%s" % [ability, _text(shell, "Lessons/%s" % ability)])
 		check(_texts(shell.screen).contains("課程 7・打工 6・休息 8"), "活動分布")
+		check_eq(_text(shell, "CashDetailLabel"), "收入 %s・課程 %s・租金 %s" % [UiTokens.money(report.income), UiTokens.money(report.action_cost), UiTokens.money(report.rent)], "收支")
+		check_eq(_text(shell, "NowLabel"), "疲勞 %d" % session.active_fatigue(), "目前疲勞")
+		var drawn: Array = (_node(shell, "FatigueChart") as FatigueLine)._entries.map(func(entry: LedgerEntry) -> int: return entry.fatigue_after)
+		check_eq(drawn, report.entries.slice(0, 21).map(func(entry: LedgerEntry) -> int: return entry.fatigue_after), "走勢")
 		tear_down()
 		await tree.process_frame
 
@@ -220,7 +224,7 @@ func test_a_fourth_lesson_is_marked_and_recovers() -> void:
 	_choose(shell, 0, "vocal")
 	check_eq(_plan(shell).size(), 4, "安排都還在")
 	check(_text(shell, "MessageLabel").contains("週四早") and _text(shell, "MessageLabel").contains("歌藝這週已經上滿 3 堂"), "說明：%s" % _text(shell, "MessageLabel"))
-	check(_text(shell, "Lessons/sing").contains("4/3"), "堂數超額")
+	check(_text(shell, "Lessons/sing").contains("4上3"), "堂數超額")
 	check(_texts(_node(shell, _slot(9))).contains("改休息") if _node(shell, _slot(9)) else false, "格子以文字標示")
 	_choose(shell, 3, "shift")
 	check(not _text(shell, "MessageLabel").contains("上滿"), "恢復正常")
@@ -265,6 +269,12 @@ func test_all_courses_are_listed_with_what_the_player_needs() -> void:
 			check(shown.contains(str(course.requires)) and shown.contains("還差 %d" % (course.requires - value)), "%s：門檻與差距：%s" % [course.id, shown])
 			check((_node(shell, "ConfirmButton") as Button).disabled, "不能排入")
 			check(_texts(_node(shell, _card(course.id))).contains("差 %d" % (course.requires - value)), "卡片上也有文字，不只靠顏色")
+			check((_node(shell, _card(course.id)).find_children("*", "IconView", true, false)[0] as Control).is_visible_in_tree(), "%s：有鎖頭" % course.id)
+		else:
+			var offer: CourseOffer = session.courses_at(session.current_plan(), 14).filter(func(each: CourseOffer) -> bool: return each.course.id == course.id)[0]
+			check(shown.contains("%d → %d" % [offer.value, offer.value + offer.gain]) and shown.contains("疲勞 0 → %d" % course.fatigue), "%s：成長與疲勞：%s" % [course.id, shown])
+			check(_texts(_node(shell, _card(course.id))).contains("+%d" % offer.gain), "%s：卡片上的成長" % course.id)
+		check(shown.contains("排了 0 堂，最多 3 堂"), "%s：每週堂數：%s" % [course.id, shown])
 	check(_plan(shell).is_empty(), "看過每一門都不改變行程")
 	await _back(shell)
 	for slot: int in [0, 3]:
@@ -337,6 +347,8 @@ func test_fill_mode_is_obvious_and_back_leaves_it_first() -> void:
 	var shown: String = _texts(shell.screen)
 	check(shown.contains("連續填入") and shown.contains("基礎發聲"), "說明模式與目前的活動")
 	_tap(shell, _slot(0))
+	var edges: Array = (_node(shell, "Board") as WeekBoard).cells.map(func(cell: ActivityTile) -> ActivityTile.Edge: return cell._edge)
+	check_eq([edges[0], edges.count(ActivityTile.Edge.CHOSEN)], [ActivityTile.Edge.CHOSEN, 1], "同一項活動的格子有外框")
 	_tap(shell, "ChangeButton")
 	await _back(shell)
 	check(_text(shell, "MessageLabel").contains("基礎發聲"), "更換到一半返回，仍是原本的活動")
@@ -366,6 +378,12 @@ func test_a_refused_fill_keeps_the_plan_and_says_why() -> void:
 
 # ---- 連點
 
+## 等保護時間過去。以實際經過的時間判斷，機器忙碌時也不會提早。
+func _until_ready(shell: AppShell) -> void:
+	while Time.get_ticks_msec() <= shell.screen._ready_at:
+		await tree.process_frame
+
+
 ## 有動畫設定時，切換區塊後的短時間內不接受操作，第二下不會落在剛出現的按鈕上。
 func test_a_double_tap_never_reaches_the_next_view() -> void:
 	var shell: AppShell = await _board()
@@ -373,7 +391,7 @@ func test_a_double_tap_never_reaches_the_next_view() -> void:
 	_tap(shell, _slot(0))
 	_tap(shell, _card("vocal"))
 	check(not _text(shell, "TitleLabel").contains("基礎發聲"), "剛切換時不接受選擇")
-	await tree.create_timer(Motion.GUARD_MSEC / 1000.0 + 0.05).timeout
+	await _until_ready(shell)
 	_tap(shell, _card("vocal"))
 	for count: int in 3:
 		if _node(shell, "ConfirmButton"):
@@ -544,3 +562,182 @@ func test_nothing_moves_while_editing() -> void:
 		check_eq((_node(shell, "NameLabel") as Control).global_position.round(), before[2], "%s：選活動時人物欄不動" % canvas)
 		tear_down()
 		await tree.process_frame
+
+
+# ---- 停掉的格子
+
+## 已經排好但會改成休息的格子：點開時說明原因，疲勞寫活動本身的增減，不可寫成休息的恢復。
+func test_a_stopped_slot_explains_itself() -> void:
+	var shell: AppShell = await _board()
+	var session: GameSession = _session(shell)
+	session.set_slot(6, "shift")
+	session.set_slot(7, "drama")
+	for sample: Array in [[0, "vocal"], [1, "drama"], [2, "rhythm_basics"], [3, "posture"], [4, "speech_basics"], [5, "idea_sparks"]]:
+		session.set_slot(sample[0], sample[1])
+	shell.open(Routes.SCHEDULE, {}, true)
+	check(_texts(_node(shell, _slot(6))).contains("改休息"), "週三早停掉")
+	check(_texts(_node(shell, _slot(5))).contains("成長減少"), "疲勞高的課寫出成長減少")
+	_tap(shell, _slot(6))
+	check(_text(shell, "NoteLabel").contains("太累了"), "打工也要說明原因：%s" % _text(shell, "NoteLabel"))
+	check(_text(shell, "FactsLabel").contains("疲勞 +12"), "疲勞：%s" % _text(shell, "FactsLabel"))
+	await _back(shell)
+	_tap(shell, _slot(4))
+	check(_text(shell, "NoteLabel").contains("已經累了"), "成長減少的原因：%s" % _text(shell, "NoteLabel"))
+
+
+## 因為疲勞而少上的課，堂數也看得出來。
+func test_lessons_show_how_many_really_happen() -> void:
+	var shell: AppShell = await _board()
+	_session(shell).state.artist.fatigue = 60
+	for slot: int in 3:
+		_session(shell).set_slot(slot, "vocal")
+	shell.open(Routes.SCHEDULE, {}, true)
+	var lessons: Vector2i = _session(shell).weekly_lessons(_session(shell).current_plan())["sing"]
+	check(lessons.y < lessons.x, "有課停掉")
+	check(_text(shell, "Lessons/sing").contains("%d上%d" % [lessons.x, lessons.y]), "堂數：%s" % _text(shell, "Lessons/sing"))
+
+
+## 再點一次同一格不會把剛才的警告蓋掉，也不說已填入一格其實會停掉的課。
+func test_filling_the_same_slot_again_keeps_the_warning() -> void:
+	var shell: AppShell = await _board()
+	for slot: int in [3, 6, 9]:
+		_choose(shell, slot, "vocal")
+	_fill_with(shell, "vocal")
+	_tap(shell, _slot(0))
+	var warning: String = _text(shell, "MessageLabel")
+	check(warning.contains("週四早會改成休息"), "填入後說明影響：%s" % warning)
+	_tap(shell, _slot(0))
+	check_eq(_text(shell, "MessageLabel"), warning, "連點後警告還在")
+	_tap(shell, _slot(9))
+	check(_text(shell, "MessageLabel").contains("歌藝這週已經上滿 3 堂"), "停掉的格子說明原因：%s" % _text(shell, "MessageLabel"))
+
+
+## 這週稍早的課會讓後面的格子解鎖時，連續填入也選得到，不能只看第一個空格。
+func test_a_course_unlocked_later_this_week_can_be_filled() -> void:
+	var shell: AppShell = await _board()
+	_session(shell).state.artist.abilities["sing"] = 392
+	_session(shell).set_slot(1, "vocal")
+	shell.open(Routes.SCHEDULE, {}, true)
+	_tap(shell, "FillButton")
+	_tap(shell, _card("vocal_master"))
+	check((_node(shell, "ConfirmButton") as Button).disabled, "整週都達不到的不能選")
+	_tap(shell, _card("pop_singing"))
+	check(_text(shell, "NoteLabel").contains("400"), "說明門檻：%s" % _text(shell, "NoteLabel"))
+	if not _tap(shell, "ConfirmButton"):
+		return
+	_tap(shell, _slot(0))
+	check(not _plan(shell).has(0) and _text(shell, "MessageLabel").contains("歌藝需要 400"), "還沒達到的格子說明原因")
+	_tap(shell, _slot(4))
+	check_eq(_plan(shell).get(4, ""), "pop_singing", "達到之後的格子可以填")
+
+
+# ---- 說明的內容
+
+## 只推薦現在真的能上的課。已經上滿時改說下週，到頂時不說永遠達不到的門檻。
+func test_advice_can_be_followed() -> void:
+	var shell: AppShell = await _board()
+	_tap(shell, _slot(9))
+	_tap(shell, _card("pop_singing"))
+	check(_text(shell, "NoteLabel").contains("可以先上「基礎發聲」"), "可以上：%s" % _text(shell, "NoteLabel"))
+	await _back(shell)
+	for slot: int in 3:
+		_choose(shell, slot, "vocal")
+	_tap(shell, _slot(9))
+	_tap(shell, _card("pop_singing"))
+	check(_text(shell, "NoteLabel").contains("下週") and not _text(shell, "NoteLabel").contains("可以先上"), "已滿：%s" % _text(shell, "NoteLabel"))
+	await _back(shell)
+	_session(shell).state.candidates["mu"].potential.caps["dance"] = _session(shell).state.artist.abilities["dance"]
+	_tap(shell, _slot(9))
+	_tap(shell, _card("pop_dance"))
+	var shown: String = _text(shell, "TitleLabel") + _text(shell, "NoteLabel")
+	check(shown.contains("沒有成長空間") and not shown.contains("還差") and not shown.contains("解鎖"), "到頂：%s" % shown)
+
+
+func test_debt_is_mentioned_before_choosing() -> void:
+	var shell: AppShell = await _board()
+	_session(shell).state.cash = 9000
+	shell.open(Routes.SCHEDULE, {}, true)
+	_tap(shell, _slot(0))
+	_tap(shell, _card("vocal"))
+	check(_text(shell, "NoteLabel").contains("欠 500 元"), "這堂課會讓公司欠錢：%s" % _text(shell, "NoteLabel"))
+	_tap(shell, _card("shift"))
+	check(not _text(shell, "NoteLabel").contains("欠"), "打工不會")
+
+
+func test_the_last_week_does_not_promise_another() -> void:
+	var shell: AppShell = await _board()
+	check(_text(shell, "FatigueLabel").contains("帶到下週"), "還有下一週")
+	_session(shell).state.week = 4
+	_session(shell).state.plan = WeekPlan.new(4)
+	shell.open(Routes.SCHEDULE, {}, true)
+	check(not _text(shell, "FatigueLabel").contains("下週"), "最後一週：%s" % _text(shell, "FatigueLabel"))
+
+
+func test_the_studio_after_the_week_says_so() -> void:
+	var shell: AppShell = await _signed()
+	_session(shell).set_slot(0, "vocal")
+	_session(shell).commit_week(_session(shell).current_plan())
+	shell.open(Routes.OFFICE, {}, true)
+	check(not _texts(shell.screen).contains("休息 21"), "不可說這週都在休息")
+	check(not (_node(shell, "ScheduleButton") as Control).visible and _texts(shell.screen).contains("週報還沒有開放"), "說明為什麼不能排")
+
+
+# ---- 返回與版面
+
+## 連按兩下返回，第二下不會離開畫面。
+func test_a_double_back_only_goes_one_step() -> void:
+	for mode: String in ["pick", "fill"]:
+		var shell: AppShell = await _board()
+		if mode == "pick":
+			_tap(shell, _slot(0))
+		else:
+			_fill_with(shell, "vocal")
+		shell.context.motion.instant = false
+		await _back(shell)
+		await _back(shell)
+		check_eq(shell.current_route(), Routes.SCHEDULE, "%s：還在行程" % mode)
+		await _until_ready(shell)
+		shell.context.motion.instant = true
+		await _back(shell)
+		check_eq(shell.current_route(), Routes.OFFICE, "%s：之後可以離開" % mode)
+		tear_down()
+		await tree.process_frame
+
+
+## 在這個畫面切換大字模式，版面要立刻重排，切回來也一樣。
+func test_switching_text_size_relayouts_at_once() -> void:
+	var shell: AppShell = await _board()
+	var bottom: Callable = func() -> float: return (_node(shell, "FillButton") as Control).get_global_rect().end.y
+	for canvas: Vector2i in [Vector2i(1113, 626), Vector2i(1280, 720), Vector2i(1113, 626)]:
+		_viewport.size = canvas
+		await tree.process_frame
+		await tree.process_frame
+		check(bottom.call() <= canvas.y - UiTokens.EDGE_Y + 1, "%s：按鈕底部 %d" % [canvas, bottom.call()])
+		check_eq((_node(shell, "FatigueChart") as Control).visible, canvas.y >= 700, "%s：走勢" % canvas)
+	check(_text(shell, "Lessons/sing").begins_with("歌 "), "堂數改用短名稱")
+
+
+## 點任何一張卡片，版面都不會被說明文字撐開。
+func test_no_description_stretches_the_screen() -> void:
+	SafeFrame.simulated_insets = Vector4(56, 0, 56, 0)
+	for id: String in ["mu", "yuan"]:
+		var shell: AppShell = await _signed(id)
+		_viewport.size = Vector2i(1113, 626)
+		for slot: int in [3, 6, 9]:
+			_session(shell).set_slot(slot, "vocal")
+		_session(shell).state.cash = 9000
+		# 直接改過的金額存不進去，不讓存檔失敗的視窗擋住畫面。
+		shell.context.service._saved_progress = GameService._progress_of(_session(shell))
+		shell.open(Routes.SCHEDULE)
+		for mode: String in [_slot(0), "FillButton"]:
+			_tap(shell, mode)
+			for card: String in (_node(shell, "Picker") as ActivityPicker).cards:
+				_tap(shell, _card(card))
+				await tree.process_frame
+				check_eq((_node(shell, "Rows") as Control).size.x, 921.0, "%s %s %s" % [id, mode, card])
+			await _back(shell)
+		SafeFrame.simulated_insets = Vector4.ZERO
+		_gallery.clean()
+		_viewport.queue_free()
+		_gallery = null
+		SafeFrame.simulated_insets = Vector4(56, 0, 56, 0)
