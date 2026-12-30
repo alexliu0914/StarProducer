@@ -135,20 +135,14 @@ func save(slot: Slot, session: GameSession) -> SaveResult:
 
 
 ## 舊格式的原檔在第一次被新格式取代前另存一份，之後不再改動，刪除存檔槽時也不移除。
-## 檔名含內容的指紋，因此不會蓋掉另一份原檔，重複執行也只有一份。
+## 檔名含原本的版本與內容的指紋，重複執行也只有一份。保存的方式與封存副本相同，見 _keep_copy。
 func _keep_original(slot: Slot, suffix: String, existing: LoadResult) -> Error:
 	if existing.status != LoadResult.Status.LOADED or existing.schema >= SaveMigrations.CURRENT_SCHEMA:
 		return OK
 	var original: SaveFiles.FileContent = _files.read(path(slot, suffix))
 	if original.error != OK:
 		return original.error
-	var archive: String = path(slot, ".v%d.%s" % [existing.schema, _sha256(original.bytes).left(16)])
-	if _files.exists(archive):
-		if _files.read(archive).bytes == original.bytes:
-			return OK
-		_files.remove(archive)
-	var error: Error = _files.write(archive, original.bytes)
-	return error if error != OK or _files.read(archive).bytes == original.bytes else ERR_FILE_CORRUPT
+	return _keep_copy(original.bytes, path(slot, ".v%d.%s" % [existing.schema, _sha256(original.bytes).left(16)]))
 
 
 ## 遊戲自動清除存檔槽之前使用。玩家沒有要求刪除，因此舊格式的原檔與受保護的檔案必須先保留，保留不下來就不清除。
@@ -209,29 +203,33 @@ func _set_aside(file: String) -> Error:
 	return error if error != OK else _files.remove(file)
 
 
-## 把檔案原樣另存一份，並重新讀取，確認沒有錯誤而且逐位元組相同。成功時把副本的檔名加入 names。
-##
-## 檔名含完整內容的指紋，因此相同的內容只保存一份。**既有的檔案一律不移除、不覆寫**：
-## 讀不到時可能只是暫時的，直接回報失敗；內容不同時可能是上次沒寫完的副本，也可能是別的東西，改用下一個名稱。
+## 把檔案原樣封存一份。成功時把副本的檔名加入 names。檔名含完整內容的指紋，因此相同的內容只保存一份。
 func _keep(file: String, names: PackedStringArray = []) -> Error:
 	var original: SaveFiles.FileContent = _files.read(file)
 	if original.error != OK:
 		return original.error
-	var base: String = file + KEPT + _sha256(original.bytes)
+	return _keep_copy(original.bytes, file + KEPT + _sha256(original.bytes), names)
+
+
+## 把內容另存到 base，並重新讀取，確認沒有錯誤而且逐位元組相同。成功時把實際使用的檔名加入 names。
+##
+## **既有的檔案一律不移除、不覆寫**：讀不到時可能只是暫時的，直接回報失敗；
+## 內容不同時可能是上次沒寫完的副本，也可能是別的東西，改用下一個名稱。
+func _keep_copy(bytes: PackedByteArray, base: String, names: PackedStringArray = []) -> Error:
 	for attempt: int in KEPT_NAMES:
 		var kept: String = base if attempt == 0 else "%s.%d" % [base, attempt]
 		if _files.exists(kept):
 			var existing: SaveFiles.FileContent = _files.read(kept)
 			if existing.error != OK:
 				return existing.error
-			if existing.bytes != original.bytes:
+			if existing.bytes != bytes:
 				continue
 		else:
-			var error: Error = _files.write(kept, original.bytes)
+			var error: Error = _files.write(kept, bytes)
 			var written: SaveFiles.FileContent = _files.read(kept)
 			if error == OK and written.error != OK:
 				error = written.error
-			if error == OK and written.bytes != original.bytes:
+			if error == OK and written.bytes != bytes:
 				error = ERR_FILE_CORRUPT
 			if error != OK:
 				# 這個名稱剛才還不存在，留下的只會是這一次沒寫好的副本。移除不掉也無妨，下次會改用另一個名稱。
