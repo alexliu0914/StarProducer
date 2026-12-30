@@ -67,7 +67,8 @@ func _initialize() -> void:
 func _files() -> PackedStringArray:
 	var files: PackedStringArray = []
 	for file: String in DirAccess.get_files_at(DIRECTORY):
-		if file.ends_with(".json"):
+		# 只取存檔樣本。目錄中還有預期結果的紀錄（expected_from_schema_10.json），它不是存檔。
+		if file.begins_with("schema_") and file.ends_with(".json"):
 			files.append(file)
 	for file: String in DirAccess.get_files_at(DIRECTORY.path_join("retired")):
 		if file.ends_with(".json"):
