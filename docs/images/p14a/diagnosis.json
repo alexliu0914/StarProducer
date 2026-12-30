@@ -1,0 +1,227 @@
+{
+ "note": "DIAGNOSTIC：退件原因的診斷，不是驗收，合成與試算都不是正式素材。正式判定見 accept_delivery.py 的 report.json。",
+ "simulated": false,
+ "evidence": "REAL",
+ "batch_notes": [],
+ "skipped": {},
+ "pictures": {
+  "characters/mu/default/surprised.png": {
+   "sha256": "ca40c050feb2f8182347520acd2202a84cfe28d67cb69d2c781d4bec59164527",
+   "delivery_notes": [],
+   "displacement": {
+    "brow_l": {
+     "correlation": 0.871,
+     "dx": 0,
+     "dy": -12
+    },
+    "brow_r": {
+     "correlation": 0.875,
+     "dx": -2,
+     "dy": -12
+    },
+    "eye_l": {
+     "correlation": 0.794,
+     "dx": -2,
+     "dy": -4
+    },
+    "eye_r": {
+     "correlation": 0.714,
+     "dx": 1,
+     "dy": -3
+    },
+    "mouth": {
+     "correlation": 0.823,
+     "dx": 0,
+     "dy": 1
+    },
+    "nose": {
+     "correlation": 0.952,
+     "dx": -1,
+     "dy": -2
+    }
+   },
+   "skin_tone": [
+    11.0,
+    4.0,
+    1.0
+   ],
+   "ghost": {
+    "new": {
+     "pixels": 0,
+     "max": 7.937255
+    },
+    "old": {
+     "pixels": 522,
+     "max": 93.262749
+    }
+   },
+   "patch_webp_kib": 48.7,
+   "recomposition": {
+    "1": 0,
+    "outside": 0,
+    "ghost": 0,
+    "alpha": 0,
+    "2": 1,
+    "4": 1,
+    "8": 0
+   },
+   "composite_problems": [
+    "臉部的膚色偏移：9，上限 1.8"
+   ],
+   "face_only_trial": {
+    "decision": "pass",
+    "notes": []
+   }
+  },
+  "characters/tang/default/troubled.png": {
+   "sha256": "c478d9faa3bd051fd4c26bfe77606b16d6b377b9cd9e61021bb6078b45635541",
+   "delivery_notes": [],
+   "displacement": {
+    "brow_l": {
+     "correlation": 0.819,
+     "dx": 5,
+     "dy": 7
+    },
+    "brow_r": {
+     "correlation": 0.867,
+     "dx": 2,
+     "dy": 8
+    },
+    "eye_l": {
+     "correlation": 0.836,
+     "dx": 0,
+     "dy": 5
+    },
+    "eye_r": {
+     "correlation": 0.881,
+     "dx": 3,
+     "dy": 6
+    },
+    "mouth": {
+     "correlation": 0.812,
+     "dx": 5,
+     "dy": 7
+    },
+    "nose": {
+     "correlation": 0.911,
+     "dx": 5,
+     "dy": 8
+    }
+   },
+   "skin_tone": [
+    -7.0,
+    -8.0,
+    -5.0
+   ],
+   "ghost": {
+    "new": {
+     "pixels": 0,
+     "max": 9.921569
+    },
+    "old": {
+     "pixels": 732,
+     "max": 218.517654
+    }
+   },
+   "patch_webp_kib": 35.4,
+   "recomposition": {
+    "1": 0,
+    "outside": 0,
+    "ghost": 0,
+    "alpha": 0,
+    "2": 1,
+    "4": 0,
+    "8": 0
+   },
+   "composite_problems": [
+    "有改變但沒有完全蓋住的像素，原本的五官會透出來：278，上限 0",
+    "羽化帶 99% 像素的色差：28，上限 8.0",
+    "輪廓旁不應改變的像素，色差 26 階，上限 1.8",
+    "輪廓旁不應改變的像素，色差 53.7 階，上限 8.0"
+   ],
+   "face_only_trial": {
+    "decision": "reject",
+    "notes": [
+     "五官碰到人物輪廓，請放大確認遠側：遠側輪廓沒有色暈、沒有殘留原本的五官、沒有白邊、沒有黑邊、五官沒有被輪廓截斷",
+     "不是只改臉部的圖。已對齊並只採用臉部，其餘沿用核准的立繪",
+     "臉部緊貼人物輪廓的地方有改變，請確認沒有黑邊、白邊或色暈（0.647）",
+     "臉部改變延伸到輪廓邊緣，請確認五官沒有被截斷（0.372）",
+     "對齊後：有改變但沒有完全蓋住的像素，原本的五官會透出來：93，上限 0",
+     "對齊後：羽化帶 99% 像素的色差：18，上限 8.0",
+     "對齊後：輪廓旁不應改變的像素，色差 4.58 階，上限 1.8",
+     "對齊後：輪廓旁不應改變的像素，色差 16 階，上限 8.0"
+    ]
+   }
+  },
+  "characters/zhou/default/smile.png": {
+   "sha256": "3a9fc828d060d4b8388a25f87627e543dfc23091678bc624d6cae0e00cc307c2",
+   "delivery_notes": [],
+   "displacement": {
+    "brow_l": {
+     "correlation": 0.833,
+     "dx": -1,
+     "dy": 0
+    },
+    "brow_r": {
+     "correlation": 0.966,
+     "dx": 0,
+     "dy": 0
+    },
+    "eye_l": {
+     "correlation": 0.882,
+     "dx": 0,
+     "dy": 0
+    },
+    "eye_r": {
+     "correlation": 0.902,
+     "dx": -1,
+     "dy": 0
+    },
+    "mouth": {
+     "correlation": 0.745,
+     "dx": -1,
+     "dy": -2
+    },
+    "nose": {
+     "correlation": 0.912,
+     "dx": 0,
+     "dy": 1
+    }
+   },
+   "skin_tone": [
+    -2.0,
+    2.0,
+    2.0
+   ],
+   "ghost": {
+    "new": {
+     "pixels": 0,
+     "max": 10.913726
+    },
+    "old": {
+     "pixels": 226,
+     "max": 144.854904
+    }
+   },
+   "patch_webp_kib": 50.9,
+   "recomposition": {
+    "1": 0,
+    "outside": 0,
+    "ghost": 0,
+    "alpha": 0,
+    "2": 1,
+    "4": 1,
+    "8": 1
+   },
+   "composite_problems": [
+    "臉部的膚色偏移：5，上限 1.8"
+   ],
+   "face_only_trial": {
+    "decision": "review",
+    "notes": [
+     "圓框眼鏡在臉部輪廓以內，工具無法與五官分開，請確認與立繪相同"
+    ]
+   }
+  }
+ }
+}

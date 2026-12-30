@@ -3,14 +3,14 @@
 ## 目前狀態，2026-12-30
 |項目|狀態|
 |---|---|
-|main|`b207d159aae71fcf2a128558f505be91a2abd360`，P1.4A（PR #32）與 P1.4B（PR #35）已合併；SAVE-001 到 SAVE-004（PR #25、#26、#27、#29）、P1.4-PRE（PR #28）、ART-OPT-002 到 004（PR #20、#21、#23）、ART-OPT-004B（PR #31）、SAVE-005 設計（PR #30）、SAVE-005A（PR #33）、ART-OPT-005（PR #34）、SAVE-005B（PR #36）與 ART-OPT-006（PR #38）已合併，存檔第 11 版，最低支援第 10 版|
+|main|PR #37 合併前為 `f0dd4deebe82fac769f8eb059fecaacce74010d4`。P1.4A（PR #32）、P1.4B（PR #35）與 P1.4C（PR #37）已合併；SAVE-001 到 SAVE-004（PR #25、#26、#27、#29）、P1.4-PRE（PR #28）、ART-OPT-002 到 004（PR #20、#21、#23）、ART-OPT-004B（PR #31）、SAVE-005 設計（PR #30）、SAVE-005A（PR #33）、ART-OPT-005（PR #34）、SAVE-005B（PR #36）、ART-OPT-006（PR #38）與第一次真實素材驗收（PR #40）已合併，存檔第 11 版，最低支援第 10 版|
 |可以玩的範圍|開場、探索、談判、簽約與安排每週行程。執行一週、週報、徵選與事件還沒有畫面|
 |規則已完成、沒有畫面|逐項預覽、結算與週報、六類課程、每週堂數、疲勞、租金、負債與破產|
 |沒有實作|徵選結算、事件與 `choice` 階段、對手成長、粉絲、作品、結局畫面|
 |開發方向|2026-12-28 重新排定：先完成單人的養成循環，多藝人與演藝圈在 P1.6 之後重新評估|
 |Android 與 Windows 實機|15 項維持 **DEFERRED**，見 [TESTING](docs/TESTING.md)。專案擁有者目前沒有時間實機測試，其餘未實機確認的項目為 PENDING DEVICE VALIDATION|
-## 最近一次更新，玩法工作線：P1.4C 每週排程、選活動與連續填入，2026-12-30，待審查
-PR #37，由 main `9219ddf` 建立，已合入 `b207d15`（含 SAVE-005B、ART-OPT-006）。**沒有改變存檔格式、遊戲規則與平衡數值，還不能執行一週。** 前一次的紀錄見 [P1.4B](docs/progress/P1.4B.md)。
+## 最近一次更新，玩法工作線：P1.4C 每週排程、選活動與連續填入，2026-12-30，審查通過
+PR #37，由 main `9219ddf` 建立，已合入 `f0dd4de`（含 SAVE-005B、ART-OPT-006、PR #40）。專案擁有者核准 `a7ba97f` 的程式與測試，ISSUE-001、002 結案，之後只合入美術文件與工具。Android 實機與人工視覺驗收仍待驗證。**沒有改變存檔格式、遊戲規則與平衡數值，還不能執行一週。** 前一次的紀錄見 [P1.4B](docs/progress/P1.4B.md)。
 ### 完成範圍
 * 簽約後的工作室以「本週行程」為主要操作，顯示活動分布。簽約那天的劇情沒看完時可以重看。
 * 本週行程：21 格、六項能力的堂數、疲勞走勢、結算後資金、預計成長，以及第一個問題的原因。
@@ -79,10 +79,9 @@ tools/check_mutations.py domain/game_session   # 其他受影響的檔案見 PR
 * 行程違反排程限制的存檔仍然拒絕，屬於 SAVE-005C。PR #22 維持原狀。
 ## 下一步
 依 [P1-DELIVERY-PLAN](docs/P1-DELIVERY-PLAN.md) 的「後續的 PR」。每一項由專案擁有者核准後才開始：
-1. P1.4C 的最終審查（PR #37，已含與 SAVE-005B 的整合）
-2. P1.4D 預覽、執行、週報與結束提示，由專案擁有者核准才開始
-3. SAVE-005C 舊行程的相容與修正，可以平行
-4. FIX-001 測試與 CI 的可信度、FIX-002 待機不重繪，與其他項目沒有依賴
+1. P1.4D 預覽、執行、週報與結束提示，由專案擁有者核准才開始
+2. SAVE-005C 舊行程的相容與修正，可以平行
+3. FIX-001 測試與 CI 的可信度、FIX-002 待機不重繪，與其他項目沒有依賴
 ## 已知的問題
 2026-12-28 全專案審查發現，尚未修正。編號對應 P1-DELIVERY-PLAN 的 PR。設定與已讀紀錄的安全寫入等六項改為獨立處理，見 [BACKLOG](BACKLOG.md) 的「獨立處理的技術債」。
 
@@ -96,9 +95,10 @@ tools/check_mutations.py domain/game_session   # 其他受影響的檔案見 PR
 * **壓縮**：人物與背景 Lossy 0.95，原始檔無損並禁止二次有損，字型精簡暫緩。WebP 無損強度目前為 100，加入第一批正式覆蓋圖時另開變更改為 99。
 * **容量目標**：背景 900 KiB、立繪 600 KiB、覆蓋圖 80 KiB、頭像匯入 512×512。`city_map` 超過目標是已知的警告。
 * **表情**：方案 B，基礎立繪加局部覆蓋圖。九種表情互不替代，每套服裝九張，包含 `neutral`。沒有覆蓋圖時顯示原始立繪。還沒有接進遊戲，整合需要另外核准。
-* **美術現況**：四位藝人的九種表情設計稿都已核准，正式覆蓋圖尚未交付（NOT VERIFIED）。唐心妍基礎立繪 V4 與周以辰 V1 已正式核准，見 [BASE_ASSESSMENT](docs/BASE_ASSESSMENT.md)。周以辰可以進入表情試作，正式匯入時使用品質 0.98（0.95 時臉部 39.28 dB，未達 40）。唐心妍先只製作 `troubled`，通過驗收後才展開其餘七種。
+* **美術現況**：四位藝人的九種表情設計稿都已核准，還沒有合格的正式覆蓋圖（NOT VERIFIED），第一批三張全部退件。唐心妍基礎立繪 V4 與周以辰 V1 已正式核准，見 [BASE_ASSESSMENT](docs/BASE_ASSESSMENT.md)。周以辰可以進入表情試作，正式匯入時使用品質 0.98（0.95 時臉部 39.28 dB，未達 40）。唐心妍先只製作 `troubled`，通過驗收後才展開其餘七種。
+* **第一次真實素材驗收**：2026-12-30，江沐禾 `surprised`、唐心妍 `troubled`、周以辰 `smile` **三張都是 REJECT**，原因是整張重畫，門檻沒有調整。規格加入八項固定規則，每張都要由人確認五官完整。見 [p14a 紀錄](docs/progress/ART-REAL-P14A.md)。
 * **覆蓋方案與驗收工具**：ART-OPT-006 把核准的方案導入正式工具（顏色延伸到人物輪廓、對齊後零殘影、試作登記、個別立繪品質、逐位置的異常基準），見 [ART-OPT-006 紀錄](docs/progress/ART-OPT-006.md)。用法見 [DELIVERY_ACCEPTANCE](docs/DELIVERY_ACCEPTANCE.md)。沒有接進遊戲。
-* **下一步**：交付唐心妍的 `troubled`，以正式工具驗收。
+* **下一步**：周以辰的 `smile` 以只換臉部的方式重新交付。局部五官合成工具 ART-OPT-007 只做研究與設計。暫不批量製作表情。
 ## 索引
 |需要|文件|
 |---|---|
@@ -108,7 +108,7 @@ tools/check_mutations.py domain/game_session   # 其他受影響的檔案見 PR
 |存檔|[SAVE_SYSTEM](docs/SAVE_SYSTEM.md)、[SAVE_FORMAT](docs/SAVE_FORMAT.md)|
 |架構與流程|[03-Architecture](docs/03-Architecture.md)、[DEVELOPMENT](docs/DEVELOPMENT.md)、[TESTING](docs/TESTING.md)、[BUILD](docs/BUILD.md)|
 |長期設計|[01-GDD](docs/01-GDD.md)、[MULTI_ARTIST_SYSTEM](docs/MULTI_ARTIST_SYSTEM.md)、[INDUSTRY_WORLD](docs/INDUSTRY_WORLD.md)、[P1.3G-PLAN](docs/P1.3G-PLAN.md)、[P1.3G-1-PLAN](docs/P1.3G-1-PLAN.md)|
-|表情覆蓋圖|[EXPRESSION_OVERLAY](docs/EXPRESSION_OVERLAY.md)、[ART-OPT-003 紀錄](docs/progress/ART-OPT-003.md)、[EDGE_OVERLAY](docs/EDGE_OVERLAY.md)、[ART-OPT-005 紀錄](docs/progress/ART-OPT-005.md)、[ART-OPT-006 紀錄](docs/progress/ART-OPT-006.md)|
+|表情覆蓋圖|[EXPRESSION_OVERLAY](docs/EXPRESSION_OVERLAY.md)、[ART-OPT-003 紀錄](docs/progress/ART-OPT-003.md)、[EDGE_OVERLAY](docs/EDGE_OVERLAY.md)、[ART-OPT-005 紀錄](docs/progress/ART-OPT-005.md)、[ART-OPT-006 紀錄](docs/progress/ART-OPT-006.md)、[p14a 驗收紀錄](docs/progress/ART-REAL-P14A.md)|
 |美術|[ART_DIRECTION](docs/ART_DIRECTION.md)、[ART_SIZE_BASELINE](docs/ART_SIZE_BASELINE.md)、[ART_MEMORY_STRATEGY](docs/ART_MEMORY_STRATEGY.md)|
 |美術交付|[CHARACTER_DELIVERY](docs/CHARACTER_DELIVERY.md)、[EXPRESSION_ALIGNMENT](docs/EXPRESSION_ALIGNMENT.md)、[ART-OPT-PLAN](docs/ART-OPT-PLAN.md)、[ART-OPT-004 紀錄](docs/progress/ART-OPT-004.md)、[DELIVERY_ACCEPTANCE](docs/DELIVERY_ACCEPTANCE.md)、[BASE_ASSESSMENT](docs/BASE_ASSESSMENT.md)、[ART-OPT-004B 紀錄](docs/progress/ART-OPT-004B.md)|
 |過去的進度|[docs/progress/2026-12.md](docs/progress/2026-12.md)|

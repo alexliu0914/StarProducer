@@ -1,5 +1,5 @@
 # ART-OPT-002 到 004 計畫與進度
-2026-12-29。[PR #18](https://github.com/alexliu0914/StarProducer/pull/18) 已合併，六項問題與後續三項決策都已由專案擁有者決定。各項使用獨立的 PR。正式表情圖還沒有交付。
+2026-12-29。[PR #18](https://github.com/alexliu0914/StarProducer/pull/18) 已合併，六項問題與後續三項決策都已由專案擁有者決定。各項使用獨立的 PR。2026-12-30 驗收第一批三張正式表情圖，全部 REJECT，還沒有合格的正式表情圖。
 
 標示：MEASURED 為實際量得，ESTIMATED 為估算，NOT VERIFIED 為尚未驗證。
 ## 已核准的決策
@@ -31,13 +31,15 @@
 |004 規格與研究|[交付規格](CHARACTER_DELIVERY.md)、[自動對齊](EXPRESSION_ALIGNMENT.md)|PR #23，已合併|
 |004B|整批驗收工具，串接 003 的檢查與自動對齊|PR #31，已合併，見 [DELIVERY_ACCEPTANCE](DELIVERY_ACCEPTANCE.md)|
 |005|側臉覆蓋圖原型：顏色延伸到人物輪廓|PR #34，已合併，見 [EDGE_OVERLAY](EDGE_OVERLAY.md)|
-|006|正式工具導入新的覆蓋方案、零殘影、試作登記、個別品質與異常基準|獨立的 PR，已合併（PR #38），見 [ART-OPT-006 紀錄](progress/ART-OPT-006.md)|
+|006|正式工具導入新的覆蓋方案、零殘影、試作登記、個別品質與異常基準|PR #38，已合併，見 [ART-OPT-006 紀錄](progress/ART-OPT-006.md)|
+|真實素材|第一次驗收，三張|全部 REJECT，見 [p14a 紀錄](progress/ART-REAL-P14A.md)|
+|007|局部五官合成工具|只做可行性研究與設計，核准後才實作|
 |正式整合|修改 `CharacterView`、`ArtLibrary` 與美術清單|未核准|
 ## 九種表情的相容性
 ### 現況
 * 劇本節點都有 `expression`，只接受五種。`Story.EXPRESSIONS` 是唯一的定義，`StoryValidator` 拒絕其他值。
 * **存檔不保存表情**，只保存劇情節點的 ID。增加表情不影響存檔，不必提高存檔版本。
-* 沒有交付任何表情圖。`ArtLibrary.figure()` 依序使用指定表情、`neutral`、全身圖。人物資料頁固定要求 `smile`。
+* 遊戲中還沒有任何表情圖。`ArtLibrary.figure()` 依序使用指定表情、`neutral`、全身圖。人物資料頁固定要求 `smile`。
 
 |ID|名稱|劇本使用|設計稿|對應|沒有圖時|
 |---|---|---:|---|---|---|
@@ -80,5 +82,5 @@ ESTIMATED。立繪 305 KiB，每張覆蓋圖 65 KiB（MEASURED 的模擬圖平�
 |4 位 × 5 套|17 MiB|
 |30 位 × 5 套|130 MiB|
 ## 尚未驗證
-* 真正的表情圖能否讓臉部以外幾乎不變。圖片生成工具通常會重畫整張，這是最可能的退回原因。
+* p14a 已證實整張重畫會退件。只換臉部的交付能否合格：NOT VERIFIED。
 * 不同服裝共用表情、手機畫面與效能。
