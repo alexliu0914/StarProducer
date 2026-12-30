@@ -203,9 +203,16 @@ func _time() -> void:
 	for file: String in _files():
 		if not file.begins_with("retired/"):
 			samples.append(FileAccess.get_file_as_bytes(DIRECTORY.path_join(file)))
+	# 舊版的內容先升級，量測的才是成功讀取的時間。任何一份讀不出來就停止，不回報沒有意義的數字。
 	var bodies: Array[Dictionary] = []
 	for bytes: PackedByteArray in samples:
-		bodies.append(SaveEnvelope.unpack(bytes, 10).body)
+		var envelope: SaveEnvelope = SaveEnvelope.unpack(bytes, SaveMigrations.CURRENT_SCHEMA)
+		var body: Dictionary = SaveMigrations.new().upgrade(envelope.body, envelope.schema)
+		if SaveCodec.decode(body, _catalog).status != LoadResult.Status.LOADED:
+			printerr("第 %d 份樣本讀不出來，無法量測" % bodies.size())
+			quit(1)
+			return
+		bodies.append(body)
 	var times: Array[int] = []
 	for round: int in 31:
 		var start: int = Time.get_ticks_usec()
@@ -213,4 +220,4 @@ func _time() -> void:
 			SaveCodec.decode(body, _catalog)
 		times.append(Time.get_ticks_usec() - start)
 	times.sort()
-	print("解碼並驗證 %d 份第 10 版樣本：中位數 %.2f 毫秒，最快 %.2f，最慢 %.2f（31 次）" % [bodies.size(), times[15] / 1000.0, times[0] / 1000.0, times[-1] / 1000.0])
+	print("解碼並驗證 %d 份樣本：中位數 %.2f 毫秒，最快 %.2f，最慢 %.2f（31 次）" % [bodies.size(), times[15] / 1000.0, times[0] / 1000.0, times[-1] / 1000.0])
