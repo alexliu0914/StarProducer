@@ -193,6 +193,7 @@ func test_a_cell_can_be_filled_changed_and_cleared() -> void:
 func test_the_summary_matches_the_rules() -> void:
 	for id: String in ["mu", "yuan"]:
 		var shell: AppShell = await _board(id)
+		_session(shell).state.artist.fatigue = 7
 		for activity: String in EXAMPLE:
 			for slot: int in EXAMPLE[activity]:
 				_session(shell).set_slot(slot, activity)
@@ -370,7 +371,7 @@ func test_a_refused_fill_keeps_the_plan_and_says_why() -> void:
 	var before: Dictionary = _plan(shell)
 	_tap(shell, _slot(9))
 	check(_plan(shell) == before, "原本的安排不變")
-	check(_text(shell, "MessageLabel").contains("週四早") and _text(shell, "MessageLabel").contains("歌藝這週已經上滿 3 堂"), "說明：%s" % _text(shell, "MessageLabel"))
+	check_eq(_text(shell, "MessageLabel"), "週四早沒有排入：歌藝這週已經上滿 3 堂", "說明")
 	for count: int in 5:
 		_tap(shell, _slot(0))
 	check(_plan(shell) == before, "連點同一格不會取消或重複")
@@ -481,7 +482,7 @@ func test_unusual_plans_can_still_be_shown() -> void:
 	session.state.plan.slots[20] = "removed_course"
 	shell.open(Routes.SCHEDULE, {}, true)
 	check(_text(shell, "Board/Slot6/Lines/Name").contains("打工"), "超過次數的原樣顯示")
-	check(_node(shell, _slot(20)) != null, "已不存在的活動也有格子")
+	check(_texts(_node(shell, _slot(20))).contains("停辦活動"), "已不存在的活動也有名稱")
 	check(_text(shell, "MessageLabel").contains("週三早"), "指出第一個問題：%s" % _text(shell, "MessageLabel"))
 	_tap(shell, _slot(6))
 	await _back(shell)
@@ -536,7 +537,7 @@ func test_nothing_moves_while_editing() -> void:
 		shell.open(Routes.SCHEDULE)
 		await tree.process_frame
 		await tree.process_frame
-		var watched: Array = ["Board/Slot0", "Board/Slot20", "NameLabel", "CashLabel"]
+		var watched: Array = ["Board/Slot0", "Board/Slot20", "NameLabel", "CashLabel", "Lessons/act"]
 		var places: Callable = func() -> Array: return watched.map(func(path: String) -> Vector2: return (_node(shell, path) as Control).global_position.round())
 		var before: Array = places.call()
 		for slot: int in [3, 6, 9]:
@@ -577,6 +578,7 @@ func test_a_stopped_slot_explains_itself() -> void:
 	shell.open(Routes.SCHEDULE, {}, true)
 	check(_texts(_node(shell, _slot(6))).contains("改休息"), "週三早停掉")
 	check(_texts(_node(shell, _slot(5))).contains("成長減少"), "疲勞高的課寫出成長減少")
+	check_eq([(_node(shell, _slot(6)) as ActivityTile)._edge, (_node(shell, _slot(5)) as ActivityTile)._edge], [ActivityTile.Edge.TROUBLE, ActivityTile.Edge.NORMAL], "停掉的格子另有粗框與斜線")
 	_tap(shell, _slot(6))
 	check(_text(shell, "NoteLabel").contains("太累了"), "打工也要說明原因：%s" % _text(shell, "NoteLabel"))
 	check(_text(shell, "FactsLabel").contains("疲勞 +12"), "疲勞：%s" % _text(shell, "FactsLabel"))
@@ -662,6 +664,11 @@ func test_debt_is_mentioned_before_choosing() -> void:
 	check(_text(shell, "NoteLabel").contains("欠 500 元"), "這堂課會讓公司欠錢：%s" % _text(shell, "NoteLabel"))
 	_tap(shell, _card("shift"))
 	check(not _text(shell, "NoteLabel").contains("欠"), "打工不會")
+	await _back(shell)
+	_session(shell).state.cash = 1000
+	_tap(shell, _slot(0))
+	_tap(shell, _card("shift"))
+	check(_session(shell).outlook(_session(shell).current_plan()).is_in_debt() and not _text(shell, "NoteLabel").contains("欠"), "本來就會欠錢時，打工是在改善，不說是它造成的")
 
 
 func test_the_last_week_does_not_promise_another() -> void:
@@ -741,3 +748,16 @@ func test_no_description_stretches_the_screen() -> void:
 		_viewport.queue_free()
 		_gallery = null
 		SafeFrame.simulated_insets = Vector4(56, 0, 56, 0)
+
+
+## 更長的手機開大字模式時，人物會往右站，格子與時段名稱要讓開。
+func test_the_board_makes_room_for_the_face_on_very_wide_screens() -> void:
+	var shell: AppShell = await _signed()
+	_viewport.size = Vector2i(1600, 626)
+	shell.open(Routes.SCHEDULE)
+	await tree.process_frame
+	await tree.process_frame
+	var face: Rect2 = (_node(shell, "Character") as CharacterView).face_rect()
+	for label: Label in (_node(shell, "Board") as WeekBoard)._periods:
+		check(not face.intersects(label.get_global_rect()), "%s 遮住臉部" % label.text)
+	check((_node(shell, "Board/Slot20") as Control).get_global_rect().end.x <= 1600 - UiTokens.EDGE_X + 1, "右側沒有超出畫面")

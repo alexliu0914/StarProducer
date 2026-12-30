@@ -27,10 +27,10 @@ xvfb-run -s "-screen 0 1280x720x24" .toolchain/godot-*/godot --path . --renderin
 |項目|狀態|證據|
 |---|---|---|
 |實作前|RED|畫面 22 項中 21 項失敗，`SlotTrial` 6 項中 4 項失敗|
-|實作後|GREEN|`test_schedule_screens` 34 項、`test_slot_trial` 7 項。獨立審查找到的問題也先以測試重現|
+|實作後|GREEN|`test_schedule_screens` 35 項、`test_slot_trial` 7 項。獨立審查找到的問題也先以測試重現|
 |版面檢查|PASS|15 個新畫面 × 全部解析度、大字模式、大字加兩側瀏海|
-|`tools/verify.sh`|PASS|本機 Linux，722 項測試（main 681 項）與 18 項金鑰測試|
-|變異檢查|進行中|新增與受影響的檔案，結果見 PR|
+|`tools/verify.sh`|PASS|本機 Linux，723 項測試（main 681 項）與 18 項金鑰測試|
+|變異檢查|PASS|本機 Linux，新增與受影響的 12 個檔案共 104 項，未抓到 0 項。分批執行，抓到的項目遇到第一個失敗就停止|
 |實機|未執行|PENDING DEVICE VALIDATION|
 ### 畫面位置
 截圖不加入版本庫，以上面的指令重新產生。

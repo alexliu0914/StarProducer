@@ -1036,7 +1036,7 @@ MUTATIONS = [
     (ACTIVITY_PICKER, "\t\t\treturn offer.value\n\treturn session", "\t\t\tbreak\n\treturn session"),
     (ACTIVITY_TILE, "needed <= size.x - 8.0 or _title.length() < 4", "true"),
     (SCHEDULE_WORDS, "DAYS[slot / WeekPlan.PERIODS] + PERIODS[slot % WeekPlan.PERIODS]", "DAYS[slot % WeekPlan.DAYS] + PERIODS[slot % WeekPlan.PERIODS]"),
-    (SCHEDULE_WORDS, "return known if known else \"已取消的活動\"", "return known"),
+    (SCHEDULE_WORDS, "return known if known else \"停辦活動\"", "return known"),
     (SAVES, "and not session.current_plan().slots.is_empty()\n", "\n"),
     (SAVES, "return Routes.SCHEDULE if has_draft else Routes.OFFICE", "return Routes.OFFICE"),
     (OFFICE, "%ReplayButton.visible = context.content.story.can_replay_signing(session)", "%ReplayButton.visible = false"),

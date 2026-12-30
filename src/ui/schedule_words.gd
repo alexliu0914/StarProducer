@@ -14,7 +14,7 @@ static func slot_name(slot: int) -> String:
 
 static func activity_name(catalog: Catalog, id: String) -> String:
 	var known: String = catalog.name_of(id)
-	return known if known else "已取消的活動"
+	return known if known else "停辦活動"
 
 
 ## 活動分布，例如「課程 6・打工 6・休息 9」。不說還有幾格沒排，因為休息也是正式的安排。
