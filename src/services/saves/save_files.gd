@@ -47,3 +47,9 @@ func rename(from: String, to: String) -> Error:
 
 func remove(path: String) -> Error:
 	return DirAccess.remove_absolute(path)
+
+
+## 這個路徑所在磁碟的剩餘位元組。查不到時為 -1。
+func free_space(path: String) -> int:
+	var directory: DirAccess = DirAccess.open(path)
+	return directory.get_space_left() if directory else -1

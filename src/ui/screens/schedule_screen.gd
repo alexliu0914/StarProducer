@@ -6,11 +6,6 @@ extends GameScreen
 ## 修改一律經過 SlotTrial，數字一律來自 GameSession 的查詢。排好的行程由外殼在離開畫面、進入背景與關閉時保存。
 ## 執行這一週還沒有開放。行程含有不能執行的安排時仍會原樣顯示，一次修正的按鈕等 SAVE-005C 完成後加在訊息那一列。
 
-## 整週的課都因為同一個原因停掉時的簡短說法。
-const STOPPED_BY: Dictionary[LedgerEntry.Reason, String] = {
-	LedgerEntry.Reason.EXHAUSTED: "太累", LedgerEntry.Reason.NO_CASH: "資金不足", LedgerEntry.Reason.LOCKED: "還沒解鎖",
-	LedgerEntry.Reason.CAPPED: "沒有成長空間", LedgerEntry.Reason.WEEKLY_LIMIT: "這週已滿",
-}
 ## 還沒有選擇任何活動。
 const NOTHING: String = ""
 ## 高度不到這個值時，例如大字模式，收起疲勞走勢並縮短文字。
@@ -227,7 +222,7 @@ func _explain_no_growth(outlook: WeekOutlook) -> String:
 			return "上了 %d 堂，不足 1 點%s" % [summary.held_lessons, "" if outlook.is_final else "，會累積到之後"]
 	# 原因不只一種時不挑其中一個說，每一格的原因點開就看得到。
 	var stops: Array[WeekSummary.Stop] = summary.stops.filter(func(stop: WeekSummary.Stop) -> bool: return stop.lessons > 0)
-	return "排了 %d 堂課，%s會改成休息" % [summary.planned_lessons, "都因為%s" % STOPPED_BY[stops[0].reason] if stops.size() == 1 else "全部"]
+	return "排了 %d 堂課，%s會改成休息" % [summary.planned_lessons, "都因為%s" % ScheduleWords.STOPPED_BY[stops[0].reason] if stops.size() == 1 else "全部"]
 
 
 ## 一行說明：連續填入的結果、第一個問題，或一句提示。

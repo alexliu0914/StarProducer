@@ -4,6 +4,8 @@ extends Control
 
 var context: UiContext
 var screen: GameScreen
+## 結束程式。測試時替換，才不會真的關閉。
+var quit: Callable
 
 ## 還沒告知玩家的自動存檔失敗。
 var _save_problem: SaveResult = null
@@ -17,12 +19,18 @@ var _warned_stage: Array = []
 var _history: Array[Dictionary] = []
 ## 換場途中不接受新的換頁，也不接受任何操作。
 var _changing: bool = false
+## 換場途中要求關閉視窗，等新畫面出現後再問。
+var _wants_to_close: bool = false
 
 @onready var transition: ScreenTransition = %Transition
 @onready var _host: Control = %ScreenHost
 
 
 func _ready() -> void:
+	# 關閉視窗前要先看進度有沒有保存，因此不由引擎直接結束。
+	get_tree().auto_accept_quit = false
+	if not quit.is_valid():
+		quit = get_tree().quit
 	if context == null:
 		context = UiContext.new()
 	_history = [{"route": Routes.TITLE, "params": {}}]
@@ -42,6 +50,19 @@ func _input(event: InputEvent) -> void:
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST] and context and context.service:
 		context.service.flush_progress()
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_close_window()
+
+
+## 桌面版關閉視窗。補存之後仍然會失去進度時先攔下，由玩家決定。手機進入背景無法攔截，只能補存。
+func _close_window() -> void:
+	var service: GameService = context.service if context else null
+	if service == null or not service.would_lose_progress():
+		quit.call()
+	elif _changing:
+		_wants_to_close = true
+	else:
+		screen.modal.confirm("進度還沒保存", "%s\n現在關閉，剛才的進度就會遺失。" % SaveWords.problem(service.last_autosave), "仍要關閉", quit, "留下來", true)
 
 
 func current_route() -> StringName:
@@ -91,6 +112,9 @@ func _change_screen(kind: Motion.Kind) -> void:
 	await transition.play(old, _make_screen, _discard.bind(old), kind, context.motion.seconds(kind), context.motion.guard_msec())
 	_changing = false
 	screen.accepts_back = true
+	if _wants_to_close:
+		_wants_to_close = false
+		_close_window()
 	_report_save_problem()
 
 
@@ -131,13 +155,22 @@ func _on_autosaved(result: SaveResult) -> void:
 func _report_save_problem() -> void:
 	if _save_problem == null or _changing or screen.modal.is_open():
 		return
+	# 週報與結束提示，以及由它們打開的畫面，自己固定顯示「還沒保存」，不再另外跳視窗。
+	if _history.any(func(entry: Dictionary) -> bool: return entry["route"] in [Routes.REPORT, Routes.ENDING]):
+		_save_problem = null
+		return
 	# 那一局已經結束，重試也存不到任何東西。
 	if context.service.session == null or context.service.session != _warned_session:
 		_save_problem = null
 		return
-	var reason: String = SavesScreen.SAVE_PROBLEMS[_save_problem.status]
+	var problem: SaveResult = _save_problem
 	_save_problem = null
-	screen.modal.confirm("自動存檔失敗", reason + "\n遊戲可以繼續，也能回工作室手動存檔。\n現在關閉會遺失剛才的進度。", "重試", _retry_autosave, "先繼續")
+	var advice: String = "\n遊戲可以繼續%s。\n現在關閉會遺失剛才的進度。" % ("，也能回工作室手動存檔" if SaveWords.can_save_elsewhere(problem) else "")
+	# 再試也不會改變的問題，不請玩家重試。
+	if not SaveWords.can_retry(problem):
+		screen.modal.notice("自動存檔失敗", SaveWords.problem(problem) + advice)
+		return
+	screen.modal.confirm("自動存檔失敗", SaveWords.problem(problem) + advice, "重試", _retry_autosave, "先繼續")
 
 
 func _retry_autosave() -> void:

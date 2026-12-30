@@ -108,6 +108,27 @@ func _end_day(even_if_unsaved: bool = false) -> void:
 	restart_at(Routes.OFFICE)
 
 
+## 回到標題之前先補存，並照實說明會不會失去進度。
+func ask_to_leave() -> void:
+	var service: GameService = context.service
+	service.flush_progress()
+	var note: String = "還沒存檔的進度會消失。"
+	# 確定會失去一週的結果時，預設留下來。
+	var is_losing_week: bool = false
+	if service.is_progress_saved():
+		note = "探索進度已自動保存。\n可以從「讀取存檔」的「探索」繼續。" if service.is_exploring() else "進度已自動保存。\n可以從「讀取存檔」的「自動」繼續。"
+	elif service.is_progress_kept():
+		note = "目前的進度已經存在其他欄位，不會遺失。"
+	elif service.is_in_backup():
+		note = "這份進度還在原本欄位的備份裡。\n建議先存到其他欄位。"
+	elif service.is_exploring() and not context.state().story.read.is_empty():
+		note = "探索進度沒有保存，現在離開就會消失。\n可以先留下來，再手動存檔。"
+	elif context.state().phase in [GameState.Phase.REPORT, GameState.Phase.FINISHED]:
+		note = "這一週的結果還沒保存，現在離開就會遺失。"
+		is_losing_week = true
+	modal.confirm("回到標題？", note, "回到標題", restart_at.bind(Routes.TITLE), "留下來", is_losing_week)
+
+
 ## 換到新畫面並清空返回紀錄。
 func restart_at(route: StringName, next_params: Dictionary = {}) -> void:
 	navigate.emit(route, next_params, true)
@@ -130,12 +151,16 @@ func _share_art(node: Node) -> void:
 
 
 func _on_modal_opened() -> void:
-	_return_focus = get_viewport().gui_get_focus_owner()
+	# 視窗開著時又換成另一個，焦點會在視窗裡或已經隱藏，仍要回到原本畫面上的按鈕。
+	var focused: Control = get_viewport().gui_get_focus_owner()
+	if focused and not modal.is_ancestor_of(focused):
+		_return_focus = focused
 	# 避免鍵盤或手把把焦點移到視窗後方，包含安全區以外的按鈕。
 	focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
 
 
 func _on_modal_closed() -> void:
 	focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
-	if is_instance_valid(_return_focus):
+	if is_instance_valid(_return_focus) and _return_focus.is_visible_in_tree():
 		_return_focus.grab_focus(true)
+	_return_focus = null

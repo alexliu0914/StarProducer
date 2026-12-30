@@ -4,6 +4,11 @@ extends RefCounted
 
 const DAYS: Array[String] = ["週一", "週二", "週三", "週四", "週五", "週六", "週日"]
 const PERIODS: Array[String] = ["早", "午", "晚"]
+## 停課原因的簡短說法。週報與行程使用同一份。
+const STOPPED_BY: Dictionary[LedgerEntry.Reason, String] = {
+	LedgerEntry.Reason.EXHAUSTED: "太累", LedgerEntry.Reason.NO_CASH: "資金不足", LedgerEntry.Reason.LOCKED: "還沒解鎖",
+	LedgerEntry.Reason.CAPPED: "沒有成長空間", LedgerEntry.Reason.WEEKLY_LIMIT: "這週上滿",
+}
 
 
 ## 例如「週五晚」。

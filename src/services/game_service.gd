@@ -12,13 +12,18 @@ var catalog: Catalog
 var story: Story
 ## 開局或讀檔成功前，以及結束遊戲後為 null。
 var session: GameSession
+## 這一局最近一次自動存檔的結果。還沒存過時為 null。
+var last_autosave: SaveResult
 
 var _store: SaveStore
-## 最近一次讀出或自動寫入這一局的欄位。讀取備份、開新遊戲或那個欄位被刪除之後為 NOWHERE。只用來告訴玩家進度是否已保存。
+## 最近一次讀出或自動寫入這一局的欄位。讀取備份、開新遊戲或那個欄位被刪除之後為 NOWHERE。
 var _kept_in: int = NOWHERE
 ## 這一局由哪個受保護欄位的備份讀取。不是時為 NOWHERE。
 var _backup_in: int = NOWHERE
-## 最近一次成功寫入或讀出時的進度，用來判斷有沒有新進展。
+## 每個欄位裡有這一局的哪一份進度。包含手動存檔，只用來告訴玩家這一局有沒有保存。
+## 與自動槽要不要補寫無關，那由 _saved_progress 決定：手動另存之後，自動槽仍然落後。
+var _copies: Dictionary[SaveStore.Slot, int] = {}
+## 最近一次自動寫入或讀出時的進度，用來判斷自動槽要不要補寫。
 var _saved_progress: int = 0
 ## 這一局已經沒有任何一份可以讀取，即使沒有新進展，下一個保存點也要寫入。
 var _has_lost_copy: bool = false
@@ -42,6 +47,8 @@ func close_game() -> void:
 		# 還開著的舊畫面不能再改變任何內容。
 		session.close_story()
 	session = null
+	last_autosave = null
+	_copies.clear()
 	_kept_in = NOWHERE
 	_backup_in = NOWHERE
 
@@ -51,6 +58,8 @@ func save_game(slot: SaveStore.Slot) -> SaveResult:
 		return SaveResult.new(SaveResult.Status.NO_GAME)
 	var is_changed: bool = has_unsaved_progress()
 	var result: SaveResult = _store.save(slot, session)
+	if result.status == SaveResult.Status.SAVED:
+		_copies[slot] = _progress_of(session)
 	# 讀取時的那一份已經換成較新的內容。之後改回原樣，也沒有任何欄位有那一份，因此下一個保存點一定要寫入。
 	if result.status == SaveResult.Status.SAVED and slot == _kept_in and is_changed:
 		_kept_in = NOWHERE
@@ -65,6 +74,7 @@ func load_game(slot: SaveStore.Slot) -> LoadResult:
 	if result.session:
 		_use(result.session)
 		_kept_in = slot
+		_copies[slot] = _saved_progress
 	return result
 
 
@@ -118,6 +128,8 @@ func _adopt(found: LoadResult, shown: GameSession, source: int) -> ConfirmedLoad
 		result.outcome = ConfirmedLoad.Outcome.LOADED
 		_use(found.session)
 		_kept_in = source
+		if source != NOWHERE:
+			_copies[source] = _saved_progress
 	return result
 
 
@@ -139,6 +151,7 @@ func delete_save(slot: SaveStore.Slot) -> Error:
 
 ## 這個欄位的內容已經不在了，不可再說這一局保存在那裡。
 func _forget(slot: SaveStore.Slot) -> void:
+	_copies.erase(slot)
 	if _kept_in == slot:
 		_kept_in = NOWHERE
 	if _backup_in == slot:
@@ -151,12 +164,13 @@ func is_exploring() -> bool:
 
 ## 目前的進度是否已全部寫入自動欄位：簽約前為探索槽，之後為自動槽。
 func is_progress_saved() -> bool:
-	return session != null and _kept_in == _automatic_slot() and not has_unsaved_progress()
+	return session != null and _copies.get(_automatic_slot()) == _progress_of(session)
 
 
-## 目前的進度在某個欄位裡有一份相同的，離開也不會失去任何東西。例如剛由手動欄位讀取，還沒有任何變動。
+## 目前的進度在某個欄位裡有一份相同的，離開也不會失去任何東西。例如剛由手動欄位讀取，或已經手動另存。
+## 自動槽可能仍然落後，見 has_unsaved_progress。唯一的一份被刪除、封存或換成別的內容之後，這裡就是 false。
 func is_progress_kept() -> bool:
-	return session != null and _kept_in != NOWHERE and not has_unsaved_progress()
+	return session != null and _progress_of(session) in _copies.values()
 
 
 ## 這一局目前自動寫入哪個欄位。
@@ -221,6 +235,7 @@ func autosave() -> SaveResult:
 		_has_lost_copy = false
 		if slot == SaveStore.Slot.AUTO:
 			_clear_finished_exploration()
+	last_autosave = result
 	autosaved.emit(result)
 	return result
 
@@ -232,6 +247,19 @@ func flush_progress() -> void:
 		autosave()
 
 
+## 現在離開會不會失去這一局。還沒有任何進展，或受保護欄位的備份仍然可以讀取時，沒有東西可以失去。
+func would_lose_progress() -> bool:
+	if session == null or is_progress_kept() or is_in_backup():
+		return false
+	return has_unsaved_progress() or session.state.artist != null or not session.state.story.read.is_empty()
+
+
+## 這一局由受保護欄位的備份讀取，還沒有任何變動。備份仍在，但不算保存在某個欄位。
+func is_in_backup() -> bool:
+	return session != null and _backup_in != NOWHERE and not has_unsaved_progress()
+
+
+## 自動槽有沒有需要補寫的進度。手動另存成功之後仍然為 true，直到自動槽也寫好。
 func has_unsaved_progress() -> bool:
 	return session != null and (_has_lost_copy or _saved_progress != _progress_of(session))
 
@@ -264,6 +292,7 @@ func _clear_finished_exploration() -> void:
 	var stored: GameSession = inspect(SaveStore.Slot.EXPLORE).session
 	if stored and _includes(session, stored):
 		_store.clear(SaveStore.Slot.EXPLORE, catalog)
+		_copies.erase(SaveStore.Slot.EXPLORE)
 
 
 ## later 是 earlier 那一局接著玩下去的結果，或就是同一份進度。成立時，以 later 取代 earlier 不會失去任何已經發生的事。

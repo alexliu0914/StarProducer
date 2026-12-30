@@ -84,7 +84,7 @@ func test_looking_around_after_loading_never_replaces_another_game() -> void:
 	shell.propagate_notification(Node.NOTIFICATION_APPLICATION_PAUSED)
 	check_eq(FileAccess.get_md5(_gallery.store.path(AUTO)), formal, "自動槽不變")
 	await _back(shell)
-	check_eq(_body(shell), "目前的進度和讀取的存檔相同，不會遺失。", "回標題前如實說明")
+	check_eq(_body(shell), "目前的進度已經存在其他欄位，不會遺失。", "回標題前如實說明")
 	_press(shell, "NoticeCloseButton")
 	shell.context.service.delete_save(ONE)
 	await _back(shell)
@@ -160,3 +160,29 @@ func test_another_draft_of_the_same_week_is_described_before_loading() -> void:
 	check(not _body(shell).contains("比這份新"), "不可說成較新的進度")
 	_press(shell, "NoticeCloseButton")
 	check_eq(session.current_plan().slots, {0: "shift"} as Dictionary[int, String], "取消後不變")
+
+
+## 簽約前也一樣：已經另存到手動欄位、或由手動欄位讀取時，不可說會消失。
+func test_an_exploration_kept_in_a_manual_slot() -> void:
+	var files: SaveFiles = SaveFiles.new()
+	var shell: AppShell = await _open(files)
+	_gallery.show("05-riverside")
+	shell.context.service._copies.clear()
+	shell.context.service.save_game(SaveStore.Slot.MANUAL_1)
+	shell.context.service.delete_save(SaveStore.Slot.EXPLORE)
+	shell.open(Routes.OFFICE, {}, true)
+	shell.context.service.delete_save(SaveStore.Slot.EXPLORE)
+	shell.context.service.load_game(SaveStore.Slot.MANUAL_1)
+	await _back(shell)
+	check(_body(shell).contains("不會遺失"), "%s" % _body(shell))
+
+
+## 再試也不會改變的問題不請玩家重試，換欄位也一樣時不建議換欄位。
+func test_the_reminder_only_offers_what_can_work() -> void:
+	var shell: AppShell = await _signed()
+	for sample: Array in [[SaveResult.Cause.WRITE, true, true], [SaveResult.Cause.PROTECTED, false, true], [SaveResult.Cause.INVALID_STATE, false, false]]:
+		shell._warned_session = null
+		shell._on_autosaved(SaveResult.new(SaveResult.Status.IO_ERROR, "", sample[0]))
+		await tree.process_frame
+		check_eq([(shell.screen.get_node("%NoticeConfirmButton") as Control).is_visible_in_tree(), _body(shell).contains("手動存檔")], [sample[1], sample[2]], "%s" % SaveResult.Cause.find_key(sample[0]))
+		shell.screen.modal.close()

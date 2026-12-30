@@ -562,13 +562,14 @@ func test_the_last_week_does_not_promise_another() -> void:
 	check(not _text(shell, "FatigueLabel").contains("下週"), "最後一週：%s" % _text(shell, "FatigueLabel"))
 
 
-func test_the_studio_after_the_week_says_so() -> void:
+## 工作室只屬於排程與探索。結算之後讀檔會進入週報，見 test_report_screens。
+func test_the_studio_never_says_a_settled_week_is_free() -> void:
 	var shell: AppShell = await _signed()
 	_session(shell).set_slot(0, "vocal")
 	_session(shell).commit_week(_session(shell).current_plan())
-	shell.open(Routes.OFFICE, {}, true)
-	check(not _texts(shell.screen).contains("休息 21"), "不可說這週都在休息")
-	check(not (_node(shell, "ScheduleButton") as Control).visible and _texts(shell.screen).contains("週報還沒有開放"), "說明為什麼不能排")
+	check_eq(Routes.for_progress(_session(shell)), Routes.REPORT, "結算之後是週報")
+	_session(shell).close_report()
+	check_eq(Routes.for_progress(_session(shell)), Routes.OFFICE, "下一週由工作室開始")
 
 
 # ---- 返回與版面

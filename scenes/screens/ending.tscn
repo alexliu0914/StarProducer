@@ -1,0 +1,221 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://src/ui/screens/ending_screen.gd" id="1"]
+[ext_resource type="Script" path="res://src/ui/art/art_view.gd" id="2"]
+[ext_resource type="Script" path="res://src/ui/art/character_view.gd" id="3"]
+[ext_resource type="Script" path="res://src/ui/components/scrim.gd" id="4"]
+[ext_resource type="Script" path="res://src/ui/components/safe_frame.gd" id="5"]
+[ext_resource type="Script" path="res://src/ui/components/top_bar.gd" id="6"]
+[ext_resource type="Script" path="res://src/ui/components/radar_chart.gd" id="7"]
+[ext_resource type="Script" path="res://src/ui/components/unsaved_panel.gd" id="8"]
+
+[node name="EndingScreen" type="Control"]
+script = ExtResource("1")
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Background" type="Control" parent="."]
+unique_name_in_owner = true
+script = ExtResource("2")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+asset_id = "bg_office"
+tint = Color(0.063, 0.086, 0.165, 0.4)
+
+[node name="Character" type="Control" parent="."]
+unique_name_in_owner = true
+script = ExtResource("3")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+framing = 1
+anchor = Vector2(0.2, 0.36)
+zoom = 0.3
+
+[node name="RightScrim" type="Control" parent="."]
+script = ExtResource("4")
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.3
+anchor_top = 0.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+from_side = "right"
+strength = 0.95
+
+[node name="BottomScrim" type="Control" parent="."]
+script = ExtResource("4")
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.0
+anchor_top = 0.45
+anchor_right = 1.0
+anchor_bottom = 1.0
+from_side = "bottom"
+strength = 0.95
+
+[node name="TopScrim" type="Control" parent="."]
+script = ExtResource("4")
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.0
+anchor_top = 0.0
+anchor_right = 1.0
+anchor_bottom = 0.22
+from_side = "top"
+strength = 0.6
+
+[node name="SafeArea" type="MarginContainer" parent="."]
+unique_name_in_owner = true
+script = ExtResource("5")
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Rows" type="VBoxContainer" parent="SafeArea"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+mouse_filter = 2
+
+[node name="TopBar" type="HBoxContainer" parent="SafeArea/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("6")
+mouse_filter = 2
+
+[node name="Body" type="HBoxContainer" parent="SafeArea/Rows"]
+layout_mode = 2
+theme_override_constants/separation = 0
+mouse_filter = 2
+size_flags_vertical = 3
+
+[node name="Side" type="Control" parent="SafeArea/Rows/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Content" type="VBoxContainer" parent="SafeArea/Rows/Body"]
+layout_mode = 2
+theme_override_constants/separation = 8
+mouse_filter = 2
+size_flags_horizontal = 3
+
+[node name="Pages" type="VBoxContainer" parent="SafeArea/Rows/Body/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 0
+mouse_filter = 2
+size_flags_vertical = 3
+
+[node name="Highlight" type="HBoxContainer" parent="SafeArea/Rows/Body/Content/Pages"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 12
+mouse_filter = 2
+size_flags_vertical = 3
+
+[node name="Words" type="VBoxContainer" parent="SafeArea/Rows/Body/Content/Pages/Highlight"]
+layout_mode = 2
+theme_override_constants/separation = 14
+mouse_filter = 2
+size_flags_horizontal = 3
+alignment = 1
+
+[node name="TitleLabel" type="Label" parent="SafeArea/Rows/Body/Content/Pages/Highlight/Words"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"HeadingLabel"
+autowrap_mode = 3
+
+[node name="StoryLabel" type="Label" parent="SafeArea/Rows/Body/Content/Pages/Highlight/Words"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"Label"
+autowrap_mode = 3
+
+[node name="CashLabel" type="Label" parent="SafeArea/Rows/Body/Content/Pages/Highlight/Words"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"EmphasisLabel"
+
+[node name="WeeksLabel" type="Label" parent="SafeArea/Rows/Body/Content/Pages/Highlight/Words"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"EmphasisLabel"
+
+[node name="Radar" type="Control" parent="SafeArea/Rows/Body/Content/Pages/Highlight"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("7")
+size_flags_horizontal = 3
+size_flags_vertical = 3
+size_flags_stretch_ratio = 1.2
+
+[node name="UnsavedPanel" type="VBoxContainer" parent="SafeArea/Rows/Body/Content/Pages"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("8")
+visible = false
+size_flags_vertical = 3
+
+[node name="Bottom" type="HBoxContainer" parent="SafeArea/Rows"]
+layout_mode = 2
+theme_override_constants/separation = 12
+mouse_filter = 2
+
+[node name="HighlightButton" type="Button" parent="SafeArea/Rows/Bottom"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(170, 96)
+theme_type_variation = &"Button"
+text = "回到結果"
+visible = false
+
+[node name="Fill" type="Control" parent="SafeArea/Rows/Bottom"]
+layout_mode = 2
+mouse_filter = 2
+size_flags_horizontal = 3
+
+[node name="UnsavedButton" type="Button" parent="SafeArea/Rows/Bottom"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(170, 96)
+theme_type_variation = &"Button"
+text = "還沒保存
+處理存檔"
+visible = false
+
+[node name="Actions" type="HBoxContainer" parent="SafeArea/Rows/Bottom"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 12
+mouse_filter = 2
+
+[node name="ArtistButton" type="Button" parent="SafeArea/Rows/Bottom/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(150, 96)
+theme_type_variation = &"Button"
+text = "看人物"
+
+[node name="SaveButton" type="Button" parent="SafeArea/Rows/Bottom/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(130, 96)
+theme_type_variation = &"Button"
+text = "存檔"
+
+[node name="TitleButton" type="Button" parent="SafeArea/Rows/Bottom/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(200, 96)
+theme_type_variation = &"PrimaryButton"
+text = "回到標題"

@@ -80,8 +80,8 @@ func _card(id: String) -> String:
 
 
 func _text(shell: AppShell, label: String) -> String:
-	var node: Label = _node(shell, label)
-	return node.text if node and node.is_visible_in_tree() else ""
+	var found: Node = _node(shell, label)
+	return found.get("text") if (found is Label or found is Button) and (found as Control).is_visible_in_tree() else ""
 
 
 ## 畫面上看得到的全部文字。
