@@ -1,0 +1,21 @@
+{
+ "schema": 1,
+ "items": {
+  "characters/mu/default/surprised.png": {
+   "sha256": "a1347d8719e4442af3d4e38a59d2b00ecd9b6cbada83e8dc387c0a9ecbff08b7",
+   "context": "eb054ea209bfc6bcd01bbd71e3c14a64ff85f842d47feb44bc4d2fbfd87c69fc",
+   "status": "APPROVED",
+   "reviewer": "專案擁有者",
+   "date": "2026-12-31",
+   "note": "神情與長相核准。接受本張左眼視線約 2 像素的差異、下眼瞼亮斑、右嘴角內縮及淡陰影。上述差異僅適用本張個別審核，不得放寬其他素材的驗收門檻。",
+   "checks": {
+    "brow-left": "OK",
+    "brow-right": "OK",
+    "eye-left": "OK",
+    "eye-right": "OK",
+    "mouth": "OK"
+   },
+   "history": []
+  }
+ }
+}

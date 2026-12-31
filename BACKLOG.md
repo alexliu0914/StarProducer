@@ -161,8 +161,8 @@
 * 唐心妍 `default` 基礎立繪 V4：2026-12-29 正式核准，馬尾的半透明邊緣接受人工審核，門檻不變。側臉使用 ART-OPT-005 的新做法，見 [EDGE_OVERLAY](docs/EDGE_OVERLAY.md)。**先只製作 `troubled`，通過驗收後才展開其餘七種**。V1（p14a）退件，要重畫。人物高度目標 1,510 像素，合格 1,500～1,525，不登記例外，不修改或覆蓋 V2。
 * 周以辰 `default` 基礎立繪 V1：2026-12-29 正式核准，臉部遮罩可以進入表情試作，眼鏡與瀏海必須保持原樣。`smile` V2（p14b）已於 2026-12-31 正式核准，見 [紀錄](docs/progress/ART-REAL-P14B.md)。登記到遊戲時使用品質 0.98（2026-12-30 核准），見 [EDGE_OVERLAY](docs/EDGE_OVERLAY.md)。未來新增的藝人使用相同的高度規格。
 * 立繪壓縮的既有異常記錄在 `tools/art/noise_baseline.json`，新增或變大就失敗。以手機確認看不看得到，PENDING DEVICE VALIDATION，**重點是周以辰 720p 全身的色版偏移 5.25**，清單見 [TESTING](docs/TESTING.md) 的「美術的手機實測重點」。基準只能由人審查後修改，見 [ART-OPT-006](docs/progress/ART-OPT-006.md)。
-* 江沐禾 `surprised` V2（p14a）退件：整張重畫，頭部輪廓、臉部外圍、色偏與頭部位置都超過門檻。診斷另外發現眉毛抬高約 12 像素，伸進瀏海。規格的限制見 [CHARACTER_DELIVERY](docs/CHARACTER_DELIVERY.md) 的「表情圖的固定規則」。
-* 暫不批量製作表情，下一張由專案擁有者指定。只換嘴的做法已有合格的例子，見 [CHARACTER_DELIVERY](docs/CHARACTER_DELIVERY.md) 的「局部嘴型合成」。改變眼睛或眉毛還沒有。
+* 江沐禾 `surprised` V3（p14c）已於 2026-12-31 正式核准，見 [紀錄](docs/progress/ART-REAL-P14C.md)。雙眼加嘴的做法用到平移與調色，只有這一個例子，尚未證實普遍適用。
+* 暫不批量製作表情，下一張由專案擁有者指定。只換嘴的做法已有合格的例子，見 [CHARACTER_DELIVERY](docs/CHARACTER_DELIVERY.md) 的「局部嘴型合成」；雙眼加嘴有一個例子；改變眉毛還沒有。
 * 局部五官合成工具（ART-OPT-007B-1、007B-2）暫不啟動，見 [計畫](docs/ART-OPT-007-PLAN.md)。
 * 周以辰正式登記到遊戲之前，`expression_sets.json` 必須能保留「不可改變的物件」（目前只有試作登記支援），否則鏡框的必填確認會消失。
 * 新增藝人時，眉毛的抬高上限要依自己的遮罩與髮型個別量測並核准，不可套用現有四位的數值。
