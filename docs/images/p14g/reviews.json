@@ -1,0 +1,21 @@
+{
+ "schema": 1,
+ "items": {
+  "characters/yuan/default/determined.png": {
+   "sha256": "4593d47dfd81a680017ec8733cdfebd680936d8a9d388258b75accf969c6321b",
+   "context": "91e1bd5580491d2ddcb0cdaef4cfe81cf57e02e6e7c7454aba9eb671914865ef",
+   "status": "APPROVED",
+   "reviewer": "專案擁有者",
+   "date": "2026-12-31",
+   "note": "神情與長相核准。接受右眉內外段轉折、左眉上方輕微色差、眼珠與高光差異，以及右嘴角原有的淡微笑紋。以上個別判定僅適用本張的交付版本，不得放寬其他素材的驗收門檻。",
+   "checks": {
+    "brow-left": "OK",
+    "brow-right": "OK",
+    "eye-left": "OK",
+    "eye-right": "OK",
+    "mouth": "OK"
+   },
+   "history": []
+  }
+ }
+}

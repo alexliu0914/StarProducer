@@ -58,7 +58,7 @@ V1 的神情已核准，但整張重畫。V2 以核准立繪為底，只把 V1 �
 * 嘴的主體完整換上。上唇緣與畫面左嘴角的最外側落在漸層的第 4 到第 6 圈（約 75～98%），放大沒有看到舊的唇線或嘴角殘留。這是較容易出問題的地方，規格因此建議留更寬的範圍。
 * 最外圈的色差最大 3 階，看不到接縫。
 
-已寫成規格，見 [CHARACTER_DELIVERY](../CHARACTER_DELIVERY.md) 的「局部嘴型合成」。
+已寫成規格，見 [CHARACTER_DELIVERY](../CHARACTER_DELIVERY.md) 的「案例 1」。
 ### 重現指令
 ```bash
 mkdir -p /tmp/archive && git archive origin/art/source-archive art/source/characters p14b | tar -x -C /tmp/archive

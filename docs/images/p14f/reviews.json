@@ -1,0 +1,26 @@
+{
+ "schema": 1,
+ "items": {
+  "characters/tang/default/troubled.png": {
+   "sha256": "44bb0106acc8fe452cc2930e632fb297524d66138e87ac7e26d3bbe1e9224182",
+   "context": "4a95947edb6db74645d5b483bc673b5b2076e3e26054cd99f493baaf7ca56286",
+   "status": "APPROVED",
+   "reviewer": "專案擁有者",
+   "date": "2026-12-31",
+   "note": "神情與長相核准。接受眼神略帶倦意、右眼眼白較暗、嘴型接近普通、上唇峰淡痕及眉頭抬高幅度。以上個別判定僅適用本張的交付版本，不得放寬其他素材的驗收門檻。",
+   "checks": {
+    "brow-left": "OK",
+    "brow-right": "OK",
+    "eye-left": "OK",
+    "eye-right": "OK",
+    "mouth": "OK",
+    "halo": "OK",
+    "ghost": "OK",
+    "white-edge": "OK",
+    "black-edge": "OK",
+    "truncation": "OK"
+   },
+   "history": []
+  }
+ }
+}
