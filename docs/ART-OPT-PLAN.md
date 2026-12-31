@@ -23,7 +23,7 @@
 |五官殘影|與正確的重組畫面相差超過 12 階的像素一律為 0，自動對齊後相同，所有藝人相同|
 |參考稿|表情設計稿與五階段造型只供設計，不裁切、不直接套用|
 |實機|PENDING DEVICE VALIDATION|
-|首發範圍|2026-12-31：每位 `default`、`growth3`、`growth5` 三套，共 12 張立繪、96 張額外表情、108 張覆蓋圖。`growth2`、`growth4` 延後到未來 Patch，設計稿全部保留，見 [LAUNCH_SCOPE](LAUNCH_SCOPE.md)|
+|首發範圍|2026-12-31：每位 `default`、`growth3`、`growth5` 三套，共 12 張立繪、96 張額外表情、108 張覆蓋圖。`growth2`、`growth4` 延後到未來 Patch，設計稿全部保留，見 [LAUNCH_SCOPE](LAUNCH_SCOPE.md)。跨服裝共用表情只有研究計畫，見 [EXPRESSION_SHARING_PLAN](EXPRESSION_SHARING_PLAN.md)|
 ## 進度
 |項目|內容|狀態|
 |---|---|---|
@@ -88,5 +88,4 @@ ESTIMATED。立繪 305 KiB，每張覆蓋圖 65 KiB（MEASURED 的模擬圖平�
 |30 位 × 5 套，長期構想|150 與 1,350|130 MiB|
 ## 尚未驗證
 * p14a 已證實整張重畫會退件。只換嘴（p14b）與換雙眼加嘴（p14c）各有一張合格。改變眉毛的交付能否合格：NOT VERIFIED。
-* 不同服裝共用表情。研究與試作計畫見 [EXPRESSION_SHARING_PLAN](EXPRESSION_SHARING_PLAN.md)，尚未核准實作。
-* 手機畫面與效能。
+* 不同服裝共用表情、手機畫面與效能。

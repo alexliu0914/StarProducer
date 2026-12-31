@@ -189,4 +189,4 @@ Godot 的 JSON 解析器把所有數字讀成浮點數，超過 9007199254740991
 3. 升級的流程（逐步執行、失敗時保護原檔、升級前的原檔另存一份）由 `test_save_store.gd`、`test_original_keeping.gd` 與 `tools/test_save_kill.sh` 以前一版的格式與正式的步驟驗證。新增版本時，把 `SaveTestCase.older_bytes` 改為寫出新的前一版。
 4. 改變格式之前與之後各執行一次 `tools/characterize_saves.sh`，以 `tools/compare_characterizations.py` 比較：接受與拒絕、接受後的狀態、接著玩到結束的結果與之後的亂數都不可以改變。
 
-新增固定人物同樣要提高存檔版本，只加資料會讓所有既有存檔受到保護。首發加入唐心妍與周以辰時的要求見 [LAUNCH_SCOPE](LAUNCH_SCOPE.md) 的「SAVE 系列」，尚未實作。
+新增固定人物同樣要提高存檔版本，只加資料會讓所有既有存檔受到保護。首發加入唐心妍與周以辰時的要求見 [LAUNCH_SCOPE](LAUNCH_SCOPE.md) 的「SAVE 系列」，尚未實作。首發的 52 週本身不需要升版，每一局使用自己的 `final_week`，見 [YEAR_ONE_PLAN](YEAR_ONE_PLAN.md) 的「存檔與相容性」。

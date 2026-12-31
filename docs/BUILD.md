@@ -54,7 +54,7 @@ Actions 從 GitHub Secret `ANDROID_DEBUG_KEYSTORE_BASE64` 讀取固定金鑰。�
 
 設定後第一次安裝仍需移除舊版。請自行備份金鑰，遺失後須重新安裝。正式簽章屬發布工作，尚未設定。
 ### 首發與之後的更新
-規格，尚未實作。之後的內容一律以相同簽章的新版 APK 覆蓋更新，保留玩家進度，見 [LAUNCH_SCOPE](LAUNCH_SCOPE.md) 的「APK 覆蓋更新」。
+規格，尚未實作。之後的內容一律以相同簽章的新版 APK 覆蓋更新，保留玩家進度，見 [RELEASE_SIGNING_PLAN](RELEASE_SIGNING_PLAN.md)。
 * 套件名稱與簽章金鑰在首發之後不可改變。改用正式金鑰之後，不能覆蓋以測試金鑰安裝的版本。
 * 每次對外交付都要增加 `version/code`。目前固定為 1。
 ## 安裝測試

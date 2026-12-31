@@ -84,21 +84,22 @@ tools/check_mutations.py save_codec
 * P1.4C 的 `test_schedule_saves` 有一項斷言不合法的行程要拒絕，改為斷言照常讀取並原樣保留。
 * 一次修正的按鈕還沒有畫面（P1.4F），舊行程的整段流程只在測試中驗證，沒有實際操作過。
 * PR #22 維持原狀。
-## 最近一次更新，規劃工作線：縮減首發範圍，2026-12-31，待審查
+## 最近一次更新，規劃工作線：首發範圍與 52 週規劃，2026-12-31，待審查
 由 main `3b38334` 建立。**只有文件**，沒有修改程式、資料、存檔、數值與素材。
 ### 完成範圍
-* 首發正式規格：4 位藝人、同一時間培養 1 位、每位 3 套造型與 9 種表情。P1.4 到 P1.6 的範圍不變，首發排在 P1.6 之後是建議的安排，見 [LAUNCH_SCOPE](docs/LAUNCH_SCOPE.md)。
+* 首發正式規格：4 位藝人、同一時間培養 1 位、每位 3 套造型與 9 種表情。**遊戲時間 52 週**，安排在 P1.6 之後。P1.4 到 P1.6 的範圍不變，P1.6 為內部試玩版，見 [LAUNCH_SCOPE](docs/LAUNCH_SCOPE.md)。
 * 多藝人與大型演藝圈由「P1.6 之後」改為「首發之後」重新評估，取代上表的「開發方向」。該列與 PR #47 修改的內容相鄰，等它合併後再改。
+* 52 週的差距、循環、平衡實測、內容數量與 PR 順序，見 [YEAR_ONE_PLAN](docs/YEAR_ONE_PLAN.md)。新藝人提案與簽章規劃各自獨立，見索引。
 * 跨服裝共用表情的研究，只有計畫，見 [EXPRESSION_SHARING_PLAN](docs/EXPRESSION_SHARING_PLAN.md)。
 ### 測試結果與限制
 * 重現指令：`tools/verify.sh`。沒有新的畫面。結果見 PR。
-* 造型的取得條件、首發週數、未簽約者的去向與兩位新藝人的設定都還沒有決定。
+* 除了 52 週與 P1.6 的定位，其他方向都是建議，待最終確認。平衡與存檔的實測在電腦的暫存副本進行，不是手機。
 ## 下一步
 依 [P1-DELIVERY-PLAN](docs/P1-DELIVERY-PLAN.md) 的「後續的 PR」。每一項由專案擁有者核准後才開始：
 1. P1.4D-3 預覽與開放執行。計畫已於 2026-12-31 核准，CI 平行化合併之後開始實作。之後是試玩版本顯示與固定簽章的獨立 PR，再交付試玩 APK
 2. P1.4F 一次修正的按鈕與畫面，依賴 SAVE-005C（已合併）與 P1.4D
 3. FIX-001 測試與 CI 的可信度、FIX-002 待機不重繪，與其他項目沒有依賴
-4. 首發的待決事項，不阻擋以上各項，見 LAUNCH_SCOPE 的「待專案擁有者決定」
+4. 首發的待確認事項，不阻擋以上各項，見 LAUNCH_SCOPE 的「九項事項的狀態」
 ## 已知的問題
 2026-12-28 全專案審查發現，尚未修正。編號對應 P1-DELIVERY-PLAN 的 PR。設定與已讀紀錄的安全寫入等六項改為獨立處理，見 [BACKLOG](BACKLOG.md) 的「獨立處理的技術債」。
 
@@ -122,7 +123,7 @@ tools/check_mutations.py save_codec
 ## 索引
 |需要|文件|
 |---|---|
-|首發範圍|[LAUNCH_SCOPE](docs/LAUNCH_SCOPE.md)、[EXPRESSION_SHARING_PLAN](docs/EXPRESSION_SHARING_PLAN.md)|
+|首發範圍|[LAUNCH_SCOPE](docs/LAUNCH_SCOPE.md)、[YEAR_ONE_PLAN](docs/YEAR_ONE_PLAN.md)、[NEW_ARTIST_PROPOSAL](docs/NEW_ARTIST_PROPOSAL.md)、[RELEASE_SIGNING_PLAN](docs/RELEASE_SIGNING_PLAN.md)、[EXPRESSION_SHARING_PLAN](docs/EXPRESSION_SHARING_PLAN.md)|
 |順序、決策、PR 切分|[P1-DELIVERY-PLAN](docs/P1-DELIVERY-PLAN.md)、[04-Roadmap](docs/04-Roadmap.md)、[BACKLOG](BACKLOG.md)|
 |下一個畫面|[P1.4-PLAN](docs/P1.4-PLAN.md)、[P1.4A-DESIGN](docs/P1.4A-DESIGN.md)、[P1.4B-QUERIES](docs/P1.4B-QUERIES.md)、[P1.4D-DESIGN](docs/P1.4D-DESIGN.md)、[UI_DESIGN](docs/UI_DESIGN.md)、[SCREEN_FLOW](docs/SCREEN_FLOW.md)|
 |規則|[02-Rules](docs/02-Rules.md)、[COURSE_SYSTEM](docs/COURSE_SYSTEM.md)、[ABILITY_SYSTEM](docs/ABILITY_SYSTEM.md)、[TRAIT_SYSTEM](docs/TRAIT_SYSTEM.md)、[CONTRACT_SYSTEM](docs/CONTRACT_SYSTEM.md)、[RELATIONSHIP_SYSTEM](docs/RELATIONSHIP_SYSTEM.md)|
