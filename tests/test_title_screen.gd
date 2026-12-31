@@ -37,6 +37,8 @@ func test_menu_state_and_version() -> void:
 	check_eq(screen.get_node("%LoadButton").disabled, true, "讀檔應停用")
 	var version: String = ProjectSettings.get_setting("application/config/version")
 	check(screen.get_node("%VersionLabel").text.contains(version), "應顯示版本")
+	check_eq(screen.get_node("%VersionLabel").text, BuildInfo.read().title(), "與建置資訊相同")
+	check(not screen.get_node("%VersionLabel").text.contains("P1.3E"), "沒有過期的階段")
 	await _close_title()
 
 
@@ -80,6 +82,8 @@ func test_controls_fit_supported_screens() -> void:
 			var size: Vector2i = Vector2i(roundi(height * ratio), height)
 			var screen: TitleScreen = await _open_title(size)
 			_check_buttons_fit(screen, size)
+			var version: Control = screen.get_node("%VersionLabel")
+			check(Rect2(Vector2.ZERO, size).encloses(version.get_global_rect()) and not version.get_global_rect().intersects((screen.get_node("SafeArea/Rows/TopRow/Brand/TitleLabel") as Control).get_global_rect()), "%s：版本看得完整，不蓋住標題" % size)
 			_press(screen, "SettingsButton")
 			await tree.process_frame
 			_check_buttons_fit(screen, size)

@@ -38,6 +38,7 @@ CONTENT_VALIDATOR = "src/services/content_validator.gd"
 REPORT = "src/domain/week_report.gd"
 ENTRY = "src/domain/ledger_entry.gd"
 KEYSTORE = "tools/debug_keystore.sh"
+BUILD_INFO = "src/services/build_info.gd"
 LOYALTY = "src/domain/loyalty_rules.gd"
 ARTIST_STATE = "src/domain/artist_state.gd"
 SHARE_BAR = "src/ui/components/share_bar.gd"
@@ -942,7 +943,8 @@ MUTATIONS = [
     # 測試金鑰檢查
     (KEYSTORE, 'candidate="$workdir/candidate.keystore"', 'candidate="$KEYSTORE"'),
     (KEYSTORE, "trap 'rm -rf \"$workdir\"' EXIT", "true"),
-    (KEYSTORE, '|| fail "無法讀取 Keystore，或密碼不符"', "|| true"),
+    (KEYSTORE, "\"${store[@]}\" >/dev/null || fail \"無法讀取 Keystore，或密碼不符\"", "\"${store[@]}\" >/dev/null || true"),
+    (KEYSTORE, "-alias \"$ALIAS\")\" || fail \"無法讀取 Keystore，或密碼不符\"", "-alias \"$ALIAS\")\" || true"),
     (KEYSTORE, '|| fail "找不到別名 $ALIAS"', "|| true"),
     (KEYSTORE, '|| fail "別名 $ALIAS 沒有私鑰"', "|| true"),
     (KEYSTORE, '|| fail "私鑰無法簽章"', "|| true"),
@@ -1363,6 +1365,16 @@ MUTATIONS = [
     (WEEK_PREVIEW, ", state.frame.debt_grace_weeks]", "]"),
     (WEEK_PREVIEW, "\t\treturn (value as Array).map(_contents)\n", "\t\treturn (value as Array).size()\n"),
     (WEEK_PREVIEW, "return _contents((value as Object).get(property[\"name\"])))", "return (value as Object).get(property[\"name\"]) if not (value as Object).get(property[\"name\"]) is Object else null)"),
+    (BUILD_INFO, "found is String and is_commit.search(found)", "found is String"),
+    (BUILD_INFO, "[0-9a-f]{7,40}", "[0-9a-f]+"),
+    (BUILD_INFO, "commit if commit else DEVELOPMENT", "commit"),
+    (BUILD_INFO, "const PART_LIMIT: int = 100", "const PART_LIMIT: int = 10"),
+    (BUILD_INFO, "return code if code <= MAX_CODE else 0", "return code"),
+    (BUILD_INFO, "(0|[1-9][0-9]?)\\\\z", "(0|[1-9][0-9]*)\\\\z"),
+    (KEYSTORE, "if [[ -z \"$secret\" && ! -f \"$KEYSTORE\" && -n \"$expected\" ]]; then", "if false; then"),
+    (KEYSTORE, "\t[[ \"$found\" == \"$expected\" ]] || fail", "\ttrue || fail"),
+    (KEYSTORE, "\t\tcheck_fingerprint \"$kept\"\n", ""),
+    (KEYSTORE, "check_fingerprint \"$entry\"\n", ""),
 ]
 
 
@@ -1387,6 +1399,7 @@ FOCUSED = {
     REPORT: "test_week_queries,test_courses,test_week_rules,test_game_session",
     ENTRY: "test_courses,test_save_codec,test_week_rules,test_game_session",
     WEEK_PREVIEW: "test_week_preview",
+    BUILD_INFO: "test_build_info,test_title_screen",
     **dict.fromkeys([PREVIEW_PANEL, PREVIEW_WORDS], "test_run_week_screens"),
     SESSION: "test_week_preview,test_plan_repair,test_week_summary,test_frame_integration,test_save_frame,test_rule_changes,test_week_queries,test_story_isolation,test_courses,test_traits,test_abilities,test_radar_chart,test_negotiation,test_contract_terms,test_loyalty,test_talks_screens,test_week_rules,test_game_session,test_game_service,test_scouting,test_story,test_relationships,test_full_story",
     **dict.fromkeys([STATE, CANDIDATE, STORY, PLAYER, STORY_VALIDATOR, DAY_WORDS], "test_week_queries,test_story_isolation,test_abilities,test_scouting,test_story,test_relationships,test_full_story,test_scouting_flow"),
@@ -1445,7 +1458,7 @@ def run_tests(project: Path, file: str, option: str = "") -> bool:
         if option:
             command += ["--", option]
     # 移除可能帶入的真實金鑰。
-    env = {key: value for key, value in os.environ.items() if key != "ANDROID_DEBUG_KEYSTORE_BASE64"}
+    env = {key: value for key, value in os.environ.items() if key not in ("ANDROID_DEBUG_KEYSTORE_BASE64", "ANDROID_CERT_SHA256")}
     # 各自使用獨立的 user://，否則平行執行的測試會互相刪除存檔，把干擾誤判成抓到改動。
     env["XDG_DATA_HOME"] = str(project.parent / "user")
     process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", env=env)

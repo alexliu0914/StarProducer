@@ -67,3 +67,18 @@ run_all_tests() {
 import_project() {
 	"$GODOT_BIN" --path "$ROOT" --headless --import >/dev/null 2>&1 || true
 }
+
+# 把 commit 寫進遊戲，標題才能顯示。只在建置期間存在，呼叫端以 trap 清除。
+BUILD_STAMP="$ROOT/data/build_info.json"
+stamp_build() {
+	BUILD_COMMIT="$(git -C "$ROOT" rev-parse --short=7 HEAD)"
+	# 有未提交的修改或還沒加入的檔案時，commit 對不上實際的內容，匯出時都會包進去。
+	if [[ -n "$(git -C "$ROOT" status --porcelain)" ]]; then
+		echo "有未提交的內容，無法標示這一份是由哪個 commit 建置" >&2
+		return 1
+	fi
+	printf '{"commit": "%s"}\n' "$BUILD_COMMIT" >"$BUILD_STAMP"
+}
+clear_stamp() { rm -f "$BUILD_STAMP"; }
+
+game_version() { sed -nE 's/^config\/version="(.*)"$/\1/p' "$ROOT/project.godot"; }

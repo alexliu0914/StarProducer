@@ -8,6 +8,8 @@ rm -rf "$OUT"
 mkdir -p "$OUT"
 touch "$ROOT/build/.gdignore"
 
+trap clear_stamp EXIT
+stamp_build
 import_project
 run_godot --headless --export-debug Windows "$OUT/StarProducer.exe"
 [[ -s "$OUT/StarProducer.exe" ]]
