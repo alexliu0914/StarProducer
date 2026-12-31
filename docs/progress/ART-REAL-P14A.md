@@ -94,5 +94,5 @@ python3 tools/art/experiments/diagnose_delivery.py /tmp/archive/p14a --archive /
 ```
 `diagnose_delivery.py` 只讀取交付圖，沒有被任何正式工具使用。[診斷的原始數據](../images/p14a/diagnosis.json)
 ### 下一步
-1. 周以辰的 `smile` 以「只換臉部」重新交付，使用新的批次名稱，經外觀核准後再驗收。
+1. 周以辰的 `smile` 以只換嘴部的方式重新交付，2026-12-31 已核准，見 [p14b 紀錄](ART-REAL-P14B.md)。
 2. 研究已完成，見 [ART-OPT-007 計畫](../ART-OPT-007-PLAN.md)。先做 007A 的審核欄位，合成工具暫不實作。

@@ -1,0 +1,22 @@
+{
+ "schema": 1,
+ "items": {
+  "characters/zhou/default/smile.png": {
+   "sha256": "482993b6eebc8f1bcda76253631c626f24fe4e853442b0ff4afc99d47b8e6065",
+   "context": "c8eec623702b43db43ba9f2b75d3e1dd764682554383b079e69d32abf0204d59",
+   "status": "APPROVED",
+   "reviewer": "專案擁有者",
+   "date": "2026-12-31",
+   "note": "神情與長相核准。接受目前含蓄的微笑程度。嘴角微小暗點與柔和膚色差異不需退件。",
+   "checks": {
+    "brow-left": "OK",
+    "brow-right": "OK",
+    "eye-left": "OK",
+    "eye-right": "OK",
+    "mouth": "OK",
+    "locked-1": "OK"
+   },
+   "history": []
+  }
+ }
+}

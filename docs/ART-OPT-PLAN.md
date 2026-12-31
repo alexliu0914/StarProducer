@@ -1,5 +1,5 @@
 # ART-OPT-002 到 004 計畫與進度
-2026-12-29。[PR #18](https://github.com/alexliu0914/StarProducer/pull/18) 已合併，六項問題與後續三項決策都已由專案擁有者決定。各項使用獨立的 PR。2026-12-30 驗收第一批三張正式表情圖，全部 REJECT，還沒有合格的正式表情圖。
+2026-12-29。[PR #18](https://github.com/alexliu0914/StarProducer/pull/18) 已合併，六項問題與後續三項決策都已由專案擁有者決定。各項使用獨立的 PR。2026-12-30 第一批三張正式表情圖全部 REJECT。2026-12-31 周以辰 `smile` V2 正式核准，是第一張合格的真實表情。
 
 標示：MEASURED 為實際量得，ESTIMATED 為估算，NOT VERIFIED 為尚未驗證。
 ## 已核准的決策
@@ -33,8 +33,9 @@
 |005|側臉覆蓋圖原型：顏色延伸到人物輪廓|PR #34，已合併，見 [EDGE_OVERLAY](EDGE_OVERLAY.md)|
 |006|正式工具導入新的覆蓋方案、零殘影、試作登記、個別品質與異常基準|PR #38，已合併，見 [ART-OPT-006 紀錄](progress/ART-OPT-006.md)|
 |真實素材|第一次驗收，三張|全部 REJECT，見 [p14a 紀錄](progress/ART-REAL-P14A.md)|
-|007A|五個必填的五官審核欄位|獨立的 PR，待審查，見 [ART-OPT-007A 紀錄](progress/ART-OPT-007A.md)|
-|007B|局部五官合成工具|暫不實作，等第一張真實素材重新驗收，見 [計畫](ART-OPT-007-PLAN.md)|
+|007A|五個必填的五官審核欄位|PR #41，已合併，見 [ART-OPT-007A 紀錄](progress/ART-OPT-007A.md)|
+|真實素材|周以辰 `smile` V2|核准，見 [p14b 紀錄](progress/ART-REAL-P14B.md)|
+|007B|局部五官合成工具|暫不啟動，見 [計畫](ART-OPT-007-PLAN.md)|
 |正式整合|修改 `CharacterView`、`ArtLibrary` 與美術清單|未核准|
 ## 九種表情的相容性
 ### 現況
@@ -83,5 +84,5 @@ ESTIMATED。立繪 305 KiB，每張覆蓋圖 65 KiB（MEASURED 的模擬圖平�
 |4 位 × 5 套|17 MiB|
 |30 位 × 5 套|130 MiB|
 ## 尚未驗證
-* p14a 已證實整張重畫會退件。只換臉部的交付能否合格：NOT VERIFIED。
+* p14a 已證實整張重畫會退件。只換嘴的交付已證實可以合格（p14b，一張）。改變眼睛或眉毛的交付能否合格：NOT VERIFIED。
 * 不同服裝共用表情、手機畫面與效能。

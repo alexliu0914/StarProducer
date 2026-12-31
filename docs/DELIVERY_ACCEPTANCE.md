@@ -1,7 +1,7 @@
 # 整批美術交付的驗收
 ART-OPT-004B 建立，2026-12-30 由 ART-OPT-006 更新。一次檢查一整批交付，產生視覺報告、機器可讀的結果、覆蓋圖與人工審核表。規格見 [CHARACTER_DELIVERY](CHARACTER_DELIVERY.md)。
 
-**標示**：MEASURED 為實際量得，SIMULATED 為模擬測試，NOT VERIFIED 為尚未驗證。目前沒有合格的正式表情圖。本頁的演練數據來自模擬素材，第一批真實素材（p14a）三張都是 REJECT，見 [驗收紀錄](progress/ART-REAL-P14A.md)。兩張真實的基礎立繪見 [BASE_ASSESSMENT](BASE_ASSESSMENT.md)。
+**標示**：MEASURED 為實際量得，SIMULATED 為模擬測試，NOT VERIFIED 為尚未驗證。本頁的演練數據來自模擬素材。真實素材的第一批（p14a）三張都是 [REJECT](progress/ART-REAL-P14A.md)，第一張正式核准的是周以辰 `smile` V2（[p14b](progress/ART-REAL-P14B.md)）。兩張真實的基礎立繪見 [BASE_ASSESSMENT](BASE_ASSESSMENT.md)。
 
 使用 ART-OPT-003 的覆蓋圖工具，以及 ART-OPT-004 的規格與自動對齊。這裡不另外定義表情的門檻。
 ## 使用
@@ -97,6 +97,7 @@ python3 tools/art/assess_base.py tang/default 立繪.png --output build/art/base
 * 執行期間審核表被修改時，不會覆寫，請重新執行。
 * 量測退件的圖不能靠人工核准通過，必須重畫。
 * 工具不會自行填寫核准，補上的欄位一律空白。
+* `build/` 不進版本庫。正式核准之後，把 `reviews.json` 存到 `docs/images/<批次>/`，之後以 `--reviews` 指定就能重現核准的結果。
 * **ART-OPT-007A 之前的審核表仍可讀取**，不必手動轉換。審核的規則改變，因此先前的**核准與退件都回到 `PENDING`**，必須重新判定。內容保留在 `history`，報告會列出先前的結果、審核人與意見。
 * 工具列為需人工確認的項目不是交付標準。看到不符合 [CHARACTER_DELIVERY](CHARACTER_DELIVERY.md) 的「表情圖的固定規則」時，仍要退件重畫。
 ## 模擬素材
@@ -131,7 +132,7 @@ SIMULATED。以江沐禾與許知遠的核准立繪，改變衣服顏色並水�
 [原始數據](images/art-opt-006/rehearsal-results.json)、[ART-OPT-004B 當時的結果](images/art-opt-004b/rehearsal-results.json)
 ## 限制
 * **工具不認得五官。** 第一次真實素材驗收發現，少了一條眉毛的試算圖仍判定為 PASS，見 [驗收紀錄](progress/ART-REAL-P14A.md)。因此每一張都有五個必填的人工欄位，沒有確認就不能核准。工具只確認欄位有填，不能判斷填得對不對。
-* 第一批真實素材（p14a）三張都是 REJECT，門檻維持不變。還沒有合格的正式表情圖，真正合格的美術 NOT VERIFIED。
+* 第一批真實素材（p14a）三張都是 REJECT，門檻維持不變。周以辰 `smile` V2（p14b）是目前唯一核准的真實表情，其餘 NOT VERIFIED。
 * 對齊後的膚色修正取自臉部外圍。那裡的頭髮重畫過時，修正可能讓膚色差得更多。
 * 底稿清單由 `tools/art/index_archive.py` 依美術分支更新。美術分支增加底稿後要重新執行，否則認不出新的設計稿與退件稿。裁切、平移或修改過的退件稿仍需要由人辨認。
 * 每套新服裝要先在 `tools/art/expression_sets.json` 登記定位、覆蓋範圍、臉部輪廓與五官位置，或核准試作，才能檢查表情。登記需要人工畫出輪廓。
