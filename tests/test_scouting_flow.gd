@@ -1138,15 +1138,13 @@ func test_starting_over_forgets_the_previous_exploration() -> void:
 	check(_session(shell).state.story.read.is_empty(), "劇情從頭開始")
 
 
-## 已完成的畫面不再標示原型，未完成的功能仍清楚說明。
-func test_prototype_labels_are_gone_but_unfinished_work_is_marked() -> void:
+## 已完成的畫面不再標示原型，開放執行之後也沒有畫面說還沒開放。
+func test_prototype_and_unopened_labels_are_gone() -> void:
 	var shell: AppShell = await _open()
 	for screen_name: String in ScreenGallery.NAMES:
 		_gallery.show(screen_name)
-		check(not _texts(shell).contains("原型"), "%s 不應再出現「原型」" % screen_name)
-	_gallery.show("13-office-mu")
-	_press(shell, "ScheduleButton")
-	check(_texts(shell.screen).contains("尚未開放") and _button(shell, "StartButton").disabled, "執行行程標示尚未開放")
+		for label: String in ["原型", "尚未開放", "還沒有開放"]:
+			check(not _texts(shell).contains(label), "%s 不應再出現「%s」" % [screen_name, label])
 
 
 ## 可隨時切換成寫入失敗的檔案層。

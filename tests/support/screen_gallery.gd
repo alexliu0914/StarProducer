@@ -140,6 +140,20 @@ const NAMES: Dictionary[String, String] = {
 	"18g-saved-elsewhere": "手動另存成功",
 	"18h-ending-no-practice": "首月結束：整個月沒有上課",
 	"18i-ending-abilities": "首月結束：能力（大字模式另外一頁）",
+	"19-preview": "執行前確認：正常",
+	"19b-preview-over": "執行前確認：超過每週堂數，仍可執行",
+	"19c-preview-tired": "執行前確認：太累而停課",
+	"19d-preview-last-chance": "執行前確認：最後機會",
+	"19e-preview-bankrupt": "執行前確認：會破產",
+	"19f-preview-confirm": "執行前確認：破產的二次確認",
+	"19g-preview-resting": "執行前確認：全部休息",
+	"19h-schedule-illegal": "本週行程：不能執行的行程",
+	"19i-preview-week-4": "執行前確認：第 4 週",
+	"19j-preview-week-4-debt": "執行前確認：第 4 週會負債",
+	"19k-preview-week-4-bankrupt": "執行前確認：第 4 週會破產",
+	"19l-preview-many": "執行前確認：六項都成長、停課與負債",
+	"19m-preview-unsaved": "執行前確認：行程還沒保存",
+	"19n-preview-in-debt": "執行前確認：一般負債（寬限較長的局）",
 	"14-saves": "存檔與讀檔",
 	"14b-load-problems": "讀檔（各種狀態）",
 	"14c-recover-backup": "從備份恢復",
@@ -598,6 +612,38 @@ func show(screen_name: String) -> void:
 				shell.screen.show_page(shell.screen.get_node("%Abilities"))
 			if screen_name == "18e-ending-leave":
 				shell.screen.ask_to_leave()
+		"19-preview", "19b-preview-over", "19c-preview-tired", "19d-preview-last-chance", "19e-preview-bankrupt", "19f-preview-confirm", "19g-preview-resting", "19h-schedule-illegal", "19l-preview-many", "19m-preview-unsaved", "19n-preview-in-debt":
+			var sources: Dictionary[String, String] = {"19b-preview-over": "15d-schedule-over", "19c-preview-tired": "15e-schedule-tired", "19d-preview-last-chance": "15f-schedule-debt", "19e-preview-bankrupt": "15g-schedule-bankrupt",
+				"19f-preview-confirm": "15g-schedule-bankrupt", "19g-preview-resting": "15-schedule-empty", "19n-preview-in-debt": "15f-schedule-debt"}
+			if screen_name == "19l-preview-many":
+				sign_with("mu")
+				service.session.state.cash = 14000
+				_open_schedule("mu", {"vocal": [0, 3, 6], "drama": [1, 4], "posture": [7], "rhythm_basics": [10], "speech_basics": [13], "idea_sparks": [16, 19], "shift": [12, 15]})
+			else:
+				show(sources.get(screen_name, "15b-schedule-mu"))
+			if screen_name == "19n-preview-in-debt":
+				shell.context.service.session.state.frame = GameFrame.new(60000, 12, 3)
+			if screen_name == "19h-schedule-illegal":
+				shell.context.service.session.state.plan.slots[4] = "removed_course"
+				shell.context.service.session.state.plan.slots[9] = "another_removed"
+				_pretend_saved()
+				shell.open(Routes.SCHEDULE, {}, true)
+				return
+			_pretend_saved()
+			_press("%StartButton", 1)
+			if screen_name == "19m-preview-unsaved":
+				_lose_copies(SaveResult.Cause.NO_SPACE)
+				shell.screen._write_preview()
+			if screen_name == "19f-preview-confirm":
+				_press("%RunButton", 1)
+		"19i-preview-week-4", "19j-preview-week-4-debt", "19k-preview-week-4-bankrupt":
+			# 前三週都以正式規則結算。
+			var months: Dictionary[String, Dictionary] = {"19i-preview-week-4": GOOD_WEEK, "19j-preview-week-4-debt": {"drama": [0, 6, 12], "speech_basics": [3, 9]} as Dictionary[String, Array], "19k-preview-week-4-bankrupt": HARD_WEEK}
+			_open_report("yuan" if screen_name == "19j-preview-week-4-debt" else "mu", months[screen_name], 3)
+			service.session.close_report()
+			_open_schedule(service.session.active_artist_id(), months[screen_name])
+			_pretend_saved()
+			_press("%StartButton", 1)
 		"14-saves":
 			play("mu")
 			shell.open(Routes.SAVES, {"saving": true})
@@ -671,7 +717,8 @@ func _pretend_saved() -> void:
 func _lose_copies(cause: SaveResult.Cause) -> void:
 	shell.context.service._copies.clear()
 	shell.context.service.last_autosave = SaveResult.new(SaveResult.Status.IO_ERROR, "", cause)
-	shell.screen.refresh_unsaved()
+	if shell.screen is OutcomeScreen:
+		(shell.screen as OutcomeScreen).refresh_unsaved()
 
 
 func _open_page(screen_name: String) -> void:

@@ -28,10 +28,14 @@ var _history_lines: VBoxContainer
 var _history_scroll: ScrollText
 var _current: Control = null
 var _on_confirm: Callable
+## 按下取消按鈕之後執行。返回鍵只關閉視窗，不執行。
+var _on_dismiss: Callable
 var _center: CenterContainer = CenterContainer.new()
 var _fade: Tween
 ## 剛開啟時，在這個時刻之前的確認視為連點的第二下，不執行。
 var _settle_until: int = 0
+## 目前這一次按下是不是在上面的時刻之前開始的。
+var _is_early_press: bool = false
 
 
 func _init() -> void:
@@ -73,8 +77,9 @@ func notice(title: String, body: String, dismiss: String = "知道了") -> void:
 
 
 ## on_confirm 在視窗關閉後執行，因此可以再開下一個視窗。
-func confirm(title: String, body: String, accept: String, on_confirm: Callable, dismiss: String = "取消", dangerous: bool = false) -> void:
+func confirm(title: String, body: String, accept: String, on_confirm: Callable, dismiss: String = "取消", dangerous: bool = false, on_dismiss: Callable = Callable()) -> void:
 	_fill(title, body, dismiss)
+	_on_dismiss = on_dismiss
 	_on_confirm = on_confirm
 	_confirm.text = accept
 	_confirm.theme_type_variation = "DangerButton" if dangerous else "PrimaryButton"
@@ -145,6 +150,7 @@ func _fill(title: String, body: String, dismiss: String) -> void:
 	_title.text = title
 	_body.text = body
 	_dismiss.text = dismiss
+	_on_dismiss = Callable()
 
 
 func _open(panel: Control, first_focus: Control) -> void:
@@ -162,15 +168,28 @@ func _open(panel: Control, first_focus: Control) -> void:
 	first_focus.grab_focus(true)
 
 
-## 只有一個按鈕的通知是在說明結果，剛出現時的連點不可直接關掉。取消與返回鍵仍立即生效。
+## 只有一個按鈕的通知是在說明結果，取消之後另有動作的確認也必須先看到，剛出現時的連點不可直接關掉。
+## 其他的取消與返回鍵仍立即生效。
 func _dismiss_notice() -> void:
-	if _confirm.visible or Time.get_ticks_msec() >= _settle_until:
-		close()
+	var is_guarded: bool = not _confirm.visible or _on_dismiss.is_valid()
+	if not is_open() or is_guarded and _is_too_early():
+		return
+	var action: Callable = _on_dismiss
+	close()
+	if action.is_valid():
+		action.call()
+
+
+## 在保護時間內按下的，放開時即使保護已經結束，仍然是連點。
+func _is_too_early() -> bool:
+	var is_early: bool = _is_early_press
+	_is_early_press = false
+	return is_early or Time.get_ticks_msec() < _settle_until
 
 
 func _accept() -> void:
 	# 視窗已經關閉、或同一次確認已經執行過時不再執行，連點才不會做兩次。
-	if not is_open() or not _on_confirm.is_valid() or Time.get_ticks_msec() < _settle_until:
+	if not is_open() or not _on_confirm.is_valid() or _is_too_early():
 		return
 	var action: Callable = _on_confirm
 	_on_confirm = Callable()
@@ -255,6 +274,7 @@ func _button(parent: Control, button_name: String, action: Callable) -> Button:
 	button.name = button_name
 	button.custom_minimum_size = MIN_BUTTON
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.button_down.connect(func() -> void: _is_early_press = Time.get_ticks_msec() < _settle_until)
 	button.pressed.connect(action)
 	parent.add_child(button)
 	return button

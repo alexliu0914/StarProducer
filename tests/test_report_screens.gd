@@ -222,10 +222,10 @@ func test_leaving_the_report_moves_exactly_one_week() -> void:
 	button.pressed.emit()
 	button.pressed.emit()
 	await ScreenGallery.settled(shell)
-	check_eq([shell.current_route(), _session(shell).state.week, _session(shell).state.phase, _session(shell).state.cash], [Routes.OFFICE, 2, GameState.Phase.PLANNING, cash], "連點只前進一週")
+	check_eq([shell.current_route(), _session(shell).state.week, _session(shell).state.phase, _session(shell).state.cash], [Routes.SCHEDULE, 2, GameState.Phase.PLANNING, cash], "連點只前進一週")
 	check_eq(_stored().state.week, 2, "已自動保存")
 	await _back(shell)
-	check(shell.screen.modal.is_open(), "返回鍵不會回到舊的週報")
+	check_eq(shell.current_route(), Routes.OFFICE, "返回鍵回工作室，不會回到舊的週報")
 
 
 ## 週報階段已經由別處結束時，舊畫面上的按鈕不再有作用。
@@ -428,7 +428,7 @@ func test_the_old_reminder_still_works_after_the_report() -> void:
 	_tap(shell, "NextButton")
 	await ScreenGallery.settled(shell)
 	await tree.process_frame
-	check(shell.current_route() == Routes.OFFICE and shell.screen.modal.is_open() and _text(shell, "NoticeTitle").contains("自動存檔失敗"), "工作室提醒")
+	check(shell.current_route() == Routes.SCHEDULE and shell.screen.modal.is_open() and _text(shell, "NoticeTitle").contains("自動存檔失敗"), "下一週的行程提醒")
 
 
 # ---- 關閉視窗

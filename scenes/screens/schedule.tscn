@@ -9,6 +9,7 @@
 [ext_resource type="Script" path="res://src/ui/components/week_board.gd" id="7"]
 [ext_resource type="Script" path="res://src/ui/components/fatigue_line.gd" id="8"]
 [ext_resource type="Script" path="res://src/ui/components/activity_picker.gd" id="9"]
+[ext_resource type="Script" path="res://src/ui/components/preview_panel.gd" id="10"]
 
 [node name="ScheduleScreen" type="Control"]
 script = ExtResource("1")
@@ -173,6 +174,14 @@ mouse_filter = 2
 size_flags_horizontal = 3
 visible = false
 
+[node name="Preview" type="MarginContainer" parent="SafeArea/Rows/Body"]
+unique_name_in_owner = true
+script = ExtResource("10")
+layout_mode = 2
+mouse_filter = 2
+size_flags_horizontal = 3
+visible = false
+
 [node name="BoardBar" type="HBoxContainer" parent="SafeArea/Rows"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -225,10 +234,8 @@ text = "連續填入"
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(180, 96)
-theme_type_variation = &"Button"
-text = "開始這週
-尚未開放"
-disabled = true
+theme_type_variation = &"PrimaryButton"
+text = "預覽這週"
 
 [node name="ChangeButton" type="Button" parent="SafeArea/Rows/BoardBar"]
 unique_name_in_owner = true
@@ -281,3 +288,36 @@ custom_minimum_size = Vector2(220, 96)
 theme_type_variation = &"PrimaryButton"
 text = "排入"
 
+[node name="PreviewBar" type="HBoxContainer" parent="SafeArea/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 105)
+theme_override_constants/separation = 12
+mouse_filter = 2
+visible = false
+
+[node name="Draft" type="VBoxContainer" parent="SafeArea/Rows/PreviewBar"]
+layout_mode = 2
+mouse_filter = 2
+size_flags_horizontal = 3
+alignment = 1
+
+[node name="DraftLabel" type="Label" parent="SafeArea/Rows/PreviewBar/Draft"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"CaptionLabel"
+theme_override_colors/font_color = Color(1, 0.5, 0.42, 1)
+
+[node name="EditButton" type="Button" parent="SafeArea/Rows/PreviewBar"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(180, 96)
+theme_type_variation = &"Button"
+text = "回去修改"
+
+[node name="RunButton" type="Button" parent="SafeArea/Rows/PreviewBar"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(240, 96)
+theme_type_variation = &"PrimaryButton"
+text = "執行"
