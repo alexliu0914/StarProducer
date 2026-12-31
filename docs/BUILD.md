@@ -8,7 +8,7 @@
 ## GitHub Actions
 |流程|觸發|內容|
 |---|---|---|
-|`ci.yml`|PR 與 main 更新|`tools/verify.sh`，再產生遊戲內容的容量報告|
+|`ci.yml`|PR 與 main 更新|`scope` 判斷需要的測試，`verify`（`tools/verify.sh`）與 `art`（畫質工具的完整測試、遊戲內容的容量報告）同時執行，都通過之後才執行 `windows`|
 |`build-android.yml`|手動|驗證後建置 APK，檢查簽章與權限，再產生 APK 容量報告|
 |`build-windows.yml`|手動|驗證後建置，再於 Windows 主機啟動一次|
 

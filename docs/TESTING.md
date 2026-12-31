@@ -16,6 +16,8 @@ tools/verify.sh
 
 每個測試檔案各自一個程序，使用獨立的 `user://`，同時執行的數量不超過處理器核心數。每個檔案的上限是 300 秒，超過就算失敗並列出名稱。超過 2 秒的測試會標出時間。
 
+CI 的 Linux 分成 `verify` 與 `art` 兩個同時執行的工作，各自上限 15 分鐘。`art` 有 Pillow 與 Godot，完整執行 `tools/art/tests`，不允許略過。
+
 CI 另有 `windows` 工作，在 Windows Server 2025 以 `tools/test_windows.sh` 執行同一組 `tests/`。
 
 Godot 遇到腳本錯誤時仍可能以 0 結束。`tools/common.sh` 的 `run_godot` 因此也檢查輸出，出現 `ERROR` 即視為失敗。
