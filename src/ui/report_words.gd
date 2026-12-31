@@ -49,7 +49,7 @@ static func explain(summary: WeekSummary, outlook: WeekOutlook) -> String:
 
 
 ## 負債、破產與結束。沒有需要說的時為空字串。
-## 2026-12-30 核准的正式文字。最後機會一定要直接說出破產。is_brief 為大字模式放不下全文時的精簡版本，意思相同，待核准。
+## 2026-12-30 核准的正式文字。最後機會一定要直接說出破產。is_brief 為大字模式放不下全文時的精簡版本，意思相同，2026-12-31 核准。
 static func standing(outlook: WeekOutlook, is_brief: bool = false) -> String:
 	var debt: String = UiTokens.money(-outlook.report.cash_end)
 	match outlook.standing():

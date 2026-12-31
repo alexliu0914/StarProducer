@@ -96,7 +96,7 @@ const NAMES: Dictionary[String, String] = {
 	"15d-schedule-over": "本週行程：第 4 堂超過每週堂數",
 	"15e-schedule-tired": "本週行程：疲勞過高",
 	"15f-schedule-debt": "本週行程：公司會欠錢",
-	"15g-schedule-bankrupt": "本週行程：公司會撐不下去",
+	"15g-schedule-bankrupt": "本週行程：公司會破產",
 	"15j-schedule-stopped": "本週行程：課程全部因資金不足停課",
 	"15k-schedule-full": "本週行程：21 格都有活動",
 	"15h-fill": "連續填入：選好活動",
@@ -108,7 +108,7 @@ const NAMES: Dictionary[String, String] = {
 	"16e-pick-fill": "選活動：連續填入",
 	"16f-pick-disrupts": "選活動：會影響後面的格子",
 	"16g-pick-debt": "選活動：打工改成休息會欠錢",
-	"16h-pick-bankrupt": "選活動：打工改成休息會撐不下去",
+	"16h-pick-bankrupt": "選活動：打工改成休息會破產",
 	"17-report": "週報：升級",
 	"17b-report-abilities": "週報明細：能力與雷達圖",
 	"17c-report-money": "週報明細：資金",
@@ -387,7 +387,9 @@ func show(screen_name: String) -> void:
 		"12c-autosave-failed":
 			sign_with("mu")
 			_read_until("mu", Story.SIGNED, "mu_signed_name")
-			shell._save_problem = SaveResult.new(SaveResult.Status.IO_ERROR)
+			# 用說明最長的原因，順便檢查視窗放得下。
+			shell._warned_session = service.session
+			shell._save_problem = SaveResult.new(SaveResult.Status.IO_ERROR, "", SaveResult.Cause.NOT_VERIFIED)
 			shell._report_save_problem()
 		"13-office-mu":
 			sign_with("mu")

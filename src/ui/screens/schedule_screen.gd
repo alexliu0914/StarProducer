@@ -192,7 +192,7 @@ func _show_outlook(outlook: WeekOutlook) -> void:
 	var report: WeekReport = outlook.report
 	var warning: String = ""
 	if outlook.is_bankrupt:
-		warning = "　公司會撐不下去！"
+		warning = "　公司會破產！"
 	elif outlook.is_in_debt():
 		warning = "　公司會欠錢！"
 	var change: String = "（%s）" % ScheduleWords.signed(report.cash_end - report.cash_start)
@@ -419,7 +419,7 @@ func _side_effects(trial: SlotTrial, is_brief: bool = false) -> Array[String]:
 	var effects: Array[String] = []
 	match trial.risk():
 		SlotTrial.Risk.BANKRUPT:
-			effects.append("公司會撐不下去")
+			effects.append("公司會破產")
 		SlotTrial.Risk.DEBT:
 			effects.append("這週結算會欠 %s 元" % UiTokens.money(-trial.outlook.report.cash_end))
 		SlotTrial.Risk.DEEPER:

@@ -130,7 +130,7 @@ func test_debt_and_bankruptcy_are_warned() -> void:
 	session.state.plan = WeekPlan.new(2)
 	session.state.debt_weeks = 1
 	shell.open(Routes.SCHEDULE, {}, true)
-	check(_text(shell, "CashLabel").contains("撐不下去"), "破產：%s" % _text(shell, "CashLabel"))
+	check(_text(shell, "CashLabel").contains("公司會破產"), "破產：%s" % _text(shell, "CashLabel"))
 
 
 func test_running_the_week_is_clearly_not_open_yet() -> void:
@@ -489,7 +489,7 @@ func test_nothing_moves_while_editing() -> void:
 		_tap(shell, _slot(0))
 		await tree.process_frame
 		await tree.process_frame
-		check(_text(shell, "CashLabel").contains("撐不下去"), "破產警語")
+		check(_text(shell, "CashLabel").contains("公司會破產"), "破產警語")
 		check_eq(places.call(), before, "%s：最長的警語也不撐開版面" % canvas)
 		_tap(shell, "ChangeButton")
 		await tree.process_frame

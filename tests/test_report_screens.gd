@@ -360,7 +360,7 @@ func test_each_cause_offers_what_can_work() -> void:
 	# [原因, 可以重試, 可以另存, 說明]
 	for sample: Array in [
 		[SaveResult.Cause.NO_SPACE, true, true, "空間"], [SaveResult.Cause.ORIGINAL, true, true, "舊"], [SaveResult.Cause.NOT_VERIFIED, true, true, "讀回"],
-		[SaveResult.Cause.WRITE, true, true, "寫"], [SaveResult.Cause.UNREADABLE, true, true, "暫時"], [SaveResult.Cause.PROTECTED, false, true, "不會覆寫"],
+		[SaveResult.Cause.WRITE, true, true, "寫"], [SaveResult.Cause.UNREADABLE, true, true, "暫時"], [SaveResult.Cause.PROTECTED, false, true, "受保護"],
 		[SaveResult.Cause.INVALID_STATE, false, false, "原有存檔沒有改變"],
 	]:
 		var files: AutoFaults = AutoFaults.new()
@@ -563,6 +563,29 @@ func test_important_words_are_never_split() -> void:
 			check_eq(label.get_line_count(), lines.size(), "%s %s：沒有另外自動換行 %s" % [canvas, sample[0], lines])
 			for line: String in lines:
 				check(line[-1] in PhraseWrap.BREAKS, "%s %s：「%s」在標點結束" % [canvas, sample[0], line])
+		tear_down()
+		await tree.process_frame
+
+
+## 存檔失敗的說明也一樣，每一種原因都在句子結束的地方換行，不會只剩一個字或拆開「封存」。
+func test_save_problems_are_never_split() -> void:
+	check_eq(SaveWords.PROBLEMS[SaveResult.Cause.NO_SPACE], "儲存空間不足，請清出空間後再試。\n原有存檔保持不變。", "空間不足")
+	check_eq(SaveWords.PROBLEMS[SaveResult.Cause.PROTECTED], "自動欄位已有受保護的存檔。\n請另存其他欄位，或前往存檔畫面封存。", "受保護")
+	for canvas: Vector2i in [Vector2i(1280, 720), Vector2i(1600, 720), Vector2i(1113, 626)]:
+		SafeFrame.simulated_insets = Vector4(56, 0, 56, 0) if canvas.y < 700 else Vector4.ZERO
+		var shell: AppShell = await _signed()
+		_viewport.size = canvas
+		_gallery.show("17p-report-problem")
+		var panel: UnsavedPanel = _node(shell, "UnsavedPanel")
+		for cause: SaveResult.Cause in SaveWords.PROBLEMS:
+			var result: SaveResult = SaveResult.new(SaveResult.Status.PROTECTED if cause == SaveResult.Cause.PROTECTED else SaveResult.Status.IO_ERROR)
+			result.cause = cause
+			panel.show_problem(result)
+			await tree.process_frame
+			await tree.process_frame
+			var label: Label = _node(shell, "ProblemLabel")
+			check_eq(label.get_line_count(), label.text.count("\n") + 1, "%s：沒有另外自動換行 %s" % [canvas, label.text])
+			check_eq((shell.screen.safe_area as Control).size, Vector2(canvas), "%s：沒有撐開 %s" % [canvas, label.text])
 		tear_down()
 		await tree.process_frame
 

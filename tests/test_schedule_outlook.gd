@@ -166,9 +166,9 @@ func test_resting_instead_of_working_can_cause_bankruptcy() -> void:
 	_week(shell, {"shift": needed})
 	_reopen(shell)
 	check(not _outlook(shell).is_bankrupt and not _outlook(shell).is_in_debt(), "打工剛好救回公司")
-	check(_note_for(shell, needed[-1], "rest").contains("撐不下去"), "少一格就破產：%s" % _text(shell, "NoteLabel"))
+	check(_note_for(shell, needed[-1], "rest").contains("公司會破產"), "少一格就破產：%s" % _text(shell, "NoteLabel"))
 	_tap(shell, _card("drama"))
-	check(_text(shell, "NoteLabel").contains("撐不下去") or (_node(shell, "ConfirmButton") as Button).disabled, "換成課程：%s" % _text(shell, "NoteLabel"))
+	check(_text(shell, "NoteLabel").contains("公司會破產") or (_node(shell, "ConfirmButton") as Button).disabled, "換成課程：%s" % _text(shell, "NoteLabel"))
 
 
 func test_only_changes_for_the_worse_are_warned() -> void:
