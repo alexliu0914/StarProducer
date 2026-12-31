@@ -405,6 +405,25 @@ func test_the_confirmation_is_not_a_blank_cheque() -> void:
 	check(_is_shown(shell, "Preview") and shell.screen.modal.is_open(), "最新的預覽與說明")
 
 
+## 預覽的內容被改成沒有破產時，不會略過確認：不執行，換回真正的預覽，仍然要確認。
+func test_an_edited_preview_cannot_skip_the_confirmation() -> void:
+	var shell: AppShell = await _planned({}, 1000, 1)
+	await _preview(shell)
+	shell.screen._preview.outlook.is_bankrupt = false
+	_tap(shell, "RunButton")
+	check_eq([_ledger(shell), shell.current_route()], [0, Routes.SCHEDULE], "沒有執行")
+	if shell.current_route() != Routes.SCHEDULE:
+		return
+	check_eq(_text(shell, "NoticeTitle"), PreviewWords.CHANGED_TITLE, "說明要重新確認")
+	shell.screen.modal.close()
+	check(_text(shell, "ForecastLabel").contains("公司將會破產"), "真正的預覽")
+	await _until_ready(shell)
+	_tap(shell, "RunButton")
+	check_eq([_ledger(shell), _text(shell, "NoticeTitle")], [0, PreviewWords.BANKRUPT_TITLE], "仍然要確認")
+	_tap(shell, "NoticeConfirmButton")
+	check_eq(_ledger(shell), 1, "確認之後才執行")
+
+
 # ---- 不合法的行程
 
 func test_an_illegal_week_cannot_be_previewed() -> void:

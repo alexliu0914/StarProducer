@@ -124,17 +124,35 @@ func _swap(session: GameSession) -> void:
 	session.set_slot(6, "vocal")
 
 
-## 改掉預覽物件的內容，不能讓別的內容被執行。
-func test_editing_the_preview_does_not_change_what_runs() -> void:
-	var session: GameSession = _signed()
-	_fill(session, {"vocal": [0]})
-	var preview: WeekPreview = session.preview_week()
-	if preview == null:
-		check(false, "沒有預覽")
-		return
-	preview.plan.slots[1] = "shift"
-	check_eq(session.commit_preview(preview), STALE, "內容不同就不執行")
-	check_eq(session.current_plan().slots, {0: "vocal"} as Dictionary[int, String], "正式行程不變")
+## 預覽物件公開的任何內容被改過，就不是玩家看過的那一份：不執行，正式狀態也不變。重新預覽之後可以執行。
+func test_an_edited_preview_is_never_run() -> void:
+	var edits: Dictionary[String, Callable] = {
+		"plan.slots": func(preview: WeekPreview) -> void: preview.plan.slots[1] = "shift",
+		"plan.week": func(preview: WeekPreview) -> void: preview.plan.week += 1,
+		"plan 換成別的": func(preview: WeekPreview) -> void: preview.plan = WeekPlan.new(1),
+		"report.cash_end": func(preview: WeekPreview) -> void: preview.outlook.report.cash_end += 90000,
+		"report.income": func(preview: WeekPreview) -> void: preview.outlook.report.income += 1,
+		"report.ability_gains": func(preview: WeekPreview) -> void: preview.outlook.report.ability_gains["sing"] = 999,
+		"report.fatigue_end": func(preview: WeekPreview) -> void: preview.outlook.report.fatigue_end += 1,
+		"report.interrupted": func(preview: WeekPreview) -> void: preview.outlook.report.interrupted.append(LedgerEntry.new()),
+		"report.entries 少一筆": func(preview: WeekPreview) -> void: preview.outlook.report.entries.pop_back(),
+		"outlook.is_bankrupt": func(preview: WeekPreview) -> void: preview.outlook.is_bankrupt = true,
+		"outlook.is_final": func(preview: WeekPreview) -> void: preview.outlook.is_final = true,
+		"outlook.debt_weeks": func(preview: WeekPreview) -> void: preview.outlook.debt_weeks += 1,
+		"outlook.is_next_debt_fatal": func(preview: WeekPreview) -> void: preview.outlook.is_next_debt_fatal = not preview.outlook.is_next_debt_fatal,
+		"outlook 換成別的": func(preview: WeekPreview) -> void: preview.outlook = WeekOutlook.new(),
+		"一筆紀錄的資金": func(preview: WeekPreview) -> void: preview.outlook.report.entries[0].cash_after += 1,
+		"一筆紀錄的原因": func(preview: WeekPreview) -> void: preview.outlook.report.entries[5].reason = LedgerEntry.Reason.EXHAUSTED,
+	}
+	for label: String in edits:
+		var session: GameSession = _signed()
+		_fill(session, {"vocal": [0]})
+		var preview: WeekPreview = session.preview_week()
+		edits[label].call(preview)
+		var before: String = JSON.stringify(SaveCodec.encode(session, 1000, "0"))
+		check_eq(session.commit_preview(preview), STALE, "%s：不執行" % label)
+		check_eq(JSON.stringify(SaveCodec.encode(session, 1000, "0")), before, "%s：正式狀態不變" % label)
+		check_eq(session.commit_preview(session.preview_week()), OK_, "%s：重新預覽之後可以執行" % label)
 
 
 func test_a_week_runs_only_once() -> void:
