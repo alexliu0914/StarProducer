@@ -198,7 +198,7 @@ func test_debt_is_visible_on_every_page() -> void:
 	check(not _is_shown(shell, "StandingLabel"), "沒有負債時不顯示")
 
 
-## 寬限較長的局，不會說下週就撐不下去。
+## 寬限較長的局，不會說下週就破產。
 func test_the_warning_uses_the_premises_of_the_game() -> void:
 	for sample: Array in [[1, true], [3, false]]:
 		var shell: AppShell = await _signed()
@@ -207,7 +207,7 @@ func test_the_warning_uses_the_premises_of_the_game() -> void:
 		_session(shell).state.cash = 100
 		_commit(shell)
 		shell.open(Routes.REPORT, {}, true)
-		check_eq(_text(shell, "StandingLabel").contains("撐不下去"), sample[1], "寬限 %d：%s" % [sample[0], _text(shell, "StandingLabel")])
+		check_eq(_text(shell, "StandingLabel").contains("破產"), sample[1], "寬限 %d：%s" % [sample[0], _text(shell, "StandingLabel")])
 		tear_down()
 		await tree.process_frame
 
@@ -238,7 +238,7 @@ func test_an_old_report_cannot_move_the_game() -> void:
 
 
 func test_the_last_week_and_bankruptcy_go_to_the_ending() -> void:
-	for sample: Array in [[GOOD, 4, WeekOutlook.Standing.ENDED, "結束"], [HARD, 4, WeekOutlook.Standing.BANKRUPT, "撐不下去"]]:
+	for sample: Array in [[GOOD, 4, WeekOutlook.Standing.ENDED, "結束"], [HARD, 4, WeekOutlook.Standing.BANKRUPT, "無法繼續經營"]]:
 		var shell: AppShell = await _report(sample[0], sample[1])
 		var outlook: WeekOutlook = _session(shell).settled_outlook()
 		check_eq(outlook.standing(), sample[2], "處境")
@@ -250,7 +250,7 @@ func test_the_last_week_and_bankruptcy_go_to_the_ending() -> void:
 		_tap(shell, "NextButton")
 		await ScreenGallery.settled(shell)
 		check_eq([shell.current_route(), _session(shell).state.phase], [Routes.ENDING, GameState.Phase.FINISHED], "結束畫面")
-		check(_shown_texts(shell).contains(sample[3]) and _shown_texts(shell).contains(UiTokens.money(_session(shell).state.cash)), "結束的原因與資金：%s" % _shown_texts(shell))
+		check(_shown_texts(shell).contains("本局結束" if sample[2] == WeekOutlook.Standing.BANKRUPT else "首月體驗版結束") and _shown_texts(shell).contains(UiTokens.money(_session(shell).state.cash)), "結束的原因與資金：%s" % _shown_texts(shell))
 		check_eq((_node(shell, "Radar") as RadarChart).series[0].values, _session(shell).known_abilities("mu"), "最後的能力")
 		tear_down()
 		await tree.process_frame
@@ -264,7 +264,7 @@ func test_ending_in_debt_is_neither_a_success_nor_a_bankruptcy() -> void:
 	shell.open(Routes.REPORT, {}, true)
 	_tap(shell, "NextButton")
 	await ScreenGallery.settled(shell)
-	check(_shown_texts(shell).contains("7,900") and _shown_texts(shell).contains("欠") and not _shown_texts(shell).contains("撐不下去"), "%s" % _shown_texts(shell))
+	check(_shown_texts(shell).contains("7,900") and _shown_texts(shell).contains("負債") and not _shown_texts(shell).contains("破產"), "%s" % _shown_texts(shell))
 
 
 ## 返回鍵只會回到重點，不能跳過週報。
@@ -494,6 +494,129 @@ func test_closing_the_window_during_a_transition() -> void:
 	check(quits[0] == 0 and shell.current_route() == Routes.REPORT and shell.screen.modal.is_open() and _text(shell, "NoticeBody").contains("遺失"), "換場結束後詢問")
 
 
+# ---- 正式文字（2026-12-30 核准）
+
+func test_approved_headlines() -> void:
+	for sample: Array in [[{"vocal": [0]}, 100, "這週的訓練未能如期進行"], [{"shift": [0]}, 0, "打工收入入帳了"], [{}, 0, "好好休息的一週"]]:
+		var shell: AppShell = await _signed()
+		_session(shell).state.artist.fatigue = sample[1]
+		_plan_week(shell, sample[0])
+		_commit(shell)
+		shell.open(Routes.REPORT, {}, true)
+		check_eq(_text(shell, "HeadlineLabel"), sample[2], "標題")
+		tear_down()
+		await tree.process_frame
+
+
+## 最後機會一定直接說出破產。大字模式放不下全文，使用意思相同的精簡版本。
+func test_approved_debt_warnings() -> void:
+	# [寬限, 已經連續負債幾週, 一般模式, 大字模式]
+	for sample: Array in [
+		[3, 0, "公司目前負債 7,900 元，記得安排收入。", "公司目前負債 7,900 元，記得安排收入。"],
+		[1, 0, "公司已負債 7,900 元，下週結算時若仍有負債，公司將會破產。", "負債 7,900 元，下週若未還清就會破產。"],
+		[1, 1, "公司負債 7,900 元，已無法繼續經營。", "公司負債 7,900 元，已無法繼續經營。"],
+	]:
+		var shell: AppShell = await _signed()
+		_session(shell).state.frame = GameFrame.new(60000, 8, sample[0])
+		_session(shell).state.debt_weeks = sample[1]
+		_session(shell).state.cash = 100
+		_commit(shell)
+		shell.open(Routes.REPORT, {}, true)
+		check_eq(_text(shell, "StandingLabel").replace("\n", ""), sample[2], "一般模式")
+		check(not _text(shell, "StandingLabel").contains("\n") or _text(shell, "StandingLabel").contains("，\n"), "只在逗號之後換行")
+		_viewport.size = Vector2i(1113, 626)
+		await tree.process_frame
+		check_eq(_text(shell, "StandingLabel"), sample[3], "大字模式")
+		tear_down()
+		await tree.process_frame
+
+
+func _end(week: Dictionary, cash: int, debt_weeks: int, artist_id: String = "mu") -> AppShell:
+	var shell: AppShell = await _signed(artist_id)
+	_session(shell).state.frame = GameFrame.new(60000, 1, 1)
+	_session(shell).state.cash = cash
+	_session(shell).state.debt_weeks = debt_weeks
+	_plan_week(shell, week)
+	_commit(shell)
+	_session(shell).close_report()
+	shell.open(Routes.ENDING, {}, true)
+	return shell
+
+
+## 畫面上的故事，去掉一段之內的換行。
+func _story(shell: AppShell) -> String:
+	return _text(shell, "StoryLabel").replace("\n", "").replace(EndingScreen.PARAGRAPH, "\n")
+
+
+## 每一種螢幕都只在標點之後換行，不拆開詞語與金額，也不會多出自動換行。
+func test_important_words_are_never_split() -> void:
+	for canvas: Vector2i in [Vector2i(1280, 720), Vector2i(1600, 720), Vector2i(1113, 626)]:
+		SafeFrame.simulated_insets = Vector4(56, 0, 56, 0) if canvas.y < 700 else Vector4.ZERO
+		var shell: AppShell = await _signed()
+		_viewport.size = canvas
+		for sample: Array in [["18-ending", "StoryLabel"], ["18b-ending-debt", "StoryLabel"], ["18c-ending-bankrupt", "StoryLabel"], ["18h-ending-no-practice", "StoryLabel"], ["17s-report-crowded", "StandingLabel"], ["17w-report-in-debt", "StandingLabel"]]:
+			_gallery.show(sample[0])
+			await tree.process_frame
+			await tree.process_frame
+			var label: Label = _node(shell, sample[1])
+			var lines: PackedStringArray = label.text.replace(EndingScreen.PARAGRAPH, "\n").split("\n")
+			check_eq(label.get_line_count(), lines.size(), "%s %s：沒有另外自動換行 %s" % [canvas, sample[0], lines])
+			for line: String in lines:
+				check(line[-1] in PhraseWrap.BREAKS, "%s %s：「%s」在標點結束" % [canvas, sample[0], line])
+		tear_down()
+		await tree.process_frame
+
+
+func test_approved_endings() -> void:
+	# [行程, 現金, 負債週數, 藝人, 標記, 標題, 內容, 是否提示後續]
+	for sample: Array in [
+		[{"vocal": [0]}, 60000, 0, "mu", "首月體驗版結束", "星途的第一步", "從第一次見面到現在，你和江沐禾一起走過了第一個月。\n每一次練習、每一個決定，都讓夢想更靠近了一點。\n屬於你們的星途，才正要開始。", true],
+		[{}, 1000, 0, "yuan", "首月體驗版結束", "夢想仍在繼續", "第一個月結束了，公司仍有7,000元的負債。\n經營的路比想像中艱難，但你和許知遠還是一起走到了這裡。\n下一步，得在夢想與現實之間找到平衡。", true],
+		[{}, 1000, 1, "mu", "公司破產｜本局結束", "暫時落幕的星途", "公司的資金已經耗盡，這段經營旅程只能暫時畫下句點。\n和江沐禾一起努力的日子，依然值得記住。\n如果有機會重新開始，你會做出什麼不同的選擇呢？", false],
+	]:
+		var shell: AppShell = await _end(sample[0], sample[1], sample[2], sample[3])
+		check_eq([_text(shell, "KindLabel"), _text(shell, "TitleLabel"), _story(shell)], [sample[4], sample[5], sample[6]], "正式文字")
+		check_eq(_is_shown(shell, "NoticeTag"), sample[7], "後續內容製作中是獨立的提示")
+		check(not _text(shell, "StoryLabel").contains("製作中"), "不寫在故事裡")
+		tear_down()
+		await tree.process_frame
+
+
+## 整個月沒有真正上過課時，不可說「每一次練習」。排了課但全部停掉也一樣。
+func test_the_ending_never_invents_practice() -> void:
+	for sample: Array in [[{}, 0, false], [{"shift": [0]}, 0, false], [{"vocal": [0]}, 100, false], [{"vocal": [0]}, 0, true]]:
+		var shell: AppShell = await _signed()
+		_session(shell).state.frame = GameFrame.new(60000, 1, 1)
+		_session(shell).state.artist.fatigue = sample[1]
+		_plan_week(shell, sample[0])
+		_commit(shell)
+		_session(shell).close_report()
+		shell.open(Routes.ENDING, {}, true)
+		check_eq([_session(shell).has_trained(), _text(shell, "StoryLabel").contains("練習")], [sample[2], sample[2]], "%s" % [sample])
+		check(_text(shell, "StoryLabel").contains("每一個決定") and _text(shell, "StoryLabel").contains("才正要開始"), "其他內容不變")
+		tear_down()
+		await tree.process_frame
+
+
+## 大字模式的故事用滿寬度，不縮小字體，能力另外一頁。兩種模式都看得到雷達圖。
+func test_the_ending_keeps_the_radar_and_the_font_size() -> void:
+	var shell: AppShell = await _end({"vocal": [0]}, 60000, 0)
+	var size: int = (_node(shell, "StoryLabel") as Label).get_theme_font_size("font_size")
+	check(_is_shown(shell, "Radar") and not _is_shown(shell, "AbilityButton"), "一般模式並排")
+	_viewport.size = Vector2i(1113, 626)
+	await tree.process_frame
+	check_eq((_node(shell, "StoryLabel") as Label).get_theme_font_size("font_size"), size, "字級相同")
+	check(not _is_shown(shell, "Radar") and _is_shown(shell, "AbilityButton"), "大字模式另外一頁")
+	_tap(shell, "AbilityButton")
+	check(_is_shown(shell, "PageRadar") and (_node(shell, "PageRadar") as RadarChart).series[0].values == _session(shell).known_abilities("mu"), "最後的能力")
+	await _back(shell)
+	check(_is_shown(shell, "StoryLabel"), "回到結果")
+	_tap(shell, "AbilityButton")
+	_viewport.size = Vector2i(1280, 720)
+	await tree.process_frame
+	check(_is_shown(shell, "Radar") and _is_shown(shell, "StoryLabel"), "換回一般模式時不停在能力頁")
+
+
 # ---- 架構
 
 func test_the_screens_never_compute_rules() -> void:
@@ -506,29 +629,32 @@ func test_the_screens_never_compute_rules() -> void:
 
 # ---- 審查找到的情況
 
-## 每一頁都不可把版面撐開，否則切換時上方列與按鈕會跳動。大字加瀏海最擠。
+## 每一頁都不可把版面撐開，否則切換時上方列與按鈕會跳動。一般模式與最擠的大字加瀏海都檢查。
 func test_no_page_pushes_the_layout() -> void:
-	SafeFrame.simulated_insets = Vector4(56, 0, 56, 0)
-	var shell: AppShell = await _signed()
-	_viewport.size = Vector2i(1113, 626)
-	for name: String in ["17-report", "17f-report-debt", "17h-report-many", "17m-report-last", "17n-report-bankrupt", "17s-report-crowded", "17t-report-long-days", "18-ending", "18c-ending-bankrupt", "18d-ending-unsaved"]:
-		_gallery.show(name)
-		if name == "17t-report-long-days":
-			_tap(shell, "HighlightButton")
-		var bar: Rect2
-		for page: String in ["", "AbilityFact", "MoneyFact", "FatigueFact", "DaysFact", "UnsavedButton"]:
-			if page:
-				if not _is_shown(shell, page):
-					continue
-				_tap(shell, page)
-			await tree.process_frame
-			await tree.process_frame
-			check_eq((shell.screen.safe_area as Control).size, Vector2(1113, 626), "%s %s：沒有撐開" % [name, page])
-			var now: Rect2 = (_node(shell, "TopBar") as Control).get_global_rect()
-			check(not bar.has_area() or bar == now, "%s %s：上方列不動 %s → %s" % [name, page, bar, now])
-			bar = now
-			if page:
+	for layout: Array in [[Vector2i(1280, 720), 0], [Vector2i(1113, 626), 56]]:
+		SafeFrame.simulated_insets = Vector4(layout[1], 0, layout[1], 0)
+		var shell: AppShell = await _signed()
+		_viewport.size = layout[0]
+		for name: String in ["17-report", "17f-report-debt", "17h-report-many", "17m-report-last", "17n-report-bankrupt", "17s-report-crowded", "17t-report-long-days", "17w-report-in-debt", "18-ending", "18b-ending-debt", "18c-ending-bankrupt", "18d-ending-unsaved", "18h-ending-no-practice"]:
+			_gallery.show(name)
+			if name == "17t-report-long-days":
 				_tap(shell, "HighlightButton")
+			var bar: Rect2
+			for page: String in ["", "AbilityFact", "MoneyFact", "FatigueFact", "DaysFact", "UnsavedButton"]:
+				if page:
+					if not _is_shown(shell, page):
+						continue
+					_tap(shell, page)
+				await tree.process_frame
+				await tree.process_frame
+				check_eq((shell.screen.safe_area as Control).size, Vector2(layout[0]), "%s %s %s：沒有撐開" % [layout[0], name, page])
+				var now: Rect2 = (_node(shell, "TopBar") as Control).get_global_rect()
+				check(not bar.has_area() or bar == now, "%s %s：上方列不動 %s → %s" % [name, page, bar, now])
+				bar = now
+				if page:
+					_tap(shell, "HighlightButton")
+		tear_down()
+		await tree.process_frame
 
 
 func _press_key(key: Key) -> void:

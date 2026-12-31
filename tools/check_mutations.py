@@ -75,6 +75,7 @@ ENDING_SCREEN = "src/ui/screens/ending_screen.gd"
 OUTCOME = "src/ui/screens/outcome_screen.gd"
 UNSAVED = "src/ui/components/unsaved_panel.gd"
 REPORT_WORDS = "src/ui/report_words.gd"
+PHRASE_WRAP = "src/ui/phrase_wrap.gd"
 SAVE_WORDS = "src/ui/save_words.gd"
 SAVE_FILES = "src/services/saves/save_files.gd"
 ROUTES = "src/ui/routes.gd"
@@ -1211,7 +1212,6 @@ MUTATIONS = [
     (REPORT_SCREEN, "\"看結果\" if _outlook.is_final else", "\"看結果\" if false else"),
     (REPORT_SCREEN, "\tif is_at_highlight():\n\t\tmodal.notice(\"週報還沒看完\", \"看完之後，按「%s」繼續。\" % %NextButton.text)\n", "\tif is_at_highlight():\n\t\tback_requested.emit()\n"),
     (REPORT_SCREEN, "before[growth.ability] = growth.before\n", "before[growth.ability] = growth.after\n"),
-    (REPORT_SCREEN, "\t%Standing.visible = not (%StandingLabel.text as String).is_empty()\n", "\t%Standing.visible = false\n"),
     (REPORT_SCREEN, "\t%Facts.visible = is_at_highlight()\n", ""),
     (REPORT_SCREEN, "\tif found:\n\t\t_add_label(parent", "\tif false:\n\t\t_add_label(parent"),
     (ENDING_SCREEN, "\tif is_at_highlight():\n\t\task_to_leave()\n", "\tif is_at_highlight():\n\t\trestart_at(Routes.TITLE)\n"),
@@ -1222,7 +1222,6 @@ MUTATIONS = [
     (REPORT_WORDS, "\"最多\" if summary.held_abilities > 1 else \"了\"", "\"最多\""),
     (REPORT_WORDS, "\"與\".join(names) if names.size() == 2 else", "\"與\".join(names) if names.size() > 0 else"),
     (REPORT_WORDS, "\"\" if outlook.is_final else \"，會累積到之後\"", "\"，會累積到之後\""),
-    (REPORT_WORDS, "\t\t\treturn \"公司欠了 %s 元，要盡快還清\" % debt\n", "\t\t\treturn \"公司欠 %s 元，下週再還不清就撐不下去\" % debt\n"),
     (REPORT_WORDS, "\tif group.reason in [LedgerEntry.Reason.WEEKLY_LIMIT, LedgerEntry.Reason.LOCKED, LedgerEntry.Reason.CAPPED]:\n", "\tif false:\n"),
     (WEEK_SUMMARY, "\tsummary.held_abilities = growth.size()\n", "\tsummary.held_abilities = 1\n"),
     (SERVICE, "is_progress_kept() or is_in_backup():", "is_progress_kept():"),
@@ -1244,12 +1243,29 @@ MUTATIONS = [
     (UNSAVED, "_button(\"ElsewhereButton\").visible = SaveWords.can_save_elsewhere(result)", "_button(\"ElsewhereButton\").visible = true"),
     (UNSAVED, "\"Button\" if SaveWords.can_retry(result) else \"PrimaryButton\"", "\"Button\""),
     (REPORT_SCREEN, "\"Button\" if %UnsavedPanel.visible else \"PrimaryButton\"", "\"PrimaryButton\""),
-    (REPORT_SCREEN, "\tif is_roomy:\n\t\t_add_label(%Highlight, \"第", "\tif true:\n\t\t_add_label(%Highlight, \"第"),
     (REPORT_SCREEN, "(\"× \" if is_stopped else \"\")", "\"\""),
     (REPORT_SCREEN, "\"\" if _outlook.is_final else \"，下週由 %d 開始\" % report.fatigue_end", "\"，下週由 %d 開始\" % report.fatigue_end"),
     (REPORT_WORDS, "\"這週都在休息\" if summary.stops else \"平靜的一週\"", "\"這週都在休息\""),
     (REPORT_WORDS, "\t\t\tif summary.stops:\n\t\t\t\treturn \"排好的", "\t\t\tif not summary.is_blank:\n\t\t\t\treturn \"排好的"),
     (PROFILE, "\tif session.state.phase == GameState.Phase.FINISHED:\n", "\tif false:\n"),
+    (SESSION, "return entries.any(func(entry: LedgerEntry) -> bool: return entry.stat != \"\"))", "return true)"),
+    (SESSION, "return entries.any(func(entry: LedgerEntry) -> bool: return entry.stat != \"\"))", "return entries.any(func(entry: LedgerEntry) -> bool: return catalog.actions.has(entry.planned_id) and catalog.ability_of(entry.planned_id) != \"\"))"),
+    (REPORT_WORDS, "\t\t\tif is_brief:\n", "\t\t\tif false:\n"),
+    (REPORT_WORDS, "\t\t\treturn \"公司目前負債 %s 元，記得安排收入。\" % debt\n", "\t\t\treturn \"公司已負債 %s 元，下週結算時若仍有負債，公司將會破產。\" % debt\n"),
+    (REPORT_WORDS, " if has_trained else \"每一天的相處、每一個決定，都是這段路的一部分。\"", ""),
+    (REPORT_WORDS, "\t\t\tresult.has_more = false\n", ""),
+    (REPORT_WORDS, "\t\t\tresult.kind = \"公司破產｜本局結束\"\n", ""),
+    (REPORT_SCREEN, "%Standing.visible = _outlook.standing() != WeekOutlook.Standing.SAFE", "%Standing.visible = _outlook.is_in_debt()"),
+    (REPORT_SCREEN, "ReportWords.standing(_outlook, not _is_roomy())", "ReportWords.standing(_outlook)"),
+    (ENDING_SCREEN, "\t%NoticeTag.visible = words.has_more\n", ""),
+    (ENDING_SCREEN, "\t%Radar.visible = _is_roomy()\n", ""),
+    (ENDING_SCREEN, "\t%AbilityButton.visible = not _is_roomy()\n", ""),
+    (ENDING_SCREEN, "\tif _is_roomy() and %Abilities.visible:\n", "\tif false:\n"),
+    (PHRASE_WRAP, "-1, font_size).x > width:", "-1, font_size).x > width * 2.0:"),
+    (PHRASE_WRAP, "\t\tif text[index] in BREAKS and", "\t\tif text[index] in BREAKS + \",\" and"),
+    (PHRASE_WRAP, "\t\tif text[index] in BREAKS and", "\t\tif text[index] in \"。\" and"),
+    (ENDING_SCREEN, "\t%StoryLabel.resized.connect(_write_story)\n", ""),
+    (REPORT_SCREEN, "label.text = PhraseWrap.wrap(ReportWords.standing(_outlook, not _is_roomy()), label", "label.text = PhraseWrap.wrap(ReportWords.standing(_outlook), label"),
 ]
 
 
@@ -1273,13 +1289,13 @@ FOCUSED = {
     RULES: "test_courses,test_traits,test_week_rules,test_abilities,test_game_session,test_negotiation",
     REPORT: "test_week_queries,test_courses,test_week_rules,test_game_session",
     ENTRY: "test_courses,test_save_codec,test_week_rules,test_game_session",
-    SESSION: "test_week_summary,test_frame_integration,test_save_frame,test_rule_changes,test_week_queries,test_story_isolation,test_courses,test_traits,test_abilities,test_radar_chart,test_negotiation,test_contract_terms,test_loyalty,test_talks_screens,test_week_rules,test_game_session,test_game_service,test_scouting,test_story,test_relationships,test_full_story",
+    SESSION: "test_report_screens,test_week_summary,test_frame_integration,test_save_frame,test_rule_changes,test_week_queries,test_story_isolation,test_courses,test_traits,test_abilities,test_radar_chart,test_negotiation,test_contract_terms,test_loyalty,test_talks_screens,test_week_rules,test_game_session,test_game_service,test_scouting,test_story,test_relationships,test_full_story",
     **dict.fromkeys([STATE, CANDIDATE, STORY, PLAYER, STORY_VALIDATOR, DAY_WORDS], "test_week_queries,test_story_isolation,test_abilities,test_scouting,test_story,test_relationships,test_full_story,test_scouting_flow"),
     **dict.fromkeys([PEOPLE, RELATIONSHIP, RELATIONSHIP_RULES, PEOPLE_VALIDATOR, PEOPLE_DATA], "test_story_isolation,test_relationships,test_negotiation,test_contract_terms,test_loyalty,test_full_story"),
     **dict.fromkeys([ABILITY_RULES, ABILITIES_VALIDATOR, ABILITIES_DATA, RNG], "test_rng_continuation,test_courses,test_abilities,test_seeded_rng,test_week_rules"),
     **dict.fromkeys([CANDIDATES, PROLOGUE, MAP, OFFICE], "test_schedule_screens,test_progress_screens,test_scouting_flow"),
     **dict.fromkeys([WEEK_SUMMARY, WEEK_OUTLOOK], "test_week_summary"),
-    **dict.fromkeys([REPORT_SCREEN, ENDING_SCREEN, OUTCOME, UNSAVED, REPORT_WORDS, SAVE_WORDS, ROUTES], "test_report_screens,test_progress_screens,test_saves_screen,test_schedule_saves"),
+    **dict.fromkeys([REPORT_SCREEN, ENDING_SCREEN, OUTCOME, UNSAVED, REPORT_WORDS, PHRASE_WRAP, SAVE_WORDS, ROUTES], "test_report_screens,test_progress_screens,test_saves_screen,test_schedule_saves"),
     SAVE_FILES: "test_save_state,test_save_store",
     SLOT_TRIAL: "test_slot_trial,test_schedule_outlook,test_schedule_screens",
     **dict.fromkeys([SCHEDULE, WEEK_BOARD, ACTIVITY_PICKER, ACTIVITY_TILE, SCHEDULE_WORDS, FATIGUE_LINE], "test_schedule_outlook,test_schedule_screens,test_screen_layout_large,test_screen_layout_cutouts"),

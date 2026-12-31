@@ -130,12 +130,16 @@ const NAMES: Dictionary[String, String] = {
 	"17s-report-crowded": "週報：兩項升級、發現天賦、欠錢而且還沒保存",
 	"17t-report-long-days": "週報明細：最長的課名都停掉",
 	"17u-report-not-verified": "還沒保存：讀回驗證失敗",
+	"17w-report-in-debt": "週報：一般負債（寬限較長的局）",
 	"18-ending": "首月結束",
 	"18b-ending-debt": "首月結束：還有欠款",
 	"18c-ending-bankrupt": "破產",
 	"18d-ending-unsaved": "首月結束：還沒保存",
 	"18e-ending-leave": "還沒保存時離開的確認",
 	"18f-saves-only": "由週報另存",
+	"18g-saved-elsewhere": "手動另存成功",
+	"18h-ending-no-practice": "首月結束：整個月沒有上課",
+	"18i-ending-abilities": "首月結束：能力（大字模式另外一頁）",
 	"14-saves": "存檔與讀檔",
 	"14b-load-problems": "讀檔（各種狀態）",
 	"14c-recover-backup": "從備份恢復",
@@ -549,6 +553,11 @@ func show(screen_name: String) -> void:
 		"17t-report-long-days":
 			_open_report("mu", {"vocal_master": [0, 3, 6, 9, 12, 15, 18], "production": [1, 4, 7, 10, 13, 16, 19], "star_image": [2, 5, 8, 11, 14, 17, 20]})
 			_open_page(screen_name)
+		"17w-report-in-debt":
+			sign_with("mu")
+			service.session.state.frame = GameFrame.new(60000, 12, 3)
+			service.session.state.cash = 9000
+			_open_report("mu", {"vocal": [0, 3], "drama": [6]})
 		"17j-report-stopped":
 			sign_with("mu")
 			service.session.state.cash = 100
@@ -561,25 +570,30 @@ func show(screen_name: String) -> void:
 			_open_report("mu", GOOD_WEEK, 4)
 		"17n-report-bankrupt":
 			_open_report("mu", HARD_WEEK, 4)
-		"17o-report-unsaved", "17p-report-problem", "17q-report-protected", "17u-report-not-verified", "18f-saves-only":
+		"17o-report-unsaved", "17p-report-problem", "17q-report-protected", "17u-report-not-verified", "18f-saves-only", "18g-saved-elsewhere":
 			_open_report("mu", HARD_WEEK, 3)
 			var causes: Dictionary[String, SaveResult.Cause] = {"17q-report-protected": SaveResult.Cause.PROTECTED, "17u-report-not-verified": SaveResult.Cause.NOT_VERIFIED}
 			_lose_copies(causes.get(screen_name, SaveResult.Cause.NO_SPACE))
 			if screen_name != "17o-report-unsaved":
 				_press("%UnsavedButton", 1)
-			if screen_name == "18f-saves-only":
+			if screen_name in ["18f-saves-only", "18g-saved-elsewhere"]:
 				_press("%ElsewhereButton", 1)
-		"18-ending", "18b-ending-debt", "18c-ending-bankrupt", "18d-ending-unsaved", "18e-ending-leave":
+			if screen_name == "18g-saved-elsewhere":
+				store.delete(SaveStore.Slot.MANUAL_3)
+				shell.screen.refresh()
+				_press("%%Tickets/Ticket%d" % SaveStore.Slot.MANUAL_3, 1)
+		"18-ending", "18b-ending-debt", "18c-ending-bankrupt", "18d-ending-unsaved", "18e-ending-leave", "18h-ending-no-practice", "18i-ending-abilities":
 			if screen_name == "18b-ending-debt":
-				sign_with("yuan")
-				service.session.state.frame = GameFrame.new(60000, 1, 1)
-				service.session.state.cash = 1000
-				_open_report("yuan", {})
+				# 每週上五堂課而沒有打工，第 4 週剛好首次負債。
+				_open_report("yuan", {"drama": [0, 6, 12], "speech_basics": [3, 9]}, 4)
 			else:
-				_open_report("mu", HARD_WEEK if screen_name == "18c-ending-bankrupt" else GOOD_WEEK, 4)
+				var weeks: Dictionary[String, Dictionary] = {"18c-ending-bankrupt": HARD_WEEK, "18h-ending-no-practice": {"shift": [0, 3, 6, 9]} as Dictionary[String, Array]}
+				_open_report("mu", weeks.get(screen_name, GOOD_WEEK), 4)
 			_press("%NextButton", 1)
 			if screen_name in ["18d-ending-unsaved", "18e-ending-leave"]:
 				_lose_copies(SaveResult.Cause.WRITE)
+			if screen_name == "18i-ending-abilities":
+				shell.screen.show_page(shell.screen.get_node("%Abilities"))
 			if screen_name == "18e-ending-leave":
 				shell.screen.ask_to_leave()
 		"14-saves":

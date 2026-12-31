@@ -123,11 +123,17 @@ mouse_filter = 2
 size_flags_vertical = 3
 
 [node name="Words" type="VBoxContainer" parent="SafeArea/Rows/Body/Content/Pages/Highlight"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 14
 mouse_filter = 2
 size_flags_horizontal = 3
 alignment = 1
+
+[node name="KindLabel" type="Label" parent="SafeArea/Rows/Body/Content/Pages/Highlight/Words"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"EmphasisLabel"
 
 [node name="TitleLabel" type="Label" parent="SafeArea/Rows/Body/Content/Pages/Highlight/Words"]
 unique_name_in_owner = true
@@ -141,15 +147,11 @@ layout_mode = 2
 theme_type_variation = &"Label"
 autowrap_mode = 3
 
-[node name="CashLabel" type="Label" parent="SafeArea/Rows/Body/Content/Pages/Highlight/Words"]
+[node name="NoticeTag" type="Label" parent="SafeArea/Rows/Body/Content/Pages/Highlight/Words"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_type_variation = &"EmphasisLabel"
-
-[node name="WeeksLabel" type="Label" parent="SafeArea/Rows/Body/Content/Pages/Highlight/Words"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_type_variation = &"EmphasisLabel"
+theme_type_variation = &"CaptionLabel"
+text = "〔系統提示〕後續內容製作中"
 
 [node name="Radar" type="Control" parent="SafeArea/Rows/Body/Content/Pages/Highlight"]
 unique_name_in_owner = true
@@ -157,7 +159,21 @@ layout_mode = 2
 script = ExtResource("7")
 size_flags_horizontal = 3
 size_flags_vertical = 3
-size_flags_stretch_ratio = 1.2
+size_flags_stretch_ratio = 0.78
+
+[node name="Abilities" type="VBoxContainer" parent="SafeArea/Rows/Body/Content/Pages"]
+unique_name_in_owner = true
+layout_mode = 2
+visible = false
+mouse_filter = 2
+size_flags_vertical = 3
+
+[node name="PageRadar" type="Control" parent="SafeArea/Rows/Body/Content/Pages/Abilities"]
+unique_name_in_owner = true
+layout_mode = 2
+script = ExtResource("7")
+size_flags_horizontal = 3
+size_flags_vertical = 3
 
 [node name="UnsavedPanel" type="VBoxContainer" parent="SafeArea/Rows/Body/Content/Pages"]
 unique_name_in_owner = true
@@ -198,6 +214,13 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 12
 mouse_filter = 2
+
+[node name="AbilityButton" type="Button" parent="SafeArea/Rows/Bottom/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(120, 96)
+theme_type_variation = &"Button"
+text = "能力"
 
 [node name="ArtistButton" type="Button" parent="SafeArea/Rows/Bottom/Actions"]
 unique_name_in_owner = true

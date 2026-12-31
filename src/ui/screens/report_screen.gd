@@ -13,8 +13,7 @@ func _setup() -> void:
 	_summary = _session.summary_of(report)
 	_growth = _session.growth_of(report)
 	(%TopBar as TopBar).show_place(context.art, "%s的週報" % _artist_name(), "icon_schedule", UiTokens.AMBER)
-	%StandingLabel.text = ReportWords.standing(_outlook)
-	%Standing.visible = not (%StandingLabel.text as String).is_empty()
+	%Standing.visible = _outlook.standing() != WeekOutlook.Standing.SAFE
 	var tone: Color = UiTokens.AMBER_LIGHT if _outlook.standing() == WeekOutlook.Standing.ENDED else UiTokens.CORAL
 	%StandingLabel.add_theme_color_override("font_color", tone)
 	%StandingMark.color = tone
@@ -53,6 +52,7 @@ func _main_button() -> Button:
 func _arrange() -> void:
 	super()
 	%Rows.add_theme_constant_override("separation", 8 if _is_roomy() else 5)
+	_write_standing()
 	%Facts.add_theme_constant_override("separation", 10 if _is_roomy() else 2)
 	for fact: Button in %Facts.get_children():
 		fact.add_theme_font_size_override("font_size", UiTokens.SIZE_EMPHASIS if _is_roomy() else 24)
@@ -63,14 +63,18 @@ func _arrange() -> void:
 	_write_days()
 
 
+func _write_standing() -> void:
+	var label: Label = %StandingLabel
+	var room: float = get_viewport_rect().size.x - safe_area.get_theme_constant("margin_left") - safe_area.get_theme_constant("margin_right") - %Side.custom_minimum_size.x \
+		- %StandingMark.custom_minimum_size.x - %Standing.get_theme_constant("separation")
+	label.text = PhraseWrap.wrap(ReportWords.standing(_outlook, not _is_roomy()), label.get_theme_font("font"), label.get_theme_font_size("font_size"), room)
+
+
 # ---- 重點
 
 func _write_highlight() -> void:
 	_clear(%Highlight)
 	var is_roomy: bool = _is_roomy()
-	# 週次與姓名在上方列都有，大字模式把空間留給標題。
-	if is_roomy:
-		_add_label(%Highlight, "第 %d 週　%s" % [_outlook.report.week, _artist_name()], "EmphasisLabel")
 	var title: Label = _add_label(%Highlight, ReportWords.headline(_summary), "HeadingLabel")
 	title.name = "HeadlineLabel"
 	title.owner = self
