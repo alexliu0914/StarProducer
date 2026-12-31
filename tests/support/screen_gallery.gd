@@ -96,7 +96,7 @@ const NAMES: Dictionary[String, String] = {
 	"15d-schedule-over": "本週行程：第 4 堂超過每週堂數",
 	"15e-schedule-tired": "本週行程：疲勞過高",
 	"15f-schedule-debt": "本週行程：公司會欠錢",
-	"15g-schedule-bankrupt": "本週行程：公司會撐不下去",
+	"15g-schedule-bankrupt": "本週行程：公司會破產",
 	"15j-schedule-stopped": "本週行程：課程全部因資金不足停課",
 	"15k-schedule-full": "本週行程：21 格都有活動",
 	"15h-fill": "連續填入：選好活動",
@@ -108,7 +108,38 @@ const NAMES: Dictionary[String, String] = {
 	"16e-pick-fill": "選活動：連續填入",
 	"16f-pick-disrupts": "選活動：會影響後面的格子",
 	"16g-pick-debt": "選活動：打工改成休息會欠錢",
-	"16h-pick-bankrupt": "選活動：打工改成休息會撐不下去",
+	"16h-pick-bankrupt": "選活動：打工改成休息會破產",
+	"17-report": "週報：升級",
+	"17b-report-abilities": "週報明細：能力與雷達圖",
+	"17c-report-money": "週報明細：資金",
+	"17d-report-fatigue": "週報明細：疲勞",
+	"17e-report-days": "週報明細：每天做了什麼",
+	"17f-report-debt": "週報：升級但是欠錢",
+	"17g-report-debt-days": "週報明細：大部分的課停掉",
+	"17h-report-many": "週報：六項能力都升級",
+	"17i-report-many-abilities": "週報明細：六項能力都升級",
+	"17j-report-stopped": "週報：課程全部停掉",
+	"17k-report-worked": "週報：打工的一週",
+	"17l-report-rested": "週報：休息的一週",
+	"17m-report-last": "週報：最後一週",
+	"17n-report-bankrupt": "週報：破產",
+	"17o-report-unsaved": "週報：還沒保存",
+	"17p-report-problem": "還沒保存：空間不足",
+	"17q-report-protected": "還沒保存：自動槽受保護",
+	"17r-report-yuan": "週報：許知遠",
+	"17s-report-crowded": "週報：兩項升級、發現天賦、欠錢而且還沒保存",
+	"17t-report-long-days": "週報明細：最長的課名都停掉",
+	"17u-report-not-verified": "還沒保存：讀回驗證失敗",
+	"17w-report-in-debt": "週報：一般負債（寬限較長的局）",
+	"18-ending": "首月結束",
+	"18b-ending-debt": "首月結束：還有欠款",
+	"18c-ending-bankrupt": "破產",
+	"18d-ending-unsaved": "首月結束：還沒保存",
+	"18e-ending-leave": "還沒保存時離開的確認",
+	"18f-saves-only": "由週報另存",
+	"18g-saved-elsewhere": "手動另存成功",
+	"18h-ending-no-practice": "首月結束：整個月沒有上課",
+	"18i-ending-abilities": "首月結束：能力（大字模式另外一頁）",
 	"14-saves": "存檔與讀檔",
 	"14b-load-problems": "讀檔（各種狀態）",
 	"14c-recover-backup": "從備份恢復",
@@ -123,6 +154,10 @@ const PICKS: Dictionary[String, String] = {
 
 ## 展示用的一週：課程 7、打工 6、休息 8。
 const WEEK: Dictionary[String, Array] = {"shift": [0, 3, 6, 9, 12, 15], "vocal": [1, 7, 13], "idea_sparks": [4, 16], "posture": [10, 19]}
+## 一週有升級、有發現天賦，歌藝多排一堂。
+const GOOD_WEEK: Dictionary[String, Array] = {"shift": [0, 3, 6, 9, 12, 15], "speech_basics": [1, 7, 13], "vocal": [4, 10, 16, 19], "idea_sparks": [18]}
+## 完全不打工，第 3 週首次負債，第 4 週破產。
+const HARD_WEEK: Dictionary[String, Array] = {"vocal": [0, 3, 6], "drama": [1, 4, 7], "posture": [9, 12, 15], "rhythm_basics": [10, 13, 16], "speech_basics": [18, 19], "idea_sparks": [20]}
 const ACTING_WEEK: Dictionary[String, Array] = {"shift": [0, 3, 6, 9, 12, 15], "drama": [1, 7, 13], "speech_basics": [4, 16], "posture": [10, 19]}
 
 var shell: AppShell
@@ -136,6 +171,8 @@ static func create(parent: Node, library: ArtLibrary = ArtLibrary.new(), files: 
 	gallery._write_sample_saves()
 	gallery.shell = (load("res://scenes/app.tscn") as PackedScene).instantiate()
 	gallery.shell.context = UiContext.new(gallery.store, SettingsStore.new(SETTINGS_PATH), library, ReadLog.new(READ_LOG_PATH))
+	# 測試會送出關閉視窗的通知，不可真的結束程式。
+	gallery.shell.quit = func() -> void: pass
 	parent.add_child(gallery.shell)
 	gallery.shell.context.motion.instant = true
 	return gallery
@@ -350,7 +387,9 @@ func show(screen_name: String) -> void:
 		"12c-autosave-failed":
 			sign_with("mu")
 			_read_until("mu", Story.SIGNED, "mu_signed_name")
-			shell._save_problem = SaveResult.new(SaveResult.Status.IO_ERROR)
+			# 用說明最長的原因，順便檢查視窗放得下。
+			shell._warned_session = service.session
+			shell._save_problem = SaveResult.new(SaveResult.Status.IO_ERROR, "", SaveResult.Cause.NOT_VERIFIED)
 			shell._report_save_problem()
 		"13-office-mu":
 			sign_with("mu")
@@ -489,6 +528,76 @@ func show(screen_name: String) -> void:
 			_open_schedule("mu", {"shift": [0]})
 			_press("%Board/Slot0", 1)
 			_press("%Picker/Card_rest", 1)
+		"17-report", "17b-report-abilities", "17c-report-money", "17d-report-fatigue", "17e-report-days":
+			_open_report("mu", GOOD_WEEK)
+			_open_page(screen_name)
+		"17r-report-yuan":
+			_open_report("yuan", {"shift": [0, 3, 6, 9, 12, 15], "drama": [1, 7, 13], "speech_basics": [4, 16], "posture": [10, 19]})
+		"17f-report-debt", "17g-report-debt-days":
+			_open_report("mu", HARD_WEEK, 3)
+			_open_page(screen_name)
+		"17h-report-many", "17i-report-many-abilities":
+			sign_with("mu")
+			for ability: String in Abilities.IDS:
+				service.session.state.artist.abilities[ability] = 395
+				service.session.state.candidates["mu"].potential.caps[ability] = Abilities.MAXIMUM
+			service.session.state.cash = 9000
+			_open_report("mu", {"vocal": [0], "drama": [3], "rhythm_basics": [6], "posture": [9], "speech_basics": [12], "idea_sparks": [15]})
+			_open_page(screen_name)
+		"17s-report-crowded":
+			sign_with("mu")
+			service.session.state.cash = 12000
+			for ability: String in ["sing", "speech"]:
+				service.session.state.artist.abilities[ability] = 380
+				service.session.state.candidates["mu"].potential.caps[ability] = Abilities.MAXIMUM
+			_open_report("mu", {"speech_basics": [1, 7, 13], "vocal": [4, 10, 16], "idea_sparks": [18], "drama": [19]})
+			_lose_copies(SaveResult.Cause.NO_SPACE)
+		"17t-report-long-days":
+			_open_report("mu", {"vocal_master": [0, 3, 6, 9, 12, 15, 18], "production": [1, 4, 7, 10, 13, 16, 19], "star_image": [2, 5, 8, 11, 14, 17, 20]})
+			_open_page(screen_name)
+		"17w-report-in-debt":
+			sign_with("mu")
+			service.session.state.frame = GameFrame.new(60000, 12, 3)
+			service.session.state.cash = 9000
+			_open_report("mu", {"vocal": [0, 3], "drama": [6]})
+		"17j-report-stopped":
+			sign_with("mu")
+			service.session.state.cash = 100
+			_open_report("mu", {"vocal": [0, 3], "drama": [6]})
+		"17k-report-worked":
+			_open_report("mu", {"shift": [0, 3, 6, 9, 12, 15]})
+		"17l-report-rested":
+			_open_report("mu", {})
+		"17m-report-last":
+			_open_report("mu", GOOD_WEEK, 4)
+		"17n-report-bankrupt":
+			_open_report("mu", HARD_WEEK, 4)
+		"17o-report-unsaved", "17p-report-problem", "17q-report-protected", "17u-report-not-verified", "18f-saves-only", "18g-saved-elsewhere":
+			_open_report("mu", HARD_WEEK, 3)
+			var causes: Dictionary[String, SaveResult.Cause] = {"17q-report-protected": SaveResult.Cause.PROTECTED, "17u-report-not-verified": SaveResult.Cause.NOT_VERIFIED}
+			_lose_copies(causes.get(screen_name, SaveResult.Cause.NO_SPACE))
+			if screen_name != "17o-report-unsaved":
+				_press("%UnsavedButton", 1)
+			if screen_name in ["18f-saves-only", "18g-saved-elsewhere"]:
+				_press("%ElsewhereButton", 1)
+			if screen_name == "18g-saved-elsewhere":
+				store.delete(SaveStore.Slot.MANUAL_3)
+				shell.screen.refresh()
+				_press("%%Tickets/Ticket%d" % SaveStore.Slot.MANUAL_3, 1)
+		"18-ending", "18b-ending-debt", "18c-ending-bankrupt", "18d-ending-unsaved", "18e-ending-leave", "18h-ending-no-practice", "18i-ending-abilities":
+			if screen_name == "18b-ending-debt":
+				# 每週上五堂課而沒有打工，第 4 週剛好首次負債。
+				_open_report("yuan", {"drama": [0, 6, 12], "speech_basics": [3, 9]}, 4)
+			else:
+				var weeks: Dictionary[String, Dictionary] = {"18c-ending-bankrupt": HARD_WEEK, "18h-ending-no-practice": {"shift": [0, 3, 6, 9]} as Dictionary[String, Array]}
+				_open_report("mu", weeks.get(screen_name, GOOD_WEEK), 4)
+			_press("%NextButton", 1)
+			if screen_name in ["18d-ending-unsaved", "18e-ending-leave"]:
+				_lose_copies(SaveResult.Cause.WRITE)
+			if screen_name == "18i-ending-abilities":
+				shell.screen.show_page(shell.screen.get_node("%Abilities"))
+			if screen_name == "18e-ending-leave":
+				shell.screen.ask_to_leave()
 		"14-saves":
 			play("mu")
 			shell.open(Routes.SAVES, {"saving": true})
@@ -533,6 +642,43 @@ func _open_schedule(artist_id: String, week: Dictionary) -> void:
 	# 展示的內容不寫入準備好的存檔槽。
 	shell.context.service._saved_progress = GameService._progress_of(session)
 	shell.open(Routes.SCHEDULE)
+
+
+## 以正式規則結算 weeks 週，停在最後一週的週報。直接改過數值的內容存不進去，因此假裝已經保存。
+func _open_report(artist_id: String, week: Dictionary, weeks: int = 1) -> void:
+	var service: GameService = shell.context.service
+	if service.session.active_artist_id().is_empty():
+		sign_with(artist_id)
+	for count: int in weeks:
+		if count > 0:
+			service.session.close_report()
+		for id: String in week:
+			for slot: int in week[id]:
+				service.session.set_slot(slot, id)
+		service.session.commit_week(service.session.current_plan())
+	_pretend_saved()
+	service.session.progressed.connect(_pretend_saved)
+	shell.open(Routes.REPORT, {}, true)
+
+
+func _pretend_saved() -> void:
+	var service: GameService = shell.context.service
+	service._saved_progress = GameService._progress_of(service.session)
+	service._copies[SaveStore.Slot.AUTO] = service._saved_progress
+
+
+## 讓畫面以為哪裡都沒有存到，不真的寫壞檔案。
+func _lose_copies(cause: SaveResult.Cause) -> void:
+	shell.context.service._copies.clear()
+	shell.context.service.last_autosave = SaveResult.new(SaveResult.Status.IO_ERROR, "", cause)
+	shell.screen.refresh_unsaved()
+
+
+func _open_page(screen_name: String) -> void:
+	var buttons: Dictionary[String, String] = {"abilities": "%AbilityFact", "money": "%MoneyFact", "fatigue": "%FatigueFact", "days": "%DaysFact"}
+	for page: String in buttons:
+		if screen_name.ends_with(page):
+			_press(buttons[page], 1)
 
 
 func _open_traits(artist_id: String) -> void:

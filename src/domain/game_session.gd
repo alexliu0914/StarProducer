@@ -1003,6 +1003,11 @@ func commit_week(plan: WeekPlan) -> Outcome:
 	return outcome
 
 
+## 這一局有沒有真正上過任何一堂課。排了而改成休息的不算。結束的文字用它避免說出沒發生過的事。
+func has_trained() -> bool:
+	return state.ledger.values().any(func(entries: Array) -> bool: return entries.any(func(entry: LedgerEntry) -> bool: return entry.stat != ""))
+
+
 ## 尚未結算的週次回傳 null。
 func report(week: int) -> WeekReport:
 	return WeekReport.from_ledger(state.ledger, week, catalog.tired_fatigue)
