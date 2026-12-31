@@ -130,7 +130,7 @@ func test_debt_and_bankruptcy_are_warned() -> void:
 	session.state.plan = WeekPlan.new(2)
 	session.state.debt_weeks = 1
 	shell.open(Routes.SCHEDULE, {}, true)
-	check(_text(shell, "CashLabel").contains("撐不下去"), "破產：%s" % _text(shell, "CashLabel"))
+	check(_text(shell, "CashLabel").contains("公司會破產"), "破產：%s" % _text(shell, "CashLabel"))
 
 
 func test_running_the_week_is_clearly_not_open_yet() -> void:
@@ -489,7 +489,7 @@ func test_nothing_moves_while_editing() -> void:
 		_tap(shell, _slot(0))
 		await tree.process_frame
 		await tree.process_frame
-		check(_text(shell, "CashLabel").contains("撐不下去"), "破產警語")
+		check(_text(shell, "CashLabel").contains("公司會破產"), "破產警語")
 		check_eq(places.call(), before, "%s：最長的警語也不撐開版面" % canvas)
 		_tap(shell, "ChangeButton")
 		await tree.process_frame
@@ -614,13 +614,15 @@ func test_the_last_week_does_not_promise_another() -> void:
 	check(not _text(shell, "FatigueLabel").contains("下週"), "最後一週：%s" % _text(shell, "FatigueLabel"))
 
 
-func test_the_studio_after_the_week_says_so() -> void:
+## 工作室只屬於排程與探索。結算之後讀檔會進入週報，見 test_report_screens。
+func test_the_studio_never_says_a_settled_week_is_free() -> void:
 	var shell: AppShell = await _signed()
 	_session(shell).set_slot(0, "vocal")
 	_session(shell).commit_week(_session(shell).current_plan())
-	shell.open(Routes.OFFICE, {}, true)
-	check(not _texts(shell.screen).contains("休息 21"), "不可說這週都在休息")
-	check(not (_node(shell, "ScheduleButton") as Control).visible and _texts(shell.screen).contains("週報還沒有開放"), "說明為什麼不能排")
+	check_eq(Routes.for_progress(_session(shell)), Routes.REPORT, "結算之後是週報")
+	_session(shell).close_report()
+	check_eq(Routes.for_progress(_session(shell)), Routes.OFFICE, "下一週由工作室開始")
+	check((_node(shell, "ScheduleButton") as Button).theme_type_variation == "PrimaryButton" and (_node(shell, "ExploreButton") as Button).theme_type_variation == "DockButton", "主要操作只有本週行程")
 
 
 # ---- 返回與版面

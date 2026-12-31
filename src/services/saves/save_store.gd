@@ -50,6 +50,9 @@ const PROTECTED: Array[LoadResult.Status] = [
 ## 其餘受保護的檔案可能只是暫時讀不到，或要等遊戲更新，留在原處。
 const SET_ASIDE: Array[LoadResult.Status] = [LoadResult.Status.REJECTED, LoadResult.Status.RETIRED_SCHEMA, LoadResult.Status.MIGRATION_FAILED]
 
+## 寫入失敗時，剩餘空間低於這個大小就視為空間不足。遠大於一份存檔，因為替換途中同時有新檔、正式檔與備份。
+const LOW_SPACE: int = 4 * 1024 * 1024
+
 ## 記住的已驗證檔案數。五個槽各有正式檔與備份，其餘為替換中的檔案。
 const VERIFIED_LIMIT: int = 20
 
@@ -110,15 +113,17 @@ func save(slot: Slot, session: GameSession) -> SaveResult:
 		# 主檔可以使用時，規則讀不出來、版本太舊或升級不了的備份先封存再讓出位置，不可直接丟棄。主檔不能用時整個槽受保護。
 		if existing.status in SET_ASIDE and suffix != MAIN and statuses[MAIN] == LoadResult.Status.LOADED:
 			if _set_aside(path(slot, suffix)) != OK:
-				return SaveResult.new(SaveResult.Status.IO_ERROR, "無法封存受保護的備份")
+				return _io_error("無法封存受保護的備份", SaveResult.Cause.ORIGINAL)
 			existing.status = LoadResult.Status.EMPTY
 		if existing.status in PROTECTED:
-			return SaveResult.new(SaveResult.Status.PROTECTED, "；".join(existing.errors))
+			# 暫時讀不到的檔案可能稍後就好，和真正受保護的不同。
+			var cause: SaveResult.Cause = SaveResult.Cause.UNREADABLE if existing.status == LoadResult.Status.UNREADABLE else SaveResult.Cause.PROTECTED
+			return SaveResult.new(SaveResult.Status.PROTECTED, "；".join(existing.errors), cause)
 		statuses[suffix] = existing.status
 		if _keep_original(slot, suffix, existing) != OK:
-			return SaveResult.new(SaveResult.Status.IO_ERROR, "無法保留舊版存檔")
+			return _io_error("無法保留舊版存檔", SaveResult.Cause.ORIGINAL)
 	if _finish_interrupted_save(slot, statuses) != OK:
-		return SaveResult.new(SaveResult.Status.IO_ERROR, "無法整理上次中斷的存檔")
+		return _io_error("無法整理上次中斷的存檔")
 
 	var version: String = ProjectSettings.get_setting("application/config/version")
 	var body: Dictionary = SaveCodec.encode(session, int(Time.get_unix_time_from_system()), version)
@@ -126,13 +131,19 @@ func save(slot: Slot, session: GameSession) -> SaveResult:
 	var temporary: String = path(slot, TEMPORARY)
 	var failure: SaveResult = _write_verified(temporary, bytes, session.catalog)
 	if failure == null and _promote(slot, statuses[MAIN]) != OK:
-		failure = SaveResult.new(SaveResult.Status.IO_ERROR, "無法替換正式存檔")
+		failure = _io_error("無法替換正式存檔")
 	if failure == null:
 		_remove_if_exists(path(slot, PREVIOUS))
 		return SaveResult.new(SaveResult.Status.SAVED)
 	# 既然回報失敗，就不留下可能被讀成新進度的檔案。
 	_remove_if_exists(temporary)
 	return failure
+
+
+## 任何一步失敗都先看是不是空間不足，否則玩家會被引導去做同樣會失敗的事。
+func _io_error(detail: String, cause: SaveResult.Cause = SaveResult.Cause.WRITE) -> SaveResult:
+	var space: int = _files.free_space(_directory)
+	return SaveResult.new(SaveResult.Status.IO_ERROR, detail, SaveResult.Cause.NO_SPACE if space >= 0 and space < LOW_SPACE else cause)
 
 
 ## 舊格式的原檔在第一次被新格式取代前另存一份，之後不再改動，刪除存檔槽時也不移除。
@@ -326,13 +337,13 @@ func _write_verified(file: String, bytes: PackedByteArray, catalog: Catalog) -> 
 	if error == OK:
 		error = _files.write(file, bytes)
 	if error != OK:
-		return SaveResult.new(SaveResult.Status.IO_ERROR, "寫入失敗，%s" % error_string(error))
+		return _io_error("寫入失敗，%s" % error_string(error))
 	var written: SaveFiles.FileContent = _files.read(file)
 	if written.error != OK or written.bytes != bytes:
-		return SaveResult.new(SaveResult.Status.IO_ERROR, "重新讀取的內容與寫入不同")
+		return _io_error("重新讀取的內容與寫入不同", SaveResult.Cause.NOT_VERIFIED)
 	var result: LoadResult = _parse(written.bytes, catalog, file.get_file())
 	if result.status != LoadResult.Status.LOADED:
-		return SaveResult.new(SaveResult.Status.INVALID_STATE, "；".join(result.errors))
+		return SaveResult.new(SaveResult.Status.INVALID_STATE, "；".join(result.errors), SaveResult.Cause.INVALID_STATE)
 	return null
 
 

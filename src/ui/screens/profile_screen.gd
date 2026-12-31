@@ -160,6 +160,11 @@ func _setup_buttons(session: GameSession) -> void:
 	%SignButton.icon = context.art.texture("icon_sign")
 	%AgainButton.visible = session.can_sign(artist_id)
 	%AgainButton.pressed.connect(_play.bind(Story.AUDITION))
+	# 這一局已經結束，日常的對話不再成立，只看資料。
+	if session.state.phase == GameState.Phase.FINISHED:
+		%SignButton.hide()
+		(%TopBar as TopBar).back_button.grab_focus(true)
+		return
 	if session.is_signed(artist_id):
 		%SignButton.text = "聊一聊"
 		%SignButton.icon = context.art.texture("icon_talk")

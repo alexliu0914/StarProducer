@@ -41,6 +41,8 @@ var stops: Array[Stop] = []
 ## 排了幾堂課、實際上了幾堂、有收入的打工幾格。
 var planned_lessons: int
 var held_lessons: int
+## 上過課的能力有幾項。
+var held_abilities: int
 var shifts: int
 ## 整週沒有安排任何活動。
 var is_blank: bool
@@ -50,6 +52,7 @@ var is_blank: bool
 static func of(catalog: Catalog, report: WeekReport, growth: Array[AbilityGrowth]) -> WeekSummary:
 	var summary: WeekSummary = WeekSummary.new()
 	summary._count(catalog, report)
+	summary.held_abilities = growth.size()
 	summary._choose_highlights(catalog.abilities, growth)
 	summary.no_growth = summary._why_no_growth()
 	summary.headline = summary._choose_headline()

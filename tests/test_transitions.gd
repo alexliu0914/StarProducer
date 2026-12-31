@@ -70,6 +70,7 @@ func test_every_switch_uses_the_agreed_time() -> void:
 		[Routes.CITY_MAP, Routes.LOCATION, 250], [Routes.CITY_MAP, Routes.DIALOGUE, 250], [Routes.LOCATION, Routes.DIALOGUE, 150],
 		[Routes.LOCATION, Routes.PROFILE, 150], [Routes.OFFICE, Routes.CANDIDATES, 150], [Routes.DIALOGUE, Routes.LOCATION, 150],
 		[Routes.OFFICE, Routes.SCHEDULE, 150], [Routes.SCHEDULE, Routes.OFFICE, 150],
+		[Routes.SAVES, Routes.REPORT, 150], [Routes.REPORT, Routes.ENDING, 150], [Routes.REPORT, Routes.OFFICE, 220], [Routes.SAVES, Routes.ENDING, 150],
 	]:
 		check_eq(Motion.MSEC[Motion.between(sample[0], sample[1])], sample[2], "%s 到 %s" % [sample[0], sample[1]])
 	check_eq([Motion.MSEC[Motion.Kind.BACK], Motion.MSEC[Motion.Kind.WINDOW], Motion.MSEC[Motion.Kind.END_DAY]], [150, 120, 450], "返回、彈窗與結束今天")

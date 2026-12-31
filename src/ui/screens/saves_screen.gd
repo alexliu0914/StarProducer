@@ -25,12 +25,6 @@ const RECOVERY_TEXTS: Dictionary[LoadResult.Source, Array] = {
 	LoadResult.Source.BACKUP: ["正式存檔無法使用，\n找到%s的有效備份，是否讀取？", "讀取備份"],
 	LoadResult.Source.INTERRUPTED: ["上次存檔時遊戲意外中斷，\n找到%s的有效進度，是否恢復？", "恢復進度"],
 }
-const SAVE_PROBLEMS: Dictionary[SaveResult.Status, String] = {
-	SaveResult.Status.NO_GAME: "目前沒有進行中的遊戲。",
-	SaveResult.Status.PROTECTED: "這個欄位裡有目前讀不出來的存檔。為了不毀掉它，請換一個欄位，或先封存。",
-	SaveResult.Status.INVALID_STATE: "目前的遊戲狀態無法存檔，原有存檔沒有改變。",
-	SaveResult.Status.IO_ERROR: "寫入失敗，可能是空間不足。原有存檔沒有改變。",
-}
 
 var mode: Mode
 
@@ -46,6 +40,10 @@ func _setup() -> void:
 	(%TopBar as TopBar).show_state(null)
 	# 還沒開始遊戲時沒有東西可存。
 	%SaveTab.visible = context.state() != null
+	# 由週報與結束提示進來時只為了另存，讀取與刪除會離開這一局。
+	var only_saving: bool = params.get("only_saving", false)
+	%LoadTab.visible = not only_saving
+	%DeleteTab.visible = not only_saving
 	%SaveTab.pressed.connect(switch_to.bind(Mode.SAVE))
 	%LoadTab.pressed.connect(switch_to.bind(Mode.LOAD))
 	%DeleteTab.pressed.connect(switch_to.bind(Mode.DELETE))
@@ -147,7 +145,7 @@ func _save(slot: SaveStore.Slot) -> void:
 	if result.status == SaveResult.Status.SAVED:
 		modal.notice("存好了", "進度已保存到「%s」。" % SLOT_NAMES[slot])
 	else:
-		modal.notice("沒有存檔", SAVE_PROBLEMS[result.status])
+		modal.notice("沒有存檔", SaveWords.explain(result))
 
 
 ## 讀檔前先說明會失去什麼，取消時目前遊戲完全不變。
@@ -200,7 +198,7 @@ func _finish_loading(loaded: GameService.ConfirmedLoad, unreadable: String) -> v
 	match loaded.outcome:
 		GameService.ConfirmedLoad.Outcome.LOADED:
 			context.history.clear()
-			restart_at(_route_after_loading(context.service.session))
+			restart_at(Routes.for_progress(context.service.session))
 		GameService.ConfirmedLoad.Outcome.CHANGED:
 			# 確認視窗開著的時候，存檔可能已經換成另一份進度，例如進入背景時的自動存檔。玩家同意的是原本看到的那一份。
 			refresh()
@@ -215,9 +213,3 @@ func _delete(slot: SaveStore.Slot) -> void:
 	refresh()
 	if error != OK:
 		modal.notice("無法刪除", "檔案可能正被使用，請稍後再試。")
-
-
-## 有排到一半的行程時直接接著排，否則從工作室開始。
-static func _route_after_loading(session: GameSession) -> StringName:
-	var has_draft: bool = session.state.phase == GameState.Phase.PLANNING and not session.current_plan().slots.is_empty()
-	return Routes.SCHEDULE if has_draft else Routes.OFFICE
