@@ -90,7 +90,7 @@ SIMULATED。六種表情由核准的立繪以小幅位移產生，**只用來測
 |---|---|
 |定位、重組、透明度與縮放|已驗證，MEASURED|
 |接縫與穿透|已驗證，SIMULATED 表情|
-|真正的表情圖：膚色一致、髮絲與光影自然|只有周以辰的 `smile`（只換嘴）已核准，見 [p14b 紀錄](progress/ART-REAL-P14B.md)。改變眼睛或眉毛時 NOT VERIFIED|
+|真正的表情圖：膚色一致、髮絲與光影自然|只有周以辰的 `smile`（只換嘴，[p14b](progress/ART-REAL-P14B.md)）與江沐禾的 `surprised`（雙眼加嘴，[p14c](progress/ART-REAL-P14C.md)）已核准。改變眉毛時 NOT VERIFIED|
 |不同服裝共用表情|NOT VERIFIED，目前每人只有一套服裝|
 |手機效能與畫面|PENDING DEVICE VALIDATION|
 |表情名稱|已決定統一為八種，由 ART-OPT-003 處理與劇本的相容|

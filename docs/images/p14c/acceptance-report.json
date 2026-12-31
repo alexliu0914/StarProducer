@@ -1,0 +1,335 @@
+{
+ "schema": 1,
+ "report": "delivery",
+ "batch": "p14c",
+ "simulated": false,
+ "evidence": "REAL",
+ "note": "",
+ "notes": [],
+ "items": [
+  {
+   "path": "characters/mu/default/surprised.png",
+   "body": "mu/default",
+   "name": "surprised",
+   "sha256": "a1347d8719e4442af3d4e38a59d2b00ecd9b6cbada83e8dc387c0a9ecbff08b7",
+   "decision": "pass",
+   "notes": [
+    {
+     "level": "info",
+     "code": "look",
+     "message": "神情、長相與五官位置必須由人確認"
+    }
+   ],
+   "values": {
+    "overlay": {
+     "alpha_pixels": 0,
+     "alpha": 0.0,
+     "changed_area": [
+      544,
+      192,
+      144,
+      128
+     ],
+     "changed_pixels": 1532,
+     "outside_area": null,
+     "outside_max": 0.0,
+     "face_mean": 6.71,
+     "outside_pixels": 0.0,
+     "outside_mean": 0.0,
+     "beside_mean": 0.0,
+     "beside_p99": 0.0,
+     "uncovered_pixels": 0.0,
+     "clearance": 16,
+     "ring_mean": 0.0,
+     "ring_p99": 0.0,
+     "side_pixels": 0,
+     "human_review": false,
+     "exposed_ring_mean": 0.0,
+     "exposed_ring_p99": 0.0,
+     "side_drift": 0.0,
+     "skin_drift": 0.0
+    },
+    "aligned": false,
+    "recomposition": {
+     "1": 0,
+     "outside": 0,
+     "ghost": 0,
+     "alpha": 0,
+     "2": 1,
+     "4": 1,
+     "8": 0
+    }
+   },
+   "context": "eb054ea209bfc6bcd01bbd71e3c14a64ff85f842d47feb44bc4d2fbfd87c69fc",
+   "confirm": {
+    "brow-left": "畫面左眉完整",
+    "brow-right": "畫面右眉完整",
+    "eye-left": "畫面左眼完整",
+    "eye-right": "畫面右眼完整",
+    "mouth": "嘴巴完整"
+   },
+   "state": "accepted",
+   "review": {
+    "sha256": "a1347d8719e4442af3d4e38a59d2b00ecd9b6cbada83e8dc387c0a9ecbff08b7",
+    "context": "eb054ea209bfc6bcd01bbd71e3c14a64ff85f842d47feb44bc4d2fbfd87c69fc",
+    "status": "APPROVED",
+    "reviewer": "專案擁有者",
+    "date": "2026-12-31",
+    "note": "神情與長相核准。接受本張左眼視線約 2 像素的差異、下眼瞼亮斑、右嘴角內縮及淡陰影。上述差異僅適用本張個別審核，不得放寬其他素材的驗收門檻。",
+    "checks": {
+     "brow-left": "OK",
+     "brow-right": "OK",
+     "eye-left": "OK",
+     "eye-right": "OK",
+     "mouth": "OK"
+    },
+    "history": []
+   }
+  }
+ ],
+ "bodies": {
+  "mu/default": {
+   "registered": true,
+   "trial": false,
+   "patches": [
+    "neutral",
+    "surprised"
+   ],
+   "problems": [],
+   "confirm": []
+  }
+ },
+ "coverage": {
+  "table": {
+   "mu/default": {
+    "neutral": "existing",
+    "smile": "missing",
+    "happy": "missing",
+    "confident": "missing",
+    "determined": "missing",
+    "tired": "missing",
+    "disappointed": "missing",
+    "troubled": "missing",
+    "surprised": "pass"
+   },
+   "mu/growth2": {
+    "neutral": "missing",
+    "smile": "missing",
+    "happy": "missing",
+    "confident": "missing",
+    "determined": "missing",
+    "tired": "missing",
+    "disappointed": "missing",
+    "troubled": "missing",
+    "surprised": "missing"
+   },
+   "mu/growth3": {
+    "neutral": "missing",
+    "smile": "missing",
+    "happy": "missing",
+    "confident": "missing",
+    "determined": "missing",
+    "tired": "missing",
+    "disappointed": "missing",
+    "troubled": "missing",
+    "surprised": "missing"
+   },
+   "mu/growth4": {
+    "neutral": "missing",
+    "smile": "missing",
+    "happy": "missing",
+    "confident": "missing",
+    "determined": "missing",
+    "tired": "missing",
+    "disappointed": "missing",
+    "troubled": "missing",
+    "surprised": "missing"
+   },
+   "mu/growth5": {
+    "neutral": "missing",
+    "smile": "missing",
+    "happy": "missing",
+    "confident": "missing",
+    "determined": "missing",
+    "tired": "missing",
+    "disappointed": "missing",
+    "troubled": "missing",
+    "surprised": "missing"
+   },
+   "yuan/default": {
+    "neutral": "existing",
+    "smile": "missing",
+    "happy": "missing",
+    "confident": "missing",
+    "determined": "missing",
+    "tired": "missing",
+    "disappointed": "missing",
+    "troubled": "missing",
+    "surprised": "missing"
+   },
+   "yuan/growth2": {
+    "neutral": "missing",
+    "smile": "missing",
+    "happy": "missing",
+    "confident": "missing",
+    "determined": "missing",
+    "tired": "missing",
+    "disappointed": "missing",
+    "troubled": "missing",
+    "surprised": "missing"
+   },
+   "yuan/growth3": {
+    "neutral": "missing",
+    "smile": "missing",
+    "happy": "missing",
+    "confident": "missing",
+    "determined": "missing",
+    "tired": "missing",
+    "disappointed": "missing",
+    "troubled": "missing",
+    "surprised": "missing"
+   },
+   "yuan/growth4": {
+    "neutral": "missing",
+    "smile": "missing",
+    "happy": "missing",
+    "confident": "missing",
+    "determined": "missing",
+    "tired": "missing",
+    "disappointed": "missing",
+    "troubled": "missing",
+    "surprised": "missing"
+   },
+   "yuan/growth5": {
+    "neutral": "missing",
+    "smile": "missing",
+    "happy": "missing",
+    "confident": "missing",
+    "determined": "missing",
+    "tired": "missing",
+    "disappointed": "missing",
+    "troubled": "missing",
+    "surprised": "missing"
+   },
+   "tang/default": {
+    "neutral": "missing",
+    "smile": "missing",
+    "happy": "missing",
+    "confident": "missing",
+    "determined": "missing",
+    "tired": "missing",
+    "disappointed": "missing",
+    "troubled": "missing",
+    "surprised": "missing"
+   },
+   "tang/growth2": {
+    "neutral": "missing",
+    "smile": "missing",
+    "happy": "missing",
+    "confident": "missing",
+    "determined": "missing",
+    "tired": "missing",
+    "disappointed": "missing",
+    "troubled": "missing",
+    "surprised": "missing"
+   },
+   "tang/growth3": {
+    "neutral": "missing",
+    "smile": "missing",
+    "happy": "missing",
+    "confident": "missing",
+    "determined": "missing",
+    "tired": "missing",
+    "disappointed": "missing",
+    "troubled": "missing",
+    "surprised": "missing"
+   },
+   "tang/growth4": {
+    "neutral": "missing",
+    "smile": "missing",
+    "happy": "missing",
+    "confident": "missing",
+    "determined": "missing",
+    "tired": "missing",
+    "disappointed": "missing",
+    "troubled": "missing",
+    "surprised": "missing"
+   },
+   "tang/growth5": {
+    "neutral": "missing",
+    "smile": "missing",
+    "happy": "missing",
+    "confident": "missing",
+    "determined": "missing",
+    "tired": "missing",
+    "disappointed": "missing",
+    "troubled": "missing",
+    "surprised": "missing"
+   },
+   "zhou/default": {
+    "neutral": "missing",
+    "smile": "missing",
+    "happy": "missing",
+    "confident": "missing",
+    "determined": "missing",
+    "tired": "missing",
+    "disappointed": "missing",
+    "troubled": "missing",
+    "surprised": "missing"
+   },
+   "zhou/growth2": {
+    "neutral": "missing",
+    "smile": "missing",
+    "happy": "missing",
+    "confident": "missing",
+    "determined": "missing",
+    "tired": "missing",
+    "disappointed": "missing",
+    "troubled": "missing",
+    "surprised": "missing"
+   },
+   "zhou/growth3": {
+    "neutral": "missing",
+    "smile": "missing",
+    "happy": "missing",
+    "confident": "missing",
+    "determined": "missing",
+    "tired": "missing",
+    "disappointed": "missing",
+    "troubled": "missing",
+    "surprised": "missing"
+   },
+   "zhou/growth4": {
+    "neutral": "missing",
+    "smile": "missing",
+    "happy": "missing",
+    "confident": "missing",
+    "determined": "missing",
+    "tired": "missing",
+    "disappointed": "missing",
+    "troubled": "missing",
+    "surprised": "missing"
+   },
+   "zhou/growth5": {
+    "neutral": "missing",
+    "smile": "missing",
+    "happy": "missing",
+    "confident": "missing",
+    "determined": "missing",
+    "tired": "missing",
+    "disappointed": "missing",
+    "troubled": "missing",
+    "surprised": "missing"
+   }
+  },
+  "total": 180,
+  "missing": 177
+ },
+ "summary": {
+  "accepted": 1,
+  "pending": 0,
+  "rejected": 0,
+  "simulated": 0
+ },
+ "result": "accepted"
+}

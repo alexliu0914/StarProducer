@@ -120,5 +120,5 @@ python3 tools/art/assess_base.py tang/default /tmp/tang.png --output build/art/b
 結束碼 0 為沒有問題，1 為有 WARNING，2 為有 ERROR，3 為無法執行。
 原始數據：[唐心妍](images/art-opt-004b/base-tang-default.json)、[周以辰](images/art-opt-004b/base-zhou-default.json)。
 ## 尚未驗證
-* 正式表情圖：周以辰 `smile` V2 已核准（2026-12-31），其餘 NOT VERIFIED。
+* 正式表情圖：周以辰 `smile` V2 與江沐禾 `surprised` V3 已核准（2026-12-31），其餘 NOT VERIFIED。
 * 手機實機：PENDING DEVICE VALIDATION。
