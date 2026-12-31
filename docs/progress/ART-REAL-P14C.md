@@ -60,7 +60,7 @@
 
 * 眼睛要下移、嘴要上移，是因為 V2 整張重畫時五官的間距變了，眼到嘴比立繪長約 4 像素。平移讓眼角回到立繪的位置，差約 1 像素以內。
 * 眉毛沒有取用 V2，因此避開了 V2 眉毛伸進瀏海的問題。
-* 規格寫成案例，見 [CHARACTER_DELIVERY](../CHARACTER_DELIVERY.md) 的「雙眼加嘴的案例」。
+* 規格寫成案例，見 [CHARACTER_DELIVERY](../CHARACTER_DELIVERY.md) 的「案例 2」。
 ### 重現指令
 ```bash
 mkdir -p /tmp/archive && git archive origin/art/source-archive art/source/characters p14c | tar -x -C /tmp/archive

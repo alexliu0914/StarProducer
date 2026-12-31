@@ -1,5 +1,5 @@
 # ART-OPT-002 到 004 計畫與進度
-2026-12-29。[PR #18](https://github.com/alexliu0914/StarProducer/pull/18) 已合併，六項問題與後續三項決策都已由專案擁有者決定。各項使用獨立的 PR。2026-12-30 第一批三張正式表情圖全部 REJECT。2026-12-31 周以辰 `smile` V2 與江沐禾 `surprised` V3 先後正式核准。
+2026-12-29。[PR #18](https://github.com/alexliu0914/StarProducer/pull/18) 已合併，六項問題與後續三項決策都已由專案擁有者決定。各項使用獨立的 PR。2026-12-30 第一批三張正式表情圖全部 REJECT。2026-12-31 四位藝人各有一張正式核准。
 
 標示：MEASURED 為實際量得，ESTIMATED 為估算，NOT VERIFIED 為尚未驗證。
 ## 已核准的決策
@@ -36,6 +36,8 @@
 |007A|五個必填的五官審核欄位|PR #41，已合併，見 [ART-OPT-007A 紀錄](progress/ART-OPT-007A.md)|
 |真實素材|周以辰 `smile` V2|核准，見 [p14b 紀錄](progress/ART-REAL-P14B.md)|
 |真實素材|江沐禾 `surprised` V3|核准，見 [p14c 紀錄](progress/ART-REAL-P14C.md)|
+|真實素材|唐心妍 `troubled` V4|核准，見 [p14f 紀錄](progress/ART-REAL-P14F.md)|
+|真實素材|許知遠 `determined` V1|核准，見 [p14g 紀錄](progress/ART-REAL-P14G.md)|
 |007B|局部五官合成工具|暫不啟動，見 [計畫](ART-OPT-007-PLAN.md)|
 |正式整合|修改 `CharacterView`、`ArtLibrary` 與美術清單|未核准|
 ## 九種表情的相容性
@@ -68,7 +70,7 @@
 唐心妍 V4 與周以辰 V1 已於 2026-12-29 正式核准，見 [BASE_ASSESSMENT](BASE_ASSESSMENT.md)。
 
 1. 周以辰的臉部遮罩可以進入表情試作，眼鏡與瀏海必須保持原樣。
-2. 唐心妍的臉部遮罩核准進入試作。第一張為 `troubled`，通過驗收後才能展開其餘七種。
+2. 唐心妍的臉部遮罩核准進入試作。第一張 `troubled` 已於 2026-12-31 核准，其餘七種由專案擁有者指定後才開始。
 3. 兩位登記到美術清單與遊戲需要另外核准。周以辰 V1 在品質 95 的臉部為 39.28 dB，未達 40 dB，登記時使用品質 0.98（已核准），並把兩位加進立繪壓縮的遊戲測試。
 ### 正式整合
 需要另外核准，內容如下：
@@ -85,5 +87,5 @@ ESTIMATED。立繪 305 KiB，每張覆蓋圖 65 KiB（MEASURED 的模擬圖平�
 |4 位 × 5 套|17 MiB|
 |30 位 × 5 套|130 MiB|
 ## 尚未驗證
-* p14a 已證實整張重畫會退件。只換嘴（p14b）與換雙眼加嘴（p14c）各有一張合格。改變眉毛的交付能否合格：NOT VERIFIED。
+* p14a 已證實整張重畫會退件。局部合成有四張合格，每種做法只有一個例子。眉毛整條上揚、露齒大笑與其他服裝：NOT VERIFIED。
 * 不同服裝共用表情、手機畫面與效能。
