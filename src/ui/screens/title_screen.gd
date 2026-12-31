@@ -37,7 +37,7 @@ func _is_empty(slot: SaveStore.Slot) -> bool:
 
 
 func _ask_to_start() -> void:
-	var note: String = "開發版本：目前可以探索城市、簽下一位新人並安排每週行程。執行行程還沒有開放。"
+	var note: String = "開發版本：目前可以探索城市、簽下一位新人並一起經營第一個月。"
 	var warning: Array[String] = _autosave_warning()
 	if warning.is_empty():
 		modal.confirm("開發中", note, "開始新遊戲", _start, "返回")
@@ -79,5 +79,5 @@ func _autosave_warning() -> Array[String]:
 
 func _start() -> void:
 	context.history.clear()
-	context.service.start_new_game(int(Time.get_unix_time_from_system() * 1000.0))
+	context.service.start_new_game(context.new_seed.call())
 	restart_at(Routes.PROLOGUE)

@@ -31,6 +31,8 @@ enum Outcome {
 	NO_COUNTERS,
 	## 指令依據的是舊的談判進度，例如連點或過期的畫面。
 	STALE_TALKS,
+	## 行程、階段或公司的狀況和玩家確認的預覽不同，要重新預覽。
+	STALE_PREVIEW,
 }
 
 ## 還沒揭露的能力。
@@ -995,6 +997,23 @@ func weekly_lessons(plan: WeekPlan) -> Dictionary[String, Vector2i]:
 	return result
 
 
+## 目前行程的預覽，供玩家確認。不改變狀態。行程不能執行時回傳 null，原因由 check_plan 取得。
+func preview_week() -> WeekPreview:
+	var expected: WeekOutlook = outlook(state.plan)
+	return WeekPreview.new(state, state.plan, expected) if expected else null
+
+
+## 執行玩家確認過的預覽。行程、階段或結算的前提已經和當時不同時不執行，也不改變任何東西，要重新預覽並確認。
+func commit_preview(confirmed: WeekPreview) -> Outcome:
+	var outcome: Outcome = check_plan(state.plan)
+	if outcome != Outcome.OK:
+		return outcome
+	if confirmed == null or not confirmed.matches(preview_week()):
+		return Outcome.STALE_PREVIEW
+	return commit_week(confirmed.plan)
+
+
+## 畫面使用 commit_preview，執行的才會是玩家看過的內容。
 func commit_week(plan: WeekPlan) -> Outcome:
 	var outcome: Outcome = check_plan(plan)
 	if outcome == Outcome.OK:

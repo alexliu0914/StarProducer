@@ -54,12 +54,17 @@ func _write(catalog: Catalog) -> void:
 		Scout.sign(service.session, "mu")
 	# 每週有三個保存點：排好的草稿、結算、關閉週報。
 	while true:
-		for slot: int in [0, 3, 6, 9, 12, 15]:
-			service.session.set_slot(slot, "shift")
-		service.flush_progress()
-		_acknowledge(service)
-		service.session.commit_week(service.session.current_plan())
-		_acknowledge(service)
+		# 上一次可能停在週報，讀回後由週報接著走，不再結算。
+		if service.session.state.phase == GameState.Phase.PLANNING:
+			for slot: int in [0, 3, 6, 9, 12, 15]:
+				service.session.set_slot(slot, "shift")
+			service.flush_progress()
+			_acknowledge(service)
+			# 與畫面相同：預覽之前已經保存草稿，接著執行玩家確認的那一份。
+			if service.session.commit_preview(service.session.preview_week()) != GameSession.Outcome.OK:
+				push_error("預覽之後不能執行")
+				return
+			_acknowledge(service)
 		service.session.close_report()
 		_acknowledge(service)
 

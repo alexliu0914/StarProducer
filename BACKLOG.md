@@ -33,7 +33,7 @@
    * SAVE-005 存檔第 11 版。設計於 2026-12-29 核准，見 [SAVE-005-PLAN](docs/SAVE-005-PLAN.md)：
       * ~~SAVE-005A 原檔保留的修正與已發布 ID 的保護。必須在 005B 之前。~~ 已合併（PR #33）。
       * ~~SAVE-005B 第 11 版格式（開局現金、最後一週、負債寬限）與第 10 版遷移。~~ 已合併（PR #36）。
-      * SAVE-005C 舊行程的相容與修正。已實作，待審查。修正的畫面由 P1.4F 完成。
+      * ~~SAVE-005C 舊行程的相容與修正。~~ 已合併（PR #39）。一次修正的畫面由 P1.4F 完成。
 6. P1.4-PRE 前置修正：`terms_of()`、`decided_option()`、`StoryPlayer.options()`、`StoryPlayer.step` 與 `StoryPlayer.scene` 五條路徑全部隔離，`GameSession.choose()` 改為依 ID 查找正式選項並重新確認條件，並加入主亂數不在初始狀態的存檔測試。已實作，待審查。範圍與測試見 [P1.4-PLAN](docs/P1.4-PLAN.md) 的「開始前必須完成」。可以與第 5 項同時進行。
 7. P1.4 每週行程介面、預覽與週報，正式規格見 [P1.4-PLAN](docs/P1.4-PLAN.md)。 不等待 SAVE-005B；舊行程修正的畫面需要 SAVE-005C，共用介面見 SAVE-005-PLAN。P1.4 與第 11 版都合併後進行整合回歸。
    * 畫面透過 `GameSession` 查詢目前操作的藝人，不在畫面中假設只有一位。
@@ -83,6 +83,17 @@
 |以修正後的工具重跑變異檢查|`profile_screen.gd` 先前的結論不可靠：測試組合在未改動時就會失敗，每一項都被誤判成抓到。工具與測試已在 PR #35 修正|`tools/check_mutations.py`|
 |談判桌反提案按鈕|模擬兩側瀏海時，寬度隨分成在 200 與 206 像素之間改變|`talks_screen.gd`|
 |草稿變動的偵測|目前比較 `hash` 摘要，理論上可能碰撞而漏存。評估改為直接比較必要的狀態快照|`game_service.gd` 的 `_progress_of`|
+### 四週錄影審查的玩法建議
+2026-12-31 專案擁有者看過兩位藝人的四週錄影後提出。視覺方向已核准，以下不在 P1.4D-3 實作，也不修改經營規則與數值。
+
+|項目|說明|
+|---|---|
+|複製上週行程|提高優先度|
+|清空本週行程|評估是否加入|
+|能力首次突破|加入角色專屬的反應|
+|發現天賦|搭配角色的台詞與表情|
+|減少每週重複相同的排程|P1.5 優先使用徵選、事件與對手成長|
+|排程的操作次數與重複感|在實機試玩時評估，PENDING DEVICE VALIDATION|
 ### 週報與雷達圖的視覺調整
 2026-12-31 P1.4D-2 人工視覺驗收提出，不阻擋合併。不因此重構雷達圖或修改人物位置。
 
@@ -177,11 +188,13 @@
 
 ## 美術待辦
 以下由 ChatGPT 美術端製作，不阻擋其他工作。規格見 [CHARACTER_DELIVERY](docs/CHARACTER_DELIVERY.md)。
-* 唐心妍 `default` 基礎立繪 V4：2026-12-29 正式核准，馬尾的半透明邊緣接受人工審核，門檻不變。側臉使用 ART-OPT-005 的新做法，見 [EDGE_OVERLAY](docs/EDGE_OVERLAY.md)。**先只製作 `troubled`，通過驗收後才展開其餘七種**。V1（p14a）退件，要重畫。人物高度目標 1,510 像素，合格 1,500～1,525，不登記例外，不修改或覆蓋 V2。
+* 唐心妍 `default` 基礎立繪 V4：2026-12-29 正式核准，馬尾的半透明邊緣接受人工審核，門檻不變。側臉使用 ART-OPT-005 的新做法，見 [EDGE_OVERLAY](docs/EDGE_OVERLAY.md)。`troubled` V4（p14f）已於 2026-12-31 正式核准，見 [紀錄](docs/progress/ART-REAL-P14F.md)。其餘七種由專案擁有者指定後才製作，並要先另開變更修改試作登記。人物高度目標 1,510 像素，合格 1,500～1,525，不登記例外，不修改或覆蓋 V2。
 * 周以辰 `default` 基礎立繪 V1：2026-12-29 正式核准，臉部遮罩可以進入表情試作，眼鏡與瀏海必須保持原樣。`smile` V2（p14b）已於 2026-12-31 正式核准，見 [紀錄](docs/progress/ART-REAL-P14B.md)。登記到遊戲時使用品質 0.98（2026-12-30 核准），見 [EDGE_OVERLAY](docs/EDGE_OVERLAY.md)。未來新增的藝人使用相同的高度規格。
 * 立繪壓縮的既有異常記錄在 `tools/art/noise_baseline.json`，新增或變大就失敗。以手機確認看不看得到，PENDING DEVICE VALIDATION，**重點是周以辰 720p 全身的色版偏移 5.25**，清單見 [TESTING](docs/TESTING.md) 的「美術的手機實測重點」。基準只能由人審查後修改，見 [ART-OPT-006](docs/progress/ART-OPT-006.md)。
-* 江沐禾 `surprised` V3（p14c）已於 2026-12-31 正式核准，見 [紀錄](docs/progress/ART-REAL-P14C.md)。雙眼加嘴的做法用到平移與調色，只有這一個例子，尚未證實普遍適用。
-* 暫不批量製作表情，下一張由專案擁有者指定。只換嘴的做法已有合格的例子，見 [CHARACTER_DELIVERY](docs/CHARACTER_DELIVERY.md) 的「局部嘴型合成」；雙眼加嘴有一個例子；改變眉毛還沒有。
+* 江沐禾 `surprised` V3（p14c）已於 2026-12-31 正式核准，見 [紀錄](docs/progress/ART-REAL-P14C.md)。
+* 許知遠 `determined` V1（p14g）已於 2026-12-31 正式核准，見 [紀錄](docs/progress/ART-REAL-P14G.md)。
+* 工具不會提示遮罩以內的鼻子被改變（唐心妍 V3 的鼻樑亮邊），目前由人工比對。要不要加入自動檢查由專案擁有者決定。
+* 暫不批量製作表情，下一張由專案擁有者指定。四種合成方式各有一個合格的例子，都還沒有證實普遍適用，見 [CHARACTER_DELIVERY](docs/CHARACTER_DELIVERY.md) 的「已驗證的合成案例」。
 * 局部五官合成工具（ART-OPT-007B-1、007B-2）暫不啟動，見 [計畫](docs/ART-OPT-007-PLAN.md)。
 * 周以辰正式登記到遊戲之前，`expression_sets.json` 必須能保留「不可改變的物件」（目前只有試作登記支援），否則鏡框的必填確認會消失。
 * 跨服裝共用五官的試作，一位、一套、一種表情。只有計畫，**需要另外核准**，見 [EXPRESSION_SHARING_PLAN](docs/EXPRESSION_SHARING_PLAN.md)。

@@ -3,7 +3,7 @@
 ## 呼叫順序
 load_catalog → new_game(seed) → scout → open_talks(id) → propose(id, share, turn) → sign(id, share) → set_slot(index, action_id) → preview(plan) → commit_week(plan, enter) → resolve_choice(event_id, option_id) → report。
 
-scout 在程式中為播放劇情，由 `read_step` 與 `choose` 記錄，見 [SCOUTING_SYSTEM](SCOUTING_SYSTEM.md)。談合約見 [CONTRACT_SYSTEM](CONTRACT_SYSTEM.md)。sign 在程式中為 `sign_artist`，因 `sign` 是引擎內建函式，且必須先完成試演並談妥分成。plan 帶有週次，用來辨識舊週指令。commit_week 後進入 report 階段，`close_report` 才前進到下一週或結束。enter 於 P1.5 加入徵選時一併加入。
+scout 在程式中為播放劇情，由 `read_step` 與 `choose` 記錄，見 [SCOUTING_SYSTEM](SCOUTING_SYSTEM.md)。談合約見 [CONTRACT_SYSTEM](CONTRACT_SYSTEM.md)。sign 在程式中為 `sign_artist`，因 `sign` 是引擎內建函式，且必須先完成試演並談妥分成。plan 帶有週次，用來辨識舊週指令。畫面以 `preview_week` 取得預覽，再以 `commit_preview` 執行玩家確認過的那一份，內容不同時不執行。commit_week 後進入 report 階段，`close_report` 才前進到下一週或結束。enter 於 P1.5 加入徵選時一併加入。
 
 預覽在副本運作，完全禁止修改正式狀態或推進亂數。拒絕重複提交與舊週指令。每筆結果帶來源 ID、金額、能力前後值、原因。週報從紀錄彙總。
 

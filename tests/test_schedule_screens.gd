@@ -133,10 +133,11 @@ func test_debt_and_bankruptcy_are_warned() -> void:
 	check(_text(shell, "CashLabel").contains("公司會破產"), "破產：%s" % _text(shell, "CashLabel"))
 
 
-func test_running_the_week_is_clearly_not_open_yet() -> void:
+## 開放執行之後，這個畫面不再標示未開放。預覽與執行見 test_run_week_screens。
+func test_this_week_can_be_previewed() -> void:
 	var shell: AppShell = await _board()
 	var button: Button = _node(shell, "StartButton")
-	check(button != null and button.disabled and _texts(button).contains("尚未開放"), "標示未開放而且不能按")
+	check(button != null and not button.disabled and button.text == "預覽這週" and not _texts(shell.screen).contains("尚未開放"), "可以預覽")
 	check_eq(_session(shell).state.phase, GameState.Phase.PLANNING, "沒有結算")
 
 
