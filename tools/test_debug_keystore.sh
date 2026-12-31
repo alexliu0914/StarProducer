@@ -52,6 +52,31 @@ accepts() {
 		-alias androiddebugkey 2>/dev/null | grep -q PrivateKeyEntry || { echo "結果不是可用的金鑰"; return 1; }
 }
 
+# 交付模式：指定預期指紋。情境 期望訊息 Secret 既有金鑰樣本或空字串 預期指紋 是否成功。失敗時不留下痕跡，也不顯示指紋以外的內容。
+delivers() {
+	local dir="$WORK/$1" output before status=0
+	mkdir "$dir"
+	[[ -z "$4" ]] || cp "$WORK/samples/$4" "$dir/debug.keystore"
+	before="$(snapshot "$dir")"
+	output="$(ANDROID_CERT_SHA256="$5" ANDROID_DEBUG_KEYSTORE_BASE64="$3" "$SCRIPT" "$dir/debug.keystore" 2>&1)" || status=1
+	[[ "$output" == "$2" ]] || { echo "預期「$2」，實際「$output」"; return 1; }
+	[[ "$status" == "$6" ]] || { echo "結束碼 $status"; return 1; }
+	[[ "$status" == 0 || "$(snapshot "$dir")" == "$before" ]] || { echo "既有金鑰改變或留下檔案"; return 1; }
+}
+
+# 找不到 keytool 時說明真正的原因，不可誤說成金鑰不對。
+no_keytool() {
+	local dir="$WORK/no-keytool" output
+	mkdir "$dir"
+	cp "$WORK/samples/valid" "$dir/debug.keystore"
+	if output="$(JAVA_HOME="$WORK/no-jdk" ANDROID_CERT_SHA256="$1" "$SCRIPT" "$dir/debug.keystore" 2>&1)"; then echo "應該失敗"; return 1; fi
+	[[ "$output" == "找不到可用的 keytool，請安裝 JDK 17 以上" ]] || { echo "實際「$output」"; return 1; }
+}
+
+fingerprint() {
+	"$KEYTOOL" -exportcert -keystore "$WORK/samples/$1" -storepass android -alias androiddebugkey 2>/dev/null | sha256sum | cut -d" " -f1
+}
+
 # 檢查途中收到訊號：既有金鑰不變，暫存目錄也要清掉。以會停住的假 keytool 固定中斷時機。
 interrupted() {
 	local dir="$WORK/interrupted" fake="$WORK/fake-jdk" before pid
@@ -139,6 +164,16 @@ run "有效金鑰首次安裝" accepts install "使用固定的測試金鑰" "$(
 run "有效的 EC 金鑰" accepts ec-key "使用固定的測試金鑰" "$(encode ec)" old ec
 run "沒有 Secret 時沿用既有金鑰" accepts keep "沿用既有的測試金鑰" "" old old
 run "沒有 Secret 也沒有金鑰時產生" accepts generate "已產生新的測試金鑰，這個 APK 無法覆蓋安裝其他金鑰簽出的版本" "" "" ""
+
+MISSING="測試金鑰無效：交付用的 APK 需要固定的測試金鑰，沒有 ANDROID_DEBUG_KEYSTORE_BASE64 也沒有既有金鑰。既有金鑰未變更"
+OTHER="測試金鑰無效：憑證指紋與登記的不同，簽出的 APK 無法覆蓋安裝。既有金鑰未變更"
+run "交付：沒有固定金鑰時失敗，不產生臨時金鑰" delivers strict-missing "$MISSING" "" "" "$(fingerprint valid)" 1
+run "交付：固定金鑰相符" delivers strict-valid "使用固定的測試金鑰" "$(encode valid)" "" "$(fingerprint valid)" 0
+run "交付：Secret 是別的金鑰" delivers strict-other "$OTHER" "$(encode old)" valid "$(fingerprint valid)" 1
+run "交付：沿用的金鑰相符" delivers strict-kept "沿用既有的測試金鑰" "" valid "$(fingerprint valid)" 0
+run "交付：沿用的是臨時金鑰" delivers strict-temporary "$OTHER" "" old "$(fingerprint valid)" 1
+run "交付：沿用的金鑰已損壞" delivers strict-broken "測試金鑰無效：無法讀取 Keystore，或密碼不符。既有金鑰未變更" "" truncated "$(fingerprint valid)" 1
+run "交付：找不到 keytool" no_keytool "$(fingerprint valid)"
 
 failed=0
 for index in "${!pids[@]}"; do

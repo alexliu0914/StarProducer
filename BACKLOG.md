@@ -79,7 +79,6 @@
 |---|---|---|
 |設定的安全寫入|直接覆寫原檔，寫入失敗仍回報成功。改為先寫暫存檔、驗證再替換|`settings_store.gd`|
 |已讀紀錄的安全寫入|同上|`read_log.gd`|
-|標題顯示版本與 Git Commit|版本文字寫死為「P1.3E 開發版」|`title_screen.gd`|
 |以修正後的工具重跑變異檢查|`profile_screen.gd` 先前的結論不可靠：測試組合在未改動時就會失敗，每一項都被誤判成抓到。工具與測試已在 PR #35 修正|`tools/check_mutations.py`|
 |談判桌反提案按鈕|模擬兩側瀏海時，寬度隨分成在 200 與 206 像素之間改變|`talks_screen.gd`|
 |草稿變動的偵測|目前比較 `hash` 摘要，理論上可能碰撞而漏存。評估改為直接比較必要的狀態快照|`game_service.gd` 的 `_progress_of`|

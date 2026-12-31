@@ -4,8 +4,8 @@ extends GameScreen
 
 
 func _setup() -> void:
-	var version: String = ProjectSettings.get_setting("application/config/version")
-	%VersionLabel.text = "版本 %s　P1.3E 開發版" % version
+	var build: BuildInfo = BuildInfo.read()
+	%VersionLabel.text = build.title()
 	%StartButton.pressed.connect(_ask_to_start)
 	%LoadButton.pressed.connect(go_to.bind(Routes.SAVES, {"saving": false}))
 	%SettingsButton.pressed.connect(modal.show_settings)
@@ -19,7 +19,7 @@ func _setup() -> void:
 		return
 	context.service.close_game()
 	%LoadButton.disabled = SaveStore.Slot.values().all(_is_empty)
-	print("StarProducer %s 啟動完成" % version)
+	print("StarProducer %s 啟動完成" % " ".join([build.version, build.commit]).strip_edges())
 
 
 ## 標題是第一個畫面，返回鍵代表離開遊戲。桌面的 Esc 鍵不離開，避免誤觸。
