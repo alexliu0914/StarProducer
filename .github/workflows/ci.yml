@@ -15,11 +15,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify:
+  scope:
     outputs:
+      linux: ${{ steps.scope.outputs.linux }}
       windows: ${{ steps.scope.outputs.windows }}
+      base: ${{ steps.scope.outputs.base }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -57,21 +59,46 @@ jobs:
           echo "base=$(git rev-parse --verify --quiet "$base^{commit}" || true)" >> "$GITHUB_OUTPUT"
           echo "windows=$windows" >> "$GITHUB_OUTPUT"
           echo "Linux=$linux Windows=$windows" >> "$GITHUB_STEP_SUMMARY"
-      - if: steps.scope.outputs.linux == 'true'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+
+  # 與 art 互不依賴，因此同時執行。兩者的內容合起來等於完整的 Linux 驗證。
+  verify:
+    needs: scope
+    if: needs.scope.outputs.linux == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .toolchain/godot-*
+          key: godot-editor-${{ hashFiles('tools/versions.env', 'tools/common.sh', 'tools/install_godot.sh') }}
+      - name: 安裝固定版本的 Godot
+        run: tools/install_godot.sh
+      - name: 啟動、資料與測試驗證
+        run: tools/verify.sh
+
+  # 畫質工具的完整測試與容量報告。verify.sh 沒有 Pillow，會略過其中一部分，因此不能只靠它。
+  art:
+    needs: scope
+    if: needs.scope.outputs.linux == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .toolchain/godot-*
           key: godot-editor-${{ hashFiles('tools/versions.env', 'tools/common.sh', 'tools/install_godot.sh') }}
       - name: 安裝固定版本的 Godot
         id: godot
-        if: steps.scope.outputs.linux == 'true'
         run: tools/install_godot.sh
-      - name: 啟動、資料與測試驗證
-        if: steps.scope.outputs.linux == 'true'
-        run: tools/verify.sh
       # 畫質工具需要 Pillow。雜湊固定，裝在暫存目錄，不影響系統的 Python。
       - name: 畫質與圖層工具的測試
-        if: steps.scope.outputs.linux == 'true'
         env:
           ART_REQUIRE_PILLOW: "1"
           ART_REQUIRE_GODOT: "1"
@@ -83,9 +110,9 @@ jobs:
       - name: 美術容量報告
         id: size
         # 前面的檢查失敗時更需要報告，因此只要 Godot 裝好就執行。
-        if: ${{ !cancelled() && steps.scope.outputs.linux == 'true' && steps.godot.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.godot.outcome == 'success' }}
         env:
-          BASE_SHA: ${{ steps.scope.outputs.base }}
+          BASE_SHA: ${{ needs.scope.outputs.base }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: tools/art/size_report.sh pck "$BASE_SHA"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -98,8 +125,8 @@ jobs:
 
   # 檔案替換與鎖定的行為和 Linux 不同，因此在真正的 Windows 上執行同一組測試。
   windows:
-    needs: verify
-    if: needs.verify.outputs.windows == 'true'
+    needs: [scope, verify, art]
+    if: needs.scope.outputs.windows == 'true'
     runs-on: windows-2025
     timeout-minutes: 15
     steps:
