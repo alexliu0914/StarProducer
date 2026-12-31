@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # 準備 Android 測試金鑰。用法：tools/debug_keystore.sh <金鑰路徑>
 # 有 ANDROID_DEBUG_KEYSTORE_BASE64 時改用它，否則沿用既有金鑰，沒有才產生。
+# 設定 ANDROID_CERT_SHA256 時為交付模式：沒有固定金鑰，或憑證指紋不同就失敗，絕不改用臨時金鑰。
 # 新金鑰先放在暫存目錄，全部檢查通過才替換。任何失敗都不動既有金鑰。
 set -euo pipefail
 
@@ -13,10 +14,7 @@ PASSWORD=android
 secret="${ANDROID_DEBUG_KEYSTORE_BASE64:-}"
 unset ANDROID_DEBUG_KEYSTORE_BASE64
 
-if [[ -z "$secret" && -f "$KEYSTORE" ]]; then
-	echo "沿用既有的測試金鑰"
-	exit 0
-fi
+expected="${ANDROID_CERT_SHA256:-}"
 
 fail() {
 	echo "測試金鑰無效：$1。既有金鑰未變更" >&2
@@ -28,7 +26,31 @@ keytool_quiet() {
 	"$KEYTOOL" -J-Duser.language=en "$@" 2>/dev/null </dev/null
 }
 
-command -v "$KEYTOOL" >/dev/null || { echo "找不到可用的 keytool，請安裝 JDK 17 以上" >&2; exit 1; }
+need_keytool() {
+	command -v "$KEYTOOL" >/dev/null || { echo "找不到可用的 keytool，請安裝 JDK 17 以上" >&2; exit 1; }
+}
+
+# 由 keytool 的列表取出憑證指紋，改成和 apksigner 相同的寫法。
+check_fingerprint() {
+	local found
+	[[ -n "$expected" ]] || return 0
+	found="$(sed -nE 's/^Certificate fingerprint \(SHA-256\): //p' <<<"$1" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+	[[ "$found" == "$expected" ]] || fail "憑證指紋與登記的不同，簽出的 APK 無法覆蓋安裝"
+}
+
+if [[ -z "$secret" && ! -f "$KEYSTORE" && -n "$expected" ]]; then
+	fail "交付用的 APK 需要固定的測試金鑰，沒有 ANDROID_DEBUG_KEYSTORE_BASE64 也沒有既有金鑰"
+fi
+if [[ -z "$secret" && -f "$KEYSTORE" ]]; then
+	if [[ -n "$expected" ]]; then
+		need_keytool
+		kept="$(keytool_quiet -list -keystore "$KEYSTORE" -storepass "$PASSWORD" -alias "$ALIAS")" || fail "無法讀取 Keystore，或密碼不符"
+		check_fingerprint "$kept"
+	fi
+	echo "沿用既有的測試金鑰"
+	exit 0
+fi
+need_keytool
 
 # 與目標同一個檔案系統，mv 才是單一步驟的替換。
 workdir="$(mktemp -d "$(dirname "$KEYSTORE")/keystore.XXXXXX")"
@@ -53,6 +75,7 @@ store=(-keystore "$candidate" -storetype PKCS12 -storepass "$PASSWORD")
 keytool_quiet -list "${store[@]}" >/dev/null || fail "無法讀取 Keystore，或密碼不符"
 entry="$(keytool_quiet -list "${store[@]}" -alias "$ALIAS")" || fail "找不到別名 $ALIAS"
 grep -q "PrivateKeyEntry" <<<"$entry" || fail "別名 $ALIAS 沒有私鑰"
+check_fingerprint "$entry"
 # 以私鑰簽出憑證請求，再用憑證的公鑰驗章，證明私鑰可用且與憑證成對。
 keytool_quiet -certreq "${store[@]}" -keypass "$PASSWORD" -alias "$ALIAS" -file "$workdir/request" >/dev/null \
 	|| fail "私鑰無法簽章"
