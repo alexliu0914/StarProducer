@@ -70,9 +70,9 @@ Actions 從 GitHub Secret `ANDROID_DEBUG_KEYSTORE_BASE64` 讀取固定金鑰。�
 
 設定後第一次安裝仍需移除舊版。請自行備份金鑰，遺失後須重新安裝。正式簽章屬發布工作，尚未設定。
 ### 首發與之後的更新
-規格，尚未實作。之後的內容一律以相同簽章的新版 APK 覆蓋更新，保留玩家進度，見 [RELEASE_SIGNING_PLAN](RELEASE_SIGNING_PLAN.md)。
+版本換算與交付前的核對已由 PR #51 實作，正式簽章尚未實作。之後的內容一律以相同簽章的新版 APK 覆蓋更新，保留玩家進度，見 [RELEASE_SIGNING_PLAN](RELEASE_SIGNING_PLAN.md)。
 * 套件名稱與簽章金鑰在首發之後不可改變。改用正式金鑰之後，不能覆蓋以測試金鑰安裝的版本。
-* 每次對外交付都要增加 `version/code`。目前固定為 1。
+* 每次交付新的內容都要提高 `config/version`，`version/code` 依上方「版本識別」換算，不是每次加 1。之後的安排見 RELEASE_SIGNING_PLAN 的「版本如何保持遞增」。
 ## 安裝測試
 * Windows：執行 `StarProducer.exe`。檔案未簽章，SmartScreen 可能警告。
 * Android：見 [TRIAL_GUIDE](TRIAL_GUIDE.md)，包含覆蓋安裝與四週驗收表。
