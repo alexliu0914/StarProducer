@@ -1,0 +1,79 @@
+name: Expression Demo
+
+# 表情展示原型的 APK。不是正式遊戲，Application ID 不同。只在展示原型有變更的 PR 執行，也可以手動執行。
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - tools/prototypes/expression_demo/**
+      - tools/build_expression_demo.sh
+      - tools/art/build_expression_demo.py
+      - tools/art/prototype/expression_figure.gd
+      - .github/workflows/expression-demo.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: expression-demo-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 核准素材所在的提交
+        id: materials
+        run: |
+          set -euo pipefail
+          commit="$(python3 -c 'import json; print(json.load(open("tools/prototypes/expression_demo/materials.json"))["archive_commit"])')"
+          [[ "$commit" =~ ^[0-9a-f]{40}$ ]]
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+      # 只取核准的批次與基礎立繪。放在 build/ 之下，不會被 Godot 掃描，也不會提交。
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ steps.materials.outputs.commit }}
+          path: build/archive
+          sparse-checkout: |
+            art/source/characters
+            p14b
+            p14c
+            p14f
+            p14g
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .toolchain/godot-*
+          key: godot-android-${{ hashFiles('tools/versions.env', 'tools/common.sh', 'tools/install_godot.sh') }}
+      - name: 安裝 Godot 與 Android 匯出範本
+        run: tools/install_godot.sh android
+      - name: 安裝固定版本的 Android build-tools
+        run: |
+          source tools/versions.env
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          (yes || true) | "$sdkmanager" --install "build-tools;$ANDROID_BUILD_TOOLS" "platform-tools" >/dev/null
+      - name: 組裝、匯出並檢查展示 APK
+        env:
+          ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
+          DEMO_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          GODOT_TIMEOUT: "600"
+        run: |
+          python3 -m venv "$RUNNER_TEMP/art"
+          "$RUNNER_TEMP/art/bin/pip" install --quiet --require-hashes --only-binary :all: -r tools/art/requirements.txt
+          PATH="$RUNNER_TEMP/art/bin:$PATH" tools/build_expression_demo.sh build/archive apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: expression-demo-apk
+          path: |
+            build/expression_demo/*.apk
+            build/expression_demo/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14

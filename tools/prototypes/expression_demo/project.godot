@@ -1,0 +1,43 @@
+; 表情展示原型。與正式遊戲分開的專案，素材由 tools/art/build_expression_demo.py 放進來，不可直接開啟這個目錄。
+config_version=5
+
+[application]
+
+config/name="星途製作人 表情展示"
+config/description="展示原型，不是遊戲"
+config/version="0.1.0"
+run/main_scene="res://demo.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+config/use_custom_user_dir=true
+config/custom_user_dir_name="StarProducerExpressionDemo"
+config/quit_on_go_back=false
+boot_splash/bg_color=Color(0.063, 0.086, 0.165, 1)
+boot_splash/show_image=false
+config/icon="res://icon.svg"
+
+[debug]
+
+gdscript/warnings/untyped_declaration=2
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
+
+[importer_defaults]
+
+texture={
+"mipmaps/generate": true
+}
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
+textures/webp_compression/compression_method=6
+textures/webp_compression/lossless_compression_factor=100.0
+environment/defaults/default_clear_color=Color(0.063, 0.086, 0.165, 1)
