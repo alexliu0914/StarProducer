@@ -210,7 +210,7 @@ func _add_line(parent: Node) -> HBoxContainer:
 ## 進入下一週，或看結果。已經離開週報階段時不再執行，因此連點只前進一週。
 func _finish() -> void:
 	if _session.close_report() == GameSession.Outcome.OK:
-		restart_at(Routes.for_progress(_session))
+		restart_at(Routes.after_report(_session))
 
 
 func _on_back() -> void:

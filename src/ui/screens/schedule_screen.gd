@@ -4,7 +4,8 @@ extends GameScreen
 ## 選活動與 21 格在同一個畫面切換，人物不動也沒有轉場。
 ##
 ## 修改一律經過 SlotTrial，數字一律來自 GameSession 的查詢。排好的行程由外殼在離開畫面、進入背景與關閉時保存。
-## 執行這一週還沒有開放。行程含有不能執行的安排時仍會原樣顯示，一次修正的按鈕等 SAVE-005C 完成後加在訊息那一列。
+## 執行之前先在同一個畫面預覽。執行的一定是玩家最後看到的那一份，由 GameSession.commit_preview 檢查。
+## 行程含有不能執行的安排時仍會原樣顯示，但不能預覽。一次修正的按鈕由 P1.4F 加在訊息那一列。
 
 ## 還沒有選擇任何活動。
 const NOTHING: String = ""
@@ -23,8 +24,10 @@ var _is_picking_brush: bool = false
 var _choice: String = NOTHING
 ## 連續填入最近一次的結果。還沒填過時為 null。文字在顯示時才決定，切換大字模式才會跟著換成短句。
 var _filled: SlotTrial
-## 切換區塊之後，在這個時刻之前不接受操作，連點的第二下才不會落在剛出現的按鈕上。
-var _ready_at: int = 0
+## 正在確認的預覽。不在預覽時為 null。
+var _preview: WeekPreview
+## 進入預覽之前的焦點，回來時停在那裡。
+var _focus_before: Control
 
 
 func _setup() -> void:
@@ -43,10 +46,14 @@ func _setup() -> void:
 		label.name = ability
 		label.theme_type_variation = "CaptionLabel"
 		%Lessons.add_child(label)
+	(%Preview as PreviewPanel).setup(self)
+	context.service.autosaved.connect(_on_autosaved)
 	_arrange()
 	get_viewport().size_changed.connect(_on_canvas_changed)
-	for entry: Array in [[%FillButton, _pick_brush], [%ChangeButton, _pick_brush], [%StopButton, _stop_filling], [%ConfirmButton, _confirm]]:
+	for entry: Array in [[%FillButton, _pick_brush], [%ChangeButton, _pick_brush], [%StopButton, _stop_filling], [%ConfirmButton, _confirm],
+			[%StartButton, _open_preview], [%EditButton, _leave_preview], [%RunButton, _run]]:
 		(entry[0] as Button).pressed.connect(_when_ready.bind(entry[1]))
+	_watch_presses()
 	_show_board()
 	_ready_at = 0
 
@@ -54,7 +61,9 @@ func _setup() -> void:
 ## 設定可以在這個畫面切換大字模式，因此畫布改變時整個重排一次。
 func _on_canvas_changed() -> void:
 	_arrange()
-	if _is_picking():
+	if _preview:
+		_write_preview()
+	elif _is_picking():
 		_look_at(_choice, true)
 	else:
 		_refresh_board()
@@ -70,7 +79,7 @@ func _arrange() -> void:
 		label.add_theme_font_size_override("font_size", UiTokens.SIZE_EMPHASIS if is_roomy else UiTokens.SIZE_BODY)
 	%NameLabel.add_theme_font_size_override("font_size", UiTokens.SIZE_HEADING if is_roomy else 32)
 	%NowLabel.theme_type_variation = "EmphasisLabel" if is_roomy else "Label"
-	for bar: Control in [%BoardBar, %PickerBar]:
+	for bar: Control in [%BoardBar, %PickerBar, %PreviewBar]:
 		bar.custom_minimum_size.y = 105.0 if is_roomy else 102.0
 	# 寬度固定，數字變長時右邊的格子才不會跟著移動。
 	for label: Label in %Lessons.get_children():
@@ -104,16 +113,13 @@ func _is_picking() -> bool:
 	return _is_picking_brush or _slot != LedgerEntry.NO_SLOT
 
 
-func _when_ready(command: Callable) -> void:
-	if Time.get_ticks_msec() >= _ready_at:
-		command.call()
-
-
-## 返回鍵依序離開選活動、連續填入，最後才離開畫面。
+## 返回鍵依序離開預覽、選活動、連續填入，最後才離開畫面。
 func _on_back() -> void:
 	if Time.get_ticks_msec() < _ready_at:
 		return
-	if _is_picking():
+	if _preview:
+		_leave_preview()
+	elif _is_picking():
 		_show_board()
 	elif _brush != NOTHING:
 		_stop_filling()
@@ -138,10 +144,12 @@ func _show_board() -> void:
 
 func _switch() -> void:
 	_ready_at = Time.get_ticks_msec() + context.motion.guard_msec()
-	%Week.visible = not _is_picking()
-	%BoardBar.visible = not _is_picking()
+	%Week.visible = not _is_picking() and _preview == null
+	%BoardBar.visible = %Week.visible
 	%Picker.visible = _is_picking()
 	%PickerBar.visible = _is_picking()
+	%Preview.visible = _preview != null
+	%PreviewBar.visible = _preview != null
 
 
 func _refresh_board() -> void:
@@ -157,7 +165,10 @@ func _refresh_board() -> void:
 	%NowLabel.text = "疲勞 %d" % _session.active_fatigue()
 	%CountsLabel.text = ScheduleWords.counts(_session)
 	_show_lessons(plan)
-	_show_outlook(outlook)
+	_show_outlook(outlook, not problems.is_empty())
+	%StartButton.disabled = outlook == null
+	# 大字模式放不下兩者，此時要修正哪一格比活動分布重要。
+	%CountsLabel.visible = _is_roomy() or problems.is_empty()
 	_show_message(plan, report, problems)
 	for button: Button in [%FillButton, %StartButton]:
 		button.visible = not is_filling
@@ -174,7 +185,8 @@ func _show_lessons(plan: WeekPlan) -> void:
 	for ability: String in Abilities.IDS:
 		var label: Label = %Lessons.get_node(ability)
 		var count: Vector2i = lessons.get(ability, Vector2i.ZERO)
-		label.text = "%s %s" % [_short(ability), ScheduleWords.lessons(count, limit)]
+		# 行程不能執行時查不到堂數，不可說成 0 堂。
+		label.text = "%s %s" % [_short(ability), ScheduleWords.lessons(count, limit) if lessons.has(ability) else ScheduleWords.unknown_lessons(limit)]
 		label.add_theme_color_override("font_color", UiTokens.CORAL if count.y < count.x else Color(UiTokens.PAPER, 1.0 if count.x else 0.8))
 
 
@@ -183,9 +195,10 @@ func _short(ability: String) -> String:
 	return Abilities.NAMES[ability] if _is_roomy() else Abilities.NAMES[ability].left(1)
 
 
-func _show_outlook(outlook: WeekOutlook) -> void:
+## has_problems 為有格子要修正。沒有這種格子卻不能試算，代表這一週已經結算。
+func _show_outlook(outlook: WeekOutlook, has_problems: bool) -> void:
 	if outlook == null:
-		%CashLabel.text = "先調整標示的格子，才能預估這一週。"
+		%CashLabel.text = PreviewWords.ILLEGAL if has_problems else "這一週不能再安排。"
 		for label: Label in [%CashDetailLabel, %FatigueLabel, %GrowthLabel]:
 			label.text = ""
 		return
@@ -208,21 +221,8 @@ func _show_outlook(outlook: WeekOutlook) -> void:
 	for ability: String in Abilities.IDS:
 		if report.ability_gains.get(ability, 0) > 0:
 			gains.append("%s +%d" % [_short(ability), report.ability_gains[ability]])
-	%GrowthLabel.text = "成長　%s" % ("　".join(gains) if gains else _explain_no_growth(outlook))
+	%GrowthLabel.text = "成長　%s" % ("　".join(gains) if gains else ScheduleWords.no_growth(_session.summary_of(outlook.report), outlook.is_final))
 	%GrowthLabel.add_theme_color_override("font_color", UiTokens.SUCCESS if gains else UiTokens.MUTED)
-
-
-## 沒有任何成長時說明原因，判定來自 WeekSummary。
-func _explain_no_growth(outlook: WeekOutlook) -> String:
-	var summary: WeekSummary = _session.summary_of(outlook.report)
-	match summary.no_growth:
-		WeekSummary.NoGrowth.NO_LESSONS:
-			return "這週沒有安排課程"
-		WeekSummary.NoGrowth.TOO_SMALL:
-			return "上了 %d 堂，不足 1 點%s" % [summary.held_lessons, "" if outlook.is_final else "，會累積到之後"]
-	# 原因不只一種時不挑其中一個說，每一格的原因點開就看得到。
-	var stops: Array[WeekSummary.Stop] = summary.stops.filter(func(stop: WeekSummary.Stop) -> bool: return stop.lessons > 0)
-	return "排了 %d 堂課，%s會改成休息" % [summary.planned_lessons, "都因為%s" % ScheduleWords.STOPPED_BY[stops[0].reason] if stops.size() == 1 else "全部"]
 
 
 ## 一行說明：連續填入的結果、第一個問題，或一句提示。
@@ -233,14 +233,14 @@ func _show_message(plan: WeekPlan, report: WeekReport, problems: Array[PlanProbl
 		var reply: Array = _describe_fill()
 		text = reply[0]
 		color = reply[1]
-	elif report == null:
+	elif report == null and problems:
 		text = "%s的%s不能執行%s" % [ScheduleWords.slot_name(problems[0].slot), ScheduleWords.activity_name(_session.catalog, problems[0].action_id), _others(problems.size() - 1)]
 		color = UiTokens.CORAL
-	elif report.interrupted:
+	elif report and report.interrupted:
 		var first: LedgerEntry = report.interrupted[0]
 		text = "%s：%s%s" % [ScheduleWords.slot_name(first.slot), _session.explain_interruption(report, first.slot), _others(report.interrupted.size() - 1)]
 		color = UiTokens.CORAL
-	elif report.slowed:
+	elif report and report.slowed:
 		text = "%s已經累了，成長會減少%s" % [ScheduleWords.slot_name(report.slowed[0].slot), _others(report.slowed.size() - 1)]
 		color = UiTokens.AMBER_LIGHT
 	elif plan.slots.is_empty():
@@ -461,3 +461,69 @@ func _confirm() -> void:
 		_show_board()
 	else:
 		_look_at(_choice)
+
+
+# ---- 預覽與執行
+
+## 先保存有變動的草稿，執行途中被中斷時才會回到剛才看到的行程。存不進去也可以繼續。
+func _open_preview() -> void:
+	_focus_before = get_viewport().gui_get_focus_owner()
+	context.service.flush_progress()
+	_show_preview()
+
+
+## 顯示目前行程的預覽。已經不能執行時回到行程。
+func _show_preview() -> void:
+	_preview = _session.preview_week()
+	if _preview == null:
+		_leave_preview()
+		return
+	_switch()
+	(%TopBar as TopBar).show_place(context.art, "執行前確認", "icon_schedule", UiTokens.AMBER)
+	_write_preview()
+	var is_bankrupt: bool = _preview.outlook.is_bankrupt
+	%RunButton.text = "執行第 %d 週" % _preview.outlook.report.week
+	%RunButton.theme_type_variation = "DangerButton" if is_bankrupt else "PrimaryButton"
+	(%EditButton if is_bankrupt else %RunButton).grab_focus(true)
+
+
+func _write_preview() -> void:
+	var width: float = get_viewport_rect().size.x - safe_area.get_theme_constant("margin_left") - safe_area.get_theme_constant("margin_right") - %Person.get_combined_minimum_size().x - %Person.get_parent().get_theme_constant("separation")
+	(%Preview as PreviewPanel).show_week(_session, _preview.outlook, _accent, _is_roomy(), width)
+	_on_autosaved(null)
+
+
+## 還沒保存的提醒在預覽時一直看得到，存好就消失。
+func _on_autosaved(_result: SaveResult) -> void:
+	%DraftLabel.text = PreviewWords.not_saved(context.service.last_autosave)
+	%DraftLabel.visible = context.service.would_lose_progress()
+
+
+## 回到預覽之前的行程與焦點。
+func _leave_preview() -> void:
+	_preview = null
+	_switch()
+	_refresh_board()
+	var wanted: Control = _focus_before if is_instance_valid(_focus_before) and _focus_before.is_visible_in_tree() else (%Board as WeekBoard).cells[0]
+	wanted.grab_focus(true)
+
+
+## 只有確定破產才再確認一次，其他情況預覽本身就是確認。
+func _run() -> void:
+	if _preview.outlook.is_bankrupt:
+		modal.confirm(PreviewWords.BANKRUPT_TITLE, PreviewWords.bankruptcy(_preview.outlook), "仍要執行", _commit, "回去修改", true, _leave_preview)
+	else:
+		_commit()
+
+
+## 換場途中不執行，否則結算之後換不了頁。執行之後立即換頁，中間不可等待。
+func _commit() -> void:
+	if not accepts_back or _preview == null or _session != context.service.session:
+		return
+	if _session.commit_preview(_preview) == GameSession.Outcome.OK or _session.state.phase != GameState.Phase.PLANNING:
+		restart_at(Routes.for_progress(_session))
+		return
+	# 內容已經不是玩家確認過的那一份：沒有執行，換成最新的預覽。
+	_show_preview()
+	if _preview:
+		modal.notice(PreviewWords.CHANGED_TITLE, PreviewWords.CHANGED)

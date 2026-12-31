@@ -13,8 +13,6 @@ const CONTENT_FROM: float = 0.36
 var _session: GameSession
 var _outlook: WeekOutlook
 var _accent: Color
-## 切換內容之後，在這個時刻之前的操作視為連點的第二下。
-var _ready_at: int = 0
 ## 由重點點開明細的那一顆按鈕，回來時焦點停在那裡。
 var _opened_from: Control
 
@@ -36,6 +34,7 @@ func _setup() -> void:
 	%HighlightButton.pressed.connect(_when_ready.bind(_show_highlight))
 	get_viewport().size_changed.connect(_arrange)
 	context.service.autosaved.connect(_on_saved)
+	_watch_presses()
 
 
 ## 只有一個內容看得到。目前的內容不是重點時，才有「回到重點」。
@@ -98,11 +97,6 @@ func _arrange() -> void:
 
 func _is_roomy() -> bool:
 	return get_viewport_rect().size.y >= FULL_HEIGHT
-
-
-func _when_ready(command: Callable) -> void:
-	if Time.get_ticks_msec() >= _ready_at:
-		command.call()
 
 
 func _retry() -> void:

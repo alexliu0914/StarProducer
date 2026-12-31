@@ -87,6 +87,61 @@ func negotiate(artist_id: String, concede: bool) -> void:
 	await _read()
 
 
+## 由標題開始，簽下一位新人，排程、預覽、執行並看完四週，直到首月結束。全部使用畫面上的按鈕。
+func play_month(artist_id: String) -> void:
+	shell.context.new_seed = func() -> int: return 42
+	var place: String = "Pins/Pin_%s" % {"mu": "riverside", "yuan": "theatre"}[artist_id]
+	var lesson: String = {"mu": "vocal", "yuan": "drama"}[artist_id]
+	await _wait(pace)
+	await tap("開始遊戲", "StartButton")
+	if shell.screen.modal.is_open():
+		await tap("確認開始", "NoticeConfirmButton")
+	for page: int in shell.context.world.prologue_pages.size():
+		await tap("開場", "AdvanceButton")
+	for step: Array in [["出門探索", "ExploreButton"], ["選擇地點", place], ["前往", "TravelButton"]]:
+		await tap(step[0], step[1])
+	await _read()
+	await tap("觀察", "ObserveButton")
+	await _read()
+	await tap("返回地圖", "TopBar/BackButton")
+	for step: Array in [["結束今天", "EndDayButton"], ["確認", "NoticeConfirmButton"], ["出門探索", "ExploreButton"], ["選擇地點", place], ["前往", "TravelButton"], ["上前交談", "TalkButton"]]:
+		await tap(step[0], step[1])
+	await _read()
+	await tap("安排試演", "NextButton")
+	await _read()
+	await tap("談簽約", "SignButton")
+	await _read(["plan", "contract"])
+	for step: Array in [["接受條件", "AcceptButton"], ["簽下合約", "SignButton"], ["確認簽約", "NoticeConfirmButton"]]:
+		await tap(step[0], step[1])
+	await _read()
+	await tap("本週行程", "ScheduleButton")
+	for week: int in 4:
+		await tap("連續填入", "FillButton")
+		await tap("打工", "Picker/Card_shift")
+		await tap("開始填入", "ConfirmButton")
+		for slot: int in [0, 6, 12, 18]:
+			await tap("排入打工", "Board/Slot%d" % slot)
+		for id: String in [lesson, "speech_basics"]:
+			await tap("換活動", "ChangeButton")
+			await tap("課程", "Picker/Card_%s" % id)
+			await tap("開始填入", "ConfirmButton")
+			for slot: int in ([3, 9, 15] if id == lesson else [4, 10]):
+				await tap("排入課程", "Board/Slot%d" % slot)
+		await tap("結束填入", "StopButton")
+		await tap("預覽第 %d 週" % (week + 1), "StartButton")
+		await _wait(pace * 7)
+		if week == 0:
+			await tap("回去修改", "EditButton")
+			await tap("再次預覽", "StartButton")
+		await tap("執行第 %d 週" % (week + 1), "RunButton")
+		await _wait(pace * 5)
+		await tap("雷達圖", "AbilityFact")
+		await _wait(pace * 4)
+		await tap("回到重點", "HighlightButton")
+		await tap("看完週報", "NextButton")
+	await _wait(pace * 12)
+
+
 ## 人物能力頁面：什麼都不知道、試演揭露一項、切換刻度、簽約後六項全開，以及實際結算一週後的成長。
 func inspect_profile(artist_id: String) -> void:
 	var service: GameService = shell.context.service
@@ -115,7 +170,7 @@ func inspect_profile(artist_id: String) -> void:
 	await tap("旗下藝人", "ArtistButton")
 	await _wait(pace * 2)
 	await _change_scale()
-	# 每週行程的畫面還沒有開放，這裡以正式規則結算一週。
+	# 這一段只看能力的變化，因此直接以正式規則結算一週。完整的經營見 play_month。
 	for slot: int in [0, 3, 6, 9]:
 		service.session.set_slot(slot, "vocal" if artist_id == "mu" else "drama")
 	service.session.commit_week(service.session.state.plan)
@@ -150,7 +205,7 @@ func inspect_traits(artist_id: String) -> void:
 	await _wait(pace)
 	await tap("旗下藝人", "ArtistButton")
 	await _read_traits(3)
-	# 每週行程的畫面還沒有開放，這裡以正式規則結算兩週。
+	# 這一段只看天賦，因此直接以正式規則結算兩週。完整的經營見 play_month。
 	for week: int in 2:
 		for slot: int in [0, 3, 6, 9]:
 			service.session.set_slot(slot, "vocal" if artist_id == "mu" else "drama")
@@ -190,15 +245,15 @@ func _offer(amount: int, button: String) -> void:
 	await _read()
 
 
-## 一路讀完，選項選第一個。每一句停久一點，影片才看得完台詞。
-func _read() -> void:
+## 一路讀完。picks 依序為選項的選擇，用完後選第一個。每一句停久一點，影片才看得完台詞。
+func _read(picks: Array = []) -> void:
 	var normal: float = pace
 	pace *= 2.2
 	for line: int in 80:
 		if shell.current_route() != Routes.DIALOGUE:
 			break
 		if shell.screen.get_node("%Choices").visible:
-			await tap("回答", "Choices/%s" % shell.screen.get_node("%Choices").get_child(0).name)
+			await tap("回答", "Choices/%s" % ("Choice_" + picks.pop_front() if not picks.is_empty() else str(shell.screen.get_node("%Choices").get_child(0).name)))
 		else:
 			await tap("下一句", "AdvanceButton")
 	pace = normal

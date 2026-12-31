@@ -13,6 +13,8 @@ var read_log: ReadLog
 var history: DialogueHistory = DialogueHistory.new()
 ## 玩家選擇的雷達圖刻度，離開遊戲前都有效。
 var radar_mode: RadarChart.Mode = RadarChart.Mode.AUTO
+## 新遊戲的種子。測試替換它，才能重現同一局。
+var new_seed: Callable = func() -> int: return int(Time.get_unix_time_from_system() * 1000.0)
 
 
 func _init(

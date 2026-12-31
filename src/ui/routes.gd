@@ -40,7 +40,7 @@ const SCENES: Dictionary[StringName, String] = {
 }
 
 
-## 這一局目前的階段應該在哪個畫面。讀檔與看完週報都使用這裡，不各自判斷。有排到一半的行程時直接接著排。
+## 這一局目前的階段應該在哪個畫面。讀檔與執行一週之後都使用這裡，不各自判斷。有排到一半的行程時直接接著排。
 static func for_progress(session: GameSession) -> StringName:
 	match session.state.phase:
 		GameState.Phase.REPORT:
@@ -50,3 +50,9 @@ static func for_progress(session: GameSession) -> StringName:
 		GameState.Phase.PLANNING:
 			return OFFICE if session.current_plan().slots.is_empty() else SCHEDULE
 	return OFFICE
+
+
+## 看完週報之後的畫面。還有下一週時直接安排，不先回工作室。其他正式階段仍然優先。
+## 只給週報使用：讀檔時空的行程仍由工作室開始，見 for_progress。
+static func after_report(session: GameSession) -> StringName:
+	return SCHEDULE if session.state.phase == GameState.Phase.PLANNING else for_progress(session)

@@ -19,6 +19,10 @@ var accepts_back: bool = true
 var is_ending_day: bool = false
 
 var _return_focus: Control = null
+## 在同一個畫面切換內容之後，在這個時刻之前的操作視為連點的第二下。
+var _ready_at: int = 0
+## 目前這一次按下是不是在保護時間內開始的。放開時保護可能已經結束，仍然是連點。
+var _is_early_press: bool = false
 
 @onready var safe_area: SafeFrame = %SafeArea
 
@@ -50,6 +54,24 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		go_back()
+
+
+## 記下每一顆按鈕按下的時刻。內容都建立之後呼叫，並以 _when_ready 執行按鈕的操作。
+func _watch_presses() -> void:
+	for button: Button in find_children("*", "Button", true, false):
+		if not modal.is_ancestor_of(button):
+			button.button_down.connect(_note_press)
+
+
+func _note_press() -> void:
+	_is_early_press = Time.get_ticks_msec() < _ready_at
+
+
+func _when_ready(command: Callable) -> void:
+	var is_early: bool = _is_early_press
+	_is_early_press = false
+	if not is_early and Time.get_ticks_msec() >= _ready_at:
+		command.call()
 
 
 ## 建立畫面內容。context 與 params 已可使用。
