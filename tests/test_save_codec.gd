@@ -122,6 +122,28 @@ func _event(change: Dictionary) -> Dictionary:
 	return {"source": "a", "approach": "listen", "change": change, "setback": false}
 
 
+## SAVE-005C 之前這三種都會讓整份存檔讀不出來。還沒執行的行程不符合排程限制不是存檔的錯誤，照常讀取並原樣保留。
+func test_unsettled_plan_may_break_planning_limits() -> void:
+	var planning: GameSession = session_at(3)
+	planning.set_slot(0, "shift")
+	var cases: Dictionary[String, Callable] = {
+		"未知行程": func(b: Dictionary) -> void: b["plan"]["1"] = "fly",
+		"事件專用行程": func(b: Dictionary) -> void: b["plan"]["1"] = "joint",
+		"打工超過上限": func(b: Dictionary) -> void:
+			for slot: int in 7:
+				b["plan"][str(slot)] = "shift",
+	}
+	for name: String in cases:
+		var body: Dictionary = body_of(planning)
+		cases[name].call(body)
+		var result: LoadResult = _decode(body)
+		check_eq(result.status, LOADED, "%s：%s" % [name, "；".join(result.errors)])
+		if result.session:
+			check_eq(SaveCodec.encode(result.session, 0, "")["plan"], body["plan"], "%s：行程原樣保留" % name)
+			check(result.session.check_plan(result.session.current_plan()) != GameSession.Outcome.OK, "%s：修正前不能結算" % name)
+			check(not result.session.plan_problems(result.session.current_plan()).is_empty(), "%s：列出有問題的格子" % name)
+
+
 func test_rejects_illegal_content() -> void:
 	var planning: GameSession = session_at(3)
 	planning.set_slot(0, "shift")
@@ -167,16 +189,13 @@ func test_rejects_illegal_content() -> void:
 		["疲勞超過 100", func(b: Dictionary) -> void: b["roster"][0]["fatigue"] = 101.0, "fatigue"],
 		["疲勞與帳本不符", func(b: Dictionary) -> void: b["roster"][0]["fatigue"] = 50.0, "帳本"],
 		["行程型別", func(b: Dictionary) -> void: b["plan"] = [], "plan"],
-		["未知行程", func(b: Dictionary) -> void: b["plan"]["1"] = "fly", "未知行程 fly"],
 		["行程動作型別", func(b: Dictionary) -> void: b["plan"]["1"] = 5.0, "plan"],
 		["格子超出範圍", func(b: Dictionary) -> void: b["plan"]["21"] = "vocal", "plan"],
 		["格子超長", func(b: Dictionary) -> void: b["plan"]["9".repeat(26)] = "vocal", "plan"],
 		["格子不是數字", func(b: Dictionary) -> void: b["plan"]["x"] = "vocal", "plan"],
 		["格子寫法重複", func(b: Dictionary) -> void: b["plan"]["00"] = "vocal", "plan"],
-		["事件專用行程", func(b: Dictionary) -> void: b["plan"]["1"] = "joint", "plan"],
-		["打工超過上限", func(b: Dictionary) -> void:
-			for slot: int in 7:
-				b["plan"][str(slot)] = "shift", "plan"],
+		["行程是空字串", func(b: Dictionary) -> void: b["plan"]["1"] = "", "plan"],
+		["行程過長", func(b: Dictionary) -> void: b["plan"]["1"] = "x".repeat(65), "plan"],
 		["現金與帳本不符", func(b: Dictionary) -> void: b["cash"] = 62001.0, "現金"],
 		["帳本型別", func(b: Dictionary) -> void: b["ledger"] = {}, "ledger"],
 		["帳本少一筆", func(b: Dictionary) -> void: b["ledger"].pop_back(), "帳本"],

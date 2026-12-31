@@ -29,6 +29,8 @@ var interruption: String
 var outlook: WeekOutlook
 ## 還沒排入時這一週的處境。整份行程不能使用時為 null。
 var current: WeekOutlook
+## 排入之後行程仍有不能執行的格子，以上的試算把它們當成休息。畫面要說明這是估算。
+var is_estimate: bool
 
 
 ## 不改變任何狀態。新排入的活動必須真的會進行：排了也只會改成休息的，一律拒絕並說明原因。
@@ -40,22 +42,28 @@ static func of(session: GameSession, target: int, id: String) -> SlotTrial:
 	var plan: WeekPlan = session.current_plan()
 	trial.is_unchanged = plan.action_at(target) == id
 	var action: Catalog.Action = session.catalog.actions.get(id)
-	if session.check_plan(plan) == GameSession.Outcome.WRONG_PHASE or not trial.is_unchanged and (action == null or not action.is_offered):
+	if not trial.is_unchanged and (action == null or not action.is_offered):
 		trial.refusal = NOT_AVAILABLE
+		return trial
+	# 這一格原本就排著不能執行的活動：沒有修改，也沒有可以說明的結果。
+	if trial.is_unchanged and session.plan_problems(plan).any(func(problem: PlanProblem) -> bool: return problem.slot == target):
+		return trial
+	if session.check_slot(target, id) != GameSession.Outcome.OK:
+		trial.refusal = _explain_illegal(session, plan, target, id)
 		return trial
 	var changed: WeekPlan = plan.copy()
 	changed.slots[target] = id
-	trial.outlook = session.outlook(changed)
+	# 其他格子還有問題時也要能修改這一格，因此使用把那些格子當成休息的估算。行程沒有問題時就是正式的試算。
+	trial.outlook = session.estimate(changed)
 	if trial.outlook == null:
-		if not trial.is_unchanged:
-			trial.refusal = _explain_illegal(session, plan, target, id)
 		return trial
+	trial.is_estimate = not session.plan_problems(changed).is_empty()
 	var after: WeekReport = trial.outlook.report
 	trial.entry = after.entries[target]
 	trial.interruption = session.explain_interruption(after, target)
 	if not trial.is_unchanged:
 		trial.refusal = trial.interruption
-	trial.current = session.outlook(plan)
+	trial.current = session.estimate(plan)
 	var stopped: Array = trial.current.report.interrupted.map(func(other: LedgerEntry) -> int: return other.slot) if trial.current else []
 	trial.disrupted = after.interrupted.filter(func(other: LedgerEntry) -> bool: return other.slot != target and not other.slot in stopped)
 	return trial

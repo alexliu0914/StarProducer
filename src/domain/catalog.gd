@@ -106,8 +106,8 @@ func add_courses(loaded: Courses) -> void:
 
 ## 這個動作訓練的能力，沒有訓練時為空字串。
 func ability_of(action_id: String) -> String:
-	var course: Courses.Course = actions[action_id].course
-	return course.ability if course else ""
+	var action: Action = actions.get(action_id)
+	return action.course.ability if action and action.course else ""
 
 
 ## 行程顯示給玩家的名稱。已經不存在的行程為空字串。

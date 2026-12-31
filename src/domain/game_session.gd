@@ -669,20 +669,59 @@ func _apply(effects: Array[Story.Effect], source: String, is_at_table: bool = fa
 
 
 ## 填入目前這週的排程。填入休息等同清空該格。
+## 只看新排入的行程，其他格子有沒有問題不影響這一格能不能改，因此舊行程可以一格一格修正，見 _placement。
+## 不是 OK 時行程完全不變。
 func set_slot(slot: int, action_id: String) -> Outcome:
+	var outcome: Outcome = check_slot(slot, action_id)
+	if outcome != Outcome.OK:
+		return outcome
+	if action_id == Catalog.REST:
+		state.plan.slots.erase(slot)
+	else:
+		state.plan.slots[slot] = action_id
+	return outcome
+
+
+## set_slot 會不會接受，不改變行程。試排時使用，因此與 set_slot 永遠一致。
+func check_slot(slot: int, action_id: String) -> Outcome:
+	return _placement(state.plan, slot, action_id) if state.phase == GameState.Phase.PLANNING else Outcome.WRONG_PHASE
+
+
+## 把每一個不符合排程限制的格子改為休息，其他格子不動。回傳修正的格數，沒有問題或不在排程階段時為 0。
+## 超過每週上限的行程只清掉依先後超過的格子。同一項能力超過每週堂數的課可以結算，不會被清掉。
+func repair_plan() -> int:
 	if state.phase != GameState.Phase.PLANNING:
-		return Outcome.WRONG_PHASE
+		return 0
+	var problems: Array[PlanProblem] = plan_problems(state.plan)
+	for problem: PlanProblem in problems:
+		state.plan.slots.erase(problem.slot)
+	return problems.size()
+
+
+## action_id 能不能排進 plan 的這一格。set_slot 與選項的查詢都使用這裡，兩者才會一致。
+## 接受的情況：改成休息；這一格原本就是它；或它本身可以排（存在、不是事件專用、課程已開放），而且排入之後沒有超過它的每週上限。
+## 沒有比較修改前後有幾個問題，所以不能用新的問題換掉舊的，被接受的修改也不會讓有問題的格子變多。
+func _placement(plan: WeekPlan, slot: int, action_id: String) -> Outcome:
 	if not WeekPlan.has_slot(slot):
 		return Outcome.SLOT_OUT_OF_RANGE
-	var plan: WeekPlan = state.plan.copy()
-	if action_id == Catalog.REST:
-		plan.slots.erase(slot)
-	else:
-		plan.slots[slot] = action_id
-	var outcome: Outcome = check_plan(plan)
-	if outcome == Outcome.OK:
-		state.plan = plan
-	return outcome
+	if action_id == Catalog.REST or plan.action_at(slot) == action_id:
+		return Outcome.OK
+	# 這一格現在排的不是它，所以其他格的數量加上這一格就是排入之後的格數。
+	var count: int = 1
+	for other: int in WeekPlan.SLOT_COUNT:
+		count += int(plan.action_at(other) == action_id)
+	return _check_action(catalog.actions.get(action_id), count)
+
+
+## 試算某一格的選項時實際會執行的行程：有問題的格子不會執行，當成休息，等於 repair_plan 之後的結果。
+## 整份行程不能使用（不在排程階段、別週的行程、格子超出範圍）時為 null。
+func _executable(plan: WeekPlan) -> WeekPlan:
+	if state.phase != GameState.Phase.PLANNING or plan.week != state.week or not _has_valid_slots(plan):
+		return null
+	var result: WeekPlan = plan.copy()
+	for problem: PlanProblem in plan_problems(plan):
+		result.slots.erase(problem.slot)
+	return result
 
 
 func check_plan(plan: WeekPlan) -> Outcome:
@@ -745,6 +784,14 @@ func outlook(plan: WeekPlan) -> WeekOutlook:
 	return _outlook_of(WeekRules.settle(catalog, state, plan)) if check_plan(plan) == Outcome.OK else null
 
 
+## 把還沒修正的格子當成休息時這一週的處境，供逐格修正途中的試排使用。行程沒有問題時與 outlook 相同。
+## 這是估算，不代表可以結算：能不能結算只看 check_plan，正式的試算只有 outlook 與 preview。
+## 不改變傳入的行程與正式狀態。整份行程不能使用時回傳 null。
+func estimate(plan: WeekPlan) -> WeekOutlook:
+	var usable: WeekPlan = _executable(plan)
+	return outlook(usable) if usable else null
+
+
 ## 目前這一週結算後的處境，供週報與遊戲結束時使用。這週還沒結算時回傳 null。
 func settled_outlook() -> WeekOutlook:
 	return _outlook_of(state) if state.ledger.has(state.week) else null
@@ -794,24 +841,26 @@ func plan_counts(plan: WeekPlan) -> Dictionary[String, int]:
 
 
 ## 照 plan 執行到 slot 之前，這一格可以選哪些非課程活動，以及各自的結果。只列出玩家可以自行安排的，課程見 courses_at。
-## 不改變正式狀態。計畫不合法或沒有這一格時為空。
+## 不改變正式狀態。整份行程不能使用或沒有這一格時為空。
+## 行程有不符合限制的格子時仍然回答，玩家才能逐格修正：那些格子當成休息來試算，能不能排入與 set_slot 相同。
 func activities_at(plan: WeekPlan, slot: int) -> Array[ActivityOffer]:
 	var offers: Array[ActivityOffer] = []
-	if check_plan(plan) != Outcome.OK or not WeekPlan.has_slot(slot):
+	var usable: WeekPlan = _executable(plan)
+	if usable == null or not WeekPlan.has_slot(slot):
 		return offers
 	var before: GameState = state.copy()
-	before.plan = plan.copy()
+	before.plan = usable
+	var stuck: Array[PlanProblem] = plan_problems(plan).filter(func(problem: PlanProblem) -> bool: return problem.slot == slot)
 	var earlier: Array[LedgerEntry] = WeekRules.run_slots(catalog, before, slot)
 	for action: Catalog.Action in catalog.actions.values():
 		if action.course or action.event_only or not action.is_offered:
 			continue
-		var changed: WeekPlan = plan.copy()
-		changed.slots[slot] = action.id
 		var offer: ActivityOffer = ActivityOffer.new()
 		offer.id = action.id
 		offer.name = action.name
 		offer.cost = action.cost
-		offer.outcome = check_plan(changed)
+		# 這一格現在排的就是它、而且有問題時，照實回答那個問題，不說成可以排。
+		offer.outcome = stuck[0].reason if not stuck.is_empty() and stuck[0].action_id == action.id else _placement(plan, slot, action.id)
 		offer.weekly_limit = action.weekly_limit
 		offer.used = range(WeekPlan.SLOT_COUNT).filter(func(other: int) -> bool: return other != slot and plan.action_at(other) == action.id).size()
 		if offer.can_plan():
@@ -903,13 +952,14 @@ func discoveries(week: int) -> Array[Traits.Trait]:
 
 
 ## 照 plan 執行到 slot 之前，這一格可以選哪些課程，以及各自的結果。同一週較早的課程讓能力達到門檻時，也會反映在這裡。
-## 不改變正式狀態。計畫不合法或沒有這一格時為空。
+## 不改變正式狀態。整份行程不能使用或沒有這一格時為空。行程有不符合限制的格子時的做法與 activities_at 相同。
 func courses_at(plan: WeekPlan, slot: int) -> Array[CourseOffer]:
 	var offers: Array[CourseOffer] = []
-	if check_plan(plan) != Outcome.OK or not WeekPlan.has_slot(slot):
+	var usable: WeekPlan = _executable(plan)
+	if usable == null or not WeekPlan.has_slot(slot):
 		return offers
 	var before: GameState = state.copy()
-	before.plan = plan.copy()
+	before.plan = usable
 	var earlier: Array[LedgerEntry] = WeekRules.run_slots(catalog, before, slot)
 	for course: Courses.Course in catalog.courses.all:
 		if not course.is_open:

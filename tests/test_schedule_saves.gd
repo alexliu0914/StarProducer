@@ -202,8 +202,8 @@ func test_a_protected_automatic_slot_is_never_overwritten() -> void:
 	check_eq(shell.context.service.save_game(ONE).status, SaveResult.Status.SAVED, "仍可存到其他欄位")
 
 
-## 含有不合法行程的存檔要等 SAVE-005C 才放行。現在照舊拒絕，不會當掉，也不會改動檔案。
-func test_a_save_with_an_illegal_plan_is_still_refused_safely() -> void:
+## SAVE-005C 之後，含有不合法行程的存檔照常讀取，行程原樣保留並列出問題，不會當掉，也不會改動檔案。
+func test_a_save_with_an_illegal_plan_loads_and_is_kept_as_written() -> void:
 	for slots: Dictionary in [{0: "shift"}, {0: "removed_course"}, {0: "shift", 1: "shift", 2: "shift", 3: "shift", 4: "shift", 5: "shift", 6: "shift"}]:
 		var session: GameSession = _framed(60000, 4, 1)
 		session.set_slot(20, "vocal")
@@ -214,8 +214,13 @@ func test_a_save_with_an_illegal_plan_is_still_refused_safely() -> void:
 		var shell: AppShell = await _signed()
 		_write(ONE, bytes)
 		var is_legal: bool = slots == {0: "shift"}
-		# 第一項是對照：同樣改寫而合法的行程讀得到，因此後面兩項被拒絕是因為行程本身。
-		check_eq(_gallery.store.load_slot(ONE, shell.context.content.catalog).status, LoadResult.Status.LOADED if is_legal else LoadResult.Status.REJECTED, "%s" % [slots])
+		# 第一項是對照：同樣改寫而合法的行程沒有問題，後面兩項各有一格不能執行。
+		var found: LoadResult = _gallery.store.load_slot(ONE, shell.context.content.catalog)
+		check_eq(found.status, LoadResult.Status.LOADED, "%s" % [slots])
+		var kept: WeekPlan = found.session.current_plan()
+		check_eq(kept.slots, slots, "行程原樣保留：%s" % [slots])
+		check_eq(found.session.plan_problems(kept).size(), 0 if is_legal else 1, "不能執行的格子：%s" % [slots])
+		check_eq(found.session.check_plan(kept) == GameSession.Outcome.OK, is_legal, "修正前不能結算：%s" % [slots])
 		shell.open(Routes.SAVES, {}, true)
 		check(shell.current_route() == Routes.SAVES and FileAccess.get_file_as_bytes(_gallery.store.path(ONE)) == bytes, "畫面正常，檔案不變")
 		tear_down()
