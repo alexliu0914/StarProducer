@@ -1099,10 +1099,8 @@ func test_leaving_the_meeting_does_not_reopen_the_choice() -> void:
 func test_relationship_values_never_reach_the_screen() -> void:
 	var shell: AppShell = await _open()
 	var people: People = shell.context.service.catalog.people
+	var saved_time: RegEx = RegEx.create_from_string("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}")
 	for screen_name: String in ScreenGallery.NAMES:
-		# 存檔時間會隨執行時刻改變，與關係無關。
-		if screen_name.begins_with("14"):
-			continue
 		# 會走完整條路線的畫面，信任不同時看到的劇情本來就不同，另外檢查。簽約後的印象會反映忠誠度，見 test_loyalty。
 		if screen_name in ["07f-studio-mu", "07g-mother-yuan", "08g-notes-mu-full", "08h-notes-yuan-full"] or screen_name.begins_with("13") and screen_name.contains("-profile-"):
 			continue
@@ -1114,8 +1112,9 @@ func test_relationship_values_never_reach_the_screen() -> void:
 				for axis: String in People.AXES:
 					person.initial[axis] = value
 			_gallery.show(screen_name)
+			# 存檔時間顯示到分鐘，兩次比較可能跨過整分鐘，與關係無關。
 			# 天賦頁左側的印象也反映忠誠度，因此只比對天賦的內容。
-			seen.append(_texts(shell.screen.get_node("%Traits") if screen_name.contains("-traits-") else shell.screen))
+			seen.append(saved_time.sub(_texts(shell.screen.get_node("%Traits") if screen_name.contains("-traits-") else shell.screen), "存檔時間", true))
 		check(seen[0] and seen[0] == seen[1], "%s 的文字受到關係數值影響" % screen_name)
 	for id: String in PLACES:
 		_gallery.show("08%s-notes-%s-full" % ["g" if id == "mu" else "h", id])
