@@ -1,9 +1,9 @@
 # 進度
 只記錄目前狀態、下一步、限制與索引。過去的完整紀錄在 [docs/progress](docs/progress/)，目前生效的計畫在 [P1-DELIVERY-PLAN](docs/P1-DELIVERY-PLAN.md)。
-## 目前狀態，2026-12-30
+## 目前狀態，2026-12-31
 |項目|狀態|
 |---|---|
-|main|`62c3505f10c57dea10604ac2e5fd09099a61667a`。P1.4A（PR #32）、P1.4B（PR #35）與 P1.4C（PR #37）已合併；SAVE-001 到 SAVE-004（PR #25、#26、#27、#29）、P1.4-PRE（PR #28）、ART-OPT-002 到 004（PR #20、#21、#23）、ART-OPT-004B（PR #31）、SAVE-005 設計（PR #30）、SAVE-005A（PR #33）、ART-OPT-005（PR #34）、SAVE-005B（PR #36）、ART-OPT-006（PR #38）與第一次真實素材驗收（PR #40）已合併，存檔第 11 版，最低支援第 10 版|
+|main|`669a456e92e2b9cc1c0f8b391310a22c06aa3b6d`。P1.4A（PR #32）、P1.4B（PR #35）、P1.4C（PR #37）、P1.4D-1（PR #42）與 PR #39 已合併；SAVE-001 到 SAVE-004（PR #25、#26、#27、#29）、P1.4-PRE（PR #28）、ART-OPT-002 到 004（PR #20、#21、#23）、ART-OPT-004B（PR #31）、SAVE-005 設計（PR #30）、SAVE-005A（PR #33）、ART-OPT-005（PR #34）、SAVE-005B（PR #36）、ART-OPT-006（PR #38）、第一次真實素材驗收（PR #40）與 ART-OPT-007A（PR #41）已合併，存檔第 11 版，最低支援第 10 版|
 |可以玩的範圍|開場、探索、談判、簽約與安排每週行程。執行一週、週報、徵選與事件還沒有畫面|
 |規則已完成、沒有畫面|逐項預覽、結算、週報與它的彙總、六類課程、每週堂數、疲勞、租金、負債與破產|
 |沒有實作|徵選結算、事件與 `choice` 階段、對手成長、粉絲、作品、結局畫面|
@@ -87,15 +87,16 @@ tools/check_mutations.py save_codec
 |CI 的文件篩選漏掉 `TRAIT_CATALOG` 與 `COURSE_*`；main 上被取消的執行可能讓合併未經驗證；缺少簽章金鑰時建置仍成功|`.github/workflows/`、`tools/debug_keystore.sh`|FIX-001|
 |第一次匯入素材失敗時，輸出被丟棄而且錯誤被忽略，之後才以找不到字型檔中斷，看不到真正的原因。2026-12-29 官方建置與 2026-12-30 PR #37 的 CI 各發生一次，重跑後通過。後者的紀錄顯示起點是 Godot 編輯器在匯入時當掉（`Segmentation fault`）|`tools/common.sh` 的 `import_project`|FIX-001|
 ## 進行中的美術工作
-獨立的工作線，不受開發順序變更影響。ART-OPT-002 到 006（PR #20、#21、#23、#31、#34、#38）與 p14a 驗收紀錄（PR #40）已合併，ART-OPT-007A 待審查，各自的紀錄在 [docs/progress](docs/progress/) 的同名檔案。
+獨立的工作線，不受開發順序變更影響。ART-OPT-002 到 006（PR #20、#21、#23、#31、#34、#38）、007A（PR #41）與 p14a 驗收紀錄（PR #40）已合併，各自的紀錄在 [docs/progress](docs/progress/) 的同名檔案。
 * **壓縮**：人物與背景 Lossy 0.95，原始檔無損並禁止二次有損，字型精簡暫緩。WebP 無損強度目前為 100，加入第一批正式覆蓋圖時另開變更改為 99。
 * **容量目標**：背景 900 KiB、立繪 600 KiB、覆蓋圖 80 KiB、頭像匯入 512×512。`city_map` 超過目標是已知的警告。
 * **表情**：方案 B，基礎立繪加局部覆蓋圖。九種表情互不替代，每套服裝九張，包含 `neutral`。沒有覆蓋圖時顯示原始立繪。還沒有接進遊戲，整合需要另外核准。
-* **美術現況**：四位藝人的九種表情設計稿都已核准，還沒有合格的正式覆蓋圖（NOT VERIFIED），第一批三張全部退件。唐心妍基礎立繪 V4 與周以辰 V1 已正式核准，見 [BASE_ASSESSMENT](docs/BASE_ASSESSMENT.md)。周以辰可以進入表情試作，正式匯入時使用品質 0.98（0.95 時臉部 39.28 dB，未達 40）。唐心妍先只製作 `troubled`，通過驗收後才展開其餘七種。
+* **美術現況**：四位藝人的九種表情設計稿都已核准，正式核准的真實表情只有周以辰的 `smile` 一張，其餘 NOT VERIFIED。唐心妍基礎立繪 V4 與周以辰 V1 已正式核准，見 [BASE_ASSESSMENT](docs/BASE_ASSESSMENT.md)。周以辰可以進入表情試作，正式匯入時使用品質 0.98（0.95 時臉部 39.28 dB，未達 40）。唐心妍先只製作 `troubled`，通過驗收後才展開其餘七種。
 * **第一次真實素材驗收**：2026-12-30，江沐禾 `surprised`、唐心妍 `troubled`、周以辰 `smile` **三張都是 REJECT**，原因是整張重畫，門檻沒有調整。規格加入八項固定規則，每張都要由人確認五官完整。見 [p14a 紀錄](docs/progress/ART-REAL-P14A.md)。
 * **覆蓋方案與驗收工具**：ART-OPT-006 把核准的方案導入正式工具（顏色延伸到人物輪廓、對齊後零殘影、試作登記、個別立繪品質、逐位置的異常基準），見 [ART-OPT-006 紀錄](docs/progress/ART-OPT-006.md)。用法見 [DELIVERY_ACCEPTANCE](docs/DELIVERY_ACCEPTANCE.md)。沒有接進遊戲。
-* **人工審核**：ART-OPT-007A 加入左眉、右眉、左眼、右眼、嘴五個必填欄位，自動 PASS 也要全部確認才能核准，待審查。見 [ART-OPT-007A 紀錄](docs/progress/ART-OPT-007A.md)。
-* **下一步**：周以辰的 `smile` 由美術端以只換臉部的方式先行試作，交付後重新驗收。合成工具 ART-OPT-007B 暫不實作，見 [計畫](docs/ART-OPT-007-PLAN.md)。暫不批量製作表情。
+* **人工審核**：ART-OPT-007A 加入左眉、右眉、左眼、右眼、嘴五個必填欄位，自動 PASS 也要全部確認才能核准。見 [ART-OPT-007A 紀錄](docs/progress/ART-OPT-007A.md)。
+* **第一張正式核准的真實表情**：2026-12-31，周以辰 `smile` V2（p14b）。以核准立繪為底只換嘴部，自動判定為 REVIEW（眼鏡須由人確認），沒有退件項目，專案擁有者逐項確認後核准。做法寫入 [CHARACTER_DELIVERY](docs/CHARACTER_DELIVERY.md) 的「局部嘴型合成」，見 [p14b 紀錄](docs/progress/ART-REAL-P14B.md)。仍是試作，沒有接進遊戲。
+* **下一步**：由專案擁有者指定下一張表情。合成工具 ART-OPT-007B 暫不啟動，`CharacterView` 暫不接入，暫不批量製作。手機 PENDING DEVICE VALIDATION。
 ## 索引
 |需要|文件|
 |---|---|
@@ -105,7 +106,7 @@ tools/check_mutations.py save_codec
 |存檔|[SAVE_SYSTEM](docs/SAVE_SYSTEM.md)、[SAVE_FORMAT](docs/SAVE_FORMAT.md)|
 |架構與流程|[03-Architecture](docs/03-Architecture.md)、[DEVELOPMENT](docs/DEVELOPMENT.md)、[TESTING](docs/TESTING.md)、[BUILD](docs/BUILD.md)|
 |長期設計|[01-GDD](docs/01-GDD.md)、[MULTI_ARTIST_SYSTEM](docs/MULTI_ARTIST_SYSTEM.md)、[INDUSTRY_WORLD](docs/INDUSTRY_WORLD.md)、[P1.3G-PLAN](docs/P1.3G-PLAN.md)、[P1.3G-1-PLAN](docs/P1.3G-1-PLAN.md)|
-|表情覆蓋圖|[EXPRESSION_OVERLAY](docs/EXPRESSION_OVERLAY.md)、[ART-OPT-003 紀錄](docs/progress/ART-OPT-003.md)、[EDGE_OVERLAY](docs/EDGE_OVERLAY.md)、[ART-OPT-005 紀錄](docs/progress/ART-OPT-005.md)、[ART-OPT-006 紀錄](docs/progress/ART-OPT-006.md)、[p14a 驗收紀錄](docs/progress/ART-REAL-P14A.md)、[ART-OPT-007A 紀錄](docs/progress/ART-OPT-007A.md)|
+|表情覆蓋圖|[EXPRESSION_OVERLAY](docs/EXPRESSION_OVERLAY.md)、[ART-OPT-003 紀錄](docs/progress/ART-OPT-003.md)、[EDGE_OVERLAY](docs/EDGE_OVERLAY.md)、[ART-OPT-005 紀錄](docs/progress/ART-OPT-005.md)、[ART-OPT-006 紀錄](docs/progress/ART-OPT-006.md)、[p14a 驗收紀錄](docs/progress/ART-REAL-P14A.md)、[ART-OPT-007A 紀錄](docs/progress/ART-OPT-007A.md)、[p14b 驗收紀錄](docs/progress/ART-REAL-P14B.md)|
 |美術|[ART_DIRECTION](docs/ART_DIRECTION.md)、[ART_SIZE_BASELINE](docs/ART_SIZE_BASELINE.md)、[ART_MEMORY_STRATEGY](docs/ART_MEMORY_STRATEGY.md)|
 |美術交付|[CHARACTER_DELIVERY](docs/CHARACTER_DELIVERY.md)、[EXPRESSION_ALIGNMENT](docs/EXPRESSION_ALIGNMENT.md)、[ART-OPT-PLAN](docs/ART-OPT-PLAN.md)、[ART-OPT-004 紀錄](docs/progress/ART-OPT-004.md)、[DELIVERY_ACCEPTANCE](docs/DELIVERY_ACCEPTANCE.md)、[BASE_ASSESSMENT](docs/BASE_ASSESSMENT.md)、[ART-OPT-004B 紀錄](docs/progress/ART-OPT-004B.md)|
 |過去的進度|[docs/progress/2026-12.md](docs/progress/2026-12.md)|
