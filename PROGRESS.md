@@ -96,7 +96,7 @@ tools/check_mutations.py save_codec
 * **覆蓋方案與驗收工具**：ART-OPT-006 把核准的方案導入正式工具（顏色延伸到人物輪廓、對齊後零殘影、試作登記、個別立繪品質、逐位置的異常基準），見 [ART-OPT-006 紀錄](docs/progress/ART-OPT-006.md)。用法見 [DELIVERY_ACCEPTANCE](docs/DELIVERY_ACCEPTANCE.md)。沒有接進遊戲。
 * **人工審核**：ART-OPT-007A 加入左眉、右眉、左眼、右眼、嘴五個必填欄位，自動 PASS 也要全部確認才能核准。見 [ART-OPT-007A 紀錄](docs/progress/ART-OPT-007A.md)。
 * **正式核准的真實表情**：2026-12-31，周以辰 `smile` V2（[p14b](docs/progress/ART-REAL-P14B.md)）、江沐禾 `surprised` V3（[p14c](docs/progress/ART-REAL-P14C.md)）、唐心妍 `troubled` V4（[p14f](docs/progress/ART-REAL-P14F.md)）、許知遠 `determined` V1（[p14g](docs/progress/ART-REAL-P14G.md)）。都以核准立繪為底局部合成，**每種做法只有一個例子，不可視為普遍適用**，見 [CHARACTER_DELIVERY](docs/CHARACTER_DELIVERY.md) 的「已驗證的合成案例」。沒有接進遊戲。
-* **展示原型**：ART-OPT-008A，待審查。獨立的專案與 Application ID，四位藝人各兩種表情。桌面模擬 480 組切換沒有閃動與殘影，臉部以外 0 階；另有 27 個立繪壓縮雜訊的位置不在基準內，等專案擁有者決定。見 [紀錄](docs/progress/ART-OPT-008A.md)。
+* **展示原型**：ART-OPT-008A，待審查。獨立的專案與 Application ID，四位藝人各兩種表情。桌面模擬 480 組切換沒有閃動與殘影，臉部以外 0 階。真實表情的 27 個壓縮雜訊位置已核准並另外登記，重新驗收全部符合。五張背景全部載入後反覆切換，記憶體沒有持續增加。見 [紀錄](docs/progress/ART-OPT-008A.md)。
 * **下一步**：審查 008A，之後才開始手機的 008B、008C。合成工具 ART-OPT-007B 暫不啟動，`CharacterView` 暫不接入，暫不批量製作。手機 PENDING DEVICE VALIDATION。
 ## 索引
 |需要|文件|

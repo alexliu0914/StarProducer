@@ -171,7 +171,8 @@
 * 唐心妍 `default` 基礎立繪 V4：2026-12-29 正式核准，馬尾的半透明邊緣接受人工審核，門檻不變。側臉使用 ART-OPT-005 的新做法，見 [EDGE_OVERLAY](docs/EDGE_OVERLAY.md)。`troubled` V4（p14f）已於 2026-12-31 正式核准，見 [紀錄](docs/progress/ART-REAL-P14F.md)。其餘七種由專案擁有者指定後才製作，並要先另開變更修改試作登記。人物高度目標 1,510 像素，合格 1,500～1,525，不登記例外，不修改或覆蓋 V2。
 * 周以辰 `default` 基礎立繪 V1：2026-12-29 正式核准，臉部遮罩可以進入表情試作，眼鏡與瀏海必須保持原樣。`smile` V2（p14b）已於 2026-12-31 正式核准，見 [紀錄](docs/progress/ART-REAL-P14B.md)。登記到遊戲時使用品質 0.98（2026-12-30 核准），見 [EDGE_OVERLAY](docs/EDGE_OVERLAY.md)。未來新增的藝人使用相同的高度規格。
 * 立繪壓縮的既有異常記錄在 `tools/art/noise_baseline.json`，新增或變大就失敗。以手機確認看不看得到，PENDING DEVICE VALIDATION，**重點是周以辰 720p 全身的色版偏移 5.25**，清單見 [TESTING](docs/TESTING.md) 的「美術的手機實測重點」。基準只能由人審查後修改，見 [ART-OPT-006](docs/progress/ART-OPT-006.md)。
-* **等專案擁有者決定**：四張真實表情有 27 個位置不在基準內，都是立繪壓縮原有的雜訊，25 個與普通表情已核准的數值相同。要不要登記，見 [ART-OPT-008A](docs/progress/ART-OPT-008A.md)。基準沒有修改。
+* 1920×1080 沒有核准的基準。色差最大的位置是江沐禾全身 10.43，放大圖與數值見 [ART-OPT-008A](docs/progress/ART-OPT-008A.md)，要不要登記由專案擁有者決定。
+* 真實表情另外核准的 27 個位置在 `noise_baseline_real.json`，綁定四張圖的 SHA-256。換圖或新增真實表情時要重新審查。
 * 江沐禾 `surprised` V3（p14c）已於 2026-12-31 正式核准，見 [紀錄](docs/progress/ART-REAL-P14C.md)。
 * 許知遠 `determined` V1（p14g）已於 2026-12-31 正式核准，見 [紀錄](docs/progress/ART-REAL-P14G.md)。
 * 工具不會提示遮罩以內的鼻子被改變（唐心妍 V3 的鼻樑亮邊），目前由人工比對。要不要加入自動檢查由專案擁有者決定。

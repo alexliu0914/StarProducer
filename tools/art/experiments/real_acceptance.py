@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """以四張核准的真實表情執行正式的畫面驗收。ART-OPT-008A。
 
-量測、門檻與既有異常的基準全部沿用 edge_acceptance.py，只把模擬的表情換成真實的交付圖。**不修改基準，超過就列為不符，交由人決定。**
+量測、門檻與 806 個既有異常的基準全部沿用 edge_acceptance.py，只把模擬的表情換成真實的交付圖。
+真實表情另外核准的 27 個位置在 noise_baseline_real.json，綁定四張圖的 SHA-256，只有這裡使用。**不寫入任何基準，超過就列為不符，交由人決定。**
 edge_acceptance.py 的反例固定使用 surprised、比較圖使用 happy，因此這兩個名稱也放同一張真實表情，結果只留下 neutral 與真正的表情。
 1920×1080 沒有核准的基準，數值另外列出供審查，不算通過也不算失敗。畫面是桌面模擬，手機 PENDING DEVICE VALIDATION。
 用法：python3 tools/art/experiments/real_acceptance.py 美術分支解出的目錄 [--score]，約四分鐘，需要 Pillow、numpy、Xvfb 與專案的 Godot
@@ -25,6 +26,8 @@ import overlays  # noqa: E402
 
 FIGURES = {figure["character"]: figure for figure in demo.materials()["figures"]}
 APPROVED_VIEWS = edge.VIEWS
+REAL_BASELINE = demo.ROOT / "tools/art/noise_baseline_real.json"
+RESULTS = demo.ROOT / "docs/images/art-opt-008a/real-acceptance-results.json"
 # 名稱: render.gd 的畫面大小、立繪高度、定位點與對應到立繪的位置，與 full720、bust720 等比例。
 NEW_VIEWS = {"full1080": '[Vector2(1920, 1080), 705.0, Vector2(0.615, 0.825), Vector2(0.5, 0.9635)]', "bust1080": '[Vector2(1920, 1080), 2430.9, Vector2(0.6137, 0.4391), Vector2(0.5478, 0.1462)]'}
 
@@ -92,6 +95,29 @@ def score(task: tuple[str, str, str, pathlib.Path]) -> tuple[str, dict]:
     return key, result
 
 
+def load_real_baseline(path: pathlib.Path = REAL_BASELINE) -> dict[str, float]:
+    """真實表情另外核准的位置。只適用於登記的檔案、原有的五種尺寸，而且不可放寬或重複既有的基準。"""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if data["schema"] != 1 or data["figures"] != {name: {"expression": figure["expression"], "sha256": figure["sha256"]} for name, figure in FIGURES.items()}:
+        raise ValueError(f"{path.name} 不屬於現在這四張圖，要重新審查")
+    found, shared = edge.expand(data["noise"]), edge.load_baseline()
+    for where, value in found.items():
+        character, quality, view, source, expression, _, _, _, measure = where.split("|")
+        limit = study.DISPLAY_LIMITS["edge_offset" if measure == "偏移" else "edge_jump"]
+        if character not in FIGURES or (quality, expression) != (edge.qualities(character)[1], FIGURES[character]["expression"]) or view not in APPROVED_VIEWS or source not in (*edge.BACKGROUNDS, "匯入檔"):
+            raise ValueError(f"{where} 不是這四張圖在核准尺寸的位置")
+        if abs(value) <= limit or where in shared["added"] or not edge.exceeds(value, shared["noise"].get(where)):
+            raise ValueError(f"{where} 不需要另外登記")
+    return found
+
+
+def judge(approved: dict, people: dict) -> list[str]:
+    """既有的判定，加上真實表情另外核准的位置。"""
+    baseline = edge.load_baseline()
+    failures = edge.verdict({"display": approved, "characters": people}, baseline | {"noise": baseline["noise"] | load_real_baseline()})
+    return failures + [f"{edge.NAMES[name]} 臉部 {person['compression']['psnr']:.2f} dB" for name, person in people.items() if not study.compression_passes(person["compression"])]
+
+
 def person_report(character: str, archive: pathlib.Path) -> dict:
     configure(archive)
     person = pickle.loads((edge.WORK / character / "person.pickle").read_bytes())
@@ -110,14 +136,15 @@ def main() -> int:
         people = dict(zip(FIGURES, pool.map(person_report, FIGURES, [archive] * 4)))
     approved = {key: value for key, value in display.items() if key.rsplit("-", 1)[1] in APPROVED_VIEWS}
     extra = {key: value for key, value in display.items() if key not in approved}
-    baseline = edge.load_baseline()
-    failures = edge.verdict({"display": approved, "characters": people}, baseline)
-    failures += [f"{edge.NAMES[name]} 臉部 {person['compression']['psnr']:.2f} dB" for name, person in people.items() if not study.compression_passes(person["compression"])]
+    failures = judge(approved, people)
     counted = {name: sum(len(edge.expand(value["anomalies"])) for key, value in approved.items() if key.startswith(name)) for name in FIGURES}
     report = edge.finite({"note": "表情與立繪都是真實素材（REAL），畫面是桌面模擬。手機 PENDING DEVICE VALIDATION。", "figures": {name: figure["sha256"] for name, figure in FIGURES.items()}, "characters": people,
                           "display": approved, "display_without_baseline": extra, "known_anomalies": counted, "failures": failures})
     (edge.WORK / "results.json").write_text(json.dumps(report, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    RESULTS.write_text(json.dumps(report, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+    used = {where for value in approved.values() for where in edge.expand(value["anomalies"])}
     print("既有門檻與基準（五種尺寸、四種背景）：", *failures or ["全部符合，反例全部抓到"], sep="\n")
+    print("另外核准的位置，這次量到", len(used & set(load_real_baseline())), "個，共", len(load_real_baseline()), "個")
     print("在基準之內的既有異常：", {edge.NAMES[name]: count for name, count in counted.items()})
     print("1920×1080 沒有基準，超過一般門檻的位置供審查：")
     for key, value in extra.items():

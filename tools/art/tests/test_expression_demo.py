@@ -3,6 +3,7 @@
 找不到 Godot 時略過，CI 設定 ART_REQUIRE_GODOT=1 時視為失敗。
 """
 import copy
+import hashlib
 import json
 import os
 import pathlib
@@ -11,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import unittest
+from unittest import mock
 
 
 import support
@@ -167,6 +169,140 @@ class Checks(unittest.TestCase):
         text = (DEMO / "figure_pane.gd").read_text(encoding="utf-8")
         found = re.findall(r'Framing\.(\w+): \["[^"]+", Vector2\(([\d.]+), ([\d.]+)\), ([^\]]+)\]', text)
         self.assertEqual({name.lower(): ((float(x), float(y)), eval(zoom, {})) for name, x, y, zoom in found}, self.tool.VIEWS)
+
+
+class RealBaseline(support.FolderCase):
+    """真實表情另外核准的 27 個位置。只認這四張圖、這些位置與這些數值，既有的 806 個基準不受影響。"""
+
+    # 2026-12-30 核准的內容。真實表情的核准不可改到它。
+    SHARED = "9f9325bc45c037ac95bc79a08651ff3b195d55165ef3c4d22f536b840d4bcea7"
+
+    @classmethod
+    def setUpClass(cls):
+        try:
+            sys.path.insert(0, str(support.TOOLS / "experiments"))
+            import edge_acceptance
+            import real_acceptance
+        except ImportError:
+            if os.environ.get("ART_REQUIRE_PILLOW"):
+                raise
+            raise unittest.SkipTest("未驗證：沒有 Pillow 與 numpy，略過真實表情的基準") from None
+        cls.edge, cls.real = edge_acceptance, real_acceptance
+        cls.report = json.loads(real_acceptance.RESULTS.read_text(encoding="utf-8"))
+        cls.approved = real_acceptance.load_real_baseline()
+
+    def failures(self, change=lambda display: None):
+        display = copy.deepcopy(self.report["display"])
+        change(display)
+        return self.real.judge(display, self.report["characters"])
+
+    def changed(self, where, **values):
+        """把一個位置的量測結果換成別的數值或別的位置。"""
+        target = values.get("moved_to", where)
+        def change(display):
+            row = display["-".join(where.split("|")[:3])]
+            found = self.edge.expand(row["anomalies"])
+            value = found.pop(where)
+            row["anomalies"] = self.edge.compact(found | {target: values.get("value", value)})
+        return "\n".join(self.failures(change))
+
+    def test_the_shared_baseline_is_untouched(self):
+        content = self.edge.BASELINE.read_bytes().replace(b"\r\n", b"\n")
+        self.assertEqual(hashlib.sha256(content).hexdigest(), self.SHARED)
+        shared = self.edge.load_baseline()
+        self.assertEqual((len(json.loads(content)["noise"]), len(json.loads(content)["added"])), (661, 145))
+        self.assertEqual(shared["noise"]["yuan|q95|small|匯入檔|determined|核准位置|藍|上2|偏移"], 2.0, "真實圖的 2.111 只用於真實驗收")
+
+    def test_exactly_the_approved_places(self):
+        self.assertEqual(len(self.approved), 27)
+        self.assertEqual({name: sum(where.startswith(name) for where in self.approved) for name in ("mu", "yuan", "tang", "zhou")}, {"mu": 1, "yuan": 9, "tang": 1, "zhou": 16})
+        measured = {where: value for row in self.report["display"].values() for where, value in self.edge.expand(row["anomalies"]).items()}
+        self.assertEqual({where: measured.get(where) for where in self.approved}, self.approved, "必須與量測結果逐筆相同，不可灌大")
+        self.assertEqual((self.report["failures"], self.failures()), ([], []))
+        self.assertEqual(self.report["figures"], {figure["character"]: figure["sha256"] for figure in tool.materials()["figures"]})
+
+    def test_every_place_is_needed(self):
+        """拿掉任何一筆，剛好就是那一筆不符。"""
+        for where in self.approved:
+            rest = {name: value for name, value in self.approved.items() if name != where}
+            with self.subTest(where), mock.patch.object(self.real, "load_real_baseline", return_value=rest):
+                found = self.failures()
+                self.assertEqual((len(found), found[0].startswith(where)), (1, True))
+
+    def test_larger_reversed_or_moved_values_fail(self):
+        for where, value in self.approved.items():
+            fields = where.split("|")
+            moved = "|".join([*fields[:7], "左99", fields[8]])
+            with self.subTest(where):
+                self.assertIn(where, self.changed(where, value=round(value + (0.001 if value > 0 else -0.001), 3)), "只大 0.001 也不可通過")
+                self.assertIn(where, self.changed(where, value=-value), "方向相反")
+                self.assertIn(moved, self.changed(where, moved_to=moved), "同樣的數值換一個位置")
+                self.assertEqual(self.changed(where, value=round(value * 0.9, 3)), "", "變小不算新的異常")
+
+    def test_other_expressions_and_the_overlay_gain_nothing(self):
+        for where, value in self.approved.items():
+            fields = where.split("|")
+            other = "|".join([*fields[:4], "tired", *fields[5:]])
+            key = "-".join(fields[:3])
+            if other not in self.edge.load_baseline()["noise"]:
+                self.assertIn(other, "\n".join(self.failures(lambda display: display[key].update(anomalies=self.edge.compact(self.edge.expand(display[key]["anomalies"]) | {other: value})))))
+            grown = "\n".join(self.failures(lambda display: display[key].update(grown=self.edge.compact(self.edge.expand(display[key]["grown"]) | {where: value}))))
+            self.assertIn("不可當成立繪原有的雜訊" if where in self.edge.load_baseline()["noise"] else where, grown, "變成覆蓋圖新增的就不可通過")
+
+    def test_the_simulated_acceptance_does_not_use_it(self):
+        found = self.edge.verdict({"display": self.report["display"], "characters": self.report["characters"]}, self.edge.load_baseline())
+        self.assertEqual({line.split(" 為 ")[0] for line in found}, set(self.approved))
+
+    def test_general_limits_still_apply(self):
+        def raise_field(field, value):
+            return lambda display: next(iter(display["mu-q95-full720"]["new"].values())).update({field: value})
+        for field, value in (("B", 5), ("switch", 3), ("jump", 2.1), ("offset", 1.9)):
+            with self.subTest(field):
+                self.assertIn(field, "\n".join(self.failures(raise_field(field, value))))
+
+    def test_the_file_cannot_be_widened(self):
+        good = json.loads(self.real.REAL_BASELINE.read_text(encoding="utf-8"))
+        place = "mu|q95|full720|匯入檔|內側|藍|上4|跳動9"
+
+        def places(**extra):
+            return good | {"noise": good["noise"] | extra.pop("noise")}
+        cases = {"換了一張圖": good | {"figures": good["figures"] | {"mu": {"expression": "surprised", "sha256": "0" * 64}}},
+                 "1920×1080": places(noise={"mu|q95|full1080|匯入檔|內側|藍|右6|跳動11": {"10.429": ["surprised"]}}),
+                 "全部表情共用": places(noise={place: {"2.167": "*"}}), "別的表情": places(noise={place: {"2.167": ["smile"]}}),
+                 "別的品質": places(noise={place.replace("q95", "q98"): {"2.167": ["surprised"]}}), "未超過門檻": places(noise={place: {"1.9": ["surprised"]}}),
+                 "既有基準已經涵蓋": places(noise={"yuan|q95|small|匯入檔|核准位置|藍|上2|偏移": {"2.0": ["determined"]}})}
+        for label, data in cases.items():
+            path = self.write("baseline.json", json.dumps(data))
+            with self.subTest(label), self.assertRaises(ValueError):
+                self.real.load_real_baseline(path)
+
+    def test_nothing_writes_a_baseline(self):
+        for name in ("real_acceptance.py", "demo_closeups.py"):
+            self.assertNotRegex((support.TOOLS / "experiments" / name).read_text(encoding="utf-8"), r"BASELINE\.(write|open)|noise_baseline\w*\.json\"\)\.write")
+
+
+class Memory(unittest.TestCase):
+    """記憶體的判斷。持續增加、只增加一次與太少輪都要分得出來。"""
+
+    def rows(self, **grow):
+        base = {"texture": 60_000_000, "resources": 300, "nodes": 60, "objects": 1500, "textures": 17, "static": 60_000_000, "orphans": 0}
+        return [{"label": f"第 {index + 1} 輪", **{name: value + grow.get(name, 0) * index for name, value in base.items()}} for index in range(12)]
+
+    def test_growth_is_found(self):
+        try:
+            sys.path.insert(0, str(support.TOOLS / "experiments"))
+            import demo_memory
+        except ImportError:
+            if os.environ.get("ART_REQUIRE_PILLOW"):
+                raise
+            self.skipTest("未驗證：沒有 Pillow 與 numpy，略過記憶體的判斷")
+        self.assertEqual(demo_memory.verdict(self.rows()), [])
+        for name, amount in (("texture", 4), ("resources", 1), ("nodes", 1), ("objects", 1), ("static", 1024), ("orphans", 1), ("textures", 1)):
+            with self.subTest(name):
+                self.assertNotEqual(demo_memory.verdict(self.rows(**{name: amount})), [])
+        self.assertIn("太少", demo_memory.verdict(self.rows()[:4])[0])
+        missing = [row | {"textures": 16} for row in self.rows()]
+        self.assertIn("17", demo_memory.verdict(missing)[0], "背景沒有全部載入時不可當成通過")
 
 
 class Logic(support.FolderCase):
