@@ -26,7 +26,7 @@
 |Godot 4.7.2 與 Android 範本|具備|具備|
 |JDK 17 以上|具備，21|具備，17|
 |官方 build-tools 36.1.0、platform-tools|缺少|由 sdkmanager 安裝|
-|測試金鑰|建置時產生|建置時產生|
+|測試金鑰|沒有固定金鑰，只能以 `ANDROID_KEY=local` 產生臨時金鑰，不可交付|由 GitHub Secret 讀取固定金鑰，缺少或指紋不同就失敗|
 |實機或模擬器|缺少|未設定|
 
 若要在雲端直接安裝官方 SDK，需在環境的網路設定允許 `dl.google.com`。目前由 Actions 建置即可，不是必要條件。

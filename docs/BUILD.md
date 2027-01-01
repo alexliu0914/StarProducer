@@ -69,6 +69,10 @@ Actions 從 GitHub Secret `ANDROID_DEBUG_KEYSTORE_BASE64` 讀取固定金鑰。�
 3. 重新執行 Build Android。紀錄出現「使用固定的測試金鑰」與「APK 核對通過」即生效。更換金鑰時要同時修改登記的指紋，之後的版本就不能覆蓋以舊金鑰安裝的版本。
 
 設定後第一次安裝仍需移除舊版。請自行備份金鑰，遺失後須重新安裝。正式簽章屬發布工作，尚未設定。
+### 首發與之後的更新
+版本換算與交付前的核對已由 PR #51 實作，正式簽章尚未實作。之後的內容一律以相同簽章的新版 APK 覆蓋更新，保留玩家進度，見 [RELEASE_SIGNING_PLAN](RELEASE_SIGNING_PLAN.md)。
+* 套件名稱與簽章金鑰在首發之後不可改變。改用正式金鑰之後，不能覆蓋以測試金鑰安裝的版本。
+* 每次交付新的內容都要提高 `config/version`，`version/code` 依上方「版本識別」換算，不是每次加 1。之後的安排見 RELEASE_SIGNING_PLAN 的「版本如何保持遞增」。
 ## 安裝測試
 * Windows：執行 `StarProducer.exe`。檔案未簽章，SmartScreen 可能警告。
 * Android：見 [TRIAL_GUIDE](TRIAL_GUIDE.md)，包含覆蓋安裝與四週驗收表。
