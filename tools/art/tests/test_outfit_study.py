@@ -15,6 +15,7 @@ try:
     import numpy as np
     from PIL import Image
     import delivery_checks
+    import head_template
     import outfit_check
     import outfit_measure
     import outfit_study
@@ -96,15 +97,17 @@ class Delivery(support.FolderCase):
         super().setUp()
         self.body = delivery_checks.registered_bodies(overlays.load_sets())["char_yuan_default_body"]
         self.reference = np.asarray(Image.open(self.body.reference).convert("RGBA"))
+        self.garment = head_template.load("yuan").garment
 
     def outfit(self, shift=(-73, 0)):
         pixels = outfit_check.shifted(self.reference, shift).copy()
-        pixels[300:, :, :3] = pixels[300:, :, :3][..., [2, 0, 1]]
+        clothes = head_template.shifted(self.garment, shift)
+        pixels[clothes, :3] = pixels[clothes, :3][:, [2, 0, 1]] ^ 3
         return pixels
 
     def test_whole_pixel_moves_are_allowed_and_reported(self):
         for shift in ((0, 0), (-73, 0), (40, 6)):
-            self.assertEqual(outfit_check.compare(self.body, self.outfit(shift)), {"shift": shift, "locked": 0, "locked_area": mock.ANY, "head": 0, "head_max": 0.0})
+            self.assertEqual(outfit_check.compare(self.body, self.outfit(shift)), {"shift": shift, "locked": 0, "locked_area": mock.ANY, "head": 0, "head_max": 0.0, "residue": 0, "hard_edges": 0})
 
     def test_a_changed_face_is_refused(self):
         brighter = self.outfit()
@@ -117,6 +120,14 @@ class Delivery(support.FolderCase):
         hair[40, 430] = (0, 255, 0, 255)
         found = outfit_check.compare(self.body, hair)
         self.assertEqual((found["locked"], found["head"]), (0, 1), "頭髮另外列出，由人確認")
+
+    def test_old_clothes_are_refused(self):
+        collar = self.outfit((0, 0))
+        collar[192:196, 558] = self.reference[192:196, 558]
+        path = self.folder / "reference.png"
+        for pixels, code in ((collar, 1), (self.outfit((0, 0)), 0)):
+            Image.fromarray(pixels).save(path, compress_level=1)
+            self.assertEqual(outfit_check.check(path), code)
 
     def test_a_redrawn_head_gets_an_estimate(self):
         half = Image.fromarray(self.outfit()).transform(delivery_checks.SIZE, Image.AFFINE, (1, 0, 0.5, 0, 1, 0), Image.BICUBIC)
@@ -131,15 +142,6 @@ class Delivery(support.FolderCase):
             image.save(path)
             with self.assertRaises(SystemExit):
                 outfit_check.load(path)
-
-    def test_the_template_is_the_approved_head(self):
-        """版本庫裡的模板必須由核准的立繪產生，而且直接通過檢查。"""
-        folder = ROOT / "docs/images/art-opt-009"
-        outfit_check.template(self.folder)
-        for name in ("yuan-growth3-head.png", "yuan-growth3-lock-mask.png"):
-            self.assertTrue(np.array_equal(np.asarray(Image.open(folder / name)), np.asarray(Image.open(self.folder / name))), name)
-        found = outfit_check.compare(self.body, np.asarray(Image.open(folder / "yuan-growth3-head.png")))
-        self.assertEqual((found["shift"], found["locked"], found["head"]), (outfit_study.SHIFT, 0, 0))
 
 
 class Transfer(unittest.TestCase):

@@ -7,23 +7,25 @@
 ## 提供的檔案
 |檔案|用途|
 |---|---|
-|[yuan-growth3-head.png](images/art-opt-009/yuan-growth3-head.png)|**固定頭部模板**，1024×1536 透明背景，已經放在正確的位置|
+|[yuan-growth3-head-v2.png](images/art-opt-009/yuan-growth3-head-v2.png)|**固定頭部模板，第二版**，1024×1536 透明背景，已經放在正確的位置。第一版 `yuan-growth3-head.png` 有錯，只保留作為 p14i 的紀錄，不可再使用|
 |[yuan-growth3-lock-mask.png](images/art-opt-009/yuan-growth3-lock-mask.png)|白色為一個像素都不能改的範圍|
-|[yuan-growth3-zones.webp](images/art-opt-009/yuan-growth3-zones.webp)|各區域的說明，格線為原圖座標|
+|[yuan-growth3-zones-v2.webp](images/art-opt-009/yuan-growth3-zones-v2.webp)|各區域的說明，格線為原圖座標|
 |`art/source/outfits/yuan-v1.png` 左起第三套|服裝與姿勢的設計，只供參考，不可裁切放大|
 
-![各區域](images/art-opt-009/yuan-growth3-zones.webp)
+![各區域](images/art-opt-009/yuan-growth3-zones-v2.webp)
 
 |顏色|範圍|規則|
 |---|---|---|
 |紅|臉，往外 8 像素|**一個像素都不能改**，差 1 階也會退件|
 |橘|頭髮、耳朵、上段脖子|這一張試作也照模板。有不同時會列出，由專案擁有者確認|
-|藍|下段脖子，y 219～233|可以重畫，用來和新的脖子接合。模板這裡帶有高領的陰影，要去掉|
+|藍|離切口 8 像素以內的脖子，以及兩側髮尾的末端|可以重畫，用來和新的脖子接合。下緣仍帶有高領的陰影，要去掉|
 |其他|脖子以下、服裝、手、鞋|依造型稿新畫|
 ## 製作步驟
 1. 依造型稿畫出 `growth3` 的身體，包含脖子，以模板的頭決定大小與位置。
-2. **最後一步**把 `yuan-growth3-head.png` 原樣疊在最上層，左上角對齊 (0, 0)，只在藍色範圍擦淡。
+2. **最後一步**把 `yuan-growth3-head-v2.png` 原樣疊在最上層，左上角對齊 (0, 0)，只在藍色範圍擦淡。
 3. 直接輸出。疊上之後不可再縮放、旋轉、銳化、去雜訊、調色、重新去背，也不可再交給 AI 重畫整張圖。
+
+**模板在切口處是硬邊，身體圖要畫到切口以上**，讓脖子兩側的輪廓由你畫的圖補上柔邊。右側 y 188～204、左側 y 211～218 是切口與輪廓相交的地方，最容易留下鋸齒。
 
 頭髮的半透明邊緣要照模板保留。本研究第一次組合時多做了一次去背，只差在髮絲邊緣，就有 200 個像素不合格。
 ## 規格
