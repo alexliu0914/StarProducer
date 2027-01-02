@@ -198,7 +198,7 @@
 * 1920×1080 沒有核准的基準。色差最大的位置是江沐禾全身 10.43，放大圖與數值見 [ART-OPT-008A](docs/progress/ART-OPT-008A.md)，要不要登記由專案擁有者決定。
 * 真實表情另外核准的 27 個位置在 `noise_baseline_real.json`，綁定四張圖的 SHA-256。換圖或新增真實表情時要重新審查。江沐禾最終四張另外登記的 6 個在 `noise_baseline_batch.json`，同樣綁定 SHA-256。
 * 江沐禾 `happy`、`confident`、`disappointed`、`tired` 都是 V2（p14j 與 p14h），已於 2027-01-02 正式核准，見 [紀錄](docs/progress/ART-REAL-P14J.md)。`default` 還缺 `smile`、`determined`、`troubled`，由專案擁有者指定後才製作。
-* 固定特徵遮罩：2027-01-02 核准以獨立的 PR 實作，第一階段限江沐禾的固定髮絲，不制定所有角色的通用門檻，見 [研究](docs/FIXED-FEATURE-MASK-STUDY.md)。
+* 固定特徵遮罩：第一階段（江沐禾 `default` 的固定髮絲）已加入正式驗收，見 [FIXED_FEATURES](docs/FIXED_FEATURES.md)。雀斑、痣與眼鏡要先實作各自的判定；其他藝人要各自描繪與核准。
 * 江沐禾 `surprised` V3（p14c）已於 2026-12-31 正式核准，見 [紀錄](docs/progress/ART-REAL-P14C.md)。
 * 許知遠 `determined` V1（p14g）已於 2026-12-31 正式核准，見 [紀錄](docs/progress/ART-REAL-P14G.md)。
 * 工具不會提示遮罩以內的鼻子被改變（唐心妍 V3 的鼻樑亮邊），目前由人工比對。要不要加入自動檢查由專案擁有者決定。

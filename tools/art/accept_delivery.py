@@ -26,6 +26,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 import delivery_checks as checks
+import fixed_features
 import overlays
 import trial_artists
 from delivery_checks import NEUTRAL, PASS, REFERENCE, REJECT, REVIEW, WAITING, InvalidBatch, Item, Note, Prepared
@@ -335,6 +336,15 @@ def process_body(name: str, items: list[Item], batch: pathlib.Path, output: path
                 picture_features(prepared, full, pictures / f"{item.name}-features.jpg", simulated)
                 if prepared.side:
                     picture_side(prepared, full, pictures / f"{item.name}-side.jpg", simulated)
+    fixed = fixed_features.load().get(name) if body else None
+    for item in items if fixed and fixed.sha256 == registered else ():
+        # 規則之前已個別核准的圖，審核的依據不變。
+        if item.name != REFERENCE and fixed.accepted.get(item.name) != item.sha256:
+            item.context = checks.fingerprint(item.context, fixed.context())
+        if item.name in faces:
+            fixed_features.check(item, faces[item.name], prepared.canvas, fixed)
+            if item.decision == REJECT:
+                del faces[item.name], delivered[item.name]
     if faces:
         checks.check_different_faces(delivered, faces, prepared)
         area, folder, patches = list(body.patch), overlay_folder(output, simulated, trial) / name, {}
