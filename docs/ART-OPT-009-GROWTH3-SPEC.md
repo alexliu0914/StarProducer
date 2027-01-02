@@ -49,11 +49,11 @@
 * 神情就是模板的普通表情，不可加上笑容。
 ## 檔案與交付
 ```text
-p14h/characters/yuan/growth3/reference.png
-p14h/SHA256SUMS
-p14h/delivery.json          {"simulated": false, "note": "頭部使用 yuan-growth3-head.png"}
+p14i/characters/yuan/growth3/reference.png
+p14i/SHA256SUMS
+p14i/delivery.json          {"simulated": false, "note": "頭部使用 yuan-growth3-head.png"}
 ```
-交付到 `art/source-archive`。`p14h` 已被使用時改用下一個名稱。請另外附上**沒有疊上頭部的身體圖** `body-only.png`，放在批次目錄以外的 `p14h-source/`，接合需要修改時不必重畫。
+交付到 `art/source-archive`。`p14i` 已被使用時改用下一個名稱。請另外附上**沒有疊上頭部的身體圖** `body-only.png`，放在批次目錄以外的 `p14i-source/`，接合需要修改時不必重畫。
 ## 驗收順序
 1. `python3 tools/art/experiments/outfit_check.py 路徑/reference.png`，結束碼必須是 0。模擬的立繪已經通過，造型稿直接放大則會退件。
 2. `assess_base.py` 評估座標，再以放大圖確認。
