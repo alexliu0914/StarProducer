@@ -109,6 +109,7 @@ tools/check_mutations.py save_codec
 * **頭部模板**：2027-01-02，固定頭部的模板改為「核准立繪扣掉舊服裝」，第一版殘留舊高領與切掉柔邊的問題已排除，並能自動抓出同類瑕疵。提供美術端第二版模板、89 像素修正遮罩與可重現的修正工具。見 [HEAD_TEMPLATE](docs/HEAD_TEMPLATE.md)。
 * **兩道正式比對**：2027-01-02，固定頭部的造型加入頭部鎖定區與表情來源比對，都是逐像素相同，既有的門檻與審核不變。真實素材：p14i 因殘留舊高領而退件，`determined` 與 p14g 0 個像素不同。見 [DELIVERY_ACCEPTANCE](docs/DELIVERY_ACCEPTANCE.md)。
 * **覆蓋方案與驗收工具**：ART-OPT-006 把核准的方案導入正式工具（顏色延伸到人物輪廓、對齊後零殘影、試作登記、個別立繪品質、逐位置的異常基準），見 [ART-OPT-006 紀錄](docs/progress/ART-OPT-006.md)。用法見 [DELIVERY_ACCEPTANCE](docs/DELIVERY_ACCEPTANCE.md)。沒有接進遊戲。
+* **跨造型共用表情**：許知遠 `growth3` 的真實素材試作（p14i）通過技術驗證，`determined` 的沿用結果與已核准的 p14g 0 個像素不同。2027-01-02 核准方案 D 為首發優先採用的做法，**只驗證過一套造型與一種表情**。頸部有 89 個像素要修正，原因是開發端的模板切割錯誤，等 `p14l`。見 [p14i 紀錄](docs/progress/ART-REAL-P14I.md)。
 * **人工審核**：ART-OPT-007A 加入左眉、右眉、左眼、右眼、嘴五個必填欄位，自動 PASS 也要全部確認才能核准。見 [ART-OPT-007A 紀錄](docs/progress/ART-OPT-007A.md)。
 * **正式核准的真實表情**：2026-12-31，周以辰 `smile` V2（[p14b](docs/progress/ART-REAL-P14B.md)）、江沐禾 `surprised` V3（[p14c](docs/progress/ART-REAL-P14C.md)）、唐心妍 `troubled` V4（[p14f](docs/progress/ART-REAL-P14F.md)）、許知遠 `determined` V1（[p14g](docs/progress/ART-REAL-P14G.md)）。都以核准立繪為底局部合成，**每種做法只有一個例子，不可視為普遍適用**，見 [CHARACTER_DELIVERY](docs/CHARACTER_DELIVERY.md) 的「已驗證的合成案例」。沒有接進遊戲。
 * **江沐禾四種表情**：2027-01-02 正式核准 `happy`、`confident`、`disappointed` V2（p14j）與 `tired` V2（p14h）。加上 `surprised`，`default` 有 5 張正式核准的真實表情，還缺 `smile`、`determined`、`troubled`。剩餘的髮絲差異等由專案擁有者個別接受，只適用這四張。另外登記 6 個綁定 SHA-256 的壓縮雜訊位置，既有基準不變。見 [p14j 紀錄](docs/progress/ART-REAL-P14J.md)。
