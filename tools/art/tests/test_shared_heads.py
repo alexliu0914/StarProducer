@@ -148,7 +148,7 @@ class Portraits(SharedHead):
 
     def test_the_same_head_passes(self):
         item = self.portrait(self.outfit)
-        self.assertEqual((item["decision"], item["values"]["shared_head"]), ("pass", {"shift": [0, 0], "locked": 0, "head": 0, "old_clothes": 0, "hard_edges": 0}))
+        self.assertEqual((item["decision"], item["values"]["shared_head"]), ("pass", {"shift": [0, 0], "locked": 0, "head": 0, "background": 0, "old_clothes": 0, "hard_edges": 0}))
 
     def test_a_moved_head_is_refused_in_every_direction(self):
         for label, step in STEPS.items():
@@ -176,6 +176,11 @@ class Portraits(SharedHead):
         hair[40, 500:506] = (0, 255, 0, 255)
         item = self.portrait(hair)
         self.assertEqual((item["decision"], self.codes(item, "review")), ("review", ["head-changed"]))
+        # 背景裡看不見的雜訊分開計算，但仍然要由人確認，不會默默略過。
+        faint = self.outfit.copy()
+        faint[60:63, 200:210] = (90, 60, 40, 3)
+        item = self.portrait(faint)
+        self.assertEqual((item["decision"], item["values"]["shared_head"]["head"], item["values"]["shared_head"]["background"]), ("review", 0, 30))
         hard = self.outfit.copy()
         soft = hard[..., 3] < 240
         hard[206:212][soft[206:212]] = 0
@@ -188,6 +193,17 @@ class Portraits(SharedHead):
 
 
 class Registration(support.FolderCase):
+    def test_the_trial_coordinates_follow_the_registered_shift(self):
+        """試作登記的輪廓等於 default 的輪廓平移，只多一個核准的點，五官框沒有縮小。"""
+        import trial_artists
+        base, body = trial_artists.load()[OUTFIT]["base"], checks.registered_bodies(overlays.load_sets())["char_yuan_default_body"]
+        dx, dy = shared_heads.load()[OUTFIT]["shift"]
+        moved = [[x + dx, y + dy] for x, y in body.outline]
+        self.assertEqual([point for point in base["face"] if point not in moved], [[376, 107]])
+        self.assertEqual([point for point in base["face"] if point in moved], moved)
+        ox, oy = body.offset
+        self.assertEqual([value["box"] for value in base["features"].values()], [[a - ox + dx, b - oy + dy, c - ox + dx, d - oy + dy] for a, b, c, d in body.boxes])
+
     def test_the_registered_sources_are_approved(self):
         found = shared_heads.load()
         self.assertEqual({name: (record["shift"], list(record["expressions"])) for name, record in found.items()}, {OUTFIT: ((-73, 0), ["determined"])})

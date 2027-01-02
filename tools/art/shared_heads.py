@@ -62,16 +62,19 @@ def check_head(item: Item, pixels: np.ndarray, head: head_template.Head, shift: 
     place = lambda mask: head_template.shifted(mask, shift)
     approved = place(head.reference)
     lock = visible(approved, pixels) & place(head.lock)
-    # 鎖定區以外由人判斷，只列出看得見的差異。立繪遠處有 Alpha 1 階的雜訊。
+    # 鎖定區以外由人判斷。立繪的背景有 Alpha 1 階、看不見的雜訊，與真正的差異分開列出，才看得出要確認哪裡。
     rest = (overlays.difference(approved, pixels) > 0) & place(head.kept & ~head.blend & ~head.lock)
+    faint = rest & (np.maximum(approved[..., 3], pixels[..., 3]) <= head_template.CLEAR)
+    shown = rest & ~faint
     old, hard = head_template.residue(head, pixels, shift), head_template.hard_edges(head, pixels, shift)
-    item.values["shared_head"] = {"shift": list(shift), "locked": int(lock.sum()), "head": int(rest.sum()), "old_clothes": int(old.sum()), "hard_edges": int(hard.sum())}
+    item.values["shared_head"] = {"shift": list(shift), "locked": int(lock.sum()), "head": int(shown.sum()), "background": int(faint.sum()), "old_clothes": int(old.sum()), "hard_edges": int(hard.sum())}
     if lock.any():
         item.add(REJECT, "head-lock", f"臉部鎖定區與核准的 default 不同：{where(lock)}。頭部必須原樣平移 {shift}，不可移動、縮放、調色或重畫")
     if old.any():
         item.add(REJECT, "old-clothes", f"殘留 default 的舊服裝：{where(old)}")
     if rest.any():
-        item.add(REVIEW, "head-changed", f"鎖定區以外的頭髮、耳朵或脖子與 default 不同：{where(rest)}，請確認是造型需要的改變")
+        parts = ([f"頭髮、耳朵或脖子 {where(shown)}"] if shown.any() else []) + ([f"背景的雜訊 {faint.sum()} 個像素，Alpha 不超過 {head_template.CLEAR}"] if faint.any() else [])
+        item.add(REVIEW, "head-changed", f"鎖定區以外與 default 不同：{'；'.join(parts)}。請確認是造型需要的改變")
     if hard.any():
         item.add(REVIEW, "hard-edge", f"脖子附近的輪廓沒有柔邊：{where(hard)}，請放大確認")
 
