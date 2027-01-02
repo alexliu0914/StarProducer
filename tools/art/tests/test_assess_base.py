@@ -50,8 +50,11 @@ def codes(report, level):
 class Proposals(support.FolderCase):
     def test_the_real_proposals_are_usable_and_match_the_archive(self):
         proposals = assess_base.load_proposals()
-        self.assertEqual(list(proposals), ["tang/default", "zhou/default"])
+        self.assertEqual(list(proposals), ["tang/default", "zhou/default", "yuan/growth3"])
+        # 底稿在美術分支的索引裡。交付批次不在那份索引，以保存的正式驗收結果核對。
         archived = checks.known_drafts()
+        report = json.loads((overlays.ROOT / "docs/images/p14l/acceptance-report.json").read_text(encoding="utf-8"))
+        archived |= {item["sha256"]: f"p14l/{item['path']}" for item in report["items"]}
         for name, record in proposals.items():
             self.assertEqual(archived[record["sha256"]], record["source"], name)
             offset = assess_base.offset_of(record["foot"])
@@ -62,7 +65,7 @@ class Proposals(support.FolderCase):
         registered = checks.registered_bodies(overlays.load_sets())
         self.assertEqual(sorted(registered), ["char_mu_default_body", "char_yuan_default_body"])
         manifest = overlays.MANIFEST.read_text(encoding="utf-8")
-        self.assertFalse("tang" in manifest or "zhou" in manifest)
+        self.assertFalse("tang" in manifest or "zhou" in manifest or "growth3" in manifest)
 
     def test_wrong_files_are_refused(self):
         good = json.loads(assess_base.PROPOSALS.read_text(encoding="utf-8"))

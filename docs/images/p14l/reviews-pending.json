@@ -1,0 +1,37 @@
+{
+ "schema": 1,
+ "items": {
+  "characters/yuan/growth3/determined.png": {
+   "sha256": "06f08335b24566fb2d6439ac15cf726eeb7c07d009aace7d846642dfa52668a7",
+   "context": "2504f7f8ef7805d9f04fa27afa816da498a38ef532858074a045e0b864faa925",
+   "status": "PENDING",
+   "reviewer": "",
+   "date": "",
+   "note": "",
+   "checks": {
+    "brow-left": "",
+    "brow-right": "",
+    "eye-left": "",
+    "eye-right": "",
+    "mouth": ""
+   },
+   "history": []
+  },
+  "characters/yuan/growth3/reference.png": {
+   "sha256": "78bba06e789f35646aff0bad2684ccba1b2871aeef0e920b2cf4b4b133f4170e",
+   "context": "45fc45a247404a75a5da9297f278ff399a8f4026706b4c0c97dc1e1f525d6b37",
+   "status": "PENDING",
+   "reviewer": "",
+   "date": "",
+   "note": "",
+   "checks": {
+    "brow-left": "",
+    "brow-right": "",
+    "eye-left": "",
+    "eye-right": "",
+    "mouth": ""
+   },
+   "history": []
+  }
+ }
+}

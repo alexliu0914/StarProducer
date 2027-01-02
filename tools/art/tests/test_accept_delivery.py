@@ -1054,7 +1054,8 @@ class Trials(support.FolderCase):
     def test_the_registered_trials(self):
         import trial_artists
         trials = trial_artists.load()
-        self.assertEqual({name: record["expressions"] for name, record in trials.items()}, {"tang/default": ["troubled"], "zhou/default": list(overlays.EXPRESSIONS[1:])})
+        self.assertEqual({name: record["expressions"] for name, record in trials.items()}, {"tang/default": ["troubled"], "zhou/default": list(overlays.EXPRESSIONS[1:]), "yuan/growth3": ["determined"]})
+        self.assertNotIn("growth3", overlays.MANIFEST.read_text(encoding="utf-8") + overlays.SETS.read_text(encoding="utf-8"), "試作登記不可出現在遊戲的登記")
         manifest, roster = overlays.MANIFEST.read_text(encoding="utf-8"), (overlays.ROOT / "data").glob("*.json")
         self.assertFalse("char_tang" in manifest or "char_zhou" in manifest)
         for path in roster:
