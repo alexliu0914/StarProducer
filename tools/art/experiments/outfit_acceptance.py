@@ -147,6 +147,11 @@ def rendered(settings: tuple) -> dict:
     return edge.finite(result)
 
 
+def exit_code(found: dict, report: dict) -> int:
+    """兩道比對或正式驗收有任何一項不符就是 1。等待人工審核不算失敗。"""
+    return 1 if found["head_lock"] or found["provenance"] or report["result"] == "rejected" else 0
+
+
 def main() -> int:
     archive, character, outfit, batch, source = pathlib.Path(sys.argv[1]).resolve(), *sys.argv[2:6]
     record = json.loads(pathlib.Path(sys.argv[sys.argv.index("--proposals") + 1]).read_text(encoding="utf-8"))["bodies"][f"{character}/{outfit}"]
@@ -164,7 +169,7 @@ def main() -> int:
     for item in report["items"]:
         print(item["path"], item["decision"], item["state"], [(note["level"], note["code"]) for note in item["notes"]], json.dumps(item["values"], ensure_ascii=False))
     print("正式流程（隔離登記）", report["result"], report["bodies"])
-    return 1 if found["head_lock"] or found["provenance"] else 0
+    return exit_code(found, report)
 
 
 if __name__ == "__main__":

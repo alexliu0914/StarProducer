@@ -76,6 +76,13 @@ class Provenance(support.FolderCase):
         self.assertEqual(len(plain["face"]), len(self.record["face"]) - 1)
         self.assertEqual(self.run_with(self.expression, plain), self.run_with(self.expression))
 
+    def test_a_rejection_by_the_formal_tool_is_not_hidden(self):
+        """像素相同、但檔案本身不合格（例如附有色彩描述檔）時，不可回報成功。"""
+        good = {"head_lock": 0, "provenance": 0}
+        self.assertEqual([outfit_acceptance.exit_code(good, {"result": result}) for result in ("pending", "accepted", "rejected")], [0, 0, 1])
+        for wrong in ({"head_lock": 1, "provenance": 0}, {"head_lock": 0, "provenance": 1}):
+            self.assertEqual(outfit_acceptance.exit_code(wrong, {"result": "pending"}), 1)
+
     def test_nothing_is_registered(self):
         """研究設定不可寫入正式的登記，也不可出現在正式的登記。"""
         self.assertNotIn("yuan/growth3", json.loads((support.TOOLS / "base_proposals.json").read_text(encoding="utf-8"))["bodies"])
