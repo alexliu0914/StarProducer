@@ -31,6 +31,7 @@ import overlays
 import shared_heads
 import trial_artists
 from delivery_checks import NEUTRAL, PASS, REFERENCE, REJECT, REVIEW, WAITING, InvalidBatch, Item, Note, Prepared
+import fixed_features
 
 STATUSES = ("PENDING", "APPROVED", "REJECTED")
 LABELS = {PASS: "符合", REVIEW: "需人工確認", REJECT: "退件", WAITING: "無法檢查", "existing": "已登記", "trial": "試作", "missing": "缺圖",
@@ -345,6 +346,15 @@ def process_body(name: str, items: list[Item], batch: pathlib.Path, output: path
                 picture_features(prepared, full, pictures / f"{item.name}-features.jpg", simulated)
                 if prepared.side:
                     picture_side(prepared, full, pictures / f"{item.name}-side.jpg", simulated)
+    fixed = fixed_features.load().get(name) if body else None
+    for item in items if fixed and fixed.sha256 == registered else ():
+        # 規則之前已個別核准的圖，審核的依據不變。
+        if item.name != REFERENCE and fixed.accepted.get(item.name) != item.sha256:
+            item.context = checks.fingerprint(item.context, fixed.context())
+        if item.name in faces:
+            fixed_features.check(item, faces[item.name], prepared.canvas, fixed)
+            if item.decision == REJECT:
+                del faces[item.name], delivered[item.name]
     if faces:
         checks.check_different_faces(delivered, faces, prepared)
         area, folder, patches = list(body.patch), overlay_folder(output, simulated, trial) / name, {}

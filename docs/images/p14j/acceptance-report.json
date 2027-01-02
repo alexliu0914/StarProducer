@@ -1,0 +1,322 @@
+{
+ "note": "正式工具對四張最終候選的結果，2027-01-02 專案擁有者核准。",
+ "result": "accepted",
+ "items": [
+  {
+   "path": "characters/mu/default/confident.png",
+   "body": "mu/default",
+   "name": "confident",
+   "sha256": "d080f139b2c4f983499d026e9136245b6d120652c883cc33c46809e71cd3e1d8",
+   "decision": "pass",
+   "notes": [
+    {
+     "level": "info",
+     "code": "look",
+     "message": "神情、長相與五官位置必須由人確認"
+    }
+   ],
+   "values": {
+    "overlay": {
+     "alpha_pixels": 0,
+     "alpha": 0.0,
+     "changed_area": [
+      544,
+      176,
+      144,
+      144
+     ],
+     "changed_pixels": 1881,
+     "outside_area": null,
+     "outside_max": 0.0,
+     "face_mean": 8.26,
+     "outside_pixels": 0.0,
+     "outside_mean": 0.0,
+     "beside_mean": 0.0,
+     "beside_p99": 0.0,
+     "uncovered_pixels": 0.0,
+     "clearance": 16,
+     "ring_mean": 0.0,
+     "ring_p99": 0.0,
+     "side_pixels": 0,
+     "human_review": false,
+     "exposed_ring_mean": 0.0,
+     "exposed_ring_p99": 0.0,
+     "side_drift": 0.0,
+     "skin_drift": 0.0
+    },
+    "aligned": false,
+    "recomposition": {
+     "1": 0,
+     "outside": 0,
+     "ghost": 0,
+     "alpha": 0,
+     "2": 1,
+     "4": 1,
+     "8": 0
+    }
+   },
+   "context": "eb054ea209bfc6bcd01bbd71e3c14a64ff85f842d47feb44bc4d2fbfd87c69fc",
+   "confirm": {
+    "brow-left": "畫面左眉完整",
+    "brow-right": "畫面右眉完整",
+    "eye-left": "畫面左眼完整",
+    "eye-right": "畫面右眼完整",
+    "mouth": "嘴巴完整"
+   },
+   "state": "accepted",
+   "review": {
+    "sha256": "d080f139b2c4f983499d026e9136245b6d120652c883cc33c46809e71cd3e1d8",
+    "context": "eb054ea209bfc6bcd01bbd71e3c14a64ff85f842d47feb44bc4d2fbfd87c69fc",
+    "status": "APPROVED",
+    "reviewer": "專案擁有者",
+    "date": "2027-01-02",
+    "note": "神情與長相核准。接受剩餘髮絲差異、右眼尾分岔及睫毛線改變。以上個別判定只適用於這個 SHA-256 的交付版本，不得作為其他素材放寬規格的依據。",
+    "checks": {
+     "brow-left": "OK",
+     "brow-right": "OK",
+     "eye-left": "OK",
+     "eye-right": "OK",
+     "mouth": "OK"
+    },
+    "history": []
+   }
+  },
+  {
+   "path": "characters/mu/default/disappointed.png",
+   "body": "mu/default",
+   "name": "disappointed",
+   "sha256": "428344edf29d71530312cc77fc0e4f93429d91185a395ba6a844a002f757ce6d",
+   "decision": "pass",
+   "notes": [
+    {
+     "level": "info",
+     "code": "look",
+     "message": "神情、長相與五官位置必須由人確認"
+    }
+   ],
+   "values": {
+    "overlay": {
+     "alpha_pixels": 0,
+     "alpha": 0.0,
+     "changed_area": [
+      544,
+      176,
+      144,
+      144
+     ],
+     "changed_pixels": 2090,
+     "outside_area": null,
+     "outside_max": 0.0,
+     "face_mean": 9.67,
+     "outside_pixels": 0.0,
+     "outside_mean": 0.0,
+     "beside_mean": 0.0,
+     "beside_p99": 0.0,
+     "uncovered_pixels": 0.0,
+     "clearance": 16,
+     "ring_mean": 0.0,
+     "ring_p99": 0.0,
+     "side_pixels": 0,
+     "human_review": false,
+     "exposed_ring_mean": 0.0,
+     "exposed_ring_p99": 0.0,
+     "side_drift": 0.0,
+     "skin_drift": 0.0
+    },
+    "aligned": false,
+    "recomposition": {
+     "1": 0,
+     "outside": 0,
+     "ghost": 0,
+     "alpha": 0,
+     "2": 1,
+     "4": 1,
+     "8": 0
+    }
+   },
+   "context": "eb054ea209bfc6bcd01bbd71e3c14a64ff85f842d47feb44bc4d2fbfd87c69fc",
+   "confirm": {
+    "brow-left": "畫面左眉完整",
+    "brow-right": "畫面右眉完整",
+    "eye-left": "畫面左眼完整",
+    "eye-right": "畫面右眼完整",
+    "mouth": "嘴巴完整"
+   },
+   "state": "accepted",
+   "review": {
+    "sha256": "428344edf29d71530312cc77fc0e4f93429d91185a395ba6a844a002f757ce6d",
+    "context": "eb054ea209bfc6bcd01bbd71e3c14a64ff85f842d47feb44bc4d2fbfd87c69fc",
+    "status": "APPROVED",
+    "reviewer": "專案擁有者",
+    "date": "2027-01-02",
+    "note": "神情與長相核准。接受剩餘髮絲差異。以上個別判定只適用於這個 SHA-256 的交付版本，不得作為其他素材放寬規格的依據。",
+    "checks": {
+     "brow-left": "OK",
+     "brow-right": "OK",
+     "eye-left": "OK",
+     "eye-right": "OK",
+     "mouth": "OK"
+    },
+    "history": []
+   }
+  },
+  {
+   "path": "characters/mu/default/happy.png",
+   "body": "mu/default",
+   "name": "happy",
+   "sha256": "8ef9264435f13ec9c306f9049f1e4b43f1ad87f128e477f8cb6d0576be45d9e8",
+   "decision": "pass",
+   "notes": [
+    {
+     "level": "info",
+     "code": "look",
+     "message": "神情、長相與五官位置必須由人確認"
+    }
+   ],
+   "values": {
+    "overlay": {
+     "alpha_pixels": 0,
+     "alpha": 0.0,
+     "changed_area": [
+      544,
+      176,
+      144,
+      160
+     ],
+     "changed_pixels": 3341,
+     "outside_area": null,
+     "outside_max": 0.0,
+     "face_mean": 15.54,
+     "outside_pixels": 0.0,
+     "outside_mean": 0.0,
+     "beside_mean": 0.0,
+     "beside_p99": 0.0,
+     "uncovered_pixels": 0.0,
+     "clearance": 16,
+     "ring_mean": 0.0,
+     "ring_p99": 0.0,
+     "side_pixels": 0,
+     "human_review": false,
+     "exposed_ring_mean": 0.0,
+     "exposed_ring_p99": 0.0,
+     "side_drift": 0.0,
+     "skin_drift": 0.0
+    },
+    "aligned": false,
+    "recomposition": {
+     "1": 0,
+     "outside": 0,
+     "ghost": 0,
+     "alpha": 0,
+     "2": 1,
+     "4": 1,
+     "8": 0
+    }
+   },
+   "context": "eb054ea209bfc6bcd01bbd71e3c14a64ff85f842d47feb44bc4d2fbfd87c69fc",
+   "confirm": {
+    "brow-left": "畫面左眉完整",
+    "brow-right": "畫面右眉完整",
+    "eye-left": "畫面左眼完整",
+    "eye-right": "畫面右眼完整",
+    "mouth": "嘴巴完整"
+   },
+   "state": "accepted",
+   "review": {
+    "sha256": "8ef9264435f13ec9c306f9049f1e4b43f1ad87f128e477f8cb6d0576be45d9e8",
+    "context": "eb054ea209bfc6bcd01bbd71e3c14a64ff85f842d47feb44bc4d2fbfd87c69fc",
+    "status": "APPROVED",
+    "reviewer": "專案擁有者",
+    "date": "2027-01-02",
+    "note": "神情與長相核准。接受剩餘髮絲差異、右眼尾分岔、雀斑保留率及右頰高光。以上個別判定只適用於這個 SHA-256 的交付版本，不得作為其他素材放寬規格的依據。",
+    "checks": {
+     "brow-left": "OK",
+     "brow-right": "OK",
+     "eye-left": "OK",
+     "eye-right": "OK",
+     "mouth": "OK"
+    },
+    "history": []
+   }
+  },
+  {
+   "path": "characters/mu/default/tired.png",
+   "body": "mu/default",
+   "name": "tired",
+   "sha256": "9f0f6a29b6fc451b4b882930cbbc5ac04ee90e8a595038d3edba7cf44075ac30",
+   "decision": "pass",
+   "notes": [
+    {
+     "level": "info",
+     "code": "look",
+     "message": "神情、長相與五官位置必須由人確認"
+    }
+   ],
+   "values": {
+    "overlay": {
+     "alpha_pixels": 0,
+     "alpha": 0.0,
+     "changed_area": [
+      544,
+      176,
+      144,
+      144
+     ],
+     "changed_pixels": 1967,
+     "outside_area": null,
+     "outside_max": 0.0,
+     "face_mean": 10.68,
+     "outside_pixels": 0.0,
+     "outside_mean": 0.0,
+     "beside_mean": 0.0,
+     "beside_p99": 0.0,
+     "uncovered_pixels": 0.0,
+     "clearance": 16,
+     "ring_mean": 0.0,
+     "ring_p99": 0.0,
+     "side_pixels": 0,
+     "human_review": false,
+     "exposed_ring_mean": 0.0,
+     "exposed_ring_p99": 0.0,
+     "side_drift": 0.0,
+     "skin_drift": 0.0
+    },
+    "aligned": false,
+    "recomposition": {
+     "1": 0,
+     "outside": 0,
+     "ghost": 0,
+     "alpha": 0,
+     "2": 1,
+     "4": 1,
+     "8": 0
+    }
+   },
+   "context": "eb054ea209bfc6bcd01bbd71e3c14a64ff85f842d47feb44bc4d2fbfd87c69fc",
+   "confirm": {
+    "brow-left": "畫面左眉完整",
+    "brow-right": "畫面右眉完整",
+    "eye-left": "畫面左眼完整",
+    "eye-right": "畫面右眼完整",
+    "mouth": "嘴巴完整"
+   },
+   "state": "accepted",
+   "review": {
+    "sha256": "9f0f6a29b6fc451b4b882930cbbc5ac04ee90e8a595038d3edba7cf44075ac30",
+    "context": "eb054ea209bfc6bcd01bbd71e3c14a64ff85f842d47feb44bc4d2fbfd87c69fc",
+    "status": "APPROVED",
+    "reviewer": "專案擁有者",
+    "date": "2027-01-02",
+    "note": "神情與長相核准。接受汗珠表現及剩餘髮絲差異。以上個別判定只適用於這個 SHA-256 的交付版本，不得作為其他素材放寬規格的依據。",
+    "checks": {
+     "brow-left": "OK",
+     "brow-right": "OK",
+     "eye-left": "OK",
+     "eye-right": "OK",
+     "mouth": "OK"
+    },
+    "history": []
+   }
+  }
+ ]
+}

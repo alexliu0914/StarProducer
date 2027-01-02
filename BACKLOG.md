@@ -196,7 +196,9 @@
 * 周以辰 `default` 基礎立繪 V1：2026-12-29 正式核准，臉部遮罩可以進入表情試作，眼鏡與瀏海必須保持原樣。`smile` V2（p14b）已於 2026-12-31 正式核准，見 [紀錄](docs/progress/ART-REAL-P14B.md)。登記到遊戲時使用品質 0.98（2026-12-30 核准），見 [EDGE_OVERLAY](docs/EDGE_OVERLAY.md)。未來新增的藝人使用相同的高度規格。
 * 立繪壓縮的既有異常記錄在 `tools/art/noise_baseline.json`，新增或變大就失敗。以手機確認看不看得到，PENDING DEVICE VALIDATION，**重點是周以辰 720p 全身的色版偏移 5.25**，清單見 [TESTING](docs/TESTING.md) 的「美術的手機實測重點」。基準只能由人審查後修改，見 [ART-OPT-006](docs/progress/ART-OPT-006.md)。
 * 1920×1080 沒有核准的基準。色差最大的位置是江沐禾全身 10.43，放大圖與數值見 [ART-OPT-008A](docs/progress/ART-OPT-008A.md)，要不要登記由專案擁有者決定。
-* 真實表情另外核准的 27 個位置在 `noise_baseline_real.json`，綁定四張圖的 SHA-256。換圖或新增真實表情時要重新審查。
+* 真實表情另外核准的 27 個位置在 `noise_baseline_real.json`，綁定四張圖的 SHA-256。換圖或新增真實表情時要重新審查。江沐禾最終四張另外登記的 6 個在 `noise_baseline_batch.json`，同樣綁定 SHA-256。
+* 江沐禾 `happy`、`confident`、`disappointed`、`tired` 都是 V2（p14j 與 p14h），已於 2027-01-02 正式核准，見 [紀錄](docs/progress/ART-REAL-P14J.md)。`default` 還缺 `smile`、`determined`、`troubled`，由專案擁有者指定後才製作。
+* 固定特徵遮罩：第一階段（江沐禾 `default` 的固定髮絲）已加入正式驗收，見 [FIXED_FEATURES](docs/FIXED_FEATURES.md)。雀斑、痣與眼鏡要先實作各自的判定；其他藝人要各自描繪與核准。
 * 江沐禾 `surprised` V3（p14c）已於 2026-12-31 正式核准，見 [紀錄](docs/progress/ART-REAL-P14C.md)。
 * 許知遠 `determined` V1（p14g）已於 2026-12-31 正式核准，見 [紀錄](docs/progress/ART-REAL-P14G.md)。
 * 工具不會提示遮罩以內的鼻子被改變（唐心妍 V3 的鼻樑亮邊），目前由人工比對。要不要加入自動檢查由專案擁有者決定。
@@ -204,7 +206,7 @@
 * 局部五官合成工具（ART-OPT-007B-1、007B-2）暫不啟動，見 [計畫](docs/ART-OPT-007-PLAN.md)。
 * 固定頭部的模板改由 `tools/art/head_template.py` 產生，見 [HEAD_TEMPLATE](docs/HEAD_TEMPLATE.md)。目前只有許知遠，江沐禾 `growth3` 的基礎立繪上傳後描繪她的舊服裝範圍。許知遠 `growth3` 的頸部修正等美術端交付 p14l，見 [修正指引](docs/progress/ART-REAL-P14L-FIX.md)。
 * 周以辰正式登記到遊戲之前，`expression_sets.json` 必須能保留「不可改變的物件」（目前只有試作登記支援），否則鏡框的必填確認會消失。
-* 跨造型共用表情：研究完成（ART-OPT-009），建議方案 D 固定頭部。**等專案擁有者決定**是否製作許知遠 `growth3` 的基礎立繪，見 [交付規格](docs/ART-OPT-009-GROWTH3-SPEC.md)。
+* 跨造型共用表情：研究已合併（ART-OPT-009，PR #52），建議方案 D 固定頭部。許知遠 `growth3` 的試作獨立驗收，見 [交付規格](docs/ART-OPT-009-GROWTH3-SPEC.md)。
 * **現行正式驗收抓不到江沐禾與周以辰的整張臉偏移 1 像素**，四位都抓不到眉毛截斷、眼睛錯位與雙重嘴角。沿用任何表情之前，要先把立繪比對與來源比對加入正式驗收，見 [ART-OPT-009](docs/ART-OPT-009-STUDY.md)。
 * 驗收工具的缺圖表以五套計算，沒有首發三套的小計。不影響判定，工具下次修改時一併評估。
 * 固定頭部的兩道比對已加入正式驗收（`tools/art/shared_heads.py`），見 [DELIVERY_ACCEPTANCE](docs/DELIVERY_ACCEPTANCE.md)。目前只登記許知遠 `growth3`；其他藝人要先描繪舊服裝的範圍。沒有使用固定頭部的造型，偏移 1 像素的缺口仍在。
