@@ -1,5 +1,5 @@
 # ART-OPT-008A：四位藝人真實表情切換的展示原型
-2026-12-31，待合併（PR #50）。計畫見 [ART-OPT-008-PLAN](../ART-OPT-008-PLAN.md)。
+2026-12-31，**2027-01-02 已合併（PR #50）**。計畫見 [ART-OPT-008-PLAN](../ART-OPT-008-PLAN.md)。
 
 **下列畫面結果都是桌面模擬（Godot 4.7.2、Compatibility Renderer、軟體繪圖），不是手機。** 手機只有整體視覺效果由專案擁有者試用確認，逐項結果仍為 PENDING DEVICE VALIDATION。
 

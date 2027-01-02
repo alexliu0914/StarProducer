@@ -1,5 +1,5 @@
 # ART-OPT-009：跨造型表情共用可行性研究
-2027-01-02，以許知遠一人研究，待審查。前一份計畫見 [EXPRESSION_SHARING_PLAN](EXPRESSION_SHARING_PLAN.md)，首發規模見 [LAUNCH_SCOPE](LAUNCH_SCOPE.md)。**只有研究、診斷與獨立原型。** 沒有修改遊戲、`CharacterView`、核准原圖、驗收門檻與既有的 806 個異常基準。
+2027-01-02，以許知遠一人研究，**已合併（PR #52）**。前一份計畫見 [EXPRESSION_SHARING_PLAN](EXPRESSION_SHARING_PLAN.md)，首發規模見 [LAUNCH_SCOPE](LAUNCH_SCOPE.md)。**只有研究、診斷與獨立原型。** 沒有修改遊戲、`CharacterView`、核准原圖、驗收門檻與既有的 806 個異常基準。
 
 **標示**：MEASURED 為實際量得，SIMULATED 為模擬，ESTIMATED 為推估，NOT VERIFIED 為尚未驗證。畫面全部是桌面模擬，手機 PENDING DEVICE VALIDATION。
 ## 結論

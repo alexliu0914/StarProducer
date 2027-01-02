@@ -196,14 +196,16 @@
 * 周以辰 `default` 基礎立繪 V1：2026-12-29 正式核准，臉部遮罩可以進入表情試作，眼鏡與瀏海必須保持原樣。`smile` V2（p14b）已於 2026-12-31 正式核准，見 [紀錄](docs/progress/ART-REAL-P14B.md)。登記到遊戲時使用品質 0.98（2026-12-30 核准），見 [EDGE_OVERLAY](docs/EDGE_OVERLAY.md)。未來新增的藝人使用相同的高度規格。
 * 立繪壓縮的既有異常記錄在 `tools/art/noise_baseline.json`，新增或變大就失敗。以手機確認看不看得到，PENDING DEVICE VALIDATION，**重點是周以辰 720p 全身的色版偏移 5.25**，清單見 [TESTING](docs/TESTING.md) 的「美術的手機實測重點」。基準只能由人審查後修改，見 [ART-OPT-006](docs/progress/ART-OPT-006.md)。
 * 1920×1080 沒有核准的基準。色差最大的位置是江沐禾全身 10.43，放大圖與數值見 [ART-OPT-008A](docs/progress/ART-OPT-008A.md)，要不要登記由專案擁有者決定。
-* 真實表情另外核准的 27 個位置在 `noise_baseline_real.json`，綁定四張圖的 SHA-256。換圖或新增真實表情時要重新審查。
+* 真實表情另外核准的 27 個位置在 `noise_baseline_real.json`，綁定四張圖的 SHA-256。換圖或新增真實表情時要重新審查。江沐禾最終四張另外登記的 6 個在 `noise_baseline_batch.json`，同樣綁定 SHA-256。
+* 江沐禾 `happy`、`confident`、`disappointed`、`tired` 都是 V2（p14j 與 p14h）：自動 PASS，**等專案擁有者填寫人工審核**，並決定是否個別接受其餘固定髮絲的差異，見 [紀錄](docs/progress/ART-REAL-P14J.md)。核准後另外登記。
+* 固定特徵遮罩：建議先實作「鎖定」一種，等專案擁有者決定，見 [研究](docs/FIXED-FEATURE-MASK-STUDY.md)。
 * 江沐禾 `surprised` V3（p14c）已於 2026-12-31 正式核准，見 [紀錄](docs/progress/ART-REAL-P14C.md)。
 * 許知遠 `determined` V1（p14g）已於 2026-12-31 正式核准，見 [紀錄](docs/progress/ART-REAL-P14G.md)。
 * 工具不會提示遮罩以內的鼻子被改變（唐心妍 V3 的鼻樑亮邊），目前由人工比對。要不要加入自動檢查由專案擁有者決定。
 * 暫不批量製作表情，下一張由專案擁有者指定。四種合成方式各有一個合格的例子，都還沒有證實普遍適用，見 [CHARACTER_DELIVERY](docs/CHARACTER_DELIVERY.md) 的「已驗證的合成案例」。
 * 局部五官合成工具（ART-OPT-007B-1、007B-2）暫不啟動，見 [計畫](docs/ART-OPT-007-PLAN.md)。
 * 周以辰正式登記到遊戲之前，`expression_sets.json` 必須能保留「不可改變的物件」（目前只有試作登記支援），否則鏡框的必填確認會消失。
-* 跨造型共用表情：研究完成（ART-OPT-009），建議方案 D 固定頭部。**等專案擁有者決定**是否製作許知遠 `growth3` 的基礎立繪，見 [交付規格](docs/ART-OPT-009-GROWTH3-SPEC.md)。
+* 跨造型共用表情：研究已合併（ART-OPT-009，PR #52），建議方案 D 固定頭部。許知遠 `growth3` 的試作獨立驗收，見 [交付規格](docs/ART-OPT-009-GROWTH3-SPEC.md)。
 * **現行正式驗收抓不到江沐禾與周以辰的整張臉偏移 1 像素**，四位都抓不到眉毛截斷、眼睛錯位與雙重嘴角。沿用任何表情之前，要先把立繪比對與來源比對加入正式驗收，見 [ART-OPT-009](docs/ART-OPT-009-STUDY.md)。
 * 驗收工具的缺圖表以五套計算，沒有首發三套的小計。不影響判定，工具下次修改時一併評估。
 * 新增藝人時，眉毛的抬高上限要依自己的遮罩與髮型個別量測並核准，不可套用現有四位的數值。

@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """以正式的畫面門檻量一位藝人的整批真實表情，以及任意兩種表情之間的切換。
 
-量測、門檻與既有的異常基準全部沿用 edge_acceptance.py 與 real_acceptance.py。**不寫入任何基準，超過就列為不符，交由人決定。**
+量測、門檻與既有的異常基準全部沿用 edge_acceptance.py 與 real_acceptance.py。個別核准的位置在 noise_baseline_batch.json，綁定交付圖的 SHA-256，只有這裡使用。
+**不寫入任何基準，超過就列為不符，交由人決定。**
 畫面是桌面模擬，手機 PENDING DEVICE VALIDATION。1920×1080 沒有核准的基準，只列數值。
-用法：python3 tools/art/experiments/batch_acceptance.py 美術分支解出的目錄 mu p14c/surprised p14h/happy p14h/confident p14h/tired p14h/disappointed [--score]
+用法：python3 tools/art/experiments/batch_acceptance.py 美術分支解出的目錄 mu p14c/surprised p14j/happy p14j/confident p14h/tired p14j/disappointed [--score]
 結果在 build/art/batch/results.json。約兩分鐘，需要 Pillow、numpy、Xvfb 與專案的 Godot
 """
 from __future__ import annotations
 
 import concurrent.futures
+import hashlib
 import itertools
 import json
 import pathlib
@@ -25,6 +27,49 @@ import overlays  # noqa: E402
 import real_acceptance as real  # noqa: E402
 
 WORK = overlays.ROOT / "build/art/batch"
+BATCH_BASELINE = overlays.ROOT / "tools/art/noise_baseline_batch.json"
+
+
+def picture_path(archive: pathlib.Path, character: str, batch: str, name: str) -> pathlib.Path:
+    return archive / batch / f"characters/{character}/default/{name}.png"
+
+
+def load_batch_baseline(digests: dict[str, str], path: pathlib.Path = BATCH_BASELINE) -> dict[str, dict[str, float]]:
+    """個別核准的位置。digests 是「藝人/表情」到交付圖校驗碼，校驗碼不同的圖不適用。
+
+    noise 與 added 的意思與 edge_acceptance.py 相同，不可混在一起。數值不可超過同一個位置、同一類、其他表情已核准的最大值，因此不能用來放寬，也不能加入沒有核准過的位置與尺寸。
+    """
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if data["schema"] != 1 or set(data["noise"]) & set(data["added"]):
+        raise ValueError(f"{path.name} 的版本不符，或同一個位置同時列在 noise 與 added")
+    shared, result = edge.load_baseline(), {}
+    for kind in ("noise", "added"):
+        result[kind] = {}
+        for where, value in edge.expand(data[kind]).items():
+            fields = where.split("|")
+            figure = f"{fields[0]}/{fields[4]}"
+            known = [found for name in overlays.EXPRESSIONS if (found := shared[kind].get("|".join([*fields[:4], name, *fields[5:]]))) is not None]
+            if figure not in data["figures"]:
+                raise ValueError(f"{where} 不屬於登記的圖")
+            if not known or all(edge.exceeds(value, found) for found in known):
+                raise ValueError(f"{where} 為 {value}，超過其他表情在同一個位置已核准的數值")
+            if not edge.exceeds(value, shared[kind].get(where)):
+                raise ValueError(f"{where} 不需要另外登記")
+            if digests.get(figure) == data["figures"][figure]["sha256"]:
+                result[kind][where] = value
+    return result
+
+
+def approved_places(digests: dict[str, str]) -> dict[str, dict[str, float]]:
+    """既有的 806 個、真實表情的 27 個，加上這一批個別核准的位置。後兩者只適用於登記的檔案。"""
+    shared, batch = edge.load_baseline(), load_batch_baseline(digests)
+    figures = {f"{name}/{figure['expression']}": figure["sha256"] for name, figure in real.FIGURES.items()}
+    known = {where: value for where, value in real.load_real_baseline().items() if (key := "/".join(where.split("|")[:5:4])) in digests and digests[key] == figures[key]}
+    return {"noise": shared["noise"] | known | batch["noise"], "added": shared["added"] | batch["added"]}
+
+
+def judge(display: dict, people: dict, digests: dict[str, str]) -> list[str]:
+    return edge.verdict({"display": display, "characters": people}, approved_places(digests)) + [f"{edge.NAMES[name]} 臉部 {person['compression']['psnr']:.2f} dB" for name, person in people.items() if not study.compression_passes(person["compression"])]
 
 
 def configure(archive: pathlib.Path, character: str, pictures: dict[str, str]) -> None:
@@ -36,7 +81,7 @@ def configure(archive: pathlib.Path, character: str, pictures: dict[str, str]) -
 
     def picture(person: dict, name: str) -> np.ndarray:
         chosen = name if name in pictures else names[0]
-        path = archive / pictures[chosen] / f"characters/{character}/default/{chosen}.png"
+        path = picture_path(archive, character, pictures[chosen], chosen)
         foot = next(record["bodies"][f"char_{character}_default_body"]["foot"] for record in overlays.load_sets()["sets"] if f"char_{character}_default_body" in record["bodies"])
         result = overlays.to_canvas(Image.open(path), foot)
         if not np.array_equal(result[..., 3], person["base"][..., 3]):
@@ -96,18 +141,19 @@ def main() -> int:
     people = {character: {"side": person["side"], "quality": person["lossy"], "bytes": {"new": real.only(person["bytes"]["new"], {"neutral", *pictures})}, "compression": study.compression_error(person, person["lossy"]), "prototype_mismatch": [], "delivery": {}, "faults": {}}}
     approved = {key: value for key, value in display.items() if key.rsplit("-", 1)[1] in real.APPROVED_VIEWS}
     extra = {key: value for key, value in display.items() if key not in approved}
-    failures = real.judge(approved, people)
+    digests = {f"{character}/{name}": hashlib.sha256(picture_path(archive, character, batch, name).read_bytes()).hexdigest() for name, batch in pictures.items()}
+    failures = judge(approved, people, digests)
     failures += [f"{view} {pair} 切換時臉部以外改變 {row['outside']} 階" for view, rows in pairs.items() for pair, row in rows.items() if row["outside"] > study.DISPLAY_LIMITS["switch"]]
-    baseline = edge.load_baseline()
-    details = []
-    for key, value in approved.items():
-        grown, before = edge.expand(value["grown"]), edge.expand(value["before"])
-        known = baseline["noise"] | baseline["added"] | real.load_real_baseline()
-        for where, found in edge.expand(value["anomalies"]).items():
-            if edge.exceeds(found, known.get(where)):
+    baseline, granted, details = approved_places(digests), load_batch_baseline(digests), []
+    for value in approved.values():
+        measured, grown, before = edge.expand(value["anomalies"]), edge.expand(value["grown"]), edge.expand(value["before"])
+        for where, found in measured.items():
+            kind = "added" if where in baseline["added"] else "noise"
+            individually = where in granted["noise"] or where in granted["added"]
+            if individually or edge.exceeds(found, baseline[kind].get(where)):
                 neutral = "|".join([*where.split("|")[:4], "neutral", *where.split("|")[5:]])
-                details.append({"where": where, "value": found, "approved": known.get(where), "neutral_measured": edge.expand(value["anomalies"]).get(neutral), "neutral_approved": known.get(neutral), "added_by_overlay": where in grown, "old_mask": before.get(where)})
-    report = edge.finite({"note": "表情與立繪都是真實素材（REAL），畫面是桌面模擬。手機 PENDING DEVICE VALIDATION。", "pictures": pictures, "characters": people, "display": approved, "display_without_baseline": extra, "switches": pairs, "failures": failures, "new_places": details})
+                details.append({"where": where, "value": found, "approved": baseline[kind].get(where), "individually_approved": individually, "neutral_measured": measured.get(neutral), "neutral_approved": baseline["added"].get(neutral, baseline["noise"].get(neutral)), "added_by_overlay": where in grown, "old_mask": before.get(where)})
+    report = edge.finite({"note": "表情與立繪都是真實素材（REAL），畫面是桌面模擬。手機 PENDING DEVICE VALIDATION。", "pictures": pictures, "sha256": digests, "characters": people, "display": approved, "display_without_baseline": extra, "switches": pairs, "failures": failures, "places": details})
     (WORK / "results.json").write_text(json.dumps(report, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print(*failures or ["全部符合，反例全部抓到"], sep="\n")
     return 1 if failures else 0

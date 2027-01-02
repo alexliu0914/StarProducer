@@ -39,6 +39,9 @@
 |真實素材|江沐禾 `surprised` V3|核准，見 [p14c 紀錄](progress/ART-REAL-P14C.md)|
 |真實素材|唐心妍 `troubled` V4|核准，見 [p14f 紀錄](progress/ART-REAL-P14F.md)|
 |真實素材|許知遠 `determined` V1|核准，見 [p14g 紀錄](progress/ART-REAL-P14G.md)|
+|008A|四位藝人的表情展示原型|PR #50，已合併，見 [紀錄](progress/ART-OPT-008A.md)|
+|009|跨造型共用表情的研究|PR #52，已合併，見 [研究](ART-OPT-009-STUDY.md)|
+|真實素材|江沐禾 `happy`、`confident`、`disappointed`、`tired`，都是 V2|自動 PASS，**人工 PENDING**，見 [p14j 紀錄](progress/ART-REAL-P14J.md)|
 |007B|局部五官合成工具|暫不啟動，見 [計畫](ART-OPT-007-PLAN.md)|
 |正式整合|修改 `CharacterView`、`ArtLibrary` 與美術清單|未核准|
 ## 九種表情的相容性
