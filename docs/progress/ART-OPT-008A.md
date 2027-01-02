@@ -1,7 +1,21 @@
 # ART-OPT-008A：四位藝人真實表情切換的展示原型
-2026-12-31，待審查。計畫見 [ART-OPT-008-PLAN](../ART-OPT-008-PLAN.md)。
+2026-12-31，待合併（PR #50）。計畫見 [ART-OPT-008-PLAN](../ART-OPT-008-PLAN.md)。
 
-**所有畫面結果都是桌面模擬（Godot 4.7.2、Compatibility Renderer、軟體繪圖），不是手機。手機全部是 PENDING DEVICE VALIDATION。**
+**下列畫面結果都是桌面模擬（Godot 4.7.2、Compatibility Renderer、軟體繪圖），不是手機。** 手機只有整體視覺效果由專案擁有者試用確認，逐項結果仍為 PENDING DEVICE VALIDATION。
+
+## 實機試用
+2027-01-02 專案擁有者回報：展示 APK 已在實機試用，**整體展示效果沒有問題**。
+
+|項目|狀態|
+|---|---|
+|展示 APK 能在專案擁有者的手機執行|使用者確認|
+|整體視覺效果|使用者確認，可接受|
+|手機型號、Android 版本、螢幕解析度、安裝的 APK 版本|沒有提供|
+|每秒張數、最慢影格、記憶體|沒有回報，PENDING DEVICE VALIDATION|
+|周以辰 720p 全身色版偏移 5.25、1920×1080 的各個位置|沒有逐項確認，PENDING DEVICE VALIDATION|
+|「重點項目」表的其他各項與辨識度|沒有逐項確認，PENDING DEVICE VALIDATION|
+
+試用不代表逐項通過，也不代表其他手機。沒有因此修改任何門檻或基準。
 
 ## 內容
 獨立的 Godot 專案，Application ID `com.starproducer.expressiondemo`，名稱「表情展示」，可以與遊戲同時安裝。沒有網路與儲存空間權限，不讀寫檔案，只有引擎把記錄與著色器快取寫在自己的資料夾。遊戲的程式、資料、存檔、`CharacterView`、核准原圖、一般門檻與既有的 806 個基準都沒有修改。
