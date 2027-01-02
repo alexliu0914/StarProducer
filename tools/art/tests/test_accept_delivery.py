@@ -23,6 +23,7 @@ try:
     import align_expression
     import delivery_rehearsal
     import delivery_checks as checks
+    import fixed_features
     import overlays
 except ImportError:
     if os.environ.get("ART_REQUIRE_PILLOW"):
@@ -560,7 +561,9 @@ class Batch(support.FolderCase):
     def setUpClass(cls):
         super().setUpClass()
         cls.mu = align_expression.approved()["mu"]
-        cls.surprised, cls.tired = (align_expression.expression_of(cls.mu, "mu", name) for name in ("surprised", "tired"))
+        # 模擬圖把整張臉變形，會動到瀏海。依交付規格，最後疊回固定髮絲。
+        cls.hair = fixed_features.load()["mu/default"]
+        cls.surprised, cls.tired = (cls.hair.restored(align_expression.expression_of(cls.mu, "mu", name)) for name in ("surprised", "tired"))
 
     def setUp(self):
         super().setUp()
@@ -674,11 +677,11 @@ class Batch(support.FolderCase):
     def test_the_known_blind_spots_are_left_to_a_person(self):
         """研究時正式檢查放行的另外兩種缺陷，以模擬圖重現：右眉的上半部被切斷，右眼的上半部被切掉。"""
         yuan = align_expression.expression_of(align_expression.approved()["yuan"], "yuan", "surprised")
-        report = self.run_batch({"characters/mu/default/surprised.png": self.erased(self.surprised, "mu", "brow_r", 0.5), "characters/yuan/default/surprised.png": self.erased(yuan, "yuan", "eye_r", 0.5)})
+        report = self.run_batch({"characters/mu/default/surprised.png": self.hair.restored(self.erased(self.surprised, "mu", "brow_r", 0.5)), "characters/yuan/default/surprised.png": self.erased(yuan, "yuan", "eye_r", 0.5)})
         self.assertEqual([(item["decision"], item["state"], list(item["confirm"])) for item in report["items"]], [("pass", "pending", FEATURES)] * 2)
 
     def without_a_brow(self):
-        return self.erased(self.surprised, "mu", "brow_l", 1)
+        return self.hair.restored(self.erased(self.surprised, "mu", "brow_l", 1))
 
     def erased(self, picture, name, feature, share):
         """以皮膚的顏色蓋掉一個五官，由上往下 share 的比例，邊緣漸層。"""
