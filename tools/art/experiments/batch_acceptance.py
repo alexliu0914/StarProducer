@@ -100,9 +100,10 @@ def digests_of(archive: pathlib.Path, character: str, pictures: dict[str, str]) 
 
 
 def inputs_of(archive: pathlib.Path, character: str, pictures: dict[str, str]) -> dict[str, str]:
-    """決定畫面的檔案：表情圖、基礎立繪、登記的範圍與繪圖程式。"""
+    """決定畫面的檔案：表情圖、實際繪製的立繪與它的原圖、登記的範圍、匯入品質與繪圖程式。"""
     body = checks.registered_bodies(overlays.load_sets())[f"char_{character}_default_body"]
-    files = {"reference": body.reference, "sets": overlays.SETS, **{script: overlays.ROOT / "tools/art/prototype" / script for script in ("expression_figure.gd", "render.gd")}}
+    files = {"body": overlays.ROOT / f"assets/art/characters/{character}/default/body.webp", "reference": body.reference, "sets": overlays.SETS, "budget": overlays.ROOT / "tools/art/art_budget.json",
+             **{script: overlays.ROOT / "tools/art/prototype" / script for script in ("expression_figure.gd", "render.gd")}}
     return digests_of(archive, character, pictures) | {name: hashlib.sha256(path.read_bytes()).hexdigest() for name, path in files.items()}
 
 

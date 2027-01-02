@@ -142,9 +142,12 @@ class IndividualPlaces(support.FolderCase):
         with mock.patch.object(batch, "WORK", self.folder / "work"), mock.patch.object(batch, "configure"), mock.patch.object(batch.edge, "render", side_effect=lambda *_: (self.folder / "work/mu").mkdir(parents=True, exist_ok=True)) as draw:
             batch.render(archive, "mu", pictures)
             batch.check_rendered("mu", batch.inputs_of(archive, "mu", pictures))
-            for changed in ("reference", "sets", "render.gd"):
+            for changed in ("body", "reference", "sets", "budget", "render.gd"):
                 with self.subTest(changed), self.assertRaises(SystemExit):
                     batch.check_rendered("mu", batch.inputs_of(archive, "mu", pictures) | {changed: "0" * 64})
+            # 繪圖讀的是遊戲裡的立繪，不是它的原圖。
+            source = batch.edge.load("mu", archive)["source"]
+            self.assertEqual(batch.inputs_of(archive, "mu", pictures)["body"], hashlib.sha256((batch.overlays.ROOT / source).read_bytes()).hexdigest())
             draw.side_effect = KeyboardInterrupt
             with self.assertRaises(KeyboardInterrupt):
                 batch.render(archive, "mu", pictures)
