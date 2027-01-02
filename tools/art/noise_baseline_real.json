@@ -1,0 +1,52 @@
+{
+ "schema": 1,
+ "note": "真實表情的立繪壓縮雜訊，2026-12-31 專案擁有者核准。只有 real_acceptance.py 使用，不屬於 noise_baseline.json 的 806 個基準，也不改變它們。只適用於 figures 列出的四個檔案，換一張圖就失效。每一筆只屬於一個位置，值為帶方向的色階。舊遮罩在同一個位置同樣大，不是覆蓋圖新增的。沒有列出的異常、方向相反或數值變大都是失敗。只能由人審查後修改，驗收不會寫入這個檔案。",
+ "measured": "2026-12-31，Godot 4.7.2，Compatibility Renderer，桌面軟體繪圖。手機：PENDING DEVICE VALIDATION",
+ "figures": {
+  "mu": {
+   "expression": "surprised",
+   "sha256": "a1347d8719e4442af3d4e38a59d2b00ecd9b6cbada83e8dc387c0a9ecbff08b7"
+  },
+  "yuan": {
+   "expression": "determined",
+   "sha256": "4593d47dfd81a680017ec8733cdfebd680936d8a9d388258b75accf969c6321b"
+  },
+  "tang": {
+   "expression": "troubled",
+   "sha256": "44bb0106acc8fe452cc2930e632fb297524d66138e87ac7e26d3bbe1e9224182"
+  },
+  "zhou": {
+   "expression": "smile",
+   "sha256": "482993b6eebc8f1bcda76253631c626f24fe4e853442b0ff4afc99d47b8e6065"
+  }
+ },
+ "noise": {
+  "mu|q95|full720|匯入檔|內側|藍|上4|跳動9": {"2.167": ["surprised"]},
+  "tang|q95|full720|匯入檔|內側|藍|上2|跳動9": {"2.417": ["troubled"]},
+  "yuan|q95|full720|匯入檔|內側|藍|下4|跳動8": {"-3.167": ["determined"]},
+  "yuan|q95|full720|匯入檔|核准位置|藍|下4|跳動8": {"-3.167": ["determined"]},
+  "yuan|q95|small|匯入檔|內側|紅|上2|跳動7": {"3.333": ["determined"]},
+  "yuan|q95|small|匯入檔|內側|紅|上3|偏移": {"-2.25": ["determined"]},
+  "yuan|q95|small|匯入檔|內側|藍|上2|偏移": {"2.167": ["determined"]},
+  "yuan|q95|small|匯入檔|內側|藍|上2|跳動7": {"-2.667": ["determined"]},
+  "yuan|q95|small|匯入檔|核准位置|紅|上2|跳動7": {"3.333": ["determined"]},
+  "yuan|q95|small|匯入檔|核准位置|藍|上2|偏移": {"2.111": ["determined"]},
+  "yuan|q95|small|匯入檔|核准位置|藍|上2|跳動7": {"-2.667": ["determined"]},
+  "zhou|q98|full720|匯入檔|內側|紅|上6|跳動10": {"-2.167": ["smile"]},
+  "zhou|q98|full720|匯入檔|內側|紅|右5|跳動10": {"-3.667": ["smile"]},
+  "zhou|q98|full720|匯入檔|內側|藍|上6|跳動10": {"3.667": ["smile"]},
+  "zhou|q98|full720|匯入檔|內側|藍|上6|跳動9": {"-5.167": ["smile"]},
+  "zhou|q98|full720|匯入檔|內側|藍|右5|跳動10": {"5.333": ["smile"]},
+  "zhou|q98|small|匯入檔|內側|紅|上1|跳動7": {"2.833": ["smile"]},
+  "zhou|q98|small|匯入檔|內側|紅|上1|跳動8": {"2.5": ["smile"]},
+  "zhou|q98|small|匯入檔|內側|紅|上2|偏移": {"-2.667": ["smile"]},
+  "zhou|q98|small|匯入檔|內側|紅|上2|跳動8": {"-4.833": ["smile"]},
+  "zhou|q98|small|匯入檔|內側|紅|上3|偏移": {"-2.0": ["smile"]},
+  "zhou|q98|small|匯入檔|內側|藍|上1|跳動7": {"-2.5": ["smile"]},
+  "zhou|q98|small|匯入檔|內側|藍|上2|跳動8": {"4.333": ["smile"]},
+  "zhou|q98|small|匯入檔|內側|藍|下2|跳動8": {"3.5": ["smile"]},
+  "zhou|q98|small|匯入檔|核准位置|紅|上1|跳動7": {"2.833": ["smile"]},
+  "zhou|q98|small|匯入檔|核准位置|藍|上1|跳動7": {"-2.5": ["smile"]},
+  "zhou|q98|small|匯入檔|核准位置|藍|右3|偏移": {"2.25": ["smile"]}
+ }
+}

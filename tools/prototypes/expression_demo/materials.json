@@ -1,0 +1,11 @@
+{
+ "schema": 1,
+ "note": "展示原型只能使用這四張已正式核准的表情，2026-12-31 專案擁有者核准放進獨立的展示 APK。sha256 必須與 docs/images/<batch>/reviews.json 相同，組裝時會重新執行正式驗收。",
+ "archive_commit": "3df3daf28ba1e4d44c953426f2ca8fc259f150b3",
+ "figures": [
+  {"character": "mu", "expression": "surprised", "version": "V3", "batch": "p14c", "sha256": "a1347d8719e4442af3d4e38a59d2b00ecd9b6cbada83e8dc387c0a9ecbff08b7"},
+  {"character": "yuan", "expression": "determined", "version": "V1", "batch": "p14g", "sha256": "4593d47dfd81a680017ec8733cdfebd680936d8a9d388258b75accf969c6321b"},
+  {"character": "tang", "expression": "troubled", "version": "V4", "batch": "p14f", "sha256": "44bb0106acc8fe452cc2930e632fb297524d66138e87ac7e26d3bbe1e9224182"},
+  {"character": "zhou", "expression": "smile", "version": "V2", "batch": "p14b", "sha256": "482993b6eebc8f1bcda76253631c626f24fe4e853442b0ff4afc99d47b8e6065"}
+ ]
+}
