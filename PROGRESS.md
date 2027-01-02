@@ -3,12 +3,12 @@
 ## 目前狀態，2026-12-31
 |項目|狀態|
 |---|---|
-|main|`9d4dda235cc5369268780094525870c0d321960b`。P1.4A（PR #32）、P1.4B（PR #35）、P1.4C（PR #37）、P1.4D-1（PR #42）、P1.4D-2（PR #43）與 P1.4D-3（PR #47）已合併；SAVE-001 到 SAVE-004（PR #25、#26、#27、#29）、P1.4-PRE（PR #28）、ART-OPT-002 到 004（PR #20、#21、#23）、ART-OPT-004B（PR #31）、SAVE-005 設計（PR #30）、SAVE-005A（PR #33）、ART-OPT-005（PR #34）、SAVE-005B（PR #36）、SAVE-005C（PR #39）、ART-OPT-006（PR #38）、第一次真實素材驗收（PR #40）與 ART-OPT-007A（PR #41）已合併，存檔第 11 版，最低支援第 10 版|
+|main|`07b028b`（完整紀錄見 Git）。試玩版本與固定簽章（PR #51）、P1.4A（PR #32）、P1.4B（PR #35）、P1.4C（PR #37）、P1.4D-1（PR #42）、P1.4D-2（PR #43）與 P1.4D-3（PR #47）已合併；SAVE-001 到 SAVE-004（PR #25、#26、#27、#29）、P1.4-PRE（PR #28）、ART-OPT-002 到 004（PR #20、#21、#23）、ART-OPT-004B（PR #31）、SAVE-005 設計（PR #30）、SAVE-005A（PR #33）、ART-OPT-005（PR #34）、SAVE-005B（PR #36）、SAVE-005C（PR #39）、ART-OPT-006（PR #38）、第一次真實素材驗收（PR #40）與 ART-OPT-007A（PR #41）已合併，存檔第 11 版，最低支援第 10 版|
 |可以玩的範圍|開場、探索、談判、簽約、安排每週行程，預覽、執行、週報與首月結束。徵選與事件還沒有畫面|
 |沒有實作|徵選結算、事件與 `choice` 階段、對手成長、粉絲、作品|
-|開發方向|2026-12-28 重新排定：先完成單人的養成循環，多藝人與演藝圈在 P1.6 之後重新評估|
+|開發方向|2026-12-28 重新排定：先完成單人的養成循環（P1.4 到 P1.6，內部試玩），之後是首發：四位藝人、52 週。多藝人與大型演藝圈在首發之後重新評估，見 [LAUNCH_SCOPE](docs/LAUNCH_SCOPE.md)|
 |Android 與 Windows 實機|15 項維持 **DEFERRED**，見 [TESTING](docs/TESTING.md)。專案擁有者目前沒有時間實機測試，其餘未實機確認的項目為 PENDING DEVICE VALIDATION|
-## 最近一次更新，建置工作線：Android 試玩版本準備，2026-12-31，待審查
+## 最近一次更新，建置工作線：Android 試玩版本準備，2026-12-31，已合併（PR #51）
 由 main `9d4dda2` 建立。**沒有新增玩法，也沒有改變規則、存檔格式與套件名稱。** 前一次的玩法紀錄見 [P1.4D-3](docs/progress/P1.4D-3.md)。
 ### 完成範圍
 * 標題顯示「首月試玩版　P1.4D-3 Alpha」、版本與 commit，移除過期的階段名稱。
@@ -73,18 +73,31 @@ tools/check_mutations.py save_codec
 * P1.4C 的 `test_schedule_saves` 有一項斷言不合法的行程要拒絕，改為斷言照常讀取並原樣保留。
 * 一次修正的按鈕還沒有畫面（P1.4F），舊行程的整段流程只在測試中驗證，沒有實際操作過。
 * PR #22 維持原狀。
+## 最近一次更新，規劃工作線：首發範圍與 52 週規劃，2026-12-31，待審查
+由 main `3b38334` 建立，已同步到 main `07b028b`（含 PR #51）。**只有文件**，沒有修改程式、資料、存檔、數值與素材。
+### 完成範圍
+* 首發正式規格：4 位藝人、同一時間培養 1 位、每位 3 套造型與 9 種表情。**遊戲時間 52 週**，安排在 P1.6 之後。P1.4 到 P1.6 的範圍不變，P1.6 為內部試玩版，見 [LAUNCH_SCOPE](docs/LAUNCH_SCOPE.md)。
+* Q1 到 Q9 與八項待決事項的最終決定，見 LAUNCH_SCOPE 的「決策表」。
+* 52 週的差距、循環、四個體驗驗收點、內容預算與 PR 順序，見 [YEAR_ONE_PLAN](docs/YEAR_ONE_PLAN.md)。新藝人方向與簽章規劃各自獨立，見索引。
+* 27,000 局模擬的腳本、參數與重現結果，見 [模擬證據](docs/progress/YEAR-ONE-SIMULATION.md)。
+* 跨服裝共用表情的研究，只有計畫，見 [EXPRESSION_SHARING_PLAN](docs/EXPRESSION_SHARING_PLAN.md)。
+### 測試結果與限制
+* 重現指令：`tools/verify.sh`。沒有新的畫面。結果見 PR。
+* 核准的是範圍與方向，不包含數值、公式、劇本、素材與開始實作。`final_week` 維持 4。
+* 平衡與存檔的實測在電腦的暫存副本進行，不是手機。
 ## 下一步
 依 [P1-DELIVERY-PLAN](docs/P1-DELIVERY-PLAN.md) 的「後續的 PR」。每一項由專案擁有者核准後才開始：
-1. 試玩版本 PR 的審查，之後交付首月試玩 APK 並由專案擁有者在手機上試玩
+1. 交付首月試玩 APK，由專案擁有者在手機上試玩
 2. P1.4F 一次修正的按鈕與畫面，依賴 SAVE-005C（已合併）與 P1.4D
 3. FIX-001 測試與 CI 的可信度、FIX-002 待機不重繪，與其他項目沒有依賴
+4. 首發階段在 P1.6 之後開始，每一項另外核准。仍需要決定的項目見 LAUNCH_SCOPE
 ## 已知的問題
-2026-12-28 全專案審查發現，尚未修正。編號對應 P1-DELIVERY-PLAN 的 PR。設定與已讀紀錄的安全寫入等六項改為獨立處理，見 [BACKLOG](BACKLOG.md) 的「獨立處理的技術債」。
+2026-12-28 全專案審查發現，尚未修正。編號對應 P1-DELIVERY-PLAN 的 PR。設定與已讀紀錄的安全寫入等五項改為獨立處理，見 [BACKLOG](BACKLOG.md) 的「獨立處理的技術債」。
 
 |問題|位置|處理|
 |---|---|---|
 |直接執行 `tests/run_tests.gd` 時，測試中途出錯仍顯示通過。`verify.sh` 與 CI 不受影響|`tests/run_tests.gd`|FIX-001|
-|CI 的文件篩選漏掉 `TRAIT_CATALOG` 與 `COURSE_*`；main 上被取消的執行可能讓合併未經驗證；缺少簽章金鑰時建置仍成功|`.github/workflows/`、`tools/debug_keystore.sh`|FIX-001|
+|CI 的文件篩選漏掉 `TRAIT_CATALOG` 與 `COURSE_*`；main 上被取消的執行可能讓合併未經驗證。缺少簽章金鑰時建置仍成功的部分已由 PR #51 修正|`.github/workflows/`|FIX-001|
 |第一次匯入素材失敗時，輸出被丟棄而且錯誤被忽略，之後才以找不到字型檔中斷，看不到真正的原因。2026-12-29 官方建置與 2026-12-30 PR #37 的 CI 各發生一次，重跑後通過。後者的紀錄顯示起點是 Godot 編輯器在匯入時當掉（`Segmentation fault`）|`tools/common.sh` 的 `import_project`|FIX-001|
 ## 進行中的美術工作
 獨立的工作線，不受開發順序變更影響。ART-OPT-002 到 006（PR #20、#21、#23、#31、#34、#38）、007A（PR #41）與 p14a 驗收紀錄（PR #40）已合併，各自的紀錄在 [docs/progress](docs/progress/) 的同名檔案。
@@ -101,6 +114,7 @@ tools/check_mutations.py save_codec
 ## 索引
 |需要|文件|
 |---|---|
+|首發範圍|[LAUNCH_SCOPE](docs/LAUNCH_SCOPE.md)、[YEAR_ONE_PLAN](docs/YEAR_ONE_PLAN.md)、[NEW_ARTIST_PROPOSAL](docs/NEW_ARTIST_PROPOSAL.md)、[RELEASE_SIGNING_PLAN](docs/RELEASE_SIGNING_PLAN.md)、[EXPRESSION_SHARING_PLAN](docs/EXPRESSION_SHARING_PLAN.md)|
 |順序、決策、PR 切分|[P1-DELIVERY-PLAN](docs/P1-DELIVERY-PLAN.md)、[04-Roadmap](docs/04-Roadmap.md)、[BACKLOG](BACKLOG.md)|
 |下一個畫面|[P1.4-PLAN](docs/P1.4-PLAN.md)、[P1.4A-DESIGN](docs/P1.4A-DESIGN.md)、[P1.4B-QUERIES](docs/P1.4B-QUERIES.md)、[P1.4D-DESIGN](docs/P1.4D-DESIGN.md)、[UI_DESIGN](docs/UI_DESIGN.md)、[SCREEN_FLOW](docs/SCREEN_FLOW.md)|
 |規則|[02-Rules](docs/02-Rules.md)、[COURSE_SYSTEM](docs/COURSE_SYSTEM.md)、[ABILITY_SYSTEM](docs/ABILITY_SYSTEM.md)、[TRAIT_SYSTEM](docs/TRAIT_SYSTEM.md)、[CONTRACT_SYSTEM](docs/CONTRACT_SYSTEM.md)、[RELATIONSHIP_SYSTEM](docs/RELATIONSHIP_SYSTEM.md)|
