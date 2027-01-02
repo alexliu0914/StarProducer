@@ -46,6 +46,22 @@ class Template(support.FolderCase):
         self.assertTrue((self.good[self.head.lock] == self.head.reference[self.head.lock]).all())
         self.assertTrue(np.array_equal(self.good[kept], self.head.reference[kept]))
 
+    def test_the_long_hair_template_is_clean(self):
+        """江沐禾的長髮蓋在衣領上。外套、上衣、吉他背帶、手與吉他都不可留下，耳環與髮夾要完整。"""
+        head = head_template.load("mu")
+        template = head_template.shifted(head.template(), head_template.shift_of("mu/growth3"))
+        self.assertEqual(head_template.problems(head, head.template()), [])
+        self.assertTrue(np.array_equal(template, np.asarray(Image.open(DOCS / "p14k/mu-growth3-head-v2.png"))))
+        old = head_template.shifted(head.reference, (44, 0))
+        for label, box in {"髮夾": np.s_[65:95, 600:632], "右耳環": np.s_[148:166, 610:624], "左耳環": np.s_[163:186, 496:512]}.items():
+            self.assertTrue(np.array_equal(template[box], old[box]), label)
+        for label, (y, x) in {"左衣領": (255, 505), "右衣領": (262, 632), "背帶": (285, 660), "上衣": (295, 575), "手": (310, 615), "吉他": (200, 800)}.items():
+            self.assertEqual(template[y, x, 3], 0, label)
+        # 背帶只留下一小塊也要抓到。
+        scrap = template.copy()
+        scrap[284:287, 655:658] = old[284:287, 655:658]
+        self.assertEqual(int(head_template.residue(head, scrap, (44, 0)).sum()), 9)
+
     def test_the_first_template_is_refused_for_both_reasons(self):
         """p14i 使用的模板：右側帶到舊高領，左側切掉柔邊。"""
         found = "".join(head_template.problems(self.head, head_template.shifted(self.old, (73, 0))))

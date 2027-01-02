@@ -190,7 +190,7 @@ class Portraits(SharedHead):
 class Registration(support.FolderCase):
     def test_the_registered_sources_are_approved(self):
         found = shared_heads.load()
-        self.assertEqual({name: (record["shift"], list(record["expressions"])) for name, record in found.items()}, {OUTFIT: ((-73, 0), ["determined"])})
+        self.assertEqual({name: (record["shift"], list(record["expressions"])) for name, record in found.items()}, {OUTFIT: ((-73, 0), ["determined"]), "mu/growth3": ((44, 0), [])}, "江沐禾的五種表情只是研究試作，不可登記來源")
 
     def test_wrong_registrations_are_refused(self):
         good = json.loads(head_template.DATA.read_text(encoding="utf-8"))

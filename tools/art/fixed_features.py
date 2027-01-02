@@ -9,7 +9,8 @@
   過渡區    固定區往外 2 像素。可以漸淡，由人看有沒有硬邊。
   可修改區  其餘的臉。
   輪廓以外  原本就不可改變。
-用法：python3 tools/art/fixed_features.py mu/default 輸出目錄      產生給美術端的圖層、遮罩與說明圖
+用法：python3 tools/art/fixed_features.py mu/default 輸出目錄 [mu/growth3]      產生給美術端的圖層、遮罩與說明圖
+最後一項是固定頭部的造型：頭與 default 相同，範圍依 head_templates.json 登記的位移平移，不另外描繪。
 """
 from __future__ import annotations
 
@@ -23,6 +24,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 import delivery_checks as checks
+import head_template
 import overlays
 from delivery_checks import REJECT, InvalidBatch, Item
 
@@ -112,15 +114,20 @@ def check(item: Item, full: np.ndarray, canvas: np.ndarray, fixed: Fixed) -> Non
         item.add(REJECT, "fixed-hair", f"固定髮絲必須與核准的立繪逐像素相同：{text}。請在最後一步疊回固定髮絲圖層")
 
 
-def write(name: str, folder: pathlib.Path) -> None:
-    """給美術端的檔案。遮罩與立繪同大小，直接疊在 (0, 0)。"""
-    fixed = load()[name]
+def write(name: str, folder: pathlib.Path, outfit: str | None = None) -> None:
+    """給美術端的檔案。遮罩與立繪同大小，直接疊在 (0, 0)。outfit 是頭部相同、只有平移的造型。"""
+    fixed, shift = load()[name], (0, 0)
+    if outfit:
+        if outfit.split("/")[0] != name.split("/")[0]:
+            raise InvalidBatch(f"{outfit} 與 {name} 不是同一位藝人")
+        shift = head_template.shift_of(outfit)
     folder.mkdir(parents=True, exist_ok=True)
-    prefix = name.replace("/", "-")
-    Image.fromarray(np.where(fixed.fixed[..., None], fixed.reference, 0).astype(np.uint8)).save(folder / f"{prefix}-fixed-hair.png", optimize=True)
+    prefix = (outfit or name).replace("/", "-")
+    Image.fromarray(head_template.shifted(np.where(fixed.fixed[..., None], fixed.reference, 0).astype(np.uint8), shift)).save(folder / f"{prefix}-fixed-hair.png", optimize=True)
     for label in ("fixed", "transition", "editable"):
-        Image.fromarray(getattr(fixed, label)).convert("L").save(folder / f"{prefix}-{label}-mask.png", optimize=True)
-    picture(fixed).save(folder / f"{prefix}-zones.png", optimize=True)
+        Image.fromarray(head_template.shifted(getattr(fixed, label), shift)).convert("L").save(folder / f"{prefix}-{label}-mask.png", optimize=True)
+    if not outfit:
+        picture(fixed).save(folder / f"{prefix}-zones.png", optimize=True)
 
 
 def picture(fixed: Fixed, pixels: np.ndarray | None = None, scale: int = 9) -> Image.Image:
@@ -145,10 +152,10 @@ def picture(fixed: Fixed, pixels: np.ndarray | None = None, scale: int = 9) -> I
 
 
 def main() -> int:
-    if len(sys.argv) != 3:
+    if len(sys.argv) not in (3, 4):
         print(__doc__, file=sys.stderr)
         return 3
-    write(sys.argv[1], pathlib.Path(sys.argv[2]))
+    write(sys.argv[1], pathlib.Path(sys.argv[2]), *sys.argv[3:])
     return 0
 
 

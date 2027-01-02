@@ -81,6 +81,13 @@ class Regions(FixedHair):
         fixed_features.write("mu/default", self.folder)
         for path in sorted(self.folder.glob("*.png")):
             self.assertTrue(np.array_equal(np.asarray(Image.open(path)), np.asarray(Image.open(DOCS / "fixed-hair" / path.name))), path.name)
+        fixed_features.write("mu/default", self.folder, "mu/growth3")
+        for path in sorted(self.folder.glob("mu-growth3-*.png")):
+            self.assertTrue(np.array_equal(np.asarray(Image.open(path)), np.asarray(Image.open(DOCS / "p14k" / path.name))), path.name)
+        moved = np.asarray(Image.open(self.folder / "mu-growth3-fixed-mask.png")) > 0
+        self.assertTrue(np.array_equal(moved[:, 44:], self.fixed.fixed[:, :-44]), "同一個頭，只平移 44 像素")
+        with self.assertRaises(checks.InvalidBatch):
+            fixed_features.write("mu/default", self.folder, "yuan/growth3")
         layer = np.asarray(Image.open(self.folder / "mu-default-fixed-hair.png"))
         self.assertTrue(np.array_equal(layer[..., 3] > 0, self.fixed.fixed))
         self.assertTrue(np.array_equal(layer[self.fixed.fixed], self.reference[self.fixed.fixed]))
