@@ -1,0 +1,69 @@
+{
+ "schema": 1,
+ "items": {
+  "characters/mu/default/confident.png": {
+   "sha256": "d080f139b2c4f983499d026e9136245b6d120652c883cc33c46809e71cd3e1d8",
+   "context": "eb054ea209bfc6bcd01bbd71e3c14a64ff85f842d47feb44bc4d2fbfd87c69fc",
+   "status": "APPROVED",
+   "reviewer": "專案擁有者",
+   "date": "2027-01-02",
+   "note": "神情與長相核准。接受剩餘髮絲差異、右眼尾分岔及睫毛線改變。以上個別判定只適用於這個 SHA-256 的交付版本，不得作為其他素材放寬規格的依據。",
+   "checks": {
+    "brow-left": "OK",
+    "brow-right": "OK",
+    "eye-left": "OK",
+    "eye-right": "OK",
+    "mouth": "OK"
+   },
+   "history": []
+  },
+  "characters/mu/default/disappointed.png": {
+   "sha256": "428344edf29d71530312cc77fc0e4f93429d91185a395ba6a844a002f757ce6d",
+   "context": "eb054ea209bfc6bcd01bbd71e3c14a64ff85f842d47feb44bc4d2fbfd87c69fc",
+   "status": "APPROVED",
+   "reviewer": "專案擁有者",
+   "date": "2027-01-02",
+   "note": "神情與長相核准。接受剩餘髮絲差異。以上個別判定只適用於這個 SHA-256 的交付版本，不得作為其他素材放寬規格的依據。",
+   "checks": {
+    "brow-left": "OK",
+    "brow-right": "OK",
+    "eye-left": "OK",
+    "eye-right": "OK",
+    "mouth": "OK"
+   },
+   "history": []
+  },
+  "characters/mu/default/happy.png": {
+   "sha256": "8ef9264435f13ec9c306f9049f1e4b43f1ad87f128e477f8cb6d0576be45d9e8",
+   "context": "eb054ea209bfc6bcd01bbd71e3c14a64ff85f842d47feb44bc4d2fbfd87c69fc",
+   "status": "APPROVED",
+   "reviewer": "專案擁有者",
+   "date": "2027-01-02",
+   "note": "神情與長相核准。接受剩餘髮絲差異、右眼尾分岔、雀斑保留率及右頰高光。以上個別判定只適用於這個 SHA-256 的交付版本，不得作為其他素材放寬規格的依據。",
+   "checks": {
+    "brow-left": "OK",
+    "brow-right": "OK",
+    "eye-left": "OK",
+    "eye-right": "OK",
+    "mouth": "OK"
+   },
+   "history": []
+  },
+  "characters/mu/default/tired.png": {
+   "sha256": "9f0f6a29b6fc451b4b882930cbbc5ac04ee90e8a595038d3edba7cf44075ac30",
+   "context": "eb054ea209bfc6bcd01bbd71e3c14a64ff85f842d47feb44bc4d2fbfd87c69fc",
+   "status": "APPROVED",
+   "reviewer": "專案擁有者",
+   "date": "2027-01-02",
+   "note": "神情與長相核准。接受汗珠表現及剩餘髮絲差異。以上個別判定只適用於這個 SHA-256 的交付版本，不得作為其他素材放寬規格的依據。",
+   "checks": {
+    "brow-left": "OK",
+    "brow-right": "OK",
+    "eye-left": "OK",
+    "eye-right": "OK",
+    "mouth": "OK"
+   },
+   "history": []
+  }
+ }
+}
