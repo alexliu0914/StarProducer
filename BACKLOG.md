@@ -202,6 +202,7 @@
 * 工具不會提示遮罩以內的鼻子被改變（唐心妍 V3 的鼻樑亮邊），目前由人工比對。要不要加入自動檢查由專案擁有者決定。
 * 暫不批量製作表情，下一張由專案擁有者指定。四種合成方式各有一個合格的例子，都還沒有證實普遍適用，見 [CHARACTER_DELIVERY](docs/CHARACTER_DELIVERY.md) 的「已驗證的合成案例」。
 * 局部五官合成工具（ART-OPT-007B-1、007B-2）暫不啟動，見 [計畫](docs/ART-OPT-007-PLAN.md)。
+* 固定頭部的模板改由 `tools/art/head_template.py` 產生，見 [HEAD_TEMPLATE](docs/HEAD_TEMPLATE.md)。目前只有許知遠，江沐禾 `growth3` 的基礎立繪上傳後描繪她的舊服裝範圍。許知遠 `growth3` 的頸部修正等美術端交付 p14l，見 [修正指引](docs/progress/ART-REAL-P14L-FIX.md)。
 * 周以辰正式登記到遊戲之前，`expression_sets.json` 必須能保留「不可改變的物件」（目前只有試作登記支援），否則鏡框的必填確認會消失。
 * 跨造型共用表情：研究完成（ART-OPT-009），建議方案 D 固定頭部。**等專案擁有者決定**是否製作許知遠 `growth3` 的基礎立繪，見 [交付規格](docs/ART-OPT-009-GROWTH3-SPEC.md)。
 * **現行正式驗收抓不到江沐禾與周以辰的整張臉偏移 1 像素**，四位都抓不到眉毛截斷、眼睛錯位與雙重嘴角。沿用任何表情之前，要先把立繪比對與來源比對加入正式驗收，見 [ART-OPT-009](docs/ART-OPT-009-STUDY.md)。

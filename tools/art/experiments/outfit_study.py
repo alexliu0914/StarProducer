@@ -20,6 +20,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent), str(pathlib.Path(__file__).resolve().parents[1])]
 import delivery_checks as checks  # noqa: E402
+import head_template  # noqa: E402
 import outfit_measure as measure  # noqa: E402
 import overlays  # noqa: E402
 import trial_artists  # noqa: E402
@@ -28,12 +29,11 @@ ROOT, WORK = measure.ROOT, measure.WORK
 # 已正式核准的真實表情。校驗碼與 docs/images/<批次>/reviews.json 相同，由測試核對。
 APPROVED = {"yuan": ("p14g", "determined"), "mu": ("p14c", "surprised"), "tang": ("p14f", "troubled"), "zhou": ("p14b", "smile")}
 NAMES = {"yuan": "許知遠", "mu": "江沐禾", "tang": "唐心妍", "zhou": "周以辰"}
-# 比較兩套基礎立繪時，由臉部輪廓往外多看幾個像素。許知遠的領子離輪廓約 11 像素，12 像素就會碰到領子。
-LOCK = 8
+LOCK = head_template.LOCK
 # 造型稿上 growth3 的範圍，以及頭部以下才取用的界線（稿上座標）。
 FIGURE = (745, 0, 1055, 887)
 CUT = [(745, 129), (861, 129), (863, 122), (904, 122), (906, 119), (914, 119), (924, 125), (937, 134), (952, 143), (975, 152), (1000, 170), (1024, 215), (1055, 215), (1055, 887), (745, 887)]
-# 核准立繪的頭與脖子，不含領子（原圖座標）。
+# 只供模擬立繪使用。右側碰到領子、左側切掉柔邊，因此模板改由 head_template.py 產生。
 HEAD = [(380, 0), (640, 0), (640, 186), (559, 188), (558, 202), (548, 214), (535, 224), (520, 231), (505, 233), (490, 231), (477, 224), (471, 210), (464, 205), (380, 205)]
 # 模擬的 growth3 把頭移到造型稿的位置，只差整數像素。只往左移，頭頂才會留在 y 6～25 之內。
 SHIFT = (-73, 0)
@@ -176,20 +176,8 @@ def moved_to(pixels: np.ndarray, shift: tuple[int, int]) -> np.ndarray:
 
 
 def lock_zone(face: np.ndarray, reach: int = LOCK) -> np.ndarray:
-    """臉部輪廓以內，加上直線距離 reach 像素以內。方形的膨脹在斜角會多到 11 像素，碰到許知遠的領子。"""
-    rows, columns = np.nonzero(face)
-    top, left = max(0, rows.min() - reach), max(0, columns.min() - reach)
-    part = face[top:rows.max() + reach + 1, left:columns.max() + reach + 1]
-    result = part.copy()
-    for dy in range(-reach, reach + 1):
-        for dx in range(-reach, reach + 1):
-            if dy * dy + dx * dx <= reach * reach:
-                shifted = np.zeros_like(part)
-                shifted[max(0, dy):part.shape[0] + min(0, dy), max(0, dx):part.shape[1] + min(0, dx)] = part[max(0, -dy):part.shape[0] - max(0, dy), max(0, -dx):part.shape[1] - max(0, dx)]
-                result |= shifted
-    whole = np.zeros_like(face)
-    whole[top:top + part.shape[0], left:left + part.shape[1]] = result
-    return whole
+    """臉部輪廓以內，加上直線距離 reach 像素以內。"""
+    return head_template.spread(face, reach)
 
 
 def head_lock(old: checks.Prepared, new: checks.Prepared, canvas: np.ndarray | None = None) -> int:
