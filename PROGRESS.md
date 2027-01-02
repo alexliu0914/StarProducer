@@ -80,7 +80,7 @@ tools/check_mutations.py save_codec
 * Q1 到 Q9 與八項待決事項的最終決定，見 LAUNCH_SCOPE 的「決策表」。
 * 52 週的差距、循環、四個體驗驗收點、內容預算與 PR 順序，見 [YEAR_ONE_PLAN](docs/YEAR_ONE_PLAN.md)。新藝人方向與簽章規劃各自獨立，見索引。
 * 27,000 局模擬的腳本、參數與重現結果，見 [模擬證據](docs/progress/YEAR-ONE-SIMULATION.md)。
-* 跨服裝共用表情的研究，只有計畫，見 [EXPRESSION_SHARING_PLAN](docs/EXPRESSION_SHARING_PLAN.md)。
+* 跨造型共用表情：ART-OPT-009 研究完成，待審查。建議固定頭部、只換服裝，首發要畫的表情可由 96 張減為 32 張（推估）。許知遠 `growth3` 沒有正式立繪，等專案擁有者核准後由美術端製作，見 [研究](docs/ART-OPT-009-STUDY.md) 與[交付規格](docs/ART-OPT-009-GROWTH3-SPEC.md)。試作通過之前仍以 96 張計算。
 ### 測試結果與限制
 * 重現指令：`tools/verify.sh`。沒有新的畫面。結果見 PR。
 * 核准的是範圍與方向，不包含數值、公式、劇本、素材與開始實作。`final_week` 維持 4。
