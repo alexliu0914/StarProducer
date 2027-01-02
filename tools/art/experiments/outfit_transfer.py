@@ -59,14 +59,19 @@ def redrawn(shape: tuple[int, int], amount: float) -> tuple[np.ndarray, np.ndarr
     return tuple(field * amount / np.hypot(*fields).mean() for field in fields)
 
 
+def changed_area(neutral: np.ndarray, approved: np.ndarray, face: np.ndarray) -> np.ndarray:
+    """表情改變的像素，補上小洞並往外 3 像素。圖片是 uint8，要先轉型，否則相減會溢位。"""
+    changed = (np.abs(approved.astype(int) - neutral.astype(int)).max(axis=-1) > 2) & face
+    return np.asarray(Image.fromarray(changed).convert("L").filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.MaxFilter(7))) > 0
+
+
 def transfer(neutral: np.ndarray, approved: np.ndarray, base: np.ndarray, face: np.ndarray, local: bool) -> tuple[np.ndarray, dict]:
     """只用核准素材與新的基礎立繪，重建新造型的表情。local 為真時，每個五官另外各自對位。"""
     points, centre = measure.grid(face), measure.grid(face).mean(axis=0)
     grey, goal = measure.luma(base), measure.luma(neutral)
     values, correlation = measure.fit(goal, grey, points, (1.0, 0.0, *centre))
     whole = (values[0], values[1], values[2] - centre[0], values[3] - centre[1])
-    changed = (np.abs(approved - neutral).max(axis=-1) > 2) & face
-    changed = np.asarray(Image.fromarray(changed).convert("L").filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.MaxFilter(7))) > 0
+    changed = changed_area(neutral, approved, face)
     result = base.astype(np.float64).copy()
     for top, bottom, left, right in ((0, 156, 0, 142), (0, 156, 142, 320), (156, 320, 0, 320)):
         part = np.zeros(face.shape, bool)

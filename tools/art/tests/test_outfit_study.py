@@ -18,6 +18,7 @@ try:
     import outfit_check
     import outfit_measure
     import outfit_study
+    import outfit_transfer
     import overlays
 except ImportError:
     if os.environ.get("ART_REQUIRE_PILLOW"):
@@ -139,6 +140,18 @@ class Delivery(support.FolderCase):
             self.assertTrue(np.array_equal(np.asarray(Image.open(folder / name)), np.asarray(Image.open(self.folder / name))), name)
         found = outfit_check.compare(self.body, np.asarray(Image.open(folder / "yuan-growth3-head.png")))
         self.assertEqual((found["shift"], found["locked"], found["head"]), (outfit_study.SHIFT, 0, 0))
+
+
+class Transfer(unittest.TestCase):
+    def test_the_changed_area_does_not_depend_on_the_direction(self):
+        """變亮與變暗同樣多，轉移的範圍必須相同。uint8 直接相減時，暗 1 階會變成 255，由 255 變 0 會變成 1。"""
+        face = np.ones((40, 40), bool)
+        for before, after, moved in ((150, 149, False), (149, 150, False), (255, 0, True), (0, 255, True), (150, 140, True), (140, 150, True)):
+            neutral = np.full((40, 40, 3), before, np.uint8)
+            approved = neutral.copy()
+            approved[18:22, 18:22] = after
+            with self.subTest(before=before, after=after):
+                self.assertEqual(int(outfit_transfer.changed_area(neutral, approved, face).sum()), 100 if moved else 0)
 
 
 class Measuring(unittest.TestCase):
