@@ -41,7 +41,7 @@
 |真實素材|許知遠 `determined` V1|核准，見 [p14g 紀錄](progress/ART-REAL-P14G.md)|
 |008A|四位藝人的表情展示原型|PR #50，已合併，見 [紀錄](progress/ART-OPT-008A.md)|
 |009|跨造型共用表情的研究|PR #52，已合併，見 [研究](ART-OPT-009-STUDY.md)|
-|真實素材|江沐禾 `happy`、`confident`、`disappointed`、`tired`，都是 V2|自動 PASS，**人工 PENDING**，見 [p14j 紀錄](progress/ART-REAL-P14J.md)|
+|真實素材|江沐禾 `happy`、`confident`、`disappointed`、`tired`，都是 V2|核准，見 [p14j 紀錄](progress/ART-REAL-P14J.md)|
 |007B|局部五官合成工具|暫不啟動，見 [計畫](ART-OPT-007-PLAN.md)|
 |正式整合|修改 `CharacterView`、`ArtLibrary` 與美術清單|未核准|
 ## 九種表情的相容性
@@ -92,5 +92,5 @@ ESTIMATED。立繪 305 KiB，每張覆蓋圖 65 KiB（MEASURED 的模擬圖平�
 |五階段全部交付，4 位 × 5 套，未來 Patch|20 與 180|17 MiB|
 |30 位 × 5 套，長期構想|150 與 1,350|130 MiB|
 ## 尚未驗證
-* p14a 已證實整張重畫會退件。局部合成有四張合格，每種做法只有一個例子。眉毛整條上揚、露齒大笑與其他服裝：NOT VERIFIED。
+* p14a 已證實整張重畫會退件。局部合成有 8 張合格，其中江沐禾 5 張。露齒大笑、紅暈與汗珠只在江沐禾各有一個例子。眉毛整條上揚與其他服裝：NOT VERIFIED。
 * 不同服裝共用表情、手機畫面與效能。

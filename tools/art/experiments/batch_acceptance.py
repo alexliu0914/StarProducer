@@ -13,6 +13,7 @@ import concurrent.futures
 import hashlib
 import itertools
 import json
+import math
 import pathlib
 import pickle
 import sys
@@ -21,6 +22,7 @@ import numpy as np
 from PIL import Image
 
 sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent), str(pathlib.Path(__file__).resolve().parents[1])]
+import delivery_checks as checks  # noqa: E402
 import edge_acceptance as edge  # noqa: E402
 import overlay_acceptance as study  # noqa: E402
 import overlays  # noqa: E402
@@ -51,6 +53,8 @@ def load_batch_baseline(digests: dict[str, str], path: pathlib.Path = BATCH_BASE
             known = [found for name in overlays.EXPRESSIONS if (found := shared[kind].get("|".join([*fields[:4], name, *fields[5:]]))) is not None]
             if figure not in data["figures"]:
                 raise ValueError(f"{where} 不屬於登記的圖")
+            if not math.isfinite(value):
+                raise ValueError(f"{where} 的數值不是有限的數字")
             if not known or all(edge.exceeds(value, found) for found in known):
                 raise ValueError(f"{where} 為 {value}，超過其他表情在同一個位置已核准的數值")
             if not edge.exceeds(value, shared[kind].get(where)):
@@ -91,9 +95,39 @@ def configure(archive: pathlib.Path, character: str, pictures: dict[str, str]) -
     edge.simulate = picture
 
 
+def digests_of(archive: pathlib.Path, character: str, pictures: dict[str, str]) -> dict[str, str]:
+    return {f"{character}/{name}": hashlib.sha256(picture_path(archive, character, batch, name).read_bytes()).hexdigest() for name, batch in pictures.items()}
+
+
+def inputs_of(archive: pathlib.Path, character: str, pictures: dict[str, str]) -> dict[str, str]:
+    """決定畫面的檔案：表情圖、基礎立繪、登記的範圍與繪圖程式。"""
+    body = checks.registered_bodies(overlays.load_sets())[f"char_{character}_default_body"]
+    files = {"reference": body.reference, "sets": overlays.SETS, **{script: overlays.ROOT / "tools/art/prototype" / script for script in ("expression_figure.gd", "render.gd")}}
+    return digests_of(archive, character, pictures) | {name: hashlib.sha256(path.read_bytes()).hexdigest() for name, path in files.items()}
+
+
+def chosen(arguments: list[str]) -> dict[str, str]:
+    """「批次/表情」的清單。同一種表情不可給兩次，否則看不出驗的是哪一張。"""
+    pairs = [item.split("/") for item in arguments if not item.startswith("--")]
+    if len({name for _, name in pairs}) != len(pairs) or not pairs:
+        raise SystemExit("每一種表情剛好給一次")
+    return {name: batch for batch, name in pairs}
+
+
 def render(archive: pathlib.Path, character: str, pictures: dict[str, str]) -> None:
+    """畫面與校驗碼一起保存。校驗碼最後才寫入，中斷的繪圖不會被當成完整的結果。"""
+    record, inputs = WORK / character / "pictures.json", inputs_of(archive, character, pictures)
+    record.unlink(missing_ok=True)
     configure(archive, character, pictures)
     edge.render(character, archive)
+    record.write_text(json.dumps(inputs, indent=1) + "\n", encoding="utf-8")
+
+
+def check_rendered(character: str, inputs: dict[str, str]) -> None:
+    """只重新計分時，先前的畫面必須由現在的圖與設定畫出。"""
+    record = WORK / character / "pictures.json"
+    if not record.is_file() or json.loads(record.read_text(encoding="utf-8")) != inputs:
+        raise SystemExit("先前的畫面不是由現在的圖與設定畫出，請拿掉 --score 重新執行")
 
 
 def score(task: tuple) -> tuple[str, dict]:
@@ -129,11 +163,13 @@ def switches(task: tuple) -> tuple[str, dict]:
 
 def main() -> int:
     archive, character = pathlib.Path(sys.argv[1]).resolve(), sys.argv[2]
-    pictures = {name: batch for batch, name in (item.split("/") for item in sys.argv[3:] if not item.startswith("--"))}
+    pictures = chosen(sys.argv[3:])
     configure(archive, character, pictures)
     WORK.mkdir(parents=True, exist_ok=True)
     if "--score" not in sys.argv:
         render(archive, character, pictures)
+    digests = digests_of(archive, character, pictures)
+    check_rendered(character, inputs_of(archive, character, pictures))
     with concurrent.futures.ProcessPoolExecutor(4) as pool:
         display = dict(pool.map(score, [(archive, character, pictures, quality, view) for quality in edge.qualities(character) for view in reversed(edge.VIEWS)]))
         pairs = dict(pool.map(switches, [(archive, character, pictures, view) for view in edge.VIEWS]))
@@ -141,7 +177,6 @@ def main() -> int:
     people = {character: {"side": person["side"], "quality": person["lossy"], "bytes": {"new": real.only(person["bytes"]["new"], {"neutral", *pictures})}, "compression": study.compression_error(person, person["lossy"]), "prototype_mismatch": [], "delivery": {}, "faults": {}}}
     approved = {key: value for key, value in display.items() if key.rsplit("-", 1)[1] in real.APPROVED_VIEWS}
     extra = {key: value for key, value in display.items() if key not in approved}
-    digests = {f"{character}/{name}": hashlib.sha256(picture_path(archive, character, batch, name).read_bytes()).hexdigest() for name, batch in pictures.items()}
     failures = judge(approved, people, digests)
     failures += [f"{view} {pair} 切換時臉部以外改變 {row['outside']} 階" for view, rows in pairs.items() for pair, row in rows.items() if row["outside"] > study.DISPLAY_LIMITS["switch"]]
     baseline, granted, details = approved_places(digests), load_batch_baseline(digests), []

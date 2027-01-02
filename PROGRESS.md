@@ -104,14 +104,14 @@ tools/check_mutations.py save_codec
 * **壓縮**：人物與背景 Lossy 0.95，原始檔無損並禁止二次有損，字型精簡暫緩。WebP 無損強度目前為 100，加入第一批正式覆蓋圖時另開變更改為 99。
 * **容量目標**：背景 900 KiB、立繪 600 KiB、覆蓋圖 80 KiB、頭像匯入 512×512。`city_map` 超過目標是已知的警告。
 * **表情**：方案 B，基礎立繪加局部覆蓋圖。九種表情互不替代，每套服裝九張，包含 `neutral`。沒有覆蓋圖時顯示原始立繪。還沒有接進遊戲，整合需要另外核准。
-* **美術現況**：四位藝人的九種表情設計稿都已核准，正式核准的真實表情有四張，每位藝人一張，其餘 NOT VERIFIED。唐心妍基礎立繪 V4 與周以辰 V1 已正式核准，見 [BASE_ASSESSMENT](docs/BASE_ASSESSMENT.md)。周以辰可以進入表情試作，正式匯入時使用品質 0.98（0.95 時臉部 39.28 dB，未達 40）。唐心妍的 `troubled` 已通過，其餘七種由專案擁有者指定後才製作。
+* **美術現況**：四位藝人的九種表情設計稿都已核准，正式核准的真實表情有 8 張：江沐禾 5 張，其餘三位各 1 張，其他 NOT VERIFIED。唐心妍基礎立繪 V4 與周以辰 V1 已正式核准，見 [BASE_ASSESSMENT](docs/BASE_ASSESSMENT.md)。周以辰可以進入表情試作，正式匯入時使用品質 0.98（0.95 時臉部 39.28 dB，未達 40）。唐心妍的 `troubled` 已通過，其餘七種由專案擁有者指定後才製作。
 * **第一次真實素材驗收**：2026-12-30，江沐禾 `surprised`、唐心妍 `troubled`、周以辰 `smile` **三張都是 REJECT**，原因是整張重畫，門檻沒有調整。規格加入八項固定規則，每張都要由人確認五官完整。見 [p14a 紀錄](docs/progress/ART-REAL-P14A.md)。
 * **覆蓋方案與驗收工具**：ART-OPT-006 把核准的方案導入正式工具（顏色延伸到人物輪廓、對齊後零殘影、試作登記、個別立繪品質、逐位置的異常基準），見 [ART-OPT-006 紀錄](docs/progress/ART-OPT-006.md)。用法見 [DELIVERY_ACCEPTANCE](docs/DELIVERY_ACCEPTANCE.md)。沒有接進遊戲。
 * **人工審核**：ART-OPT-007A 加入左眉、右眉、左眼、右眼、嘴五個必填欄位，自動 PASS 也要全部確認才能核准。見 [ART-OPT-007A 紀錄](docs/progress/ART-OPT-007A.md)。
 * **正式核准的真實表情**：2026-12-31，周以辰 `smile` V2（[p14b](docs/progress/ART-REAL-P14B.md)）、江沐禾 `surprised` V3（[p14c](docs/progress/ART-REAL-P14C.md)）、唐心妍 `troubled` V4（[p14f](docs/progress/ART-REAL-P14F.md)）、許知遠 `determined` V1（[p14g](docs/progress/ART-REAL-P14G.md)）。都以核准立繪為底局部合成，**每種做法只有一個例子，不可視為普遍適用**，見 [CHARACTER_DELIVERY](docs/CHARACTER_DELIVERY.md) 的「已驗證的合成案例」。沒有接進遊戲。
-* **江沐禾四種表情**：2027-01-02，`happy`、`confident`、`disappointed` V2（p14j）與 `tired` V2（p14h）自動驗收 PASS，**人工審核 PENDING**。V1 因瀏海被抹掉退回，修正後右眉外側已恢復，其餘固定髮絲與允許範圍外的改動等專案擁有者決定。另外登記 6 個綁定 SHA-256 的壓縮雜訊位置，既有基準不變。做法由 Antigravity 局部合成，結論只限這次的案例。見 [p14j 紀錄](docs/progress/ART-REAL-P14J.md)。
+* **江沐禾四種表情**：2027-01-02 正式核准 `happy`、`confident`、`disappointed` V2（p14j）與 `tired` V2（p14h）。加上 `surprised`，`default` 有 5 張正式核准的真實表情，還缺 `smile`、`determined`、`troubled`。剩餘的髮絲差異等由專案擁有者個別接受，只適用這四張。另外登記 6 個綁定 SHA-256 的壓縮雜訊位置，既有基準不變。見 [p14j 紀錄](docs/progress/ART-REAL-P14J.md)。
 * **展示原型**：ART-OPT-008A，已合併（PR #50）。專案擁有者 2027-01-02 在實機試用，整體視覺效果可接受；手機規格、效能與特定色差沒有逐項回報，維持 PENDING DEVICE VALIDATION。獨立的專案與 Application ID，四位藝人各兩種表情。桌面模擬 480 組切換沒有閃動與殘影，臉部以外 0 階。真實表情的 27 個壓縮雜訊位置已核准並另外登記，重新驗收全部符合。五張背景全部載入後反覆切換，記憶體沒有持續增加。見 [紀錄](docs/progress/ART-OPT-008A.md)。
-* **下一步**：專案擁有者填寫江沐禾四張的人工審核。手機逐項量測的 008B、008C 等專案擁有者核准。合成工具 ART-OPT-007B 暫不啟動，`CharacterView` 暫不接入，暫不批量製作。手機 PENDING DEVICE VALIDATION。
+* **下一步**：依序以獨立的 PR 處理許知遠 `growth3` 的研究紀錄、頭部模板、兩道比對與江沐禾的固定髮絲遮罩。手機逐項量測的 008B、008C 等專案擁有者核准。合成工具 ART-OPT-007B 暫不啟動，`CharacterView` 暫不接入，暫不批量製作。手機 PENDING DEVICE VALIDATION。
 ## 索引
 |需要|文件|
 |---|---|

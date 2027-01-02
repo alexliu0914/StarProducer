@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "note": "江沐禾最終交付圖個別登記的 6 個位置。專案擁有者 2027-01-02 原則同意，合併這份紀錄才算核准。只有 batch_acceptance.py 使用，不屬於也不改變 noise_baseline.json 的 806 個與 noise_baseline_real.json 的 27 個基準。只適用於 figures 列出的檔案，換圖就失效。noise 是立繪壓縮原有的雜訊；added 是 ART-OPT-006 已核准、全部九種表情都有的同一類，這裡只補上 disappointed 的數值。沒有列出、方向相反或數值變大都是失敗。只能由人審查後修改，驗收不會寫入這個檔案。",
+ "note": "江沐禾最終交付圖個別登記的 6 個位置。專案擁有者 2027-01-02 核准。只有 batch_acceptance.py 使用，不屬於也不改變 noise_baseline.json 的 806 個與 noise_baseline_real.json 的 27 個基準。只適用於 figures 列出的檔案，換圖就失效。noise 是立繪壓縮原有的雜訊；added 是 ART-OPT-006 已核准、全部九種表情都有的同一類，這裡只補上 disappointed 的數值。沒有列出、方向相反或數值變大都是失敗。只能由人審查後修改，驗收不會寫入這個檔案。",
  "measured": "2027-01-02，Godot 4.7.2，Compatibility Renderer，桌面軟體繪圖。手機：PENDING DEVICE VALIDATION",
  "figures": {
   "mu/happy": {"batch": "p14j", "sha256": "8ef9264435f13ec9c306f9049f1e4b43f1ad87f128e477f8cb6d0576be45d9e8"},

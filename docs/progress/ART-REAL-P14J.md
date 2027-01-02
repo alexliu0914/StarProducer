@@ -1,19 +1,19 @@
 # 真實素材最終驗收：江沐禾四種表情，p14h＋p14j，2027-01-02
-**REAL。正式工具四張都是 PASS，畫面量測登記 6 個個別基準後全部符合，人工審核 PENDING。** 以 main `1a9e23f` 的正式工具驗收，沒有修改門檻與既有基準，沒有加入遊戲素材，也沒有接入 `CharacterView`。
+**REAL，正式核准。** 2027-01-02 專案擁有者核准四張的五官、神情與長相，並核准 6 個個別基準。正式工具整批結束碼 0，畫面量測全部符合。以 main `1a9e23f` 的正式工具驗收，沒有修改門檻與既有基準，沒有加入遊戲素材，也沒有接入 `CharacterView`。
 
-**有兩項沒有達到[修正指引](ART-REAL-P14H-FIX.md)的標準，需要專案擁有者個別決定**：固定髮絲沒有與立繪逐像素相同，允許範圍以外也有改動。退回的原因本身（右眉外側的髮絲、雀斑、亮斑）目視都已修正。
+**有兩項沒有達到[修正指引](ART-REAL-P14H-FIX.md)的標準，由專案擁有者個別接受**：固定髮絲沒有與立繪逐像素相同，允許範圍以外也有改動。**只適用於這四張指定 SHA-256 的圖，不得作為未來素材放寬規格的依據。**
 
 局部合成由 Antigravity 製作，ChatGPT 已完成外觀審查並建議通過。畫面量測是桌面模擬（Godot 4.7.2、Compatibility Renderer、軟體繪圖），手機 **PENDING DEVICE VALIDATION**。前一版的結果見 [p14h 紀錄](ART-REAL-P14H.md)。
 ## 交付索引
 |表情|版本|批次與 commit|SHA-256|狀態|
 |---|---|---|---|---|
 |`happy`|V1|p14h `ecf8920`|`ed235cf5693ab94f8ef24c3994dba8cec81ac2dddded08aca123a955aff26c8d`|退回，保留|
-|`happy`|**V2**|p14j `bd4b7b1`|`8ef9264435f13ec9c306f9049f1e4b43f1ad87f128e477f8cb6d0576be45d9e8`|**最終候選，PENDING**|
+|`happy`|**V2**|p14j `bd4b7b1`|`8ef9264435f13ec9c306f9049f1e4b43f1ad87f128e477f8cb6d0576be45d9e8`|**正式核准**|
 |`confident`|V1|p14h `ecf8920`|`271400709f4833fa8273cc3ef07b10c9cacb0de90b722b699ee739650deafe12`|退回，保留|
-|`confident`|**V2**|p14j `bd4b7b1`|`d080f139b2c4f983499d026e9136245b6d120652c883cc33c46809e71cd3e1d8`|**最終候選，PENDING**|
+|`confident`|**V2**|p14j `bd4b7b1`|`d080f139b2c4f983499d026e9136245b6d120652c883cc33c46809e71cd3e1d8`|**正式核准**|
 |`disappointed`|V1|p14h `ecf8920`|`6e0ecd227e5b180f82e5b22c9d4dae5907bf323ac2d609b7a1ff06439ae5cd92`|退回，保留|
-|`disappointed`|**V2**|p14j `bd4b7b1`|`428344edf29d71530312cc77fc0e4f93429d91185a395ba6a844a002f757ce6d`|**最終候選，PENDING**|
-|`tired`|**V2**|p14h `ecf8920`|`9f0f6a29b6fc451b4b882930cbbc5ac04ee90e8a595038d3edba7cf44075ac30`|**最終候選，PENDING**|
+|`disappointed`|**V2**|p14j `bd4b7b1`|`428344edf29d71530312cc77fc0e4f93429d91185a395ba6a844a002f757ce6d`|**正式核准**|
+|`tired`|**V2**|p14h `ecf8920`|`9f0f6a29b6fc451b4b882930cbbc5ac04ee90e8a595038d3edba7cf44075ac30`|**正式核准**|
 
 * 都在 `art/source-archive`，四張候選的校驗碼與指定的相同。p14j 只新增 5 個檔案，沒有覆蓋任何舊圖。
 * `art/` 目錄的底稿索引 `tools/art/source_archive.sha256` 與美術分支相同，不需要更新。批次目錄不在那份索引內，以上表為準。
@@ -31,7 +31,7 @@
 |重組最大差，縮小 1／2／4／8 倍|2 階|0／1／1／0|0／1／1／0|0／1／1／0|0／1／1／0|
 |覆蓋圖匯入後|80 KiB|**68.1 KiB**|**67.4 KiB**|**67.5 KiB**|**67.4 KiB**|
 |自動判定||PASS|PASS|PASS|PASS|
-|人工審核||PENDING|PENDING|PENDING|PENDING|
+|人工審核||核准|核准|核准|核准|
 
 立繪臉部品質 0.95 為 40.64 dB（上限 40 以上），與之前相同。
 ## 修正效果
@@ -70,11 +70,11 @@ V1 消失或變形的三根斜向細髮絲都回來了，位置、粗細與顏�
 |其中超過 12 階|24|49|21||
 
 1. **只修了右側，而且沒有完全還原。** 右側眉毛以上（A，177 像素）仍有 40～44 個像素不同，超過 12 階的為開心 5、自信 12、失落 9。左側瀏海（C）、垂到鼻樑的髮束（D）與左鬢（E）與 V1 完全相同，沒有疊回固定髮絲圖層。髮束 D 比普通略淡，輪廓與位置不變。這一束超過 12 階的像素為開心 51、自信 24、失落 74，已接受的疲憊 V2 為 31。
-2. **範圍外超過 12 階的改動**在眉尾的髮絲交界、右眼尾（x 536～541、y 110～114）與自信的上眼皮。開心另有右眼下方與臉頰的改動，都在 11 階以內。疊回髮絲時連同普通立繪的睫毛尖端一起帶回，開心與自信的眼尾因此多了 3～4 個像素的分岔。放大 20 倍才看得出來，像自然的睫毛，正式工具的殘影為 0。
+2. **範圍外超過 12 階的改動**在眉尾的髮絲交界、右眼尾（x 536～541、y 110～114）、自信的上眼皮，以及開心的右眼下方（x 523～526、y 123，4 個像素，最大 14 階）。開心在右眼下方與臉頰的其他改動都在 12 階以內。疊回髮絲時連同普通立繪的睫毛尖端一起帶回，開心與自信的眼尾因此多了 3～4 個像素的分岔。放大 20 倍才看得出來，像自然的睫毛，正式工具的殘影為 0。
 
 ![上排為右眼尾，下排為中央髮束](../images/p14j/remaining.jpg)
 
-**評估**：實際尺寸看不出來，退回的原因已經解決，建議個別接受。這不是放寬規則，也不適用其他圖。若要完全符合指引，需要再交付一次。
+**評估**：實際尺寸看不出來，退回的原因已經解決，專案擁有者已個別接受。這不是放寬規則，也不適用其他圖。
 ### 遮罩以外的三個像素
 製作端說明：開心 V2 的 (534,120)、(535,120)、(534,121) 原本在研究遮罩以外，原因是 `glare_tame` 遮罩沒有獨立輸出，補齊之後聯集以外的改動為 0。
 
@@ -88,7 +88,9 @@ V1 消失或變形的三根斜向細髮絲都回來了，位置、粗細與顏�
 |平均偏移|1.8 階|1.11，與普通相同|
 |10 種反例|全部抓到|全部抓到|
 
-**逐影格切換**：六種表情兩兩互換，共 30 個方向，全身、半身與臉部放大三種構圖，八種背景，1280×720 與 1920×1080 合計 2,880 個影格，**全部與目標表情的靜止畫面完全相同**。
+**逐影格切換**：六種表情兩兩互換，共 30 個方向，全身、半身與臉部放大三種構圖，八種背景，1280×720 與 1920×1080，每次切換後連續比對 2 個影格，合計 2,880 個影格（30×3×8×2×2），**全部與目標表情的靜止畫面完全相同**。
+
+這項測試的腳本是臨時的，沒有提交；`batch_acceptance.py` 另外量測任兩種表情切換時臉部以外的改變，可以重現。
 
 1920×1080 沒有核准的基準。六種表情的超標位置與數值完全相同，最大 10.43，這次沒有增加。
 
@@ -115,7 +117,7 @@ V1 消失或變形的三根斜向細髮絲都回來了，位置、粗細與顏�
 |沒有新的異常|符合|
 |綁定最終 SHA-256|符合，換圖就失效|
 
-* 登記在獨立的 `tools/art/noise_baseline_batch.json`，只有 `batch_acceptance.py` 使用。**合併 PR 才算核准。**
+* 登記在獨立的 `tools/art/noise_baseline_batch.json`，只有 `batch_acceptance.py` 使用。2027-01-02 專案擁有者核准。
 * 既有的 806 個與 27 個基準的檔案沒有改變，測試會核對校驗碼。
 * 讀取時檢查：數值不可超過同一位置、同一類別、其他表情已核准的最大值，因此不能用來放寬。
 * 高 240 像素是遊戲沒有使用的尺寸。
@@ -137,26 +139,27 @@ V1 消失或變形的三根斜向細髮絲都回來了，位置、粗細與顏�
 * 眉毛與瀏海的交界、睫毛尾端。
 * 雀斑保留到什麼程度算足夠。
 * 額外的亮斑，以及汗珠這類容易誤讀的細節。
-## 需要專案擁有者確認
-工具不會代填。欄位在 `build/art/delivery/<批次>/reviews.json`。
+## 專案擁有者的決定，2027-01-02
+審核表：[reviews.json](../images/p14j/reviews.json)，綁定 SHA-256。驗收結果：[acceptance-report.json](../images/p14j/acceptance-report.json)
 
-|表情|左眉|右眉|左眼|右眼|嘴|神情與長相|需要個別接受|
-|---|---|---|---|---|---|---|---|
-|`happy` V2|待填|待填|待填|待填|待填|待填|其餘固定髮絲的差異、右眼尾的分岔、雀斑保留率 36%、右頰高光沒有減弱|
-|`confident` V2|待填|待填|待填|待填|待填|待填|其餘固定髮絲的差異、右眼尾的分岔、上眼皮的睫毛線改變|
-|`tired` V2|待填|待填|待填|待填|待填|待填|汗珠（已同意）、固定髮絲 63 個像素超過 12 階|
-|`disappointed` V2|待填|待填|待填|待填|待填|待填|其餘固定髮絲的差異（三張中最多，96 個像素超過 12 階）|
+|表情|五個五官欄位|神情與長相|個別接受|
+|---|---|---|---|
+|`happy` V2|全部 OK|核准|剩餘髮絲差異、右眼尾分岔、雀斑保留率、右頰高光|
+|`confident` V2|全部 OK|核准|剩餘髮絲差異、右眼尾分岔、睫毛線改變|
+|`tired` V2|全部 OK|核准|汗珠表現、剩餘髮絲差異|
+|`disappointed` V2|全部 OK|核准|剩餘髮絲差異|
 
-另外兩項：
+* **6 個個別基準**：同意登記，維持原本的分類（4 個立繪壓縮雜訊、2 個覆蓋方案既有差異）與 SHA-256 綁定。
+* **固定特徵遮罩**：核准另開獨立的 PR，第一階段限江沐禾的固定髮絲。
 
-1. **6 個個別基準**，包含 2 個屬於覆蓋方案的位置。合併 PR 即為核准。
-2. 固定特徵遮罩是否另開 PR 實作「鎖定」。
-
-正式確認之後，另外記錄核准結果並更新已核准表情的清單。
+江沐禾 `default` 正式核准的真實表情因此有 5 張：`surprised`、`happy`、`confident`、`tired`、`disappointed`。加上立繪本身的 `neutral`，還缺 `smile`、`determined`、`troubled`。
 ## 重現指令
 ```bash
 mkdir -p /tmp/archive && git archive bd4b7b113ba7dc4c42c25fcfe8e3cf2d4460d263 art/source/characters p14c p14h p14j | tar -x -C /tmp/archive
-python3 tools/art/accept_delivery.py /tmp/archive/p14j --archive /tmp/archive --output build/art/delivery/p14j   # 結束碼 1，待審核
-python3 tools/art/accept_delivery.py /tmp/archive/p14h --archive /tmp/archive --output build/art/delivery/p14h   # 結束碼 1，待審核
+# 四張最終版本分屬兩個批次，組成一批後驗收，結束碼 0
+mkdir -p /tmp/mu-final/characters/mu/default && cp /tmp/archive/p14j/delivery.json /tmp/mu-final/
+cp /tmp/archive/p14j/characters/mu/default/*.png /tmp/archive/p14h/characters/mu/default/tired.png /tmp/mu-final/characters/mu/default/
+(cd /tmp/mu-final && sha256sum characters/mu/default/*.png > SHA256SUMS)
+python3 tools/art/accept_delivery.py /tmp/mu-final --archive /tmp/archive --output build/art/delivery/mu-final --reviews docs/images/p14j/reviews.json
 python3 tools/art/experiments/batch_acceptance.py /tmp/archive mu p14c/surprised p14j/happy p14j/confident p14h/tired p14j/disappointed   # 結束碼 0
 ```

@@ -1,10 +1,13 @@
 # 真實素材驗收：江沐禾 `happy`、`confident`、`tired`、`disappointed`，p14h，2027-01-02
+**狀態**：`happy`、`confident`、`disappointed` 的 V1 已退回，由 p14j 的 V2 取代；`tired` V2 沿用。四張最終版本已於 2027-01-02 正式核准，見 [p14j 紀錄](ART-REAL-P14J.md)，以那份為準。
+
+**以下是 p14h 驗收當時的紀錄，保留原樣。**
+
 **REAL，自動判定四張都是 PASS，人工審核 PENDING（結束碼 1）。** 以 main `1a9e23f` 的正式工具驗收，沒有修改任何門檻與基準。
 
 局部合成由 Antigravity 製作，ChatGPT 已完成外觀審查並建議通過。**專案擁有者尚未核准**，審核表的每一欄都是空的。沒有加入遊戲素材，也沒有接入 `CharacterView`。手機：**PENDING DEVICE VALIDATION**。
 
 畫面量測都是桌面模擬（Godot 4.7.2，Compatibility Renderer，軟體繪圖）。
-**狀態**：`happy`、`confident`、`disappointed` 的 V1 已退回，由 p14j 的 V2 取代；`tired` V2 沿用。四張的最終結果見 [p14j 紀錄](ART-REAL-P14J.md)，以那份為準。
 ## 結論
 |表情|正式工具|畫面量測|人工比對發現|
 |---|---|---|---|
@@ -157,5 +160,5 @@ Godot 4.7.2，正式的匯入設定，無損強度 100。匯入後的像素與�
 ```bash
 mkdir -p /tmp/archive && git archive ecf89202615c20b9755987c4f555734698fa6ad9 art/source/characters p14c p14h | tar -x -C /tmp/archive
 python3 tools/art/accept_delivery.py /tmp/archive/p14h --archive /tmp/archive --output build/art/delivery/p14h   # 結束碼 1，待審核
-python3 tools/art/experiments/batch_acceptance.py /tmp/archive mu p14c/surprised p14h/happy p14h/confident p14h/tired p14h/disappointed   # 結束碼 1，當時 6 個位置不在基準內。tired 的 1 個後來登記，V1 三張仍不符
+python3 tools/art/experiments/batch_acceptance.py /tmp/archive mu p14c/surprised p14h/happy p14h/confident p14h/tired p14h/disappointed   # 結束碼 1，當時 6 個位置不在基準內。tired 的 1 個後來登記，happy V1 與 disappointed V1 仍不符
 ```

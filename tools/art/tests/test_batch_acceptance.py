@@ -1,10 +1,14 @@
 """江沐禾最終交付圖個別登記的 6 個壓縮雜訊位置。以保存的量測結果重新判定，不需要美術分支與 Godot。"""
+import contextlib
 import copy
 import hashlib
+import io
 import json
 import os
+import pickle
 import sys
 import unittest
+from unittest import mock
 
 import support
 
@@ -80,13 +84,77 @@ class IndividualPlaces(support.FolderCase):
 
         def noise(places):
             return self.data | {"noise": self.data["noise"] | places}
-        cases = {"超過普通立繪": noise({place: {"2.168": ["happy"]}}), "沒有登記的圖": noise({place: {"2.167": ["confident"]}}), "全部表情共用": noise({place: {"2.167": "*"}}),
+        cases = {"超過普通立繪": noise({place: {"2.168": ["happy"]}}), "不是數字": noise({place: {"nan": ["happy"], "2.167": ["tired"]}}), "無限大": noise({place: {"inf": ["happy"], "2.167": ["tired"]}}), "沒有登記的圖": noise({place: {"2.167": ["confident"]}}), "全部表情共用": noise({place: {"2.167": "*"}}),
                  "1920×1080": noise({"mu|q95|full1080|匯入檔|內側|藍|右6|跳動11": {"10.429": ["happy"]}}), "沒有任何表情核准過的位置": noise({"mu|q95|full720|匯入檔|內側|藍|左99|跳動9": {"2.1": ["happy"]}}),
                  "同時列在兩類": noise({small: {"-2.25": ["disappointed"]}}), "既有基準已經涵蓋": noise({"mu|q95|small|匯入檔|內側|紅|下3|偏移": {"-3.2": ["disappointed"]}}),
                  "覆蓋圖新增的改列為雜訊": self.data | {"added": {}, "noise": self.data["noise"] | {small: {"-2.25": ["disappointed"]}}}}
         for label, data in cases.items():
             with self.subTest(label), self.assertRaises(ValueError):
                 batch.load_batch_baseline(self.digests, self.write("baseline.json", json.dumps(data)))
+
+    def deliver(self):
+        for name, folder in self.report["pictures"].items():
+            self.write(batch.picture_path(self.folder / "archive", "mu", folder, name).relative_to(self.folder).as_posix(), name)
+        return [f"{folder}/{name}" for name, folder in self.report["pictures"].items()]
+
+    def run_main(self, *arguments, display=None, switches=None, digests=None):
+        """以保存的量測執行整個主流程，只代替繪圖與讀取畫面。"""
+        saved = display or self.report["display"]
+        everything = saved | self.report["display_without_baseline"]
+        person = {"side": False, "lossy": "q95", "bytes": {"new": {}}}
+        work = self.folder / "work"
+
+        class Here:
+            """同一個程序內執行，模擬的函式才有效。"""
+            def __init__(self, *_): pass
+            def __enter__(self): return self
+            def __exit__(self, *_): return False
+            map = staticmethod(map)
+
+        def draw(*_):
+            (work / "mu").mkdir(parents=True, exist_ok=True)
+            (work / "mu/person.pickle").write_bytes(pickle.dumps(person))
+        with mock.patch.multiple(batch, WORK=work, configure=mock.DEFAULT, score=lambda task: ("-".join(("mu", task[3], task[4])), everything["-".join(("mu", task[3], task[4]))]),
+                                 switches=lambda task: (task[3], switches or self.report["switches"][task[3]])), \
+                mock.patch.object(batch.edge, "render", side_effect=draw), mock.patch.object(batch.edge, "VIEWS", tuple(self.report["switches"])), \
+                mock.patch.object(batch.study, "compression_error", return_value=self.report["characters"]["mu"]["compression"]), \
+                mock.patch.object(batch.concurrent.futures, "ProcessPoolExecutor", Here), \
+                mock.patch.object(batch, "digests_of", return_value=digests or self.digests), \
+                mock.patch.object(sys, "argv", ["batch_acceptance.py", str(self.folder / "archive"), "mu", *arguments]), contextlib.redirect_stdout(io.StringIO()):
+            return batch.main()
+
+    def test_the_whole_run(self):
+        pictures = self.deliver()
+        self.assertEqual(self.run_main(*pictures), 0)
+        self.assertEqual(json.loads((self.folder / "work/results.json").read_text(encoding="utf-8"))["places"], self.report["places"])
+        self.assertEqual(self.run_main(*pictures, "--score"), 0)
+        with self.assertRaises(SystemExit):
+            self.run_main(*pictures, "--score", digests=self.digests | {"mu/confident": "0" * 64})
+        moved = {pair: row | {"outside": 3} for pair, row in self.report["switches"]["small"].items()}
+        self.assertEqual(self.run_main(*pictures, switches=moved), 1)
+        worse = copy.deepcopy(self.report["display"])
+        worse["mu-q95-full720"]["new"]["happy"]["B"] = 5
+        self.assertEqual(self.run_main(*pictures, display=worse), 1)
+
+    def test_an_interrupted_render_cannot_be_scored(self):
+        archive, pictures = self.folder / "archive", self.report["pictures"]
+        self.deliver()
+        with mock.patch.object(batch, "WORK", self.folder / "work"), mock.patch.object(batch, "configure"), mock.patch.object(batch.edge, "render", side_effect=lambda *_: (self.folder / "work/mu").mkdir(parents=True, exist_ok=True)) as draw:
+            batch.render(archive, "mu", pictures)
+            batch.check_rendered("mu", batch.inputs_of(archive, "mu", pictures))
+            for changed in ("reference", "sets", "render.gd"):
+                with self.subTest(changed), self.assertRaises(SystemExit):
+                    batch.check_rendered("mu", batch.inputs_of(archive, "mu", pictures) | {changed: "0" * 64})
+            draw.side_effect = KeyboardInterrupt
+            with self.assertRaises(KeyboardInterrupt):
+                batch.render(archive, "mu", pictures)
+            self.assertFalse((self.folder / "work/mu/pictures.json").exists(), "中斷的繪圖不可留下紀錄")
+
+    def test_every_expression_is_given_once(self):
+        self.assertEqual(batch.chosen(["p14j/happy", "--score", "p14h/tired"]), {"happy": "p14j", "tired": "p14h"})
+        for arguments in (["p14j/happy", "p14h/happy"], ["--score"]):
+            with self.assertRaises(SystemExit):
+                batch.chosen(arguments)
 
     def test_general_limits_still_apply(self):
         for field, value in (("B", 5), ("switch", 3), ("jump", 2.1), ("offset", 1.9)):
