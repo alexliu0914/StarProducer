@@ -19,6 +19,7 @@
 |`ci.yml`|PR 與 main 更新|`scope` 判斷需要的測試，`verify`（`tools/verify.sh`）與 `art`（畫質工具的完整測試、遊戲內容的容量報告）同時執行，都通過之後才執行 `windows`|
 |`build-android.yml`|手動|驗證後建置 APK，核對身分、簽章、權限、commit 與內容，通過才上傳，再產生 APK 容量報告|
 |`build-windows.yml`|手動|驗證後建置，再於 Windows 主機啟動一次|
+|`expression-demo.yml`|修改展示原型的 PR，或手動|[表情展示原型](progress/ART-OPT-008A.md)的 APK，不是遊戲。只取核准的素材，檢查簽章、權限、Application ID 與封裝內容|
 
 到 Actions 頁面選擇流程後按 Run workflow，完成後從該次執行的 Artifacts 下載，保留 14 天。GitHub 只有在流程檔進入 main 後才顯示手動按鈕。
 
