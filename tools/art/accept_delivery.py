@@ -26,7 +26,9 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 import delivery_checks as checks
+import head_template
 import overlays
+import shared_heads
 import trial_artists
 from delivery_checks import NEUTRAL, PASS, REFERENCE, REJECT, REVIEW, WAITING, InvalidBatch, Item, Note, Prepared
 
@@ -292,12 +294,14 @@ def save(image: Image.Image, path: pathlib.Path, simulated: bool) -> None:
     image.save(path, quality=90)
 
 
-def process_body(name: str, items: list[Item], batch: pathlib.Path, output: pathlib.Path, body: checks.Body | None, simulated: bool, approved: str = "") -> tuple[list[Item], dict]:
-    """檢查一套服裝的全部圖片，並產生覆蓋圖。每一套互不影響，因此可以平行執行。approved 是試作藝人核准的立繪的校驗碼。"""
+def process_body(name: str, items: list[Item], batch: pathlib.Path, output: pathlib.Path, body: checks.Body | None, simulated: bool, approved: str = "",
+                 shared: dict | None = None, archive: pathlib.Path | None = None) -> tuple[list[Item], dict]:
+    """檢查一套服裝的全部圖片，並產生覆蓋圖。每一套互不影響，因此可以平行執行。approved 是試作藝人核准的立繪的校驗碼，shared 是固定頭部的登記。"""
     trial = body is not None and body.trial is not None
     summary = {"registered": body is not None and not trial, "trial": bool(approved), "patches": [], "problems": [], "confirm": []}
     pictures = output / "images" / name
     prepared, faces, delivered = None, {}, {}
+    head = head_template.load(name.split("/")[0]) if shared else None
     # 沒有指定 --archive 時，仍綁定核准試作的立繪。核准的立繪改變後，先前的審核要重新確認。
     context = body.context() if body else checks.fingerprint(approved)
     registered = hashlib.sha256(body.reference.read_bytes()).hexdigest() if body else approved
@@ -309,15 +313,19 @@ def process_body(name: str, items: list[Item], batch: pathlib.Path, output: path
         if item.name == REFERENCE:
             # 登記的就是這一張時，核准維持有效。登記了另一張，核准就要重新確認。
             item.context = context if item is replaced else checks.fingerprint(REFERENCE)
+            if shared:
+                item.context = checks.fingerprint(item.context, shared_heads.context(name, shared, REFERENCE))
             if pixels is not None:
                 item.confirm |= checks.FEATURE_CHECKS
                 checks.check_base(item, pixels)
+                if shared:
+                    shared_heads.check_head(item, pixels, head, shared["shift"])
                 picture_base(pixels, pictures / "reference.jpg", simulated)
                 picture_head(pixels, pictures / "reference-features.jpg", simulated)
             if item is replaced:
                 item.add(REVIEW, "base-replaced", "這套服裝已登記另一張基礎立繪。更換後全部表情都要重做")
             continue
-        item.context = context
+        item.context = checks.fingerprint(context, shared_heads.context(name, shared, item.name)) if shared else context
         if trial and item.name not in body.trial:
             item.add(REJECT, "trial-expression", f"目前只核准試作 {'、'.join(body.trial)}，通過驗收後才能交付其他表情")
         elif body is None and approved:
@@ -329,7 +337,9 @@ def process_body(name: str, items: list[Item], batch: pathlib.Path, output: path
         elif pixels is not None and item.decision != REJECT:
             prepared = prepared or Prepared.load(body)
             full = checks.check_expression(item, pixels, prepared)
-            if full is not None:
+            if shared:
+                shared_heads.check_source(item, pixels, prepared.source, head, shared, archive)
+            if full is not None and item.decision != REJECT:
                 faces[item.name], delivered[item.name] = full, item
                 picture_face(prepared, full, pictures / f"{item.name}.jpg", simulated)
                 picture_features(prepared, full, pictures / f"{item.name}-features.jpg", simulated)
@@ -356,8 +366,8 @@ def process_body(name: str, items: list[Item], batch: pathlib.Path, output: path
 
 
 def run(batch: pathlib.Path, output: pathlib.Path, *, roster: dict | None = None, sets: dict | None = None, reviews: pathlib.Path | None = None, workers: int | None = None,
-        archive: pathlib.Path | None = None, trials: dict[str, dict] | None = None) -> dict:
-    """archive 是美術分支解出的目錄。trials 是核准試作的服裝，預設讀取 trial_artists.json。"""
+        archive: pathlib.Path | None = None, trials: dict[str, dict] | None = None, shared: dict[str, dict] | None = None) -> dict:
+    """archive 是美術分支解出的目錄。trials 是核准試作的服裝，預設讀取 trial_artists.json。shared 是固定頭部的造型，預設讀取 head_templates.json。"""
     batch, output = batch.absolute(), safe_output(output, batch)
     roster, sets, information = roster or checks.load_roster(), sets or overlays.load_sets(), read_information(batch)
     items, notes = checks.collect(batch, roster)
@@ -374,7 +384,7 @@ def run(batch: pathlib.Path, output: pathlib.Path, *, roster: dict | None = None
     remove(output, "images")
     remove(output, *OVERLAYS.values(), TRIAL_OVERLAYS)
     try:
-        return _run(batch, output, roster, sets, information, items, notes, previous, stored, trials, workers)
+        return _run(batch, output, roster, sets, information, items, notes, previous, stored, trials, workers, shared_heads.load() if shared is None else shared, archive.absolute() if archive else None)
     except BaseException:
         # 沒有完成審核核對的覆蓋圖不可留下。對照圖保留，填寫審核表時還要看。
         remove(output, *OVERLAYS.values(), TRIAL_OVERLAYS)
@@ -388,12 +398,12 @@ def remove(output: pathlib.Path, *names: str) -> None:
 
 
 def _run(batch: pathlib.Path, output: pathlib.Path, roster: dict, sets: dict, information: dict, items: list[Item], notes: list[Note], previous: dict[str, dict], stored: bytes | None,
-         trials: dict[str, dict], workers: int | None) -> dict:
+         trials: dict[str, dict], workers: int | None, shared: dict[str, dict], archive: pathlib.Path | None) -> dict:
     simulated, bodies = information["simulated"], checks.registered_bodies(sets)
     groups: dict[str, list[Item]] = {}
     for item in items:
         groups.setdefault(item.body, []).append(item)
-    tasks = [(name, group, batch, output, bodies.get(checks.body_id(name)), simulated, trials[name]["base"]["sha256"] if name in trials else "") for name, group in groups.items()]
+    tasks = [(name, group, batch, output, bodies.get(checks.body_id(name)), simulated, trials[name]["base"]["sha256"] if name in trials else "", shared.get(name), archive) for name, group in groups.items()]
     summaries, checked = {}, []
     workers = workers or min(4, os.cpu_count() or 1)
     if workers == 1 or len(tasks) < 2:
