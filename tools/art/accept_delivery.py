@@ -26,10 +26,10 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 import delivery_checks as checks
-import fixed_features
 import overlays
 import trial_artists
 from delivery_checks import NEUTRAL, PASS, REFERENCE, REJECT, REVIEW, WAITING, InvalidBatch, Item, Note, Prepared
+import fixed_features
 
 STATUSES = ("PENDING", "APPROVED", "REJECTED")
 LABELS = {PASS: "符合", REVIEW: "需人工確認", REJECT: "退件", WAITING: "無法檢查", "existing": "已登記", "trial": "試作", "missing": "缺圖",
